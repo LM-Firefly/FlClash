@@ -74,7 +74,13 @@ jobs:
 
       - name: Verify changelog
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
-        run: dart run tool/changelog.dart verify
+        # The changelog is upstream's, but this fork carries no upstream
+        # release tags, so verify would misread the whole upstream span as one
+        # version's missing entries. The + replaces the few same-named
+        # prerelease tags of this fork inside the runner only.
+        run: |
+          git fetch https://github.com/concord-net/FlClash.git '+refs/tags/v*:refs/tags/v*'
+          dart run tool/changelog.dart verify
 
       - name: Run tests
         run: dart run tool/test.dart -- --reporter expanded --coverage
