@@ -4,12 +4,10 @@ import 'dart:io';
 
 import 'package:fl_clash/common/context.dart';
 import 'package:fl_clash/common/system.dart';
-import 'package:fl_clash/ui/color.dart';
-import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/ui/surface.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 enum SupportPlatform {
   Windows,
@@ -38,6 +36,17 @@ const desktopPlatforms = [
 ];
 
 enum GroupName { GLOBAL }
+
+/// Why a dial failed, spelled as the Core sends it. `handshake`: the path to the
+/// target opened but the exchange over it failed.
+enum ConnectionFailureKind {
+  timeout,
+  refused,
+  unreachable,
+  dns,
+  handshake,
+  other,
+}
 
 enum GroupType {
   @JsonValue('select')
@@ -121,12 +130,26 @@ enum ViewMode { mobile, laptop, desktop }
 
 enum LogLevel { debug, info, warning, error, silent }
 
-enum RecordTone { neutral, warning, error }
+enum RecordTone { neutral, success, warning, error }
+
+enum RecordFacetKind {
+  network,
+  rule,
+  mitm,
+  app,
+  proxy,
+  level,
+  type,
+  initiator,
+  cache,
+  rcode,
+}
 
 extension RecordToneExt on RecordTone {
   Color? accentColor(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return switch (this) {
+      RecordTone.success => colorScheme.success,
       RecordTone.warning => colorScheme.warning,
       RecordTone.error => colorScheme.error,
       RecordTone.neutral => null,
@@ -137,6 +160,7 @@ extension RecordToneExt on RecordTone {
     final colorScheme = Theme.of(context).colorScheme;
     return switch (this) {
       RecordTone.neutral => colorScheme.onSurfaceVariant,
+      RecordTone.success => colorScheme.onSuccessContainer,
       RecordTone.warning => colorScheme.onWarningContainer,
       RecordTone.error => colorScheme.onErrorContainer,
     };
@@ -146,55 +170,9 @@ extension RecordToneExt on RecordTone {
     final colorScheme = Theme.of(context).colorScheme;
     return switch (this) {
       RecordTone.neutral => context.raisedSurfaceLevel.colorOf(colorScheme),
+      RecordTone.success => colorScheme.successContainer,
       RecordTone.warning => colorScheme.warningContainer,
       RecordTone.error => colorScheme.errorContainer,
-    };
-  }
-}
-
-enum MessageLevel { info, success, warning, error }
-
-extension MessageLevelExt on MessageLevel {
-  Glyph? get glyph {
-    return switch (this) {
-      MessageLevel.info => null,
-      MessageLevel.success => AppGlyphs.checkCircle,
-      MessageLevel.warning => AppGlyphs.warning,
-      MessageLevel.error => AppGlyphs.error,
-    };
-  }
-
-  Color containerColor(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return switch (this) {
-      MessageLevel.error => colorScheme.errorContainer,
-      _ => SurfaceLevel.floatingOf(colorScheme).colorOf(colorScheme),
-    };
-  }
-
-  Color contentColor(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return switch (this) {
-      MessageLevel.error => colorScheme.onErrorContainer,
-      _ => colorScheme.onSurfaceVariant,
-    };
-  }
-
-  Color iconColor(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return switch (this) {
-      MessageLevel.info => colorScheme.onSurfaceVariant,
-      MessageLevel.success => colorScheme.success,
-      MessageLevel.warning => colorScheme.warning,
-      MessageLevel.error => colorScheme.onErrorContainer,
-    };
-  }
-
-  Duration get duration {
-    return switch (this) {
-      MessageLevel.info || MessageLevel.success => const Duration(seconds: 3),
-      MessageLevel.warning => const Duration(seconds: 5),
-      MessageLevel.error => const Duration(seconds: 6),
     };
   }
 }
@@ -233,7 +211,7 @@ enum CoreEventType {
   dialerLoop,
 }
 
-enum FindProcessMode { always, off }
+enum FindProcessMode { always, strict }
 
 enum InterfaceNameMode { clear, follow, custom }
 
@@ -314,7 +292,12 @@ enum DnsOverrideKey with OverrideKey {
   /// groups or rule sets, which change with every update.
   static const normalProfileKeys = {
     listen,
+    useHosts,
+    useSystemHosts,
     ipv6,
+    respectRules,
+    preferH3,
+    cacheAlgorithm,
     enhancedMode,
     fakeIpFilter,
     fakeIpFilterMode,
@@ -477,7 +460,7 @@ enum FunctionTag {
   coreErrorNotifier,
   dialerLoopNotifier,
   reloadPackages,
-  clearDnsCache,
+  networkChange,
 }
 
 enum DashboardWidget {
@@ -499,6 +482,17 @@ enum DashboardWidget {
 }
 
 enum DnsQueryInitiator { app, rule, direct, proxy, other }
+
+enum ConnectionEndReason {
+  local,
+  remote,
+  finished,
+  timeout,
+  reset,
+  core,
+  error,
+  failed,
+}
 
 enum IpType { residential, mobile, business, hosting }
 
@@ -563,7 +557,6 @@ enum PageLabel {
   logs,
   requests,
   resources,
-  connections,
   dns,
 }
 
@@ -815,8 +808,6 @@ extension RulePayloadErrorExt on RulePayloadError {
   }
 }
 
-enum ExtendType { standard, script }
-
 enum RuleTarget {
   DIRECT('DIRECT'),
   REJECT('REJECT'),
@@ -855,9 +846,11 @@ enum RestoreStrategy { compatible, override }
 
 enum TabAnimation { slide, fade }
 
+enum UpdateChannel { stable, pre }
+
 enum LiquidGlassMode { none, standard, ultra }
 
-enum Language { yaml, javaScript, json }
+enum Language { yaml, javaScript, json, ini, xml, text }
 
 enum ScrollPositionCacheKey { proxiesTabList }
 
@@ -872,8 +865,48 @@ enum LoadingTag {
   access,
   proxies,
   checkUpdate,
+  mitm,
 }
+
+/// The lists of `Mitm`, named by the Core's JSON keys.
+enum MitmList {
+  hostname('hostname'),
+  urlRewrite('url-rewrite'),
+  headerRewrite('header-rewrite'),
+  bodyRewrite('body-rewrite'),
+  mapLocal('map-local'),
+  requestBodyMock('request-body-mock'),
+  clientSourceAddress('client-source-address'),
+  skipVerifyHostname('skip-server-cert-verify-hostname'),
+  script('script');
+
+  final String key;
+
+  const MitmList(this.key);
+}
+
+enum MitmTrust { notGenerated, notInstalled, untrusted, ready }
+
+enum MitmInstallOutcome { installed, untilReboot, prompted, saved }
+
+/// [userStore]: only the user can take it out, in Android's settings.
+/// [needsRoot]: Android's system store holds it and su was unavailable.
+enum MitmRemoveOutcome { removed, userStore, needsRoot, failed }
 
 enum CoreStatus { connecting, connected, disconnected }
 
 enum UpdatingScope { core, local }
+
+/// Why the Android service gave up a start, by the code `ServiceStateMachine`
+/// sends with its stopped report.
+enum ServiceStartFailure {
+  vpnPermission('vpn_permission'),
+  service('service');
+
+  final String code;
+
+  const ServiceStartFailure(this.code);
+
+  static ServiceStartFailure? fromCode(Object? code) =>
+      values.where((it) => it.code == code).firstOrNull;
+}

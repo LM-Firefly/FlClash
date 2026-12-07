@@ -38,41 +38,35 @@ the superellipse API at each layer:
   `BoxDecoration(borderRadius: ...)`; borders move to the shape's `side`, and a `Container` with
   `clipBehavior` still clips to the shape path.
 - Canvas: `canvas.drawRSuperellipse(RSuperellipse.fromRectAndRadius(...))` instead of `drawRRect`.
-- Ink: `InkWell.customBorder` with an `AppShape` instead of `InkWell.borderRadius`.
 
 Passing `BorderRadius.circular(x)` as the `borderRadius` argument of these APIs is expected — it only
 carries the corner magnitude; the rendered geometry stays a superellipse.
 
 Pills are no exception. `StadiumBorder` joins its round caps to the straight sides with a curvature jump, while
 `AppShape.full`, a superellipse at full radius, blends them, and on a square it renders the exact circle, so it serves
-circles too. Material 3 defaults every button, icon button, segmented button, and search bar to `StadiumBorder`;
-`ThemeData.withAppShapes` replaces that for the button themes, and a local `FilledButtonTheme` or `IconButtonTheme`
-replaces the app's, so merge the ambient `XButtonTheme.of(context).style` into it, as `CommonMinFilledButtonTheme`
-does. `CircleBorder` and `BoxShape.circle` are fine for something that is always square.
+circles too. The buttons of `prism_ui/lib/common_button.dart` default to `AppShape.full`, and `ButtonTheme.merge`
+keeps what the ambient theme sets. `CircleBorder` and `BoxShape.circle` are fine for something that is always square.
 
-APIs that accept only a `Radius`, such as `ScrollbarThemeData.radius`, keep circular corners; supply the superellipse
-with an enclosing clip or shape where it shows. Framework widgets that paint their own circular corners with no shape or
-decoration to override are left as Material draws them; switches are `CommonSwitch`, drawn by the app. Tooltips take
-theirs from `withAppShapes`, which sets `tooltipTheme.decoration`.
+APIs that accept only a `Radius` keep circular corners; supply the superellipse with an enclosing clip or shape where it
+shows.
 
 ### Typography
 
 Text sizes follow Apple's iOS Dynamic Type scale at its default size, on every platform. `AppTextStyle` in
-`lib/ui/typography.dart` holds its eleven styles, `largeTitle` to `caption2`, with Apple's leading and weights, plus two
+`prism_ui/lib/typography.dart` holds its eleven styles, `largeTitle` to `caption2`, with Apple's leading and weights, plus two
 steps the scale lacks: `display` for a dashboard figure and `pageTitle` for an app bar. Take one with
 `AppTextStyle.body.of(context)`, pass `emphasized: true` for the scale's emphasized weight (bold for the titles,
 semibold for the rest), and change color or family with `copyWith`; a weight is either regular or emphasized. Text
 sized to the shape it marks, such as a letter scaled to its icon, comes from `AppTextStyle.custom`. The dashboard's
-roles (`DashboardText` in `lib/views/dashboard/style.dart`) are built on the same types. `ThemeData.withAppTypography`
-maps Material's `TextTheme` slots onto the scale so Material components follow it; app code never reads those slots.
+roles (`DashboardText` in `lib/views/dashboard/style.dart`) are built on the same types.
 
 App bar titles sit at the leading edge in `pageTitle` on a root page and on any desktop page, at the leading edge in
 `headline` on a pushed page in the mobile view, and in the bar's centre in `headline` on a bottom sheet. A title widget,
 such as the editor's name field, stays at the leading edge. Past a back button a title keeps the bar's action inset
 clear of the button on either side.
 
-`test/lint/typography_test.dart` fails on `textTheme` anywhere in `lib/` but `typography.dart`, and on `fontSize:` or
-`fontWeight:` outside `lib/ui/`, except in the code editor, whose text follows the editor font-size setting.
+`test/lint/typography_test.dart` fails on `textTheme` anywhere in `lib/` or `prism_ui` but `typography.dart`, and on `fontSize:` or
+`fontWeight:` in the app, except in the code editor, whose text follows the editor font-size setting.
 
 ### Text Field Suggestions
 
@@ -84,22 +78,32 @@ ask for a password keyboard; a link, key, rule or regex field that should not be
 alone. `test/lint/text_field_suggestions_test.dart` fails on `enableSuggestions: false` or
 `TextInputType.visiblePassword` anywhere else in `lib/`.
 
+### Text Selection Menu
+
+Selected text opens `TextSelectionMenu`, never the toolbar Flutter draws per platform; `TextField`, `TextFormField`,
+`SelectableText` and `SelectionArea` default to it (`prism_ui/lib/text_selection_menu.dart`). By touch that is
+`EditMenuRoute` (`prism_ui/lib/edit_menu.dart`), iOS 27's capsule of labels beside the selection, unfolding from
+a chevron into a card when they do not fit; by pointer it is a `PopupMenu`. The editor opens the same two. The menu
+keeps to cut, copy, paste, select and select all, and offers select all whenever some text is left unselected, which
+iOS drops. Handles, selection color, caret and `TextLoupe` follow the same measurements. Gestures stay each platform's
+own: a long press on Android selects a word.
+
 ### Length Units
 
 Flutter lengths are logical pixels, the unit Android calls dp. Comments, test names, docs and reports give them in dp,
 as in `48 dp`, never px: a reader takes px for physical pixels and misjudges the size by the device pixel ratio. Write
 "physical pixel" in full where the code really works in them, as the hairline snapping in
-`lib/ui/list_row_separator.dart` and the Win32 frame metrics in `plugins/window` do; raster image sizes in
+`prism_ui/lib/list_row_separator.dart` and the Win32 frame metrics in `plugins/rust_api/rust/src/window/windows` do; raster image sizes in
 `tool/` and CSS under `site/` keep px. `test/lint/length_unit_test.dart` fails on a number followed by px in `lib/`
 and `test/`.
 
 CI gates formatting: `dart format --output=none --set-exit-if-changed lib test
-tool plugins setup.dart` runs before `flutter analyze`.
+tool plugins` runs before `flutter analyze`.
 
 These directories are excluded from analysis:
 
 - `build/**`
-- `lib/l10n/intl/**`
+- `lib/l10n/**`
 - `lib/**/generated/**`
 - `plugins/**`
 - the platform runner directories: `android/`, `ios/`, `web/`, `windows/`, `macos/`, `linux/`
@@ -130,7 +134,7 @@ judgment, and it lives in the rules below and in review. Whether comments are to
   that contains them. This does not need approval.
 - These are not comments and are exempt from every rule here, including the density count: analyzer and linter
   directives (`// ignore:`, `// ignore_for_file:`, `// coverage:ignore`), license and copyright headers,
-  code-generation markers, and comments inside vendored upstream code such as `lib/ui/open_container.dart`.
+  code-generation markers, and comments inside vendored upstream code such as `prism_ui/lib/open_container.dart`.
 
 ### Density
 
@@ -251,7 +255,7 @@ leaving a repo-wide policy as a comment reaches only the reader of that one file
   shared deadline, a node that waited behind a saturated semaphore reached `URLTest` with almost nothing left, so a bulk
   test of a large subscription reported whatever sat at the back of the queue as unreachable.
 - A delay test that the Core does not answer is a fault of the Core or the channel, never a verdict on the proxy:
-  `handleTestDelay` returns within its two timeouts on every path. `asyncTestDelay` therefore returns null instead of a
+  `handleTestDelay` returns within its two timeouts on every path. `testDelay` therefore throws instead of answering a
   `-1` delay, and `ProxiesAction` leaves the last measurement in place and abandons the rest of the run. Writing a
   timeout there is what made a reachable node read as unreachable whenever the host deadline beat the Core's.
 - Delay-test progress lives in `pendingDelayTestsProvider`, not as a sentinel value in `DelayDataSource`. A delay of 0
@@ -314,36 +318,40 @@ leaving a repo-wide policy as a comment reaches only the reader of that one file
   Consistency in `.agents/architecture.md`); the Core stamps every answer with its counters and hits and checks the
   hits again on a move, so do not add a change signal, a trigger counter, or a `coreStatusProvider` watch of your
   own.
-- Presentation smoothing such as `CoreStatusButton`'s connecting hold must remain local display state. It must not delay or
+- Presentation smoothing such as `LiveStatusButton`'s starting hold must remain local display state. It must not delay or
   overwrite `coreStatusProvider`, and a real failure must bypass/cancel the hold immediately.
 - Safe mode (`SAFE_MODE` define, see the safe mode section of `.agents/architecture.md`) is consulted by each host
   integration at its owner, never by rewriting the user's settings. `safeModeBuild` is for handles created before the
   container exists; everything else reads `safeModeProvider` so a test can override it.
 - `Tray.hide()` is idempotent on all three desktop platforms and returns native state to "`show` was never called".
   `AppTray.shutdown()` latches, so no later `update()`/`updateTitle()` can resurrect the icon once shutdown begins.
-  Keep it that way; a resurrected icon outlives `exit(0)` as a Windows ghost icon, because `setPreventClose(true)`
-  means `WM_DESTROY` never runs.
-- The `tray` plugin owns call ordering, idempotency, serialization, and unchanged-payload suppression. Application code
-  declares desired state through one `Tray.show(TraySpec)` call and must not add platform branches to work around
-  ordering. Platform branches in `lib/common/tray.dart` are only for deliberate product differences (macOS speed title
-  and group submenus); query `Tray.instance.capabilities` for ability differences.
+  Keep it that way; a resurrected icon outlives `exit(0)` as a Windows ghost icon, because nothing deletes it once the
+  process is gone. That is also why Windows `hide_tray` deletes the icon on the calling thread instead of posting to
+  the tray thread.
+- `Tray` (`package:rust_api/tray.dart`) owns call ordering, idempotency, serialization, and unchanged-payload
+  suppression. Application code declares desired state through one `Tray.show(TraySpec)` call and must not add
+  platform branches to work around ordering. Platform branches in `lib/common/tray.dart` are only for deliberate
+  product differences (macOS speed title and group submenus); query `Tray.instance.capabilities` for ability
+  differences.
 - Every native `show` returns whether the tray accepted the payload, and reports `false` instead of showing a broken
   icon. `Tray` caches the payload signature only on `true`, so a rejected `show` is retried by the next update rather
-  than suppressed until restart. Windows accepts a payload the shell refused, as at sign-in, and retries the icon
-  natively until it lands, so `Tray` still treats it as visible and `hide` reaches native to delete an add that may
-  have landed. Any test that mocks the `tray` channel must return `true` from `show`.
+  than suppressed until restart. Windows and Linux accept a payload the shell refused, as at sign-in, and retry the
+  icon natively until it lands, so `Tray` still treats it as visible and `hide` reaches native to delete an add that
+  may have landed. A test replaces the native side with `Tray.instance.resetForTesting(host)`, as
+  `test/helpers/fake_tray_host.dart` does.
 - Reading the Wi-Fi SSID is opt-in work, not ambient state. `ConnectivityManager` reads it only while `excludeSSIDs` is
   non-empty, because that list is its only consumer through `suspendProvider`, and the read costs a blocking platform
   call plus a location permission on Android and macOS. A second consumer must widen that gate, not drop it.
-- On Android the `wifi_ssid` permission is only `granted` once `ACCESS_BACKGROUND_LOCATION` is held too (Q+). Fine
+- On Android the SSID permission is only `granted` once `ACCESS_BACKGROUND_LOCATION` is held too (Q+). Fine
   location alone reads the SSID in the foreground but returns `UNKNOWN_SSID` once the app is backgrounded, which is
-  where on-demand spends most of its time. `getSsid` itself only needs fine location, so the split stays inside the
-  plugin.
-- No `wifi_ssid` implementation may answer `getSsid` on the platform thread. Android resolves through a network callback
-  with a timeout, Linux through `g_task_run_in_thread`, and macOS through `ssidQueue` after checking the location
-  authorization, because CoreWLAN reaches `wifid` over XPC and a wedged daemon would freeze the window. Windows is the
-  outstanding exception: `WlanQueryInterface` still runs inline, since replying off-thread there needs a window-message
-  hop that the plugin API does not provide.
+  where on-demand spends most of its time. `getSsid` itself only needs fine location, so the split stays inside
+  `WifiSsidPlugin`.
+- No SSID implementation may answer `getSsid` on the platform thread. Android resolves through a network callback with
+  a timeout. The desktop reads come from rust_api's `wifi` module through async bridge calls, which run on the
+  flutter_rust_bridge runtime and do the blocking part (CoreWLAN, `WlanQueryInterface`, `nmcli`) in
+  `spawn_blocking`. On macOS only the location work hops to the main queue: the `CLLocationManager`, its delegate and
+  the pending requests live there, and the SSID read waits for that answer before it asks CoreWLAN, which reaches
+  `wifid` over XPC, so a wedged daemon would freeze the window.
 - Android's `system` nameserver resolves only through the DNS `NetworkObserver` reports; mihomo builds it with no
   fallback, so with no list every lookup through it fails at once. The Core tests delays and updates providers with no
   service running, so the observer lives for the process from the first `init` or native `quickSetup` and never sends
@@ -354,11 +362,71 @@ leaving a repo-wide policy as a comment reaches only the reader of that one file
   costs two comparisons per event. Holding the pending `Runnable` to `removeCallbacks` it changes no behaviour and adds
   state that has to stay in sync with the map.
 
-## UI Isolate Work
+## UI Frame Budget
 
-Everything the UI isolate runs synchronously shares a frame with build, layout and paint: 16 ms at 60 Hz, 8 ms at
-120 Hz. Computation may take as long as it needs anywhere else, so this rule is about where work runs, not how much of
-it there is.
+A frame is 16 ms at 60 Hz and 8 ms at 120 Hz, and on Android the UI isolate runs on the platform's main thread. The
+bar for a push, a pop, a sheet, a menu or a tab switch is no dropped frame while it moves and at most one as it
+starts. From the press to the first frame that moves, one vsync may be missed: that is where a page's first build and
+the snapshot of the page it covers land, and a frame late there delays the motion rather than breaking it, provided
+the still frames are split so that only one runs over. From the first moving frame until the last bar item has faded
+in after the route settles, every frame stays within 8 ms, since one over shows as a skipped step at the spring's
+fastest; that holds for whatever else moves meanwhile, such as the menu a push was opened from closing. Most
+frames this app has dropped were not spent computing: a page built every row it had, rebuilt the whole screen for
+one edited item, repainted a route for one spinner, blurred offscreen per tile, or received its data halfway
+through its push. Check a UI change against these before moving anything to an isolate:
+
+- Build what is on screen. A list that grows with the user's data is a lazy sliver (`SliverPrismList`,
+  `generateSliverSection` in `prism_ui/lib/list.dart`, `ListView.custom` with an `itemExtentBuilder` for a
+  strip of chips), never `ListView(children:)`, a `Column`, `generateSection`, or a `SliverMainAxisGroup` whose
+  children all build at once. A settings page of a fixed 15 to 30 rows is bounded and stays eager.
+- Lazy lists go through `prism_ui/lib/prism_list.dart` (`PrismListView`, `SliverPrismList`, and the
+  reorderable pair): Flutter's `ListView.builder` and `SliverList` lay out every row a scrollbar drag passes, about
+  250 rows a frame on a 5000-row list, where these place the skipped rows at `estimatedItemExtent`. Give rows of one
+  fixed height `itemExtent`, and a gap between rows `gap`, not a separator. `test/lint/prism_list_test.dart` holds
+  the few short lists allowed to stay on Flutter's.
+- Rebuild what changed. Editing one item rebuilds that row: a row whose inputs are equal returns its last subtree
+  through `MemoBuilder` (`prism_ui/lib/builder.dart`), with everything its builder reads from outside its own
+  context in `inputs`. A value one widget shows, such as the current group or a test in progress, is watched by that
+  widget through a narrower provider or a `ValueNotifier`, not by the page. Content laid out inside a sheet takes
+  `WidthBuilder`, not `LayoutBuilder`, since a dragged sheet lays it out at every height.
+- Repaint what moved. A rebuild under a `LayoutBuilder` repaints the nearest repaint boundary (Rebuild Scopes in
+  `.agents/architecture.md`), so anything that animates for long, such as a spinner, a live value, or a card in a grid
+  where any card animates, sits in a `RepaintBoundary` of its own.
+- Keep the raster cheap. Impeller pays each offscreen pass again every frame and has no raster cache. A shadow is drawn
+  with `drawRSuperellipse` (`.agents/surfaces.md`); a blur repeated per tile is a `MaskFilter.blur` on the shape, not an
+  `ImageFilter.blur` layer; `Opacity` over a subtree, a translucent glyph, and an `SvgPicture` with a `colorFilter` each
+  cost a layer. A page that scales as a whole is drawn from a `SnapshotWidget` while it scales,
+  since Impeller rasterizes text again at every step of a scale.
+- Keep transitions clear. Page Arrival in `.agents/architecture.md` is binding: a push never waits for a load, as a
+  page waiting on its data slides in with a spinner and mounts its content once the route settles
+  (`NullStatusSwitcher`), a feed holds its refreshes while its route moves, and the editor mounts once its route
+  settles. A route's transition wrapper keeps one structure for every state: switching it moves
+  the page under a `GlobalKey`, which rebuilds every element with an inherited dependency.
+- Split a first screen that overruns a frame. A first screen that takes more than 8 ms to build and lay out is built
+  in parts, each part one frame: `NextFrame` mounts its child a frame after itself, and `ArrivalHold` holds a push still
+  for the parts, at most `arrivalHoldLimit` (50 ms). `CustomProfileView` builds its proxy groups a frame after its
+  overview this way; one frame of both took 9 to 15 ms on a phone while the menu it was opened from closed.
+- Build no rows ahead while anything moves. A list on a page coming in takes its cache extent from
+  `ArrivalCacheExtentMixin` or `ArrivalCacheExtentBuilder`: none until its route settles and no ticker runs, since the
+  rows built ahead at the moment the route settles overran a frame of the bar items still fading in.
+- Put work off until nothing animates with `whenNothingAnimates` (`prism_ui/lib/route_motion_hold.dart`), never
+  with `scheduleTask(..., Priority.idle)`: while a ticker runs, the scheduler posts that task again on every turn of
+  the event loop and spins the UI isolate.
+- Stop what nobody sees. Polls and tickers follow Background Work in `.agents/architecture.md`.
+- Decide on measurements taken at the largest data the app expects, with the `ui-performance` skill. Rebuild, repaint,
+  query and capture counts are deterministic and can be pinned in a widget test, as
+  `test/widgets/scaffold_repaint_test.dart` and `test/widgets/route_transition_repaint_test.dart` do; `flutter test`
+  timings are JIT and only rank variants against each other, so a case near the budget is settled on a 120 Hz phone:
+  missed vsyncs from `atrace`, release builds of the base and the change installed in turn, and frame times from a
+  profile build to find the cause. A missed vsync before the page moves counts against the one allowed at the start,
+  and any after it fails the bar. Accessibility services, which many users run, make every frame that changes a
+  route spend 5 to 7 ms on semantics; measure with the phone as it is used. A change that leaves missed vsyncs within
+  noise is reverted, however sound its reasoning. No gate checks this section.
+
+### UI Isolate Work
+
+Everything the UI isolate runs synchronously shares a frame with build, layout and paint. Computation may take as long
+as it needs anywhere else, so this part is about where work runs, not how much of it there is.
 
 - Work that grows with the user's data (profiles, rules, proxies, groups, dialers, icons, connections) and can take
   more than about 8 ms on the largest data the app expects runs in an isolate, through `compute` or `Isolate.run`.
@@ -373,12 +441,17 @@ it there is.
 - drift runs SQL on its own isolate but maps rows into models on the caller's, so a watched query over a large table
   costs the UI isolate on every emission, and any write to that table makes it emit again.
 - Bounded work stays where it is: a provider recompute that reuses a cache, a single-item update, a search filter over
-  a list sized for scrolling.
+  a list sized for scrolling. Moving it costs more than it saves: an isolate is spawned and its input copied on the
+  UI isolate, and drift's `computeWithDatabase` over 20,000 rules blocked the UI isolate as long as mapping them in place.
+- Reach for Rust when Dart is measurably not enough. If a computation is still too slow for its use once it is linear
+  and off the UI isolate, costs too much to copy across isolates, or needs a codec or parser Dart has no solid package
+  for, reuse `plugins/rust_api` (`rust/src/api/`, regenerated as `.agents/commands.md` says, tested with `cargo test`)
+  before adding a Dart port or a pub package that wraps native code of its own: the library already ships on every
+  platform. A Dart version that meets its budget at the largest data stays in Dart, since a bridge call and a crate
+  have a cost of their own, and `flutter test` needs the Rust library built to reach it. Data the Core produces and
+  already transforms, such as decompressing a captured body, stays in Go.
 - An editor document stays in the Rust rope. Open a file for `EditorPage` with `openEditorFile` rather than reading it
   into a string, and read an edited one through `EditorContent`; a profile can be tens of megabytes.
-- Decide on measurements taken at the expected maximum. A `flutter test` probe that counts provider recomputes, times
-  the provider body and hooks `debugOnRebuildDirtyWidget` shows what reruns and how it scales; its JIT timings are not
-  device numbers, so a case near the line is settled with a profile build. No gate checks this rule.
 
 ## Testing Rules
 
@@ -411,6 +484,10 @@ the singleton calls `CoreController.resetInstance()` in `tearDown`. It also only
 when nothing has read it yet: that is a top-level `final`, bound to whichever instance existed at the first read, which
 in a shared isolate is another file's.
 
+MITM sources, tests and fixtures name only reserved hosts (`a.test`, `example.com`) and neutral samples written for the
+test, never a published third-party module or a real app's ad or tracking endpoint; `test/lint/mitm_fixtures_test.dart`
+enforces it, and a real host the product itself needs goes in `test/lint/mitm_fixture_hosts.txt` with its reason.
+
 ### Shared Test Isolate
 
 `tool/test.dart` imports many test files into one entrypoint, so process-wide state outlives the file that set it, and
@@ -437,10 +514,14 @@ Construct the Android lib handler with `CoreLib.scoped(fakeService)`. The `servi
 and is therefore null on every test host, so a `CoreLib()` built from it silently takes the null-service fallback on every
 path. `CoreLib.scoped` binds an explicit `Service` instead; reset the singleton with `CoreLib.resetInstance()` in `tearDown`.
 
+`RustLib.initMock` replaces the Rust bridge for the whole isolate, so follow it with `addTearDown(RustLib.dispose)`. A
+mock left behind makes the next `initEditorNative` throw that the bridge is initialized twice, and hands every later
+`EditorView` the mock's null `RopeBridge`.
+
 Three globals in `lib/common` reach real host state and carry a `@visibleForTesting` seam to stand in front of it:
-`AutoLaunch.launcher`, `listNetworkInterfaces` and `LinkManager.uriLinkStream`. Replace the launcher in particular — every
-`enable`/`disable`/`isEnabled` writes the actual autostart entry (a LaunchAgents plist, a `.desktop` file or a registry
-key), so a test that skips the seam registers the test binary on the machine that ran it. `updateStatus` returns early
+`AutoLaunch.entry`, `listNetworkInterfaces` and `LinkManager.uriLinkStream`. Replace the entry in particular — every
+`setEnabled`/`isEnabled` reaches the actual autostart entry (the macOS login item, a `.desktop` file or a registry
+value), so a test that skips the seam registers the test binary on the machine that ran it. `updateStatus` returns early
 under `kDebugMode`, which is always true beneath `flutter test`, so its remaining branches cannot be reached from a test
 at all; `test/common/launch_test.dart` pins the early return instead.
 
@@ -477,8 +558,8 @@ The same seam carries the two other places a platform decision changed what was 
 takes nullable `isAndroid`/`isMacOS` that fall back to the host. Every test names the platform it means, because
 `debugDefaultTargetPlatformOverride` does not move `system` and a suite that leaves it to the host asserts the macOS
 shape on a developer machine and the Linux one on CI. `WindowHeaderContainer` builds the caption buttons on every
-non-macOS host, so a test mounting it needs `TestApp` for `AppLocalizations` and a `window` channel mock that
-answers `isMaximized`/`isAlwaysOnTop` with a bool.
+non-macOS host, so a test mounting it needs `TestApp` for `AppLocalizations` and an installed `FakeDesktopWindow`
+(`test/helpers/fake_desktop_window.dart`).
 
 Auto-dispose providers need a container-level hold before a test reads them back. `proxyGroupProvider`, `ruleProvider`,
 `itemsProvider` and friends mix in `AutoDisposeNotifierMixin`, so a `container.read` that no widget is currently watching
@@ -494,19 +575,18 @@ and are out of scope.
 
 An `IconButton` whose icon is an icon needs a `tooltip`. It is the button's only accessible name — without it TalkBack and
 VoiceOver announce nothing and the desktop build shows no hover hint. `test/lint/icon_button_tooltip_test.dart` enforces
-it and skips exactly two shapes: an `icon:` holding a `Text`, which is already a visible label, and
-`views/dashboard/widgets/core_status_button.dart`, which takes its label from an enclosing `Tooltip` (a second test fails
-if that wrapper disappears). Reuse an existing string before adding one; a label that depends on state goes on the button
+it and skips one shape: an `icon:` holding a `Text`, which is already a visible label. Reuse an existing string before
+adding one; a label that depends on state goes on the button
 inside the `ValueListenableBuilder`, not outside it, or the tooltip cannot follow the icon. A row of window buttons hidden
 behind `system.isMacOS` is unreachable from a macOS test host, so extract it — `WindowHeaderActions` is the pattern.
 
 A tooltip needs an `Overlay` ancestor at build time, not at hover time: `RawTooltip` builds an `OverlayPortal`, so a
 button whose `tooltip` has nowhere to go throws "No Overlay widget found" and takes its whole subtree down with it.
-Everything `buildManagerStack` wraps around `MaterialApp.builder`'s child sits *above* the app Navigator and therefore
+Everything `buildManagerStack` wraps around `PrismApp.builder`'s child sits *above* the app Navigator and therefore
 above the only Overlay in the tree. A manager that renders a tooltip — `WindowHeaderLayout` and its caption buttons are
 the case that broke Windows while macOS, which renders a bare title there, stayed clean — hosts its own with
 `Overlay.wrap`, spanning the window so the tooltip is not clipped to the widget that owns it. A test only reproduces this
-by mirroring that topology: build the widget from `MaterialApp.builder`, never from `home:`.
+by mirroring that topology: build the widget from the app's `builder`, never from `home:`.
 
 A public top-level declaration that nothing outside its own file references is dead, and no lint catches it:
 `unused_element` covers only private ones, and a barrel `export` keeps a dead file compiling and off every
@@ -515,14 +595,14 @@ A public top-level declaration that nothing outside its own file references is d
 riverpod notifier is reached through its generated provider) and barrels as neither. Files publishing only extensions or
 typedefs are skipped: those are reached through the types they attach to, never by name.
 
-`CommonScaffold` runs its body under the system bar at the foot of the window, as Android's edge-to-edge guidance
+`Scaffold` runs its body under the system bar at the foot of the window, as Android's edge-to-edge guidance
 asks, and only the end of the content clears it. A three-button bar is no exception: `ThemeManager` leaves it
 Android's translucent scrim (`systemNavigationBarContrastEnforced`). Telling the two apart by the side back-swipe
 zones Flutter reports reserved a gesture handle again on a real phone, so no page asks which bar it has. A scroll view
 ends, and anything fixed at the foot of a body stands, `context.bottomInset` above the edge: `BottomInsetScope` (the
 home dock, a docked search) plus the system bar `MediaQuery` still carries. The home shell takes the system bar out of
 `MediaQuery` for its tabs because the dock's inset already counts it. A bare `BottomInsetScope.of` leaves the system
-bar out, so code outside `lib/ui` never reads it. The scaffold adds its docked search to the scope around its body, so a page with a `searchState` reads
+bar out, so code outside `prism_ui` never reads it. The scaffold adds its docked search to the scope around its body, so a page with a `searchState` reads
 `context.bottomInset` below the scaffold, inside `body: Builder(builder: (context) => ...)`; read with the context the
 scaffold is built from, it leaves the end of the content under the search field.
 `test/lint/scaffold_bottom_inset_test.dart` enforces both by scanning `lib/`.
@@ -585,19 +665,18 @@ Subjects follow Conventional Commits and are enforced by the `commit-msg` hook i
 Write what the change does, not that something changed: `perf(views): stop redoing per-frame work in build`, not
 `Optimize more details`.
 
-Install the hooks once with `pre-commit install --hook-type pre-commit --hook-type pre-push --hook-type commit-msg`.
+Install the hooks once with `pre-commit install --hook-type pre-commit --hook-type commit-msg`. CI analyzes every pushed branch, so no hook runs on push.
 
 ### Fixup Commits
 
-A follow-up to a change that has not shipped in a stable release goes in as `git commit --fixup=<target>`, aimed at the
-commit that introduced what it amends.
+A follow-up lands as a regular commit. Create a `fixup!` commit only when the user asks for one, aimed at the commit
+that introduced what it amends.
 
 - Only stable tags (`vX.Y.Z`) close a commit. A target reached only by pre-release tags (`vX.Y.Z-pre.N`) is still open
-  for fixups, so do not steer away from it or flag it.
-- A commit a stable tag contains takes no fixup; land the follow-up as a regular commit. Check with
+  for fixups. A commit a stable tag contains takes no fixup, even on request; check with
   `git tag --contains <target> | grep -v -- '-pre'`, which must print nothing.
-- Asking for a fixup means creating the `fixup!` commit only. Do not run `git rebase --autosquash` or otherwise fold it
-  into its target unless the user asks for the squash.
+- Asking for a fixup means creating the `fixup!` commit only. Do not run `git rebase --autosquash`, amend, or otherwise
+  fold it into its target unless the user asks for the squash.
 
 ### Changelog Trailers
 
@@ -642,34 +721,50 @@ while `schemaVersion` at the last release tag is below its number; a schema chan
 step of its own. Every operation in it checks the shape it finds, a missing table or column or a column under its old
 name, so it can run again on a database that went through part of it. Its tests start from the released shape.
 
+## rsFeature
+
+`rsFeature` (`lib/common/constant.dart`) keeps off what only the rs line's Concord core serves, such as MITM. The rs
+line does not turn it on: `tool/strip_rs_feature.dart` removes every check, so a check takes one of three forms,
+`if (rsFeature) element` in a collection, `rsFeature && x`, or `if (rsFeature) { ... }` with no else. Anything else,
+a negation or an else branch included, fails `test/lint/rs_feature_forms_test.dart`. Only a feature dev does not have
+otherwise goes behind it; code that replaces something dev already has stays on the rs line. A test that needs the
+feature on runs inside `if (rsFeature) { ... }`. `make strip-check`, which CI runs, strips a scratch copy and analyzes
+it.
+
 ## Generated Code
 
 Do not manually edit generated files under:
 
-- `lib/l10n/l10n.dart`
+- `lib/l10n/`
 - `lib/models/generated/`
 - `lib/providers/generated/`
 - `lib/database/generated/`
-- `lib/ui/generated/`
-- `lib/l10n/intl/`
 
 After schema, model, or provider changes, run build generation and include focused tests when behavior changes.
 
-`lib/l10n/l10n.dart` is the one file that still imports `package:flutter/material.dart`.
-`intl_utils` hardcodes that import in its own template, so regenerating rewrites it and
-there is nothing to fix here; `test/lint/design_package_test.dart` exempts the generated
-l10n paths for that reason. It is harmless because the file only needs `Locale`,
-`BuildContext`, `Localizations` and `LocalizationsDelegate`, which the legacy library and
-`material_ui` both re-export from the same `package:flutter/widgets.dart`. Everything a
-human writes takes Material from `material_ui`; `cupertino_ui` is banned outright and
-survives only as a transitive dependency of `material_ui`.
+Flutter's `gen-l10n` writes `lib/l10n/` from `arb/` with the options in `l10n.yaml`. `pubspec.yaml` sets
+`generate: true`, so `flutter pub get` regenerates it; `flutter gen-l10n` does so on demand. The generated
+`AppLocalizations.localizationsDelegates` lists the Material and Cupertino delegates, so the app registers its own list:
+`appLocalizationsDelegate`, `AppUiLocalizations.delegate` and `GlobalWidgetsLocalizations.delegate`.
+`appLocalizationsDelegate` loads through `loadAppLocalizations`, which records the locale `currentAppLocalizations`
+reads; the generated `AppLocalizations.delegate` would leave it behind.
 
-Strings live in `arb/intl_{en,zh_CN,ja,ru,fr,es,ko}.arb` — flat JSON, no `@` metadata. Add a key to all seven, then regenerate with
-`dart run intl_utils:generate`, which rewrites `lib/l10n/`. A key present in only some locales silently falls back to
-English at runtime, so add the translation rather than leaving it out.
+The project has no design library: `material_ui`, `cupertino_ui` and the SDK's
+`material.dart` and `cupertino.dart` are banned by the same test, and the lock file holds
+neither package. Widgets come from `package:flutter/widgets.dart` and components, the
+`ThemeData` and the `ColorScheme` from `prism_ui`.
+
+Strings live in `arb/intl_{en,zh,ja,ru,fr,es,ko}.arb` — flat JSON. Add a key to all seven, then regenerate with
+`flutter gen-l10n`. A key missing from a locale is generated with its English text and reported as untranslated, so add
+the translation rather than leaving it out. The only metadata is in `intl_en.arb`: a message with more than one
+placeholder declares them in the order the text first uses them, under `@key.placeholders`, since `gen-l10n` otherwise
+orders the parameters alphabetically and, as they are untyped `Object`s, a call written in text order would pass them
+swapped. `test/lint/dynamic_message_key_test.dart` enforces it. Chinese is `zh`; a setting saved as `zh_CN` by older
+versions still resolves to it.
 
 Labels for enum values go through the exhaustive switches in `lib/common/l10n_labels.dart`, never
-`Intl.message(<runtime string>)`. A key built from an enum name or a stored string is invisible to the analyzer, and a
-failed lookup returns the key itself, so a stale key ships as `routeMode_config` in the UI rather than throwing.
+`Intl.message(<runtime string>)`. A key built from an enum name or a stored string is invisible to the analyzer, and
+`Intl.message` has no messages to look up under `gen-l10n`, so it returns the key itself and ships
+`routeMode_config` in the UI rather than throwing.
 `test/lint/dynamic_message_key_test.dart` fails on any `Intl.message(` in `lib` outside the generated code, and checks
 that every locale carries the same keys and has a display name.

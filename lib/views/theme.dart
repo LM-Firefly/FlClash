@@ -10,7 +10,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/font_family.dart';
 import 'package:fl_clash/views/theme_preview.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ThemeView extends StatelessWidget {
@@ -28,25 +28,25 @@ class ThemeView extends StatelessWidget {
         ),
         children: [
           const ThemeLivePreview(),
-          const SizedBox(height: 16),
+          const SizedBox(height: infoSectionSpacing),
           const _ThemeModeItem(),
-          const SizedBox(height: 16),
+          const SizedBox(height: infoSectionSpacing),
           const _PureBlackItem(),
-          const SizedBox(height: 16),
+          const SizedBox(height: infoSectionSpacing),
           const _PrimaryColorItem(),
-          const SizedBox(height: 16),
+          const SizedBox(height: infoSectionSpacing),
           const _NavigationBarItem(),
-          const SizedBox(height: 16),
+          const SizedBox(height: infoSectionSpacing),
           const _TabAnimationItem(),
-          const SizedBox(height: 16),
+          const SizedBox(height: infoSectionSpacing),
           const _LiquidGlassItem(),
-          const SizedBox(height: 16),
+          const SizedBox(height: infoSectionSpacing),
           if (system.isMacOS || system.isWindows) ...const [
             _SidebarBlurItem(),
-            SizedBox(height: 16),
+            SizedBox(height: infoSectionSpacing),
           ],
           const _FontFamilyItem(),
-          const SizedBox(height: 16),
+          const SizedBox(height: infoSectionSpacing),
           const _TextScaleFactorItem(),
         ],
       ),
@@ -163,9 +163,9 @@ class _PrimaryColorItem extends ConsumerWidget {
     Color initialColor,
     ValueChanged<int> onConfirmed,
   ) {
-    showSheet<void>(
-      context: context,
-      props: const SheetProps(detents: [0.9]),
+    showNestedSheet<void>(
+      context,
+      detents: const [0.9],
       builder: (_) => _CustomColorSheet(
         initialColor: initialColor,
         onConfirmed: (color) {
@@ -258,7 +258,7 @@ class _PrimaryColorItem extends ConsumerWidget {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: context.listInsets.page(top: infoSectionContentGap),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
@@ -359,12 +359,12 @@ class _ColorSwatches extends ConsumerWidget {
                     menuItems: color == null
                         ? null
                         : [
-                            CommonPopupMenuItem(
+                            PopupMenuItem(
                               glyph: AppGlyphs.edit,
                               label: appLocalizations.edit,
                               onPressed: () => onEdit(color),
                             ),
-                            CommonPopupMenuItem(
+                            PopupMenuItem(
                               danger: true,
                               glyph: AppGlyphs.delete,
                               label: appLocalizations.delete,
@@ -382,7 +382,7 @@ class _ColorSwatches extends ConsumerWidget {
   }
 }
 
-class _ColorSwatch extends StatefulWidget {
+class _ColorSwatch extends StatelessWidget {
   const _ColorSwatch({
     required this.color,
     required this.systemColor,
@@ -405,88 +405,73 @@ class _ColorSwatch extends StatefulWidget {
   final bool isSelected;
   final String label;
   final VoidCallback onPressed;
-  final List<CommonPopupMenuItem>? menuItems;
-
-  @override
-  State<_ColorSwatch> createState() => _ColorSwatchState();
-}
-
-class _ColorSwatchState extends State<_ColorSwatch> {
-  bool _focused = false;
+  final List<PopupMenuItem>? menuItems;
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.color;
-    final fill = color ?? widget.systemColor;
-    final selected = widget.isSelected;
+    final fill = color ?? systemColor;
+    final selected = isSelected;
     final check = ThemeData.estimateBrightnessForColor(fill) == Brightness.dark
         ? Colors.white
         : Colors.black;
-    final swatch = Semantics(
-      button: true,
-      selected: selected,
-      label: widget.label,
-      child: SizedBox.square(
-        dimension: _ColorSwatch.size,
-        child: Material(
-          type: MaterialType.transparency,
-          shape: AppShape.circle,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            customBorder: AppShape.circle,
-            onTap: widget.onPressed,
-            onFocusChange: (value) => setState(() => _focused = value),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                AnimatedOpacity(
-                  opacity: selected || _focused ? 1 : 0,
-                  duration: _ColorSwatch._duration,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: AppShape.circle.copyWith(
-                        side: BorderSide(
-                          color: selected ? fill : context.colorScheme.primary,
-                          width: _ColorSwatch._ring,
-                        ),
-                      ),
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-                SizedBox.square(
-                  dimension: _ColorSwatch.dot,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: fill,
-                      shape: AppShape.circle,
+    final swatch = SizedBox.square(
+      dimension: size,
+      child: PressSurface(
+        fill: Colors.transparent,
+        shape: AppShape.circle,
+        ringStandsOff: selected,
+        selected: selected,
+        childFills: true,
+        onPressed: onPressed,
+        child: Semantics(
+          label: label,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              AnimatedOpacity(
+                opacity: selected ? 1 : 0,
+                duration: _duration,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: AppShape.circle.copyWith(
+                      side: BorderSide(color: fill, width: _ring),
                     ),
                   ),
+                  child: const SizedBox.expand(),
                 ),
-                if (color == null)
-                  const Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: _EyedropperBadge(size: _ColorSwatch._badge),
-                  ),
-                AnimatedScale(
-                  scale: selected ? 1 : 0,
-                  duration: _ColorSwatch._duration,
-                  curve: Curves.easeOutBack,
-                  child: GlyphIcon(
-                    AppGlyphs.check,
-                    size: 18,
-                    fill: 1,
-                    color: check,
+              ),
+              SizedBox.square(
+                dimension: dot,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: fill,
+                    shape: AppShape.circle,
                   ),
                 ),
-              ],
-            ),
+              ),
+              if (color == null)
+                const Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: _EyedropperBadge(size: _badge),
+                ),
+              AnimatedScale(
+                scale: selected ? 1 : 0,
+                duration: _duration,
+                curve: Curves.easeOutBack,
+                child: GlyphIcon(
+                  AppGlyphs.check,
+                  size: 18,
+                  fill: 1,
+                  color: check,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
-    final menuItems = widget.menuItems;
+    final menuItems = this.menuItems;
     if (menuItems == null) {
       return swatch;
     }
@@ -539,31 +524,25 @@ class _AddColorButton extends StatelessWidget {
     final colorScheme = context.colorScheme;
     return Tooltip(
       message: context.appLocalizations.add,
-      child: Semantics(
-        button: true,
-        child: SizedBox.square(
-          dimension: _ColorSwatch.size,
-          child: Material(
-            type: MaterialType.transparency,
-            shape: AppShape.circle,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              customBorder: AppShape.circle,
-              onTap: onPressed,
-              child: Center(
-                child: Container(
-                  width: _ColorSwatch.dot,
-                  height: _ColorSwatch.dot,
-                  decoration: ShapeDecoration(
-                    color: context.raisedSurfaceLevel.colorOf(colorScheme),
-                    shape: AppShape.circle,
-                  ),
-                  child: GlyphIcon(
-                    AppGlyphs.add,
-                    size: 20,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
+      child: SizedBox.square(
+        dimension: _ColorSwatch.size,
+        child: PressSurface(
+          fill: Colors.transparent,
+          shape: AppShape.circle,
+          childFills: true,
+          onPressed: onPressed,
+          child: Center(
+            child: Container(
+              width: _ColorSwatch.dot,
+              height: _ColorSwatch.dot,
+              decoration: ShapeDecoration(
+                color: context.raisedSurfaceLevel.colorOf(colorScheme),
+                shape: AppShape.circle,
+              ),
+              child: GlyphIcon(
+                AppGlyphs.add,
+                size: 20,
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -784,24 +763,18 @@ class _SidebarBlurItem extends StatelessWidget {
           info: Info(label: appLocalizations.sidebar, glyph: AppGlyphs.blur),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              generateGroup([
-                ConfigToggleItem(
-                  title: (l) => l.backgroundBlur,
-                  selector: themeSettingProvider.select(
-                    (state) => state.sidebarBlur,
-                  ),
-                  onChanged: (ref, value) => ref
-                      .read(themeSettingProvider.notifier)
-                      .update((state) => state.copyWith(sidebarBlur: value)),
-                ),
-              ]),
-              ListFooter(text: appLocalizations.sidebarBlurDesc),
-            ],
-          ),
+          padding: context.listInsets.page(top: infoSectionContentGap),
+          child: generateGroup([
+            ConfigToggleItem(
+              title: (l) => l.backgroundBlur,
+              selector: themeSettingProvider.select(
+                (state) => state.sidebarBlur,
+              ),
+              onChanged: (ref, value) => ref
+                  .read(themeSettingProvider.notifier)
+                  .update((state) => state.copyWith(sidebarBlur: value)),
+            ),
+          ]),
         ),
       ],
     );
@@ -819,7 +792,9 @@ class _FontFamilyItem extends ConsumerWidget {
       themeSettingProvider.select((state) => state.fontFamily),
     );
     final preview = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      padding: ListItem.chevronPaddingOf(
+        context,
+      ).copyWith(top: listRowVerticalPadding, bottom: listRowVerticalPadding),
       child: Row(
         spacing: 12,
         children: [
@@ -844,18 +819,19 @@ class _FontFamilyItem extends ConsumerWidget {
           ),
           GlyphIcon(
             AppGlyphs.chevronForward,
-            size: 20,
             color: colorScheme.onSurfaceVariant,
           ),
         ],
       ),
     );
     final cardColor = context.raisedSurfaceLevel.colorOf(colorScheme);
-    Widget card(VoidCallback onTap) => Material(
-      color: cardColor,
+    Widget card(VoidCallback onTap) => PressSurface(
+      fill: cardColor,
       shape: AppShape.lg,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(customBorder: AppShape.lg, onTap: onTap, child: preview),
+      childFills: true,
+      clipsChild: true,
+      onPressed: onTap,
+      child: preview,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -864,17 +840,16 @@ class _FontFamilyItem extends ConsumerWidget {
           info: Info(label: appLocalizations.fontFamily, glyph: AppGlyphs.font),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: context.listInsets.page(top: infoSectionContentGap),
           child: context.isMobileView
               ? OpenContainer<void>(
                   closedShape: AppShape.lg,
-                  closedColor: cardColor,
                   closedBuilder: (_, open) => card(open),
                   openBuilder: (_, _) => const FontFamilyView(),
                 )
               : card(
-                  () => showSheet<void>(
-                    context: context,
+                  () => showNestedSheet<void>(
+                    context,
                     builder: (_) => const FontFamilyView(),
                   ),
                 ),
@@ -935,7 +910,7 @@ class _TextScaleFactorItemState extends ConsumerState<_TextScaleFactorItem> {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: context.listInsets.page(top: infoSectionContentGap),
           child: Column(
             spacing: 8,
             children: [
@@ -949,7 +924,9 @@ class _TextScaleFactorItemState extends ConsumerState<_TextScaleFactorItem> {
                     _update((state) => state.copyWith(enable: value)),
               ),
               Container(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: EdgeInsets.all(
+                  context.listInsets.leading,
+                ).copyWith(bottom: infoSectionContentGap),
                 decoration: ShapeDecoration(
                   color: level.colorOf(colorScheme),
                   shape: AppShape.lg,
@@ -1030,21 +1007,17 @@ class _TextScaleFactorItemState extends ConsumerState<_TextScaleFactorItem> {
                             ),
                           ),
                           Expanded(
-                            child: SliderTheme(
-                              data: SliderDefaultsM3(context),
-                              child: Slider(
-                                padding: EdgeInsets.zero,
-                                min: minTextScale,
-                                max: maxTextScale,
-                                divisions: divisions,
-                                value: scale,
-                                label: percent,
-                                onChanged: textScale.enable
-                                    ? (value) => setState(() => _draft = value)
-                                    : null,
-                                onChangeEnd: (value) => _update(
-                                  (state) => state.copyWith(scale: value),
-                                ),
+                            child: Slider(
+                              min: minTextScale,
+                              max: maxTextScale,
+                              divisions: divisions,
+                              value: scale,
+                              label: percent,
+                              onChanged: textScale.enable
+                                  ? (value) => setState(() => _draft = value)
+                                  : null,
+                              onChangeEnd: (value) => _update(
+                                (state) => state.copyWith(scale: value),
                               ),
                             ),
                           ),
@@ -1130,7 +1103,7 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
     final appLocalizations = context.appLocalizations;
     // Clears Android's edge back-swipe zone; exclusion rects stop at 200 dp.
     final gestureInsets = MediaQuery.systemGestureInsetsOf(context);
-    return CommonScaffold(
+    return Scaffold(
       title: appLocalizations.customColor,
       confirmationAction: IconButtonData(
         glyph: AppGlyphs.check,
@@ -1139,9 +1112,9 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
-          max(16, gestureInsets.left),
+          max(context.listInsets.margin, gestureInsets.left),
           context.contentTopPadding,
-          max(16, gestureInsets.right),
+          max(context.listInsets.margin, gestureInsets.right),
           20 + context.bottomInset,
         ),
         children: [
@@ -1152,7 +1125,7 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
               onChanged: (color) => _controller.value = color,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: infoSectionSpacing),
           Palette(controller: _controller),
         ],
       ),
@@ -1195,7 +1168,7 @@ class _CustomColorPreview extends ConsumerWidget {
       ),
     );
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(context.listInsets.leading),
       decoration: ShapeDecoration(
         color: level.colorOf(context.colorScheme),
         shape: AppShape.xl,

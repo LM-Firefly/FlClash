@@ -366,7 +366,7 @@ _Dns _$DnsFromJson(Map<String, dynamic> json) => _Dns(
       (json['fake-ip-filter'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList() ??
-      const ['dns.msftnsci.com', 'www.msftnsci.com', 'www.msftconnecttest.com'],
+      const ['dns.msftncsi.com', 'www.msftncsi.com', 'www.msftconnecttest.com'],
   fakeIpFilterMode:
       $enumDecodeNullable(
         _$FakeIpFilterModeEnumMap,
@@ -772,6 +772,7 @@ _Rule _$RuleFromJson(Map<String, dynamic> json) => _Rule(
   noResolve: json['noResolve'] as bool? ?? false,
   src: json['src'] as bool? ?? false,
   order: json['order'] as String?,
+  customExit: json['customExit'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$RuleToJson(_Rule instance) => <String, dynamic>{
@@ -784,6 +785,7 @@ Map<String, dynamic> _$RuleToJson(_Rule instance) => <String, dynamic>{
   'noResolve': instance.noResolve,
   'src': instance.src,
   'order': instance.order,
+  'customExit': instance.customExit,
 };
 
 const _$RuleActionEnumMap = {
@@ -861,7 +863,9 @@ Map<String, dynamic> _$ClashConfigToJson(_ClashConfig instance) =>
 
 _PatchClashConfig _$PatchClashConfigFromJson(Map<String, dynamic> json) =>
     _PatchClashConfig(
-      mixedPort: (json['mixed-port'] as num?)?.toInt() ?? defaultMixedPort,
+      mixedPort: json['mixed-port'] == null
+          ? defaultMixedPort
+          : _mixedPortFromJson(json['mixed-port']),
       socksPort: (json['socks-port'] as num?)?.toInt() ?? 0,
       port: (json['port'] as num?)?.toInt() ?? 0,
       redirPort: (json['redir-port'] as num?)?.toInt() ?? 0,
@@ -876,9 +880,9 @@ _PatchClashConfig _$PatchClashConfigFromJson(Map<String, dynamic> json) =>
           $enumDecodeNullable(
             _$FindProcessModeEnumMap,
             json['find-process-mode'],
-            unknownValue: FindProcessMode.off,
+            unknownValue: FindProcessMode.strict,
           ) ??
-          FindProcessMode.off,
+          FindProcessMode.strict,
       interfaceNameMode:
           $enumDecodeNullable(
             _$InterfaceNameModeEnumMap,
@@ -931,12 +935,15 @@ _PatchClashConfig _$PatchClashConfigFromJson(Map<String, dynamic> json) =>
             (k, e) => MapEntry(k, e as String),
           ) ??
           const {},
-      geoAutoUpdate: json['geo-auto-update'] as bool? ?? false,
+      geoAutoUpdate: json['geo-auto-update'] as bool? ?? true,
       geoUpdateInterval: (json['geo-update-interval'] as num?)?.toInt() ?? 24,
       testUrl: json['test-url'] as String? ?? defaultTestUrl,
       generalOverrideKeys: json['general-override-keys'] == null
           ? const {}
           : _generalOverrideKeysFromJson(json['general-override-keys'] as List),
+      mitm: json['mitm'] == null
+          ? defaultMitm
+          : Mitm.fromJson(json['mitm'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PatchClashConfigToJson(_PatchClashConfig instance) =>
@@ -982,6 +989,7 @@ Map<String, dynamic> _$PatchClashConfigToJson(_PatchClashConfig instance) =>
       'general-override-keys': instance.generalOverrideKeys
           .map((e) => _$GeneralOverrideKeyEnumMap[e]!)
           .toList(),
+      'mitm': instance.mitm,
     };
 
 const _$ModeEnumMap = {
@@ -1000,7 +1008,7 @@ const _$LogLevelEnumMap = {
 
 const _$FindProcessModeEnumMap = {
   FindProcessMode.always: 'always',
-  FindProcessMode.off: 'off',
+  FindProcessMode.strict: 'strict',
 };
 
 const _$InterfaceNameModeEnumMap = {
@@ -1025,4 +1033,30 @@ const _$GeneralOverrideKeyEnumMap = {
   GeneralOverrideKey.tcpConcurrent: 'tcp-concurrent',
   GeneralOverrideKey.ipv6: 'ipv6',
   GeneralOverrideKey.geodataLoader: 'geodata-loader',
+};
+
+_Mitm _$MitmFromJson(Map<String, dynamic> json) => _Mitm(
+  enable: json['enable'] as bool? ?? false,
+  hostname:
+      (json['hostname'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const [],
+  skipServerCertVerify: json['skip-server-cert-verify'] as bool? ?? false,
+  autoQuicBlock: json['auto-quic-block'] as bool? ?? true,
+  h2: json['h2'] as bool? ?? false,
+  decryptUntrusted: json['decrypt-untrusted'] as bool? ?? false,
+  trustedFingerprint: json['trusted-fingerprint'] as String?,
+  capture: json['capture'] as bool? ?? false,
+  captureEntries: (json['capture-entries'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$MitmToJson(_Mitm instance) => <String, dynamic>{
+  'enable': instance.enable,
+  'hostname': instance.hostname,
+  'skip-server-cert-verify': instance.skipServerCertVerify,
+  'auto-quic-block': instance.autoQuicBlock,
+  'h2': instance.h2,
+  'decrypt-untrusted': instance.decryptUntrusted,
+  'trusted-fingerprint': instance.trustedFingerprint,
+  'capture': instance.capture,
+  'capture-entries': instance.captureEntries,
 };
