@@ -4036,4 +4036,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get httpConditionTip => '同一字段的条件满足其一即可，不同字段的都要满足。';
+
+  @override
+  String get portableMode => '便携模式';
+
+  @override
+  String get portableModeDesc =>
+      '将应用数据保存在应用目录下的 data/clash 文件夹，便于随应用一起移动。切换后会自动重启应用。';
+
+  @override
+  String get portableModeEnableConfirm =>
+      '开启便携模式？数据将保存到应用目录下的 data/clash 文件夹。若该文件夹尚无数据，会从系统目录复制一次。切换后会自动重启应用。';
+
+  @override
+  String get portableModeDisableConfirm =>
+      '关闭便携模式？重启后将恢复使用系统目录中的数据。应用目录下的 data/clash 文件夹会保留不动。';
+
+  @override
+  String get portableModeFailed => '无法切换便携模式，应用目录可能不可写。';
 }

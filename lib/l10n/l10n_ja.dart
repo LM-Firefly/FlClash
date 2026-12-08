@@ -4083,4 +4083,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get httpConditionTip => '同じフィールドの条件はいずれか一つ、異なるフィールドの条件はすべてに一致します。';
+
+  @override
+  String get portableMode => 'ポータブルモード';
+
+  @override
+  String get portableModeDesc =>
+      'アプリデータをアプリと同じ data/clash フォルダーに保存し、移動してもプロファイルを保てます。切り替えるとアプリが再起動します。';
+
+  @override
+  String get portableModeEnableConfirm =>
+      'ポータブルモードを有効にしますか？データはアプリと同じ data/clash フォルダーに保存されます。そこにまだデータがない場合は、システムディレクトリーから一度コピーされます。切り替えるとアプリが再起動します。';
+
+  @override
+  String get portableModeDisableConfirm =>
+      'ポータブルモードを無効にしますか？再起動後は再びシステムのデータディレクトリーを使います。アプリフォルダー内の data/clash は残ります。';
+
+  @override
+  String get portableModeFailed =>
+      'ポータブルモードを切り替えられませんでした。アプリフォルダーが書き込みできない可能性があります。';
 }

@@ -4335,4 +4335,23 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Las condiciones de un mismo campo se cumplen con una de ellas; las de campos distintos, todas.';
+
+  @override
+  String get portableMode => 'Modo portátil';
+
+  @override
+  String get portableModeDesc =>
+      'Los datos de la aplicación se guardan en la carpeta data/clash junto a la aplicación, para que al moverla se conserven los perfiles. Cambiarlo reinicia la aplicación.';
+
+  @override
+  String get portableModeEnableConfirm =>
+      '¿Activar el modo portátil? Los datos se guardarán en la carpeta data/clash junto a la aplicación. Si esa carpeta aún no tiene datos, se copian una vez desde el directorio del sistema. La aplicación se reiniciará.';
+
+  @override
+  String get portableModeDisableConfirm =>
+      '¿Desactivar el modo portátil? Tras el reinicio la aplicación volverá a usar el directorio de datos del sistema. La carpeta data/clash se deja como está.';
+
+  @override
+  String get portableModeFailed =>
+      'No se pudo cambiar el modo portátil. Puede que la carpeta de la aplicación no sea escribible.';
 }
