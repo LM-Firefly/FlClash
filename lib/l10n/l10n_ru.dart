@@ -4285,4 +4285,23 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Условия по одному полю объединяются через «или», по разным полям — через «и».';
+
+  @override
+  String get portableMode => 'Портативный режим';
+
+  @override
+  String get portableModeDesc =>
+      'Данные приложения хранятся в папке data/clash рядом с приложением, чтобы перенос установки сохранял профили. Переключение перезапускает приложение.';
+
+  @override
+  String get portableModeEnableConfirm =>
+      'Включить портативный режим? Данные будут храниться в папке data/clash рядом с приложением. Если там ещё нет данных, они один раз копируются из системного каталога. Приложение перезапустится.';
+
+  @override
+  String get portableModeDisableConfirm =>
+      'Выключить портативный режим? После перезапуска приложение снова будет использовать системный каталог данных. Папка data/clash останется на месте.';
+
+  @override
+  String get portableModeFailed =>
+      'Не удалось переключить портативный режим. Возможно, папка приложения недоступна для записи.';
 }

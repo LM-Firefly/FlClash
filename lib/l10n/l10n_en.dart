@@ -4288,4 +4288,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Conditions on one field match any of them, on different fields all.';
+
+  @override
+  String get portableMode => 'Portable mode';
+
+  @override
+  String get portableModeDesc =>
+      'Keep app data in the data/clash folder next to the app so a moved install keeps its profiles. Switching restarts the app.';
+
+  @override
+  String get portableModeEnableConfirm =>
+      'Enable portable mode? Data will live in the data/clash folder next to the app. If that folder has no data yet, it is copied from the system directory once. The app restarts to apply this.';
+
+  @override
+  String get portableModeDisableConfirm =>
+      'Disable portable mode? After the restart the app uses the system data directory again. Data already in the app folder is left in place.';
+
+  @override
+  String get portableModeFailed =>
+      'Couldn\'t switch portable mode. The app folder may not be writable.';
 }

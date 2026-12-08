@@ -20,8 +20,6 @@ class GlobalState {
   late Measure measure;
   late ProviderContainer container;
 
-  bool get isPre => appEnv != 'stable';
-
   bool get canCrashCore => canCrashCoreFor(isDebug: kDebugMode, appEnv: appEnv);
 
   @visibleForTesting
