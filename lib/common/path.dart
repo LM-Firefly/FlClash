@@ -95,6 +95,12 @@ class AppPath {
     return join(mTempDir.path, 'temp$uniqueId');
   }
 
+  /// A file the Core is asked to read: an elevated Core reads only inside its
+  /// home directory, so it cannot sit in the system temporary directory.
+  Future<String> get coreTempFilePath async {
+    return join(await homeDirPath, coreTempDirectoryName, 'temp$uniqueId');
+  }
+
   /// On Android the app's external downloads directory, the one the system
   /// download manager can write to.
   Future<String> get updateDirPath async {

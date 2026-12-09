@@ -162,10 +162,10 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
   }
 
   Future<String?> validateConfigWithData(List<int> data) async {
-    final path = await appPath.tempFilePath;
+    final path = await appPath.coreTempFilePath;
     final file = File(path);
-    await file.safeWriteAsBytes(data);
     try {
+      await file.safeWriteAsBytes(data);
       return await _firstIssue(path);
     } finally {
       await file.safeDelete();

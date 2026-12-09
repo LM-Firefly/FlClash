@@ -13,6 +13,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:path/path.dart' show isWithin;
 
 import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
@@ -272,6 +273,26 @@ void main() {
 
       expect(await controller.validateConfigWithData('a: 1'.codeUnits), 'bad');
       expect(File(validated!).existsSync(), isFalse);
+    });
+
+    test('validateConfigWithData keeps its copy inside the home directory, '
+        'which is all an elevated Core may read', () async {
+      final home = Directory.systemTemp.createTempSync('validate_home_test');
+      final system = Directory.systemTemp.createTempSync('validate_temp_test');
+      addTearDown(() {
+        home.deleteSync(recursive: true);
+        system.deleteSync(recursive: true);
+      });
+      await useAppPaths(home, temp: system);
+      String? validated;
+      when(() => api.validateConfig(any())).thenAnswer((invocation) async {
+        validated = invocation.positionalArguments.single as String;
+        return const [];
+      });
+
+      await controller.validateConfigWithData('a: 1'.codeUnits);
+
+      expect(isWithin(home.path, validated!), isTrue);
     });
 
     test('updateConfig hands the patch to the Core', () async {

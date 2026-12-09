@@ -7,6 +7,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' show isWithin;
 import 'package:riverpod/riverpod.dart';
 
 import '../helpers/app_paths.dart';
@@ -47,6 +48,58 @@ void main() {
 
       final savedFile = await profile.file;
       expect(await savedFile.length(), 0);
+    });
+
+    group('the file handed to validate', () {
+      late Directory home;
+      late Directory system;
+
+      setUp(() async {
+        home = Directory.systemTemp.createTempSync('profile_save_home');
+        system = Directory.systemTemp.createTempSync('profile_save_temp');
+        await useAppPaths(home, temp: system);
+      });
+
+      tearDown(() async {
+        await useAppPaths(tempDir);
+        home.deleteSync(recursive: true);
+        system.deleteSync(recursive: true);
+      });
+
+      test('is inside the home directory and gone afterwards', () async {
+        final profile = Profile.normal(label: 'p');
+        String? handed;
+
+        await profile.saveFile(
+          Uint8List.fromList(utf8.encode('proxies: []')),
+          validate: (path, _) async {
+            handed = path;
+            expect(File(path).readAsStringSync(), 'proxies: []');
+            return null;
+          },
+        );
+
+        expect(isWithin(home.path, handed!), isTrue);
+        expect(File(handed!).existsSync(), isFalse);
+      });
+
+      test('is removed when the Core rejects it', () async {
+        final profile = Profile.normal(label: 'p');
+        String? handed;
+
+        await expectLater(
+          profile.saveFile(
+            Uint8List.fromList(utf8.encode('bad: [')),
+            validate: (path, _) async {
+              handed = path;
+              return 'invalid config';
+            },
+          ),
+          throwsA(isA<MessageException>()),
+        );
+
+        expect(File(handed!).existsSync(), isFalse);
+      });
     });
 
     test('copies validated bytes and stamps the update time', () async {
