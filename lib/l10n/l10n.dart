@@ -1134,6 +1134,144 @@ abstract class AppLocalizations {
   /// **'Requests'**
   String get requests;
 
+  /// No description provided for @captureOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture overview'**
+  String get captureOverview;
+
+  /// No description provided for @captureSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP snapshot'**
+  String get captureSnapshot;
+
+  /// No description provided for @captureUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP not read yet'**
+  String get captureUnread;
+
+  /// No description provided for @captureRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Capturing'**
+  String get captureRecording;
+
+  /// No description provided for @captureInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP capture off'**
+  String get captureInactive;
+
+  /// No description provided for @captureLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live now'**
+  String get captureLive;
+
+  /// No description provided for @captureFailures.
+  ///
+  /// In en, this message translates to:
+  /// **'Dial failures'**
+  String get captureFailures;
+
+  /// No description provided for @captureRetained.
+  ///
+  /// In en, this message translates to:
+  /// **'In the log'**
+  String get captureRetained;
+
+  /// No description provided for @captureThroughput.
+  ///
+  /// In en, this message translates to:
+  /// **'Throughput'**
+  String get captureThroughput;
+
+  /// No description provided for @captureQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing & quality'**
+  String get captureQuality;
+
+  /// No description provided for @captureRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {count} connections'**
+  String captureRecent(Object count);
+
+  /// No description provided for @captureHttpMean.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg. HTTP'**
+  String get captureHttpMean;
+
+  /// No description provided for @captureDnsMean.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg. DNS'**
+  String get captureDnsMean;
+
+  /// No description provided for @captureHitRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Hit rate'**
+  String get captureHitRate;
+
+  /// No description provided for @captureSuccessRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Success'**
+  String get captureSuccessRate;
+
+  /// No description provided for @captureHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Top hosts'**
+  String get captureHosts;
+
+  /// No description provided for @captureCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Count'**
+  String get captureCount;
+
+  /// No description provided for @captureByCount.
+  ///
+  /// In en, this message translates to:
+  /// **'By count'**
+  String get captureByCount;
+
+  /// No description provided for @captureByTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'By traffic'**
+  String get captureByTraffic;
+
+  /// No description provided for @captureHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a record for details or a host to filter the list'**
+  String get captureHint;
+
+  /// No description provided for @captureBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get captureBlocked;
+
+  /// No description provided for @captureMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple'**
+  String get captureMixed;
+
+  /// No description provided for @captureSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {count} HTTP requests'**
+  String captureSamples(Object count);
+
   /// No description provided for @recentRequests.
   ///
   /// In en, this message translates to:

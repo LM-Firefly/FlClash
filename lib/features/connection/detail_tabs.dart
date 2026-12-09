@@ -53,7 +53,7 @@ class _DetailTabsState extends State<DetailTabs> {
     final index = _index.clamp(0, tabs.length - 1);
     final margin = context.listInsets.margin;
     final compact = ViewScope.isMobileOf(context);
-    final control = SegmentedControl<int>(
+    final control = SizedSegmentedControl<int>(
       size: TonalButtonSize.section,
       stretches: compact,
       segments: [

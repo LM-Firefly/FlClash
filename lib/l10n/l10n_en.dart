@@ -550,6 +550,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String get requests => 'Requests';
 
   @override
+  String get captureOverview => 'Capture overview';
+
+  @override
+  String get captureSnapshot => 'HTTP snapshot';
+
+  @override
+  String get captureUnread => 'HTTP not read yet';
+
+  @override
+  String get captureRecording => 'Capturing';
+
+  @override
+  String get captureInactive => 'HTTP capture off';
+
+  @override
+  String get captureLive => 'Live now';
+
+  @override
+  String get captureFailures => 'Dial failures';
+
+  @override
+  String get captureRetained => 'In the log';
+
+  @override
+  String get captureThroughput => 'Throughput';
+
+  @override
+  String get captureQuality => 'Routing & quality';
+
+  @override
+  String captureRecent(Object count) {
+    return 'Last $count connections';
+  }
+
+  @override
+  String get captureHttpMean => 'Avg. HTTP';
+
+  @override
+  String get captureDnsMean => 'Avg. DNS';
+
+  @override
+  String get captureHitRate => 'Hit rate';
+
+  @override
+  String get captureSuccessRate => 'Success';
+
+  @override
+  String get captureHosts => 'Top hosts';
+
+  @override
+  String get captureCount => 'Count';
+
+  @override
+  String get captureByCount => 'By count';
+
+  @override
+  String get captureByTraffic => 'By traffic';
+
+  @override
+  String get captureHint =>
+      'Select a record for details or a host to filter the list';
+
+  @override
+  String get captureBlocked => 'Blocked';
+
+  @override
+  String get captureMixed => 'Multiple';
+
+  @override
+  String captureSamples(Object count) {
+    return 'Last $count HTTP requests';
+  }
+
+  @override
   String get recentRequests => 'Recent requests';
 
   @override

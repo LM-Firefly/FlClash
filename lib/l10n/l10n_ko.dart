@@ -533,6 +533,79 @@ class AppLocalizationsKo extends AppLocalizations {
   String get requests => '요청';
 
   @override
+  String get captureOverview => '캡처 개요';
+
+  @override
+  String get captureSnapshot => 'HTTP 스냅샷';
+
+  @override
+  String get captureUnread => 'HTTP 읽기 전';
+
+  @override
+  String get captureRecording => '캡처 중';
+
+  @override
+  String get captureInactive => 'HTTP 캡처 꺼짐';
+
+  @override
+  String get captureLive => '활성 연결';
+
+  @override
+  String get captureFailures => '연결 실패';
+
+  @override
+  String get captureRetained => '기록 내';
+
+  @override
+  String get captureThroughput => '처리량';
+
+  @override
+  String get captureQuality => '라우팅 및 품질';
+
+  @override
+  String captureRecent(Object count) {
+    return '최근 연결 $count개';
+  }
+
+  @override
+  String get captureHttpMean => '평균 HTTP';
+
+  @override
+  String get captureDnsMean => '평균 DNS';
+
+  @override
+  String get captureHitRate => '캐시 적중';
+
+  @override
+  String get captureSuccessRate => '성공률';
+
+  @override
+  String get captureHosts => '상위 호스트';
+
+  @override
+  String get captureCount => '연결';
+
+  @override
+  String get captureByCount => '연결순';
+
+  @override
+  String get captureByTraffic => '트래픽순';
+
+  @override
+  String get captureHint => '기록을 선택해 세부 정보 보기, 호스트를 선택해 목록 필터링';
+
+  @override
+  String get captureBlocked => '차단';
+
+  @override
+  String get captureMixed => '여러 개';
+
+  @override
+  String captureSamples(Object count) {
+    return '최근 HTTP 요청 $count개';
+  }
+
+  @override
   String get recentRequests => '최근 요청';
 
   @override

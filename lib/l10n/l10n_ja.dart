@@ -533,6 +533,79 @@ class AppLocalizationsJa extends AppLocalizations {
   String get requests => 'リクエスト';
 
   @override
+  String get captureOverview => 'キャプチャ概要';
+
+  @override
+  String get captureSnapshot => 'HTTP スナップショット';
+
+  @override
+  String get captureUnread => 'HTTP 未取得';
+
+  @override
+  String get captureRecording => '記録中';
+
+  @override
+  String get captureInactive => 'HTTP 記録オフ';
+
+  @override
+  String get captureLive => '接続中';
+
+  @override
+  String get captureFailures => '接続失敗';
+
+  @override
+  String get captureRetained => '履歴内';
+
+  @override
+  String get captureThroughput => 'スループット';
+
+  @override
+  String get captureQuality => '経路と品質';
+
+  @override
+  String captureRecent(Object count) {
+    return '直近の接続 $count 件';
+  }
+
+  @override
+  String get captureHttpMean => 'HTTP 平均';
+
+  @override
+  String get captureDnsMean => 'DNS 平均';
+
+  @override
+  String get captureHitRate => 'キャッシュ命中';
+
+  @override
+  String get captureSuccessRate => '成功率';
+
+  @override
+  String get captureHosts => '上位ホスト';
+
+  @override
+  String get captureCount => '件数';
+
+  @override
+  String get captureByCount => '接続数順';
+
+  @override
+  String get captureByTraffic => '通信量順';
+
+  @override
+  String get captureHint => 'レコードを選択して詳細を表示、ホストを選択して絞り込み';
+
+  @override
+  String get captureBlocked => '拒否';
+
+  @override
+  String get captureMixed => '複数';
+
+  @override
+  String captureSamples(Object count) {
+    return '直近の HTTP リクエスト $count 件';
+  }
+
+  @override
   String get recentRequests => '最近のリクエスト';
 
   @override

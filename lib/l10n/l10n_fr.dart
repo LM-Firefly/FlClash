@@ -558,6 +558,80 @@ class AppLocalizationsFr extends AppLocalizations {
   String get requests => 'Requêtes';
 
   @override
+  String get captureOverview => 'Aperçu de la capture';
+
+  @override
+  String get captureSnapshot => 'Instantané HTTP';
+
+  @override
+  String get captureUnread => 'HTTP non chargé';
+
+  @override
+  String get captureRecording => 'En cours';
+
+  @override
+  String get captureInactive => 'Capture HTTP désactivée';
+
+  @override
+  String get captureLive => 'Connexions actives';
+
+  @override
+  String get captureFailures => 'Échecs de connexion';
+
+  @override
+  String get captureRetained => 'Dans le journal';
+
+  @override
+  String get captureThroughput => 'Débit';
+
+  @override
+  String get captureQuality => 'Routage et qualité';
+
+  @override
+  String captureRecent(Object count) {
+    return 'Dernières connexions ($count)';
+  }
+
+  @override
+  String get captureHttpMean => 'HTTP moyen';
+
+  @override
+  String get captureDnsMean => 'DNS moyen';
+
+  @override
+  String get captureHitRate => 'En cache';
+
+  @override
+  String get captureSuccessRate => 'Réussite';
+
+  @override
+  String get captureHosts => 'Hôtes principaux';
+
+  @override
+  String get captureCount => 'Nombre';
+
+  @override
+  String get captureByCount => 'Par nombre';
+
+  @override
+  String get captureByTraffic => 'Par trafic';
+
+  @override
+  String get captureHint =>
+      'Sélectionnez une entrée pour les détails ou un hôte pour filtrer';
+
+  @override
+  String get captureBlocked => 'Bloqué';
+
+  @override
+  String get captureMixed => 'Plusieurs';
+
+  @override
+  String captureSamples(Object count) {
+    return 'Dernières requêtes HTTP ($count)';
+  }
+
+  @override
   String get recentRequests => 'Requêtes récentes';
 
   @override

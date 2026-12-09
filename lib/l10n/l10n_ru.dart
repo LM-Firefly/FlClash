@@ -548,6 +548,80 @@ class AppLocalizationsRu extends AppLocalizations {
   String get requests => 'Запросы';
 
   @override
+  String get captureOverview => 'Обзор захвата';
+
+  @override
+  String get captureSnapshot => 'Снимок HTTP';
+
+  @override
+  String get captureUnread => 'HTTP ещё не загружен';
+
+  @override
+  String get captureRecording => 'Запись';
+
+  @override
+  String get captureInactive => 'Захват HTTP выкл.';
+
+  @override
+  String get captureLive => 'Активные';
+
+  @override
+  String get captureFailures => 'Ошибки связи';
+
+  @override
+  String get captureRetained => 'В журнале';
+
+  @override
+  String get captureThroughput => 'Скорость';
+
+  @override
+  String get captureQuality => 'Маршруты и качество';
+
+  @override
+  String captureRecent(Object count) {
+    return 'Подключений: $count';
+  }
+
+  @override
+  String get captureHttpMean => 'HTTP в среднем';
+
+  @override
+  String get captureDnsMean => 'DNS в среднем';
+
+  @override
+  String get captureHitRate => 'Из кэша';
+
+  @override
+  String get captureSuccessRate => 'Успех';
+
+  @override
+  String get captureHosts => 'Топ хостов';
+
+  @override
+  String get captureCount => 'Число';
+
+  @override
+  String get captureByCount => 'По числу';
+
+  @override
+  String get captureByTraffic => 'По трафику';
+
+  @override
+  String get captureHint =>
+      'Выберите запись для просмотра или хост для фильтрации';
+
+  @override
+  String get captureBlocked => 'Блок';
+
+  @override
+  String get captureMixed => 'Несколько';
+
+  @override
+  String captureSamples(Object count) {
+    return 'Последние HTTP-запросы ($count)';
+  }
+
+  @override
   String get recentRequests => 'Последние запросы';
 
   @override

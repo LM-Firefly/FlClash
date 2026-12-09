@@ -529,6 +529,79 @@ class AppLocalizationsZh extends AppLocalizations {
   String get requests => '请求';
 
   @override
+  String get captureOverview => '抓包概览';
+
+  @override
+  String get captureSnapshot => 'HTTP 快照';
+
+  @override
+  String get captureUnread => '尚未读取 HTTP';
+
+  @override
+  String get captureRecording => '抓包中';
+
+  @override
+  String get captureInactive => '抓包已关闭';
+
+  @override
+  String get captureLive => '活跃连接';
+
+  @override
+  String get captureFailures => '失败连接';
+
+  @override
+  String get captureRetained => '保留记录内';
+
+  @override
+  String get captureThroughput => '实时吞吐';
+
+  @override
+  String get captureQuality => '分流与质量';
+
+  @override
+  String captureRecent(Object count) {
+    return '最近 $count 条连接';
+  }
+
+  @override
+  String get captureHttpMean => 'HTTP 均时';
+
+  @override
+  String get captureDnsMean => 'DNS 均时';
+
+  @override
+  String get captureHitRate => '缓存命中';
+
+  @override
+  String get captureSuccessRate => '成功率';
+
+  @override
+  String get captureHosts => '热点主机';
+
+  @override
+  String get captureCount => '连接';
+
+  @override
+  String get captureByCount => '按连接';
+
+  @override
+  String get captureByTraffic => '按流量';
+
+  @override
+  String get captureHint => '选择左侧记录查看详情，点击主机筛选当前列表';
+
+  @override
+  String get captureBlocked => '拦截';
+
+  @override
+  String get captureMixed => '多个出口';
+
+  @override
+  String captureSamples(Object count) {
+    return '最近 $count 条 HTTP 请求';
+  }
+
+  @override
   String get recentRequests => '最近请求';
 
   @override
