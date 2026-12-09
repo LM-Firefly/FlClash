@@ -37,23 +37,6 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   void initState() {
     super.initState();
     _controller = sheetScrollController(context);
-    ref.listenManual(
-      proxiesRevealProvider,
-      (_, request) => _reveal(request),
-      fireImmediately: true,
-    );
-  }
-
-  void _reveal(ProxiesRevealRequest? request) {
-    if (request == null) {
-      return;
-    }
-    final reveal = ref.read(proxiesRevealProvider.notifier);
-    scrollWhenSettled(
-      controllerOf: () => mounted ? _controller : null,
-      scroll: () => _scrollToGroupSelected(request.groupName),
-      done: () => reveal.clear(request),
-    );
   }
 
   @override

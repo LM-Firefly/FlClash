@@ -1890,58 +1890,6 @@ abstract class _$CurrentPageLabel extends $Notifier<PageLabel> {
   }
 }
 
-@ProviderFor(ProxiesReveal)
-final proxiesRevealProvider = ProxiesRevealProvider._();
-
-final class ProxiesRevealProvider
-    extends $NotifierProvider<ProxiesReveal, ProxiesRevealRequest?> {
-  ProxiesRevealProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'proxiesRevealProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$proxiesRevealHash();
-
-  @$internal
-  @override
-  ProxiesReveal create() => ProxiesReveal();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(ProxiesRevealRequest? value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<ProxiesRevealRequest?>(value),
-    );
-  }
-}
-
-String _$proxiesRevealHash() => r'b2de9294f6b9200ad266c3b549acfc27f8569e8a';
-
-abstract class _$ProxiesReveal extends $Notifier<ProxiesRevealRequest?> {
-  ProxiesRevealRequest? build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<ProxiesRevealRequest?, ProxiesRevealRequest?>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<ProxiesRevealRequest?, ProxiesRevealRequest?>,
-              ProxiesRevealRequest?,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
 @ProviderFor(SortNum)
 final sortNumProvider = SortNumProvider._();
 

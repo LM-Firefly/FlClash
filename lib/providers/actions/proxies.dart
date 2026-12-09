@@ -143,16 +143,6 @@ class ProxiesAction extends _$ProxiesAction {
         .put(currentProfile.copyWith(unfoldSet: value));
   }
 
-  void revealGroup(String groupName) {
-    ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.proxies);
-    updateCurrentGroupName(groupName);
-    final unfoldSet = ref.read(unfoldSetProvider);
-    if (!unfoldSet.contains(groupName)) {
-      updateCurrentUnfoldSet({...unfoldSet, groupName});
-    }
-    ref.read(proxiesRevealProvider.notifier).request(groupName);
-  }
-
   void setDelay(Delay delay) {
     ref.read(delayDataSourceProvider.notifier).setDelay(delay);
   }

@@ -273,7 +273,7 @@ class AppTray implements TrayPort {
           },
           onShowAll: () {
             window?.show();
-            proxiesAction.revealGroup(group.name);
+            read(currentPageLabelProvider.notifier).toPage(PageLabel.proxies);
           },
         ),
       TrayMenuAction(

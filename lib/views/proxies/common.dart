@@ -123,47 +123,6 @@ void scrollToMakeVisible(
   controller.jumpTo(targetScrollOffset);
 }
 
-const _revealFrameLimit = 120;
-
-/// Calls [scroll] once the controller's extent held still for a frame, so a
-/// page still mounting or a group still unfolding is at its final size.
-void scrollWhenSettled({
-  required ScrollController? Function() controllerOf,
-  required VoidCallback scroll,
-  required VoidCallback done,
-  double? extent,
-  int framesLeft = _revealFrameLimit,
-}) {
-  WidgetsBinding.instance
-    ..addPostFrameCallback((_) {
-      final controller = controllerOf();
-      if (controller == null) {
-        done();
-        return;
-      }
-      final current = controller.hasClients
-          ? controller.position.maxScrollExtent
-          : null;
-      if (current != null && current == extent) {
-        scroll();
-        done();
-        return;
-      }
-      if (framesLeft == 0) {
-        done();
-        return;
-      }
-      scrollWhenSettled(
-        controllerOf: controllerOf,
-        scroll: scroll,
-        done: done,
-        extent: current,
-        framesLeft: framesLeft - 1,
-      );
-    })
-    ..ensureVisualUpdate();
-}
-
 void animateScrollTo(ScrollController controller, double offset) {
   if (!controller.hasClients) {
     return;

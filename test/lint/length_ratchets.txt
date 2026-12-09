@@ -11,7 +11,7 @@ file-lines lib/models/common.dart 1100
 file-lines lib/providers/database.dart 1185
 file-lines lib/providers/state/custom.dart 1091
 file-lines lib/views/dashboard/widgets/connections_table.dart 931
-file-lines lib/views/proxies/list.dart 828
+file-lines lib/views/proxies/list.dart 811
 file-lines lib/views/theme_preview.dart 891
 fn-lines lib/common/task.dart::migrateLegacyConfig 129
 fn-lines lib/database/database.dart::Database._migrateToCustomProfiles 133

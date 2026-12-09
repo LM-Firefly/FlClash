@@ -431,28 +431,6 @@ class CurrentPageLabel extends _$CurrentPageLabel
   }
 }
 
-typedef ProxiesRevealRequest = ({String groupName, int token});
-
-@Riverpod(keepAlive: true)
-class ProxiesReveal extends _$ProxiesReveal with AutoDisposeNotifierMixin {
-  int _lastToken = 0;
-
-  @override
-  ProxiesRevealRequest? build() {
-    return null;
-  }
-
-  void request(String groupName) {
-    value = (groupName: groupName, token: ++_lastToken);
-  }
-
-  void clear(ProxiesRevealRequest handled) {
-    if (value == handled) {
-      value = null;
-    }
-  }
-}
-
 @Riverpod(keepAlive: true)
 class SortNum extends _$SortNum with AutoDisposeNotifierMixin {
   @override

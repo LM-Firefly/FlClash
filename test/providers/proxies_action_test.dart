@@ -1284,52 +1284,6 @@ void main() {
       expect(container.read(profilesProvider), isEmpty);
     });
 
-    test('revealGroup opens the proxies page on the group, unfolds it and '
-        'asks the views to scroll', () {
-      final profile = Profile.normal(label: 'p').copyWith(unfoldSet: {'Auto'});
-      final container = buildContainer(profile: profile);
-
-      actionOf(container).revealGroup('Proxy');
-
-      expect(container.read(currentPageLabelProvider), PageLabel.proxies);
-      final stored = container.read(profilesProvider).single;
-      expect(stored.currentGroupName, 'Proxy');
-      expect(stored.unfoldSet, {'Auto', 'Proxy'});
-      expect(container.read(proxiesRevealProvider)?.groupName, 'Proxy');
-    });
-
-    test('revealGroup keeps a group that is already unfolded and gives a '
-        'repeated request a new token', () {
-      final profile = Profile.normal(label: 'p').copyWith(unfoldSet: {'Proxy'});
-      final container = buildContainer(profile: profile);
-
-      actionOf(container).revealGroup('Proxy');
-      final first = container.read(proxiesRevealProvider)!;
-      container.read(proxiesRevealProvider.notifier).clear(first);
-      actionOf(container).revealGroup('Proxy');
-
-      expect(container.read(profilesProvider).single.unfoldSet, {'Proxy'});
-      expect(
-        container.read(proxiesRevealProvider)!.token,
-        greaterThan(first.token),
-      );
-    });
-
-    test(
-      'a reveal request is cleared only by the request that was handled',
-      () {
-        final container = buildContainer();
-        final reveal = container.read(proxiesRevealProvider.notifier);
-
-        reveal.request('A');
-        final stale = container.read(proxiesRevealProvider)!;
-        reveal.request('B');
-        reveal.clear(stale);
-
-        expect(container.read(proxiesRevealProvider)?.groupName, 'B');
-      },
-    );
-
     test('updateCurrentUnfoldSet stores the set on the current profile', () {
       final profile = Profile.normal(label: 'p');
       final container = buildContainer(profile: profile);
