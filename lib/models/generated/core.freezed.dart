@@ -8170,38 +8170,35 @@ as int,
 
 }
 
-
 /// @nodoc
 mixin _$CoreMemoryStats {
 
- int get rss;@JsonKey(name: 'heap-inuse') int get heapInuse;@JsonKey(name: 'heap-idle') int get heapIdle;@JsonKey(name: 'stack-inuse') int get stackInuse;@JsonKey(name: 'runtime-other') int get runtimeOther;
+ int get rss; int? get sharedIdleBytes; ({int limit, int used,})? get bodyBytes; ({int limit, int used,})? get captureBytes; ({int limit, int used,})? get quickJsBytes; ({int limit, int used,})? get quickJsSlots; ({int limit, int used,})? get jqTreeBytes; ({int limit, int used,})? get jqSlots; ({int? natSlots, int? open, int? udpFlows,})? get connections; ({int limit, int used,})? get mainCache; int? get mainCount; int? get mainTableBytes; int? get programEstimatedBytes; int? get providerCount; int? get providerEstimatedBytes; int? get cachedLeafCount; int? get cachedLeafDerBytes; int? get recordEstimatedBytes; int? get udpStateEstimatedBytes; int? get cacheEntries; int? get cacheStorageEstimatedBytes; ({int limit, int used,})? get fakeIpV4; ({int limit, int used,})? get fakeIpV6; int? get fakeIpStorageEstimatedBytes; int? get ipSourceBytes; int? get asnSourceBytes; int? get siteEstimatedBytes; int? get siteCount; int? get rssAnonBytes; int? get rssFileBytes; int? get rssShmemBytes; int? get physicalFootprintBytes; int? get privateCommitBytes; int? get nativeHeapInUseBytes; int? get nativeHeapReservedBytes; int? get goBytes; ({int? aliveTasks, int? globalQueueDepth, int? workers,})? get runtime; ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? get tun;
 /// Create a copy of CoreMemoryStats
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $CoreMemoryStatsCopyWith<CoreMemoryStats> get copyWith => _$CoreMemoryStatsCopyWithImpl<CoreMemoryStats>(this as CoreMemoryStats, _$identity);
 
-  /// Serializes this CoreMemoryStats to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
 bool operator ==(Object other) {
   final _this = this as CoreMemoryStats;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreMemoryStats&&(identical(other.rss, _this.rss) || other.rss == _this.rss)&&(identical(other.heapInuse, _this.heapInuse) || other.heapInuse == _this.heapInuse)&&(identical(other.heapIdle, _this.heapIdle) || other.heapIdle == _this.heapIdle)&&(identical(other.stackInuse, _this.stackInuse) || other.stackInuse == _this.stackInuse)&&(identical(other.runtimeOther, _this.runtimeOther) || other.runtimeOther == _this.runtimeOther));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreMemoryStats&&(identical(other.rss, _this.rss) || other.rss == _this.rss)&&(identical(other.sharedIdleBytes, _this.sharedIdleBytes) || other.sharedIdleBytes == _this.sharedIdleBytes)&&(identical(other.bodyBytes, _this.bodyBytes) || other.bodyBytes == _this.bodyBytes)&&(identical(other.captureBytes, _this.captureBytes) || other.captureBytes == _this.captureBytes)&&(identical(other.quickJsBytes, _this.quickJsBytes) || other.quickJsBytes == _this.quickJsBytes)&&(identical(other.quickJsSlots, _this.quickJsSlots) || other.quickJsSlots == _this.quickJsSlots)&&(identical(other.jqTreeBytes, _this.jqTreeBytes) || other.jqTreeBytes == _this.jqTreeBytes)&&(identical(other.jqSlots, _this.jqSlots) || other.jqSlots == _this.jqSlots)&&(identical(other.connections, _this.connections) || other.connections == _this.connections)&&(identical(other.mainCache, _this.mainCache) || other.mainCache == _this.mainCache)&&(identical(other.mainCount, _this.mainCount) || other.mainCount == _this.mainCount)&&(identical(other.mainTableBytes, _this.mainTableBytes) || other.mainTableBytes == _this.mainTableBytes)&&(identical(other.programEstimatedBytes, _this.programEstimatedBytes) || other.programEstimatedBytes == _this.programEstimatedBytes)&&(identical(other.providerCount, _this.providerCount) || other.providerCount == _this.providerCount)&&(identical(other.providerEstimatedBytes, _this.providerEstimatedBytes) || other.providerEstimatedBytes == _this.providerEstimatedBytes)&&(identical(other.cachedLeafCount, _this.cachedLeafCount) || other.cachedLeafCount == _this.cachedLeafCount)&&(identical(other.cachedLeafDerBytes, _this.cachedLeafDerBytes) || other.cachedLeafDerBytes == _this.cachedLeafDerBytes)&&(identical(other.recordEstimatedBytes, _this.recordEstimatedBytes) || other.recordEstimatedBytes == _this.recordEstimatedBytes)&&(identical(other.udpStateEstimatedBytes, _this.udpStateEstimatedBytes) || other.udpStateEstimatedBytes == _this.udpStateEstimatedBytes)&&(identical(other.cacheEntries, _this.cacheEntries) || other.cacheEntries == _this.cacheEntries)&&(identical(other.cacheStorageEstimatedBytes, _this.cacheStorageEstimatedBytes) || other.cacheStorageEstimatedBytes == _this.cacheStorageEstimatedBytes)&&(identical(other.fakeIpV4, _this.fakeIpV4) || other.fakeIpV4 == _this.fakeIpV4)&&(identical(other.fakeIpV6, _this.fakeIpV6) || other.fakeIpV6 == _this.fakeIpV6)&&(identical(other.fakeIpStorageEstimatedBytes, _this.fakeIpStorageEstimatedBytes) || other.fakeIpStorageEstimatedBytes == _this.fakeIpStorageEstimatedBytes)&&(identical(other.ipSourceBytes, _this.ipSourceBytes) || other.ipSourceBytes == _this.ipSourceBytes)&&(identical(other.asnSourceBytes, _this.asnSourceBytes) || other.asnSourceBytes == _this.asnSourceBytes)&&(identical(other.siteEstimatedBytes, _this.siteEstimatedBytes) || other.siteEstimatedBytes == _this.siteEstimatedBytes)&&(identical(other.siteCount, _this.siteCount) || other.siteCount == _this.siteCount)&&(identical(other.rssAnonBytes, _this.rssAnonBytes) || other.rssAnonBytes == _this.rssAnonBytes)&&(identical(other.rssFileBytes, _this.rssFileBytes) || other.rssFileBytes == _this.rssFileBytes)&&(identical(other.rssShmemBytes, _this.rssShmemBytes) || other.rssShmemBytes == _this.rssShmemBytes)&&(identical(other.physicalFootprintBytes, _this.physicalFootprintBytes) || other.physicalFootprintBytes == _this.physicalFootprintBytes)&&(identical(other.privateCommitBytes, _this.privateCommitBytes) || other.privateCommitBytes == _this.privateCommitBytes)&&(identical(other.nativeHeapInUseBytes, _this.nativeHeapInUseBytes) || other.nativeHeapInUseBytes == _this.nativeHeapInUseBytes)&&(identical(other.nativeHeapReservedBytes, _this.nativeHeapReservedBytes) || other.nativeHeapReservedBytes == _this.nativeHeapReservedBytes)&&(identical(other.goBytes, _this.goBytes) || other.goBytes == _this.goBytes)&&(identical(other.runtime, _this.runtime) || other.runtime == _this.runtime)&&(identical(other.tun, _this.tun) || other.tun == _this.tun));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as CoreMemoryStats;
-  return Object.hash(runtimeType,_this.rss,_this.heapInuse,_this.heapIdle,_this.stackInuse,_this.runtimeOther);
+  return Object.hashAll([runtimeType,_this.rss,_this.sharedIdleBytes,_this.bodyBytes,_this.captureBytes,_this.quickJsBytes,_this.quickJsSlots,_this.jqTreeBytes,_this.jqSlots,_this.connections,_this.mainCache,_this.mainCount,_this.mainTableBytes,_this.programEstimatedBytes,_this.providerCount,_this.providerEstimatedBytes,_this.cachedLeafCount,_this.cachedLeafDerBytes,_this.recordEstimatedBytes,_this.udpStateEstimatedBytes,_this.cacheEntries,_this.cacheStorageEstimatedBytes,_this.fakeIpV4,_this.fakeIpV6,_this.fakeIpStorageEstimatedBytes,_this.ipSourceBytes,_this.asnSourceBytes,_this.siteEstimatedBytes,_this.siteCount,_this.rssAnonBytes,_this.rssFileBytes,_this.rssShmemBytes,_this.physicalFootprintBytes,_this.privateCommitBytes,_this.nativeHeapInUseBytes,_this.nativeHeapReservedBytes,_this.goBytes,_this.runtime,_this.tun]);
 }
 
 @override
 String toString() {
   final _this = this as CoreMemoryStats;
-  return 'CoreMemoryStats(rss: ${_this.rss}, heapInuse: ${_this.heapInuse}, heapIdle: ${_this.heapIdle}, stackInuse: ${_this.stackInuse}, runtimeOther: ${_this.runtimeOther})';
+  return 'CoreMemoryStats(rss: ${_this.rss}, sharedIdleBytes: ${_this.sharedIdleBytes}, bodyBytes: ${_this.bodyBytes}, captureBytes: ${_this.captureBytes}, quickJsBytes: ${_this.quickJsBytes}, quickJsSlots: ${_this.quickJsSlots}, jqTreeBytes: ${_this.jqTreeBytes}, jqSlots: ${_this.jqSlots}, connections: ${_this.connections}, mainCache: ${_this.mainCache}, mainCount: ${_this.mainCount}, mainTableBytes: ${_this.mainTableBytes}, programEstimatedBytes: ${_this.programEstimatedBytes}, providerCount: ${_this.providerCount}, providerEstimatedBytes: ${_this.providerEstimatedBytes}, cachedLeafCount: ${_this.cachedLeafCount}, cachedLeafDerBytes: ${_this.cachedLeafDerBytes}, recordEstimatedBytes: ${_this.recordEstimatedBytes}, udpStateEstimatedBytes: ${_this.udpStateEstimatedBytes}, cacheEntries: ${_this.cacheEntries}, cacheStorageEstimatedBytes: ${_this.cacheStorageEstimatedBytes}, fakeIpV4: ${_this.fakeIpV4}, fakeIpV6: ${_this.fakeIpV6}, fakeIpStorageEstimatedBytes: ${_this.fakeIpStorageEstimatedBytes}, ipSourceBytes: ${_this.ipSourceBytes}, asnSourceBytes: ${_this.asnSourceBytes}, siteEstimatedBytes: ${_this.siteEstimatedBytes}, siteCount: ${_this.siteCount}, rssAnonBytes: ${_this.rssAnonBytes}, rssFileBytes: ${_this.rssFileBytes}, rssShmemBytes: ${_this.rssShmemBytes}, physicalFootprintBytes: ${_this.physicalFootprintBytes}, privateCommitBytes: ${_this.privateCommitBytes}, nativeHeapInUseBytes: ${_this.nativeHeapInUseBytes}, nativeHeapReservedBytes: ${_this.nativeHeapReservedBytes}, goBytes: ${_this.goBytes}, runtime: ${_this.runtime}, tun: ${_this.tun})';
 }
 
 
@@ -8212,7 +8209,7 @@ abstract mixin class $CoreMemoryStatsCopyWith<$Res>  {
   factory $CoreMemoryStatsCopyWith(CoreMemoryStats value, $Res Function(CoreMemoryStats) _then) = _$CoreMemoryStatsCopyWithImpl;
 @useResult
 $Res call({
- int rss,@JsonKey(name: 'heap-inuse') int heapInuse,@JsonKey(name: 'heap-idle') int heapIdle,@JsonKey(name: 'stack-inuse') int stackInuse,@JsonKey(name: 'runtime-other') int runtimeOther
+ int rss, int? sharedIdleBytes, ({int limit, int used,})? bodyBytes, ({int limit, int used,})? captureBytes, ({int limit, int used,})? quickJsBytes, ({int limit, int used,})? quickJsSlots, ({int limit, int used,})? jqTreeBytes, ({int limit, int used,})? jqSlots, ({int? natSlots, int? open, int? udpFlows,})? connections, ({int limit, int used,})? mainCache, int? mainCount, int? mainTableBytes, int? programEstimatedBytes, int? providerCount, int? providerEstimatedBytes, int? cachedLeafCount, int? cachedLeafDerBytes, int? recordEstimatedBytes, int? udpStateEstimatedBytes, int? cacheEntries, int? cacheStorageEstimatedBytes, ({int limit, int used,})? fakeIpV4, ({int limit, int used,})? fakeIpV6, int? fakeIpStorageEstimatedBytes, int? ipSourceBytes, int? asnSourceBytes, int? siteEstimatedBytes, int? siteCount, int? rssAnonBytes, int? rssFileBytes, int? rssShmemBytes, int? physicalFootprintBytes, int? privateCommitBytes, int? nativeHeapInUseBytes, int? nativeHeapReservedBytes, int? goBytes, ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime, ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun
 });
 
 
@@ -8229,14 +8226,47 @@ class _$CoreMemoryStatsCopyWithImpl<$Res>
 
 /// Create a copy of CoreMemoryStats
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? rss = null,Object? heapInuse = null,Object? heapIdle = null,Object? stackInuse = null,Object? runtimeOther = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? rss = null,Object? sharedIdleBytes = freezed,Object? bodyBytes = freezed,Object? captureBytes = freezed,Object? quickJsBytes = freezed,Object? quickJsSlots = freezed,Object? jqTreeBytes = freezed,Object? jqSlots = freezed,Object? connections = freezed,Object? mainCache = freezed,Object? mainCount = freezed,Object? mainTableBytes = freezed,Object? programEstimatedBytes = freezed,Object? providerCount = freezed,Object? providerEstimatedBytes = freezed,Object? cachedLeafCount = freezed,Object? cachedLeafDerBytes = freezed,Object? recordEstimatedBytes = freezed,Object? udpStateEstimatedBytes = freezed,Object? cacheEntries = freezed,Object? cacheStorageEstimatedBytes = freezed,Object? fakeIpV4 = freezed,Object? fakeIpV6 = freezed,Object? fakeIpStorageEstimatedBytes = freezed,Object? ipSourceBytes = freezed,Object? asnSourceBytes = freezed,Object? siteEstimatedBytes = freezed,Object? siteCount = freezed,Object? rssAnonBytes = freezed,Object? rssFileBytes = freezed,Object? rssShmemBytes = freezed,Object? physicalFootprintBytes = freezed,Object? privateCommitBytes = freezed,Object? nativeHeapInUseBytes = freezed,Object? nativeHeapReservedBytes = freezed,Object? goBytes = freezed,Object? runtime = freezed,Object? tun = freezed,}) {
   return _then(CoreMemoryStats(
 rss: null == rss ? _self.rss : rss // ignore: cast_nullable_to_non_nullable
-as int,heapInuse: null == heapInuse ? _self.heapInuse : heapInuse // ignore: cast_nullable_to_non_nullable
-as int,heapIdle: null == heapIdle ? _self.heapIdle : heapIdle // ignore: cast_nullable_to_non_nullable
-as int,stackInuse: null == stackInuse ? _self.stackInuse : stackInuse // ignore: cast_nullable_to_non_nullable
-as int,runtimeOther: null == runtimeOther ? _self.runtimeOther : runtimeOther // ignore: cast_nullable_to_non_nullable
-as int,
+as int,sharedIdleBytes: freezed == sharedIdleBytes ? _self.sharedIdleBytes : sharedIdleBytes // ignore: cast_nullable_to_non_nullable
+as int?,bodyBytes: freezed == bodyBytes ? _self.bodyBytes : bodyBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,captureBytes: freezed == captureBytes ? _self.captureBytes : captureBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,quickJsBytes: freezed == quickJsBytes ? _self.quickJsBytes : quickJsBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,quickJsSlots: freezed == quickJsSlots ? _self.quickJsSlots : quickJsSlots // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,jqTreeBytes: freezed == jqTreeBytes ? _self.jqTreeBytes : jqTreeBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,jqSlots: freezed == jqSlots ? _self.jqSlots : jqSlots // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,connections: freezed == connections ? _self.connections : connections // ignore: cast_nullable_to_non_nullable
+as ({int? natSlots, int? open, int? udpFlows,})?,mainCache: freezed == mainCache ? _self.mainCache : mainCache // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,mainCount: freezed == mainCount ? _self.mainCount : mainCount // ignore: cast_nullable_to_non_nullable
+as int?,mainTableBytes: freezed == mainTableBytes ? _self.mainTableBytes : mainTableBytes // ignore: cast_nullable_to_non_nullable
+as int?,programEstimatedBytes: freezed == programEstimatedBytes ? _self.programEstimatedBytes : programEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,providerCount: freezed == providerCount ? _self.providerCount : providerCount // ignore: cast_nullable_to_non_nullable
+as int?,providerEstimatedBytes: freezed == providerEstimatedBytes ? _self.providerEstimatedBytes : providerEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,cachedLeafCount: freezed == cachedLeafCount ? _self.cachedLeafCount : cachedLeafCount // ignore: cast_nullable_to_non_nullable
+as int?,cachedLeafDerBytes: freezed == cachedLeafDerBytes ? _self.cachedLeafDerBytes : cachedLeafDerBytes // ignore: cast_nullable_to_non_nullable
+as int?,recordEstimatedBytes: freezed == recordEstimatedBytes ? _self.recordEstimatedBytes : recordEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,udpStateEstimatedBytes: freezed == udpStateEstimatedBytes ? _self.udpStateEstimatedBytes : udpStateEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,cacheEntries: freezed == cacheEntries ? _self.cacheEntries : cacheEntries // ignore: cast_nullable_to_non_nullable
+as int?,cacheStorageEstimatedBytes: freezed == cacheStorageEstimatedBytes ? _self.cacheStorageEstimatedBytes : cacheStorageEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,fakeIpV4: freezed == fakeIpV4 ? _self.fakeIpV4 : fakeIpV4 // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,fakeIpV6: freezed == fakeIpV6 ? _self.fakeIpV6 : fakeIpV6 // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,fakeIpStorageEstimatedBytes: freezed == fakeIpStorageEstimatedBytes ? _self.fakeIpStorageEstimatedBytes : fakeIpStorageEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,ipSourceBytes: freezed == ipSourceBytes ? _self.ipSourceBytes : ipSourceBytes // ignore: cast_nullable_to_non_nullable
+as int?,asnSourceBytes: freezed == asnSourceBytes ? _self.asnSourceBytes : asnSourceBytes // ignore: cast_nullable_to_non_nullable
+as int?,siteEstimatedBytes: freezed == siteEstimatedBytes ? _self.siteEstimatedBytes : siteEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,siteCount: freezed == siteCount ? _self.siteCount : siteCount // ignore: cast_nullable_to_non_nullable
+as int?,rssAnonBytes: freezed == rssAnonBytes ? _self.rssAnonBytes : rssAnonBytes // ignore: cast_nullable_to_non_nullable
+as int?,rssFileBytes: freezed == rssFileBytes ? _self.rssFileBytes : rssFileBytes // ignore: cast_nullable_to_non_nullable
+as int?,rssShmemBytes: freezed == rssShmemBytes ? _self.rssShmemBytes : rssShmemBytes // ignore: cast_nullable_to_non_nullable
+as int?,physicalFootprintBytes: freezed == physicalFootprintBytes ? _self.physicalFootprintBytes : physicalFootprintBytes // ignore: cast_nullable_to_non_nullable
+as int?,privateCommitBytes: freezed == privateCommitBytes ? _self.privateCommitBytes : privateCommitBytes // ignore: cast_nullable_to_non_nullable
+as int?,nativeHeapInUseBytes: freezed == nativeHeapInUseBytes ? _self.nativeHeapInUseBytes : nativeHeapInUseBytes // ignore: cast_nullable_to_non_nullable
+as int?,nativeHeapReservedBytes: freezed == nativeHeapReservedBytes ? _self.nativeHeapReservedBytes : nativeHeapReservedBytes // ignore: cast_nullable_to_non_nullable
+as int?,goBytes: freezed == goBytes ? _self.goBytes : goBytes // ignore: cast_nullable_to_non_nullable
+as int?,runtime: freezed == runtime ? _self.runtime : runtime // ignore: cast_nullable_to_non_nullable
+as ({int? aliveTasks, int? globalQueueDepth, int? workers,})?,tun: freezed == tun ? _self.tun : tun // ignore: cast_nullable_to_non_nullable
+as ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})?,
   ));
 }
 
@@ -8321,10 +8351,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int rss, @JsonKey(name: 'heap-inuse')  int heapInuse, @JsonKey(name: 'heap-idle')  int heapIdle, @JsonKey(name: 'stack-inuse')  int stackInuse, @JsonKey(name: 'runtime-other')  int runtimeOther)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int rss,  int? sharedIdleBytes,  ({int limit, int used,})? bodyBytes,  ({int limit, int used,})? captureBytes,  ({int limit, int used,})? quickJsBytes,  ({int limit, int used,})? quickJsSlots,  ({int limit, int used,})? jqTreeBytes,  ({int limit, int used,})? jqSlots,  ({int? natSlots, int? open, int? udpFlows,})? connections,  ({int limit, int used,})? mainCache,  int? mainCount,  int? mainTableBytes,  int? programEstimatedBytes,  int? providerCount,  int? providerEstimatedBytes,  int? cachedLeafCount,  int? cachedLeafDerBytes,  int? recordEstimatedBytes,  int? udpStateEstimatedBytes,  int? cacheEntries,  int? cacheStorageEstimatedBytes,  ({int limit, int used,})? fakeIpV4,  ({int limit, int used,})? fakeIpV6,  int? fakeIpStorageEstimatedBytes,  int? ipSourceBytes,  int? asnSourceBytes,  int? siteEstimatedBytes,  int? siteCount,  int? rssAnonBytes,  int? rssFileBytes,  int? rssShmemBytes,  int? physicalFootprintBytes,  int? privateCommitBytes,  int? nativeHeapInUseBytes,  int? nativeHeapReservedBytes,  int? goBytes,  ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime,  ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CoreMemoryStats() when $default != null:
-return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.runtimeOther);case _:
+return $default(_that.rss,_that.sharedIdleBytes,_that.bodyBytes,_that.captureBytes,_that.quickJsBytes,_that.quickJsSlots,_that.jqTreeBytes,_that.jqSlots,_that.connections,_that.mainCache,_that.mainCount,_that.mainTableBytes,_that.programEstimatedBytes,_that.providerCount,_that.providerEstimatedBytes,_that.cachedLeafCount,_that.cachedLeafDerBytes,_that.recordEstimatedBytes,_that.udpStateEstimatedBytes,_that.cacheEntries,_that.cacheStorageEstimatedBytes,_that.fakeIpV4,_that.fakeIpV6,_that.fakeIpStorageEstimatedBytes,_that.ipSourceBytes,_that.asnSourceBytes,_that.siteEstimatedBytes,_that.siteCount,_that.rssAnonBytes,_that.rssFileBytes,_that.rssShmemBytes,_that.physicalFootprintBytes,_that.privateCommitBytes,_that.nativeHeapInUseBytes,_that.nativeHeapReservedBytes,_that.goBytes,_that.runtime,_that.tun);case _:
   return orElse();
 
 }
@@ -8342,10 +8372,10 @@ return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int rss, @JsonKey(name: 'heap-inuse')  int heapInuse, @JsonKey(name: 'heap-idle')  int heapIdle, @JsonKey(name: 'stack-inuse')  int stackInuse, @JsonKey(name: 'runtime-other')  int runtimeOther)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int rss,  int? sharedIdleBytes,  ({int limit, int used,})? bodyBytes,  ({int limit, int used,})? captureBytes,  ({int limit, int used,})? quickJsBytes,  ({int limit, int used,})? quickJsSlots,  ({int limit, int used,})? jqTreeBytes,  ({int limit, int used,})? jqSlots,  ({int? natSlots, int? open, int? udpFlows,})? connections,  ({int limit, int used,})? mainCache,  int? mainCount,  int? mainTableBytes,  int? programEstimatedBytes,  int? providerCount,  int? providerEstimatedBytes,  int? cachedLeafCount,  int? cachedLeafDerBytes,  int? recordEstimatedBytes,  int? udpStateEstimatedBytes,  int? cacheEntries,  int? cacheStorageEstimatedBytes,  ({int limit, int used,})? fakeIpV4,  ({int limit, int used,})? fakeIpV6,  int? fakeIpStorageEstimatedBytes,  int? ipSourceBytes,  int? asnSourceBytes,  int? siteEstimatedBytes,  int? siteCount,  int? rssAnonBytes,  int? rssFileBytes,  int? rssShmemBytes,  int? physicalFootprintBytes,  int? privateCommitBytes,  int? nativeHeapInUseBytes,  int? nativeHeapReservedBytes,  int? goBytes,  ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime,  ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun)  $default,) {final _that = this;
 switch (_that) {
 case _CoreMemoryStats():
-return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.runtimeOther);case _:
+return $default(_that.rss,_that.sharedIdleBytes,_that.bodyBytes,_that.captureBytes,_that.quickJsBytes,_that.quickJsSlots,_that.jqTreeBytes,_that.jqSlots,_that.connections,_that.mainCache,_that.mainCount,_that.mainTableBytes,_that.programEstimatedBytes,_that.providerCount,_that.providerEstimatedBytes,_that.cachedLeafCount,_that.cachedLeafDerBytes,_that.recordEstimatedBytes,_that.udpStateEstimatedBytes,_that.cacheEntries,_that.cacheStorageEstimatedBytes,_that.fakeIpV4,_that.fakeIpV6,_that.fakeIpStorageEstimatedBytes,_that.ipSourceBytes,_that.asnSourceBytes,_that.siteEstimatedBytes,_that.siteCount,_that.rssAnonBytes,_that.rssFileBytes,_that.rssShmemBytes,_that.physicalFootprintBytes,_that.privateCommitBytes,_that.nativeHeapInUseBytes,_that.nativeHeapReservedBytes,_that.goBytes,_that.runtime,_that.tun);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -8362,10 +8392,10 @@ return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int rss, @JsonKey(name: 'heap-inuse')  int heapInuse, @JsonKey(name: 'heap-idle')  int heapIdle, @JsonKey(name: 'stack-inuse')  int stackInuse, @JsonKey(name: 'runtime-other')  int runtimeOther)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int rss,  int? sharedIdleBytes,  ({int limit, int used,})? bodyBytes,  ({int limit, int used,})? captureBytes,  ({int limit, int used,})? quickJsBytes,  ({int limit, int used,})? quickJsSlots,  ({int limit, int used,})? jqTreeBytes,  ({int limit, int used,})? jqSlots,  ({int? natSlots, int? open, int? udpFlows,})? connections,  ({int limit, int used,})? mainCache,  int? mainCount,  int? mainTableBytes,  int? programEstimatedBytes,  int? providerCount,  int? providerEstimatedBytes,  int? cachedLeafCount,  int? cachedLeafDerBytes,  int? recordEstimatedBytes,  int? udpStateEstimatedBytes,  int? cacheEntries,  int? cacheStorageEstimatedBytes,  ({int limit, int used,})? fakeIpV4,  ({int limit, int used,})? fakeIpV6,  int? fakeIpStorageEstimatedBytes,  int? ipSourceBytes,  int? asnSourceBytes,  int? siteEstimatedBytes,  int? siteCount,  int? rssAnonBytes,  int? rssFileBytes,  int? rssShmemBytes,  int? physicalFootprintBytes,  int? privateCommitBytes,  int? nativeHeapInUseBytes,  int? nativeHeapReservedBytes,  int? goBytes,  ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime,  ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun)?  $default,) {final _that = this;
 switch (_that) {
 case _CoreMemoryStats() when $default != null:
-return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.runtimeOther);case _:
+return $default(_that.rss,_that.sharedIdleBytes,_that.bodyBytes,_that.captureBytes,_that.quickJsBytes,_that.quickJsSlots,_that.jqTreeBytes,_that.jqSlots,_that.connections,_that.mainCache,_that.mainCount,_that.mainTableBytes,_that.programEstimatedBytes,_that.providerCount,_that.providerEstimatedBytes,_that.cachedLeafCount,_that.cachedLeafDerBytes,_that.recordEstimatedBytes,_that.udpStateEstimatedBytes,_that.cacheEntries,_that.cacheStorageEstimatedBytes,_that.fakeIpV4,_that.fakeIpV6,_that.fakeIpStorageEstimatedBytes,_that.ipSourceBytes,_that.asnSourceBytes,_that.siteEstimatedBytes,_that.siteCount,_that.rssAnonBytes,_that.rssFileBytes,_that.rssShmemBytes,_that.physicalFootprintBytes,_that.privateCommitBytes,_that.nativeHeapInUseBytes,_that.nativeHeapReservedBytes,_that.goBytes,_that.runtime,_that.tun);case _:
   return null;
 
 }
@@ -8374,17 +8404,50 @@ return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _CoreMemoryStats implements CoreMemoryStats {
-  const _CoreMemoryStats({this.rss = 0, @JsonKey(name: 'heap-inuse') this.heapInuse = 0, @JsonKey(name: 'heap-idle') this.heapIdle = 0, @JsonKey(name: 'stack-inuse') this.stackInuse = 0, @JsonKey(name: 'runtime-other') this.runtimeOther = 0});
-  factory _CoreMemoryStats.fromJson(Map<String, dynamic> json) => _$CoreMemoryStatsFromJson(json);
+  const _CoreMemoryStats({this.rss = 0, this.sharedIdleBytes, this.bodyBytes, this.captureBytes, this.quickJsBytes, this.quickJsSlots, this.jqTreeBytes, this.jqSlots, this.connections, this.mainCache, this.mainCount, this.mainTableBytes, this.programEstimatedBytes, this.providerCount, this.providerEstimatedBytes, this.cachedLeafCount, this.cachedLeafDerBytes, this.recordEstimatedBytes, this.udpStateEstimatedBytes, this.cacheEntries, this.cacheStorageEstimatedBytes, this.fakeIpV4, this.fakeIpV6, this.fakeIpStorageEstimatedBytes, this.ipSourceBytes, this.asnSourceBytes, this.siteEstimatedBytes, this.siteCount, this.rssAnonBytes, this.rssFileBytes, this.rssShmemBytes, this.physicalFootprintBytes, this.privateCommitBytes, this.nativeHeapInUseBytes, this.nativeHeapReservedBytes, this.goBytes, this.runtime, this.tun});
+  
 
 @override@JsonKey() final  int rss;
-@override@JsonKey(name: 'heap-inuse') final  int heapInuse;
-@override@JsonKey(name: 'heap-idle') final  int heapIdle;
-@override@JsonKey(name: 'stack-inuse') final  int stackInuse;
-@override@JsonKey(name: 'runtime-other') final  int runtimeOther;
+@override final  int? sharedIdleBytes;
+@override final  ({int limit, int used,})? bodyBytes;
+@override final  ({int limit, int used,})? captureBytes;
+@override final  ({int limit, int used,})? quickJsBytes;
+@override final  ({int limit, int used,})? quickJsSlots;
+@override final  ({int limit, int used,})? jqTreeBytes;
+@override final  ({int limit, int used,})? jqSlots;
+@override final  ({int? natSlots, int? open, int? udpFlows,})? connections;
+@override final  ({int limit, int used,})? mainCache;
+@override final  int? mainCount;
+@override final  int? mainTableBytes;
+@override final  int? programEstimatedBytes;
+@override final  int? providerCount;
+@override final  int? providerEstimatedBytes;
+@override final  int? cachedLeafCount;
+@override final  int? cachedLeafDerBytes;
+@override final  int? recordEstimatedBytes;
+@override final  int? udpStateEstimatedBytes;
+@override final  int? cacheEntries;
+@override final  int? cacheStorageEstimatedBytes;
+@override final  ({int limit, int used,})? fakeIpV4;
+@override final  ({int limit, int used,})? fakeIpV6;
+@override final  int? fakeIpStorageEstimatedBytes;
+@override final  int? ipSourceBytes;
+@override final  int? asnSourceBytes;
+@override final  int? siteEstimatedBytes;
+@override final  int? siteCount;
+@override final  int? rssAnonBytes;
+@override final  int? rssFileBytes;
+@override final  int? rssShmemBytes;
+@override final  int? physicalFootprintBytes;
+@override final  int? privateCommitBytes;
+@override final  int? nativeHeapInUseBytes;
+@override final  int? nativeHeapReservedBytes;
+@override final  int? goBytes;
+@override final  ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime;
+@override final  ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun;
 
 /// Create a copy of CoreMemoryStats
 /// with the given fields replaced by the non-null parameter values.
@@ -8392,25 +8455,22 @@ class _CoreMemoryStats implements CoreMemoryStats {
 @pragma('vm:prefer-inline')
 _$CoreMemoryStatsCopyWith<_CoreMemoryStats> get copyWith => __$CoreMemoryStatsCopyWithImpl<_CoreMemoryStats>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$CoreMemoryStatsToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CoreMemoryStats&&(identical(other.rss, rss) || other.rss == rss)&&(identical(other.heapInuse, heapInuse) || other.heapInuse == heapInuse)&&(identical(other.heapIdle, heapIdle) || other.heapIdle == heapIdle)&&(identical(other.stackInuse, stackInuse) || other.stackInuse == stackInuse)&&(identical(other.runtimeOther, runtimeOther) || other.runtimeOther == runtimeOther));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CoreMemoryStats&&(identical(other.rss, rss) || other.rss == rss)&&(identical(other.sharedIdleBytes, sharedIdleBytes) || other.sharedIdleBytes == sharedIdleBytes)&&(identical(other.bodyBytes, bodyBytes) || other.bodyBytes == bodyBytes)&&(identical(other.captureBytes, captureBytes) || other.captureBytes == captureBytes)&&(identical(other.quickJsBytes, quickJsBytes) || other.quickJsBytes == quickJsBytes)&&(identical(other.quickJsSlots, quickJsSlots) || other.quickJsSlots == quickJsSlots)&&(identical(other.jqTreeBytes, jqTreeBytes) || other.jqTreeBytes == jqTreeBytes)&&(identical(other.jqSlots, jqSlots) || other.jqSlots == jqSlots)&&(identical(other.connections, connections) || other.connections == connections)&&(identical(other.mainCache, mainCache) || other.mainCache == mainCache)&&(identical(other.mainCount, mainCount) || other.mainCount == mainCount)&&(identical(other.mainTableBytes, mainTableBytes) || other.mainTableBytes == mainTableBytes)&&(identical(other.programEstimatedBytes, programEstimatedBytes) || other.programEstimatedBytes == programEstimatedBytes)&&(identical(other.providerCount, providerCount) || other.providerCount == providerCount)&&(identical(other.providerEstimatedBytes, providerEstimatedBytes) || other.providerEstimatedBytes == providerEstimatedBytes)&&(identical(other.cachedLeafCount, cachedLeafCount) || other.cachedLeafCount == cachedLeafCount)&&(identical(other.cachedLeafDerBytes, cachedLeafDerBytes) || other.cachedLeafDerBytes == cachedLeafDerBytes)&&(identical(other.recordEstimatedBytes, recordEstimatedBytes) || other.recordEstimatedBytes == recordEstimatedBytes)&&(identical(other.udpStateEstimatedBytes, udpStateEstimatedBytes) || other.udpStateEstimatedBytes == udpStateEstimatedBytes)&&(identical(other.cacheEntries, cacheEntries) || other.cacheEntries == cacheEntries)&&(identical(other.cacheStorageEstimatedBytes, cacheStorageEstimatedBytes) || other.cacheStorageEstimatedBytes == cacheStorageEstimatedBytes)&&(identical(other.fakeIpV4, fakeIpV4) || other.fakeIpV4 == fakeIpV4)&&(identical(other.fakeIpV6, fakeIpV6) || other.fakeIpV6 == fakeIpV6)&&(identical(other.fakeIpStorageEstimatedBytes, fakeIpStorageEstimatedBytes) || other.fakeIpStorageEstimatedBytes == fakeIpStorageEstimatedBytes)&&(identical(other.ipSourceBytes, ipSourceBytes) || other.ipSourceBytes == ipSourceBytes)&&(identical(other.asnSourceBytes, asnSourceBytes) || other.asnSourceBytes == asnSourceBytes)&&(identical(other.siteEstimatedBytes, siteEstimatedBytes) || other.siteEstimatedBytes == siteEstimatedBytes)&&(identical(other.siteCount, siteCount) || other.siteCount == siteCount)&&(identical(other.rssAnonBytes, rssAnonBytes) || other.rssAnonBytes == rssAnonBytes)&&(identical(other.rssFileBytes, rssFileBytes) || other.rssFileBytes == rssFileBytes)&&(identical(other.rssShmemBytes, rssShmemBytes) || other.rssShmemBytes == rssShmemBytes)&&(identical(other.physicalFootprintBytes, physicalFootprintBytes) || other.physicalFootprintBytes == physicalFootprintBytes)&&(identical(other.privateCommitBytes, privateCommitBytes) || other.privateCommitBytes == privateCommitBytes)&&(identical(other.nativeHeapInUseBytes, nativeHeapInUseBytes) || other.nativeHeapInUseBytes == nativeHeapInUseBytes)&&(identical(other.nativeHeapReservedBytes, nativeHeapReservedBytes) || other.nativeHeapReservedBytes == nativeHeapReservedBytes)&&(identical(other.goBytes, goBytes) || other.goBytes == goBytes)&&(identical(other.runtime, runtime) || other.runtime == runtime)&&(identical(other.tun, tun) || other.tun == tun));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
-    return Object.hash(runtimeType,rss,heapInuse,heapIdle,stackInuse,runtimeOther);
+    return Object.hashAll([runtimeType,rss,sharedIdleBytes,bodyBytes,captureBytes,quickJsBytes,quickJsSlots,jqTreeBytes,jqSlots,connections,mainCache,mainCount,mainTableBytes,programEstimatedBytes,providerCount,providerEstimatedBytes,cachedLeafCount,cachedLeafDerBytes,recordEstimatedBytes,udpStateEstimatedBytes,cacheEntries,cacheStorageEstimatedBytes,fakeIpV4,fakeIpV6,fakeIpStorageEstimatedBytes,ipSourceBytes,asnSourceBytes,siteEstimatedBytes,siteCount,rssAnonBytes,rssFileBytes,rssShmemBytes,physicalFootprintBytes,privateCommitBytes,nativeHeapInUseBytes,nativeHeapReservedBytes,goBytes,runtime,tun]);
 }
 
 @override
 String toString() {
-    return 'CoreMemoryStats(rss: $rss, heapInuse: $heapInuse, heapIdle: $heapIdle, stackInuse: $stackInuse, runtimeOther: $runtimeOther)';
+    return 'CoreMemoryStats(rss: $rss, sharedIdleBytes: $sharedIdleBytes, bodyBytes: $bodyBytes, captureBytes: $captureBytes, quickJsBytes: $quickJsBytes, quickJsSlots: $quickJsSlots, jqTreeBytes: $jqTreeBytes, jqSlots: $jqSlots, connections: $connections, mainCache: $mainCache, mainCount: $mainCount, mainTableBytes: $mainTableBytes, programEstimatedBytes: $programEstimatedBytes, providerCount: $providerCount, providerEstimatedBytes: $providerEstimatedBytes, cachedLeafCount: $cachedLeafCount, cachedLeafDerBytes: $cachedLeafDerBytes, recordEstimatedBytes: $recordEstimatedBytes, udpStateEstimatedBytes: $udpStateEstimatedBytes, cacheEntries: $cacheEntries, cacheStorageEstimatedBytes: $cacheStorageEstimatedBytes, fakeIpV4: $fakeIpV4, fakeIpV6: $fakeIpV6, fakeIpStorageEstimatedBytes: $fakeIpStorageEstimatedBytes, ipSourceBytes: $ipSourceBytes, asnSourceBytes: $asnSourceBytes, siteEstimatedBytes: $siteEstimatedBytes, siteCount: $siteCount, rssAnonBytes: $rssAnonBytes, rssFileBytes: $rssFileBytes, rssShmemBytes: $rssShmemBytes, physicalFootprintBytes: $physicalFootprintBytes, privateCommitBytes: $privateCommitBytes, nativeHeapInUseBytes: $nativeHeapInUseBytes, nativeHeapReservedBytes: $nativeHeapReservedBytes, goBytes: $goBytes, runtime: $runtime, tun: $tun)';
 }
 
 
@@ -8421,7 +8481,7 @@ abstract mixin class _$CoreMemoryStatsCopyWith<$Res> implements $CoreMemoryStats
   factory _$CoreMemoryStatsCopyWith(_CoreMemoryStats value, $Res Function(_CoreMemoryStats) _then) = __$CoreMemoryStatsCopyWithImpl;
 @override @useResult
 $Res call({
- int rss,@JsonKey(name: 'heap-inuse') int heapInuse,@JsonKey(name: 'heap-idle') int heapIdle,@JsonKey(name: 'stack-inuse') int stackInuse,@JsonKey(name: 'runtime-other') int runtimeOther
+ int rss, int? sharedIdleBytes, ({int limit, int used,})? bodyBytes, ({int limit, int used,})? captureBytes, ({int limit, int used,})? quickJsBytes, ({int limit, int used,})? quickJsSlots, ({int limit, int used,})? jqTreeBytes, ({int limit, int used,})? jqSlots, ({int? natSlots, int? open, int? udpFlows,})? connections, ({int limit, int used,})? mainCache, int? mainCount, int? mainTableBytes, int? programEstimatedBytes, int? providerCount, int? providerEstimatedBytes, int? cachedLeafCount, int? cachedLeafDerBytes, int? recordEstimatedBytes, int? udpStateEstimatedBytes, int? cacheEntries, int? cacheStorageEstimatedBytes, ({int limit, int used,})? fakeIpV4, ({int limit, int used,})? fakeIpV6, int? fakeIpStorageEstimatedBytes, int? ipSourceBytes, int? asnSourceBytes, int? siteEstimatedBytes, int? siteCount, int? rssAnonBytes, int? rssFileBytes, int? rssShmemBytes, int? physicalFootprintBytes, int? privateCommitBytes, int? nativeHeapInUseBytes, int? nativeHeapReservedBytes, int? goBytes, ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime, ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun
 });
 
 
@@ -8438,14 +8498,47 @@ class __$CoreMemoryStatsCopyWithImpl<$Res>
 
 /// Create a copy of CoreMemoryStats
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? rss = null,Object? heapInuse = null,Object? heapIdle = null,Object? stackInuse = null,Object? runtimeOther = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? rss = null,Object? sharedIdleBytes = freezed,Object? bodyBytes = freezed,Object? captureBytes = freezed,Object? quickJsBytes = freezed,Object? quickJsSlots = freezed,Object? jqTreeBytes = freezed,Object? jqSlots = freezed,Object? connections = freezed,Object? mainCache = freezed,Object? mainCount = freezed,Object? mainTableBytes = freezed,Object? programEstimatedBytes = freezed,Object? providerCount = freezed,Object? providerEstimatedBytes = freezed,Object? cachedLeafCount = freezed,Object? cachedLeafDerBytes = freezed,Object? recordEstimatedBytes = freezed,Object? udpStateEstimatedBytes = freezed,Object? cacheEntries = freezed,Object? cacheStorageEstimatedBytes = freezed,Object? fakeIpV4 = freezed,Object? fakeIpV6 = freezed,Object? fakeIpStorageEstimatedBytes = freezed,Object? ipSourceBytes = freezed,Object? asnSourceBytes = freezed,Object? siteEstimatedBytes = freezed,Object? siteCount = freezed,Object? rssAnonBytes = freezed,Object? rssFileBytes = freezed,Object? rssShmemBytes = freezed,Object? physicalFootprintBytes = freezed,Object? privateCommitBytes = freezed,Object? nativeHeapInUseBytes = freezed,Object? nativeHeapReservedBytes = freezed,Object? goBytes = freezed,Object? runtime = freezed,Object? tun = freezed,}) {
   return _then(_CoreMemoryStats(
 rss: null == rss ? _self.rss : rss // ignore: cast_nullable_to_non_nullable
-as int,heapInuse: null == heapInuse ? _self.heapInuse : heapInuse // ignore: cast_nullable_to_non_nullable
-as int,heapIdle: null == heapIdle ? _self.heapIdle : heapIdle // ignore: cast_nullable_to_non_nullable
-as int,stackInuse: null == stackInuse ? _self.stackInuse : stackInuse // ignore: cast_nullable_to_non_nullable
-as int,runtimeOther: null == runtimeOther ? _self.runtimeOther : runtimeOther // ignore: cast_nullable_to_non_nullable
-as int,
+as int,sharedIdleBytes: freezed == sharedIdleBytes ? _self.sharedIdleBytes : sharedIdleBytes // ignore: cast_nullable_to_non_nullable
+as int?,bodyBytes: freezed == bodyBytes ? _self.bodyBytes : bodyBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,captureBytes: freezed == captureBytes ? _self.captureBytes : captureBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,quickJsBytes: freezed == quickJsBytes ? _self.quickJsBytes : quickJsBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,quickJsSlots: freezed == quickJsSlots ? _self.quickJsSlots : quickJsSlots // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,jqTreeBytes: freezed == jqTreeBytes ? _self.jqTreeBytes : jqTreeBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,jqSlots: freezed == jqSlots ? _self.jqSlots : jqSlots // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,connections: freezed == connections ? _self.connections : connections // ignore: cast_nullable_to_non_nullable
+as ({int? natSlots, int? open, int? udpFlows,})?,mainCache: freezed == mainCache ? _self.mainCache : mainCache // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,mainCount: freezed == mainCount ? _self.mainCount : mainCount // ignore: cast_nullable_to_non_nullable
+as int?,mainTableBytes: freezed == mainTableBytes ? _self.mainTableBytes : mainTableBytes // ignore: cast_nullable_to_non_nullable
+as int?,programEstimatedBytes: freezed == programEstimatedBytes ? _self.programEstimatedBytes : programEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,providerCount: freezed == providerCount ? _self.providerCount : providerCount // ignore: cast_nullable_to_non_nullable
+as int?,providerEstimatedBytes: freezed == providerEstimatedBytes ? _self.providerEstimatedBytes : providerEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,cachedLeafCount: freezed == cachedLeafCount ? _self.cachedLeafCount : cachedLeafCount // ignore: cast_nullable_to_non_nullable
+as int?,cachedLeafDerBytes: freezed == cachedLeafDerBytes ? _self.cachedLeafDerBytes : cachedLeafDerBytes // ignore: cast_nullable_to_non_nullable
+as int?,recordEstimatedBytes: freezed == recordEstimatedBytes ? _self.recordEstimatedBytes : recordEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,udpStateEstimatedBytes: freezed == udpStateEstimatedBytes ? _self.udpStateEstimatedBytes : udpStateEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,cacheEntries: freezed == cacheEntries ? _self.cacheEntries : cacheEntries // ignore: cast_nullable_to_non_nullable
+as int?,cacheStorageEstimatedBytes: freezed == cacheStorageEstimatedBytes ? _self.cacheStorageEstimatedBytes : cacheStorageEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,fakeIpV4: freezed == fakeIpV4 ? _self.fakeIpV4 : fakeIpV4 // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,fakeIpV6: freezed == fakeIpV6 ? _self.fakeIpV6 : fakeIpV6 // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,fakeIpStorageEstimatedBytes: freezed == fakeIpStorageEstimatedBytes ? _self.fakeIpStorageEstimatedBytes : fakeIpStorageEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,ipSourceBytes: freezed == ipSourceBytes ? _self.ipSourceBytes : ipSourceBytes // ignore: cast_nullable_to_non_nullable
+as int?,asnSourceBytes: freezed == asnSourceBytes ? _self.asnSourceBytes : asnSourceBytes // ignore: cast_nullable_to_non_nullable
+as int?,siteEstimatedBytes: freezed == siteEstimatedBytes ? _self.siteEstimatedBytes : siteEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,siteCount: freezed == siteCount ? _self.siteCount : siteCount // ignore: cast_nullable_to_non_nullable
+as int?,rssAnonBytes: freezed == rssAnonBytes ? _self.rssAnonBytes : rssAnonBytes // ignore: cast_nullable_to_non_nullable
+as int?,rssFileBytes: freezed == rssFileBytes ? _self.rssFileBytes : rssFileBytes // ignore: cast_nullable_to_non_nullable
+as int?,rssShmemBytes: freezed == rssShmemBytes ? _self.rssShmemBytes : rssShmemBytes // ignore: cast_nullable_to_non_nullable
+as int?,physicalFootprintBytes: freezed == physicalFootprintBytes ? _self.physicalFootprintBytes : physicalFootprintBytes // ignore: cast_nullable_to_non_nullable
+as int?,privateCommitBytes: freezed == privateCommitBytes ? _self.privateCommitBytes : privateCommitBytes // ignore: cast_nullable_to_non_nullable
+as int?,nativeHeapInUseBytes: freezed == nativeHeapInUseBytes ? _self.nativeHeapInUseBytes : nativeHeapInUseBytes // ignore: cast_nullable_to_non_nullable
+as int?,nativeHeapReservedBytes: freezed == nativeHeapReservedBytes ? _self.nativeHeapReservedBytes : nativeHeapReservedBytes // ignore: cast_nullable_to_non_nullable
+as int?,goBytes: freezed == goBytes ? _self.goBytes : goBytes // ignore: cast_nullable_to_non_nullable
+as int?,runtime: freezed == runtime ? _self.runtime : runtime // ignore: cast_nullable_to_non_nullable
+as ({int? aliveTasks, int? globalQueueDepth, int? workers,})?,tun: freezed == tun ? _self.tun : tun // ignore: cast_nullable_to_non_nullable
+as ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})?,
   ));
 }
 

@@ -477,18 +477,58 @@ abstract class ServiceCheckItem with _$ServiceCheckItem {
 abstract class CoreMemoryStats with _$CoreMemoryStats {
   const factory CoreMemoryStats({
     @Default(0) int rss,
-    @Default(0) @JsonKey(name: 'heap-inuse') int heapInuse,
-    @Default(0) @JsonKey(name: 'heap-idle') int heapIdle,
-    @Default(0) @JsonKey(name: 'stack-inuse') int stackInuse,
-    @Default(0) @JsonKey(name: 'runtime-other') int runtimeOther,
+    int? sharedIdleBytes,
+    ({int used, int limit})? bodyBytes,
+    ({int used, int limit})? captureBytes,
+    ({int used, int limit})? quickJsBytes,
+    ({int used, int limit})? quickJsSlots,
+    ({int used, int limit})? jqTreeBytes,
+    ({int used, int limit})? jqSlots,
+    ({int? open, int? udpFlows, int? natSlots})? connections,
+    ({int used, int limit})? mainCache,
+    int? mainCount,
+    int? mainTableBytes,
+    int? programEstimatedBytes,
+    int? providerCount,
+    int? providerEstimatedBytes,
+    int? cachedLeafCount,
+    int? cachedLeafDerBytes,
+    int? recordEstimatedBytes,
+    int? udpStateEstimatedBytes,
+    int? cacheEntries,
+    int? cacheStorageEstimatedBytes,
+    ({int used, int limit})? fakeIpV4,
+    ({int used, int limit})? fakeIpV6,
+    int? fakeIpStorageEstimatedBytes,
+    int? ipSourceBytes,
+    int? asnSourceBytes,
+    int? siteEstimatedBytes,
+    int? siteCount,
+    int? rssAnonBytes,
+    int? rssFileBytes,
+    int? rssShmemBytes,
+    int? physicalFootprintBytes,
+    int? privateCommitBytes,
+    int? nativeHeapInUseBytes,
+    int? nativeHeapReservedBytes,
+    int? goBytes,
+    ({int? workers, int? aliveTasks, int? globalQueueDepth})? runtime,
+    ({
+      int? rxPackets,
+      int? rxDropped,
+      int? txErrors,
+      int? tcpAccepted,
+      int? tcpRefused,
+      int? tcpActive,
+      int? udpPackets,
+      int? udpReplies,
+      int? udpOversize,
+      int? udpSessions,
+      int? dnsHijacked,
+      int? icmpEcho,
+    })?
+    tun,
   }) = _CoreMemoryStats;
-
-  factory CoreMemoryStats.fromJson(Map<String, Object?> json) =>
-      _$CoreMemoryStatsFromJson(json);
-}
-
-extension CoreMemoryStatsExt on CoreMemoryStats {
-  int get runtimeTotal => heapInuse + heapIdle + stackInuse + runtimeOther;
 }
 
 SubscriptionInfo? subscriptionInfoFormCore(Map<String, Object?>? json) {

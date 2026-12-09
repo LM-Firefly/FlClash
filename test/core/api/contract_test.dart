@@ -36,7 +36,11 @@ final Map<String, _Call> _calls = {
   'core.hello': (api) => (api as RpcCoreApi).client.ready(),
   'core.init': (api) => api.init(home: '/home', sdkInt: 34),
   'core.releaseMemory': (api) => api.releaseMemory(),
-  'core.stats': (api) => api.stats(),
+  'core.stats': (api) async {
+    await api.stats();
+    await api.stats(view: StatsView.summary);
+    return api.stats(view: StatsView.detail);
+  },
   'core.capabilities': (api) => api.capabilities(),
   'core.lastWarnings': (api) => api.lastWarnings(),
   'debug.crash': (api) => api.debugCrash(),

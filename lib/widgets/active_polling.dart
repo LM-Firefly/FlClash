@@ -135,6 +135,13 @@ mixin ActivePollingMixin<T extends StatefulWidget>
   bool _isCurrentPoll(int generation) =>
       canPoll && _isPolling && generation == _pollGeneration;
 
+  @protected
+  void reschedulePoll() {
+    if (_pollTimer == null) return;
+    _pollTimer!.cancel();
+    _schedulePoll(_pollGeneration);
+  }
+
   void _schedulePoll(int generation) {
     _pollTimer = Timer(pollInterval, () {
       _pollTimer = null;

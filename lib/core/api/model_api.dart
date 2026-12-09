@@ -10,7 +10,8 @@ extension ModelApi on CoreApi {
   Future<CoreCapabilities> getCapabilities() async =>
       capabilitiesOf(await capabilities());
 
-  Future<CoreMemoryStats> getMemoryStats() async => memoryOf(await stats());
+  Future<CoreMemoryStats> getMemoryStats({StatsView? view}) async =>
+      memoryOf(await stats(view: view));
 
   Future<List<ExternalProvider>> getExternalProviders() async => [
     for (final info in await providers()) providerOf(info),

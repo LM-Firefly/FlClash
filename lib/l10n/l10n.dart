@@ -3081,6 +3081,30 @@ abstract class AppLocalizations {
   /// **'Copy environment variables'**
   String get copyEnvVar;
 
+  /// No description provided for @memoryCardSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory card settings'**
+  String get memoryCardSettings;
+
+  /// No description provided for @memoryDistribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Breakdown'**
+  String get memoryDistribution;
+
+  /// No description provided for @memoryTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Trend'**
+  String get memoryTrend;
+
+  /// No description provided for @secondsAgoShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}s ago'**
+  String secondsAgoShort(Object count);
+
   /// No description provided for @memoryInfo.
   ///
   /// In en, this message translates to:
@@ -3099,47 +3123,353 @@ abstract class AppLocalizations {
   /// **'Release memory'**
   String get releaseMemory;
 
-  /// No description provided for @memoryCoreHeapInuse.
-  ///
-  /// In en, this message translates to:
-  /// **'Heap in use'**
-  String get memoryCoreHeapInuse;
-
-  /// No description provided for @memoryCoreHeapIdle.
-  ///
-  /// In en, this message translates to:
-  /// **'Heap idle'**
-  String get memoryCoreHeapIdle;
-
-  /// No description provided for @memoryCoreStack.
-  ///
-  /// In en, this message translates to:
-  /// **'Goroutine stacks'**
-  String get memoryCoreStack;
-
-  /// No description provided for @memoryCoreRuntime.
-  ///
-  /// In en, this message translates to:
-  /// **'Runtime overhead'**
-  String get memoryCoreRuntime;
-
   /// No description provided for @memoryCoreNotRunning.
   ///
   /// In en, this message translates to:
   /// **'Core is not running'**
   String get memoryCoreNotRunning;
 
-  /// No description provided for @memoryAppResident.
+  /// No description provided for @memoryStale.
   ///
   /// In en, this message translates to:
-  /// **'Resident memory'**
-  String get memoryAppResident;
+  /// **'Update failed. Showing the last reading.'**
+  String get memoryStale;
 
-  /// No description provided for @memoryAppShared.
+  /// No description provided for @memoryBody.
   ///
   /// In en, this message translates to:
-  /// **'App & shared'**
-  String get memoryAppShared;
+  /// **'MITM body pool'**
+  String get memoryBody;
+
+  /// No description provided for @memoryCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Captures'**
+  String get memoryCapture;
+
+  /// No description provided for @memoryQuickJs.
+  ///
+  /// In en, this message translates to:
+  /// **'QuickJS quota'**
+  String get memoryQuickJs;
+
+  /// No description provided for @memoryJq.
+  ///
+  /// In en, this message translates to:
+  /// **'jq parse trees'**
+  String get memoryJq;
+
+  /// No description provided for @memoryUdpFlows.
+  ///
+  /// In en, this message translates to:
+  /// **'UDP flows'**
+  String get memoryUdpFlows;
+
+  /// No description provided for @memoryDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Main DNS cache'**
+  String get memoryDns;
+
+  /// No description provided for @memoryRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Main rule table'**
+  String get memoryRules;
+
+  /// No description provided for @memoryProgramEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule program (incl. table)'**
+  String get memoryProgramEstimated;
+
+  /// No description provided for @memoryProviderCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule sets'**
+  String get memoryProviderCount;
+
+  /// No description provided for @memoryProviderEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule sets (est.)'**
+  String get memoryProviderEstimated;
+
+  /// No description provided for @memoryCachedLeafCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached leaf certificates'**
+  String get memoryCachedLeafCount;
+
+  /// No description provided for @memoryCachedLeafDer.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaf certificates (DER)'**
+  String get memoryCachedLeafDer;
+
+  /// No description provided for @memoryRecordEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection records (est.)'**
+  String get memoryRecordEstimated;
+
+  /// No description provided for @memoryUdpStateEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'UDP state (est.)'**
+  String get memoryUdpStateEstimated;
+
+  /// No description provided for @memoryCacheEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS cache entries'**
+  String get memoryCacheEntries;
+
+  /// No description provided for @memoryCacheStorageEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS cache (est.)'**
+  String get memoryCacheStorageEstimated;
+
+  /// No description provided for @memoryFakeIpV4.
+  ///
+  /// In en, this message translates to:
+  /// **'Fake-IP (IPv4)'**
+  String get memoryFakeIpV4;
+
+  /// No description provided for @memoryFakeIpV6.
+  ///
+  /// In en, this message translates to:
+  /// **'Fake-IP (IPv6)'**
+  String get memoryFakeIpV6;
+
+  /// No description provided for @memoryFakeIpStorageEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Fake-IP storage (est.)'**
+  String get memoryFakeIpStorageEstimated;
+
+  /// No description provided for @memoryIpSource.
+  ///
+  /// In en, this message translates to:
+  /// **'GeoIP source size'**
+  String get memoryIpSource;
+
+  /// No description provided for @memoryAsnSource.
+  ///
+  /// In en, this message translates to:
+  /// **'ASN source size'**
+  String get memoryAsnSource;
+
+  /// No description provided for @memorySiteEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'GeoSite (est.)'**
+  String get memorySiteEstimated;
+
+  /// No description provided for @memorySiteCount.
+  ///
+  /// In en, this message translates to:
+  /// **'GeoSite sets'**
+  String get memorySiteCount;
+
+  /// No description provided for @memoryRssAnon.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous RSS'**
+  String get memoryRssAnon;
+
+  /// No description provided for @memoryRssFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File-backed RSS'**
+  String get memoryRssFile;
+
+  /// No description provided for @memoryRssShmem.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared memory RSS'**
+  String get memoryRssShmem;
+
+  /// No description provided for @memoryPhysicalFootprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical footprint'**
+  String get memoryPhysicalFootprint;
+
+  /// No description provided for @memoryPrivateCommit.
+  ///
+  /// In en, this message translates to:
+  /// **'Private commit'**
+  String get memoryPrivateCommit;
+
+  /// No description provided for @memoryNativeHeapInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Native heap in use'**
+  String get memoryNativeHeapInUse;
+
+  /// No description provided for @memoryNativeHeapReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Native heap reserved'**
+  String get memoryNativeHeapReserved;
+
+  /// No description provided for @memoryProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Process memory'**
+  String get memoryProcess;
+
+  /// No description provided for @memoryTailscale.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailscale (including Go runtime)'**
+  String get memoryTailscale;
+
+  /// No description provided for @memoryGoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The Go runtime reports this Tailscale value. The system measures memory differently.'**
+  String get memoryGoNote;
+
+  /// No description provided for @memoryBuffers.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle shared buffers'**
+  String get memoryBuffers;
+
+  /// No description provided for @memoryJsSlots.
+  ///
+  /// In en, this message translates to:
+  /// **'QuickJS slots'**
+  String get memoryJsSlots;
+
+  /// No description provided for @memoryJqSlots.
+  ///
+  /// In en, this message translates to:
+  /// **'jq slots'**
+  String get memoryJqSlots;
+
+  /// No description provided for @memoryNat.
+  ///
+  /// In en, this message translates to:
+  /// **'NAT slots'**
+  String get memoryNat;
+
+  /// No description provided for @memoryRuleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Main rules'**
+  String get memoryRuleCount;
+
+  /// No description provided for @memoryDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get memoryDiagnostics;
+
+  /// No description provided for @memoryScriptNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Scripts and network'**
+  String get memoryScriptNetwork;
+
+  /// No description provided for @memoryRx.
+  ///
+  /// In en, this message translates to:
+  /// **'Packets received'**
+  String get memoryRx;
+
+  /// No description provided for @memoryDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Dropped packets'**
+  String get memoryDrop;
+
+  /// No description provided for @memoryTxErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Send errors'**
+  String get memoryTxErrors;
+
+  /// No description provided for @memoryHijack.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS interceptions'**
+  String get memoryHijack;
+
+  /// No description provided for @memoryIcmp.
+  ///
+  /// In en, this message translates to:
+  /// **'ICMP echoes'**
+  String get memoryIcmp;
+
+  /// No description provided for @memoryTcpActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active TCP connections'**
+  String get memoryTcpActive;
+
+  /// No description provided for @memoryTcpAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP connections accepted'**
+  String get memoryTcpAccepted;
+
+  /// No description provided for @memoryTcpRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP connections refused'**
+  String get memoryTcpRefused;
+
+  /// No description provided for @memoryUdpSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'UDP sessions'**
+  String get memoryUdpSessions;
+
+  /// No description provided for @memoryUdpPackets.
+  ///
+  /// In en, this message translates to:
+  /// **'UDP packets received'**
+  String get memoryUdpPackets;
+
+  /// No description provided for @memoryUdpReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'UDP replies'**
+  String get memoryUdpReplies;
+
+  /// No description provided for @memoryUdpOversize.
+  ///
+  /// In en, this message translates to:
+  /// **'Oversized UDP packets'**
+  String get memoryUdpOversize;
+
+  /// No description provided for @memoryRuntime.
+  ///
+  /// In en, this message translates to:
+  /// **'Tokio runtime'**
+  String get memoryRuntime;
+
+  /// No description provided for @memoryWorkers.
+  ///
+  /// In en, this message translates to:
+  /// **'Worker threads'**
+  String get memoryWorkers;
+
+  /// No description provided for @memoryTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Live tasks'**
+  String get memoryTasks;
+
+  /// No description provided for @memoryQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Global ready queue'**
+  String get memoryQueue;
 
   /// No description provided for @memoryEstimateDesc.
   ///
@@ -3147,22 +3477,16 @@ abstract class AppLocalizations {
   /// **'Estimated from process resident memory; it may differ from what the system reports.'**
   String get memoryEstimateDesc;
 
-  /// No description provided for @memoryEstimateSharedDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'The Core runs inside the app process. Its share is estimated from runtime stats, and the rest counts as app and shared memory.'**
-  String get memoryEstimateSharedDesc;
-
   /// No description provided for @memoryReleased.
   ///
   /// In en, this message translates to:
-  /// **'Memory released'**
+  /// **'Memory release requested'**
   String get memoryReleased;
 
   /// No description provided for @memoryReleasedSize.
   ///
   /// In en, this message translates to:
-  /// **'Released {size}'**
+  /// **'Observed memory decrease of {size}'**
   String memoryReleasedSize(Object size);
 
   /// No description provided for @releaseMemoryFailed.
@@ -6692,6 +7016,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Total {value}'**
   String trafficTotal(Object value);
+
+  /// No description provided for @ipQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get ipQuality;
+
+  /// No description provided for @ipTypeResidentialShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get ipTypeResidentialShort;
+
+  /// No description provided for @ipTypeMobileShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile'**
+  String get ipTypeMobileShort;
+
+  /// No description provided for @ipTypeBusinessShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Office'**
+  String get ipTypeBusinessShort;
+
+  /// No description provided for @ipTypeHostingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get ipTypeHostingShort;
+
+  /// No description provided for @ipQualityGoodShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get ipQualityGoodShort;
+
+  /// No description provided for @ipQualityNormalShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get ipQualityNormalShort;
+
+  /// No description provided for @ipQualityRiskyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Risky'**
+  String get ipQualityRiskyShort;
 
   /// No description provided for @ipTypeUnknown.
   ///

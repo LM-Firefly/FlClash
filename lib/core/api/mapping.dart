@@ -52,7 +52,46 @@ CoreCapabilities capabilitiesOf(CapabilitiesInfo info) => CoreCapabilities(
   congestionControllers: info.congestionControllers.toSet(),
 );
 
-CoreMemoryStats memoryOf(CoreStats stats) => CoreMemoryStats(rss: stats.rss);
+CoreMemoryStats memoryOf(CoreStats stats) => CoreMemoryStats(
+  rss: stats.rss,
+  sharedIdleBytes: stats.sharedIdleBytes,
+  bodyBytes: stats.bodyBytes,
+  captureBytes: stats.captureBytes,
+  quickJsBytes: stats.quickJsBytes,
+  quickJsSlots: stats.quickJsSlots,
+  jqTreeBytes: stats.jqTreeBytes,
+  jqSlots: stats.jqSlots,
+  connections: stats.connections,
+  mainCache: stats.mainCache,
+  mainCount: stats.mainCount,
+  mainTableBytes: stats.mainTableBytes,
+  programEstimatedBytes: stats.programEstimatedBytes,
+  providerCount: stats.providerCount,
+  providerEstimatedBytes: stats.providerEstimatedBytes,
+  cachedLeafCount: stats.cachedLeafCount,
+  cachedLeafDerBytes: stats.cachedLeafDerBytes,
+  recordEstimatedBytes: stats.recordEstimatedBytes,
+  udpStateEstimatedBytes: stats.udpStateEstimatedBytes,
+  cacheEntries: stats.cacheEntries,
+  cacheStorageEstimatedBytes: stats.cacheStorageEstimatedBytes,
+  fakeIpV4: stats.fakeIpV4,
+  fakeIpV6: stats.fakeIpV6,
+  fakeIpStorageEstimatedBytes: stats.fakeIpStorageEstimatedBytes,
+  ipSourceBytes: stats.ipSourceBytes,
+  asnSourceBytes: stats.asnSourceBytes,
+  siteEstimatedBytes: stats.siteEstimatedBytes,
+  siteCount: stats.siteCount,
+  rssAnonBytes: stats.rssAnonBytes,
+  rssFileBytes: stats.rssFileBytes,
+  rssShmemBytes: stats.rssShmemBytes,
+  physicalFootprintBytes: stats.physicalFootprintBytes,
+  privateCommitBytes: stats.privateCommitBytes,
+  nativeHeapInUseBytes: stats.nativeHeapInUseBytes,
+  nativeHeapReservedBytes: stats.nativeHeapReservedBytes,
+  goBytes: stats.goBytes,
+  runtime: stats.runtime,
+  tun: stats.tun,
+);
 
 Log logOf(LogEntry entry) => Log(
   logLevel: LogLevel.values.firstWhere(

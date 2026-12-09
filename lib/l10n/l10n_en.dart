@@ -1594,6 +1594,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get copyEnvVar => 'Copy environment variables';
 
   @override
+  String get memoryCardSettings => 'Memory card settings';
+
+  @override
+  String get memoryDistribution => 'Breakdown';
+
+  @override
+  String get memoryTrend => 'Trend';
+
+  @override
+  String secondsAgoShort(Object count) {
+    return '${count}s ago';
+  }
+
+  @override
   String get memoryInfo => 'Memory info';
 
   @override
@@ -1603,40 +1617,190 @@ class AppLocalizationsEn extends AppLocalizations {
   String get releaseMemory => 'Release memory';
 
   @override
-  String get memoryCoreHeapInuse => 'Heap in use';
-
-  @override
-  String get memoryCoreHeapIdle => 'Heap idle';
-
-  @override
-  String get memoryCoreStack => 'Goroutine stacks';
-
-  @override
-  String get memoryCoreRuntime => 'Runtime overhead';
-
-  @override
   String get memoryCoreNotRunning => 'Core is not running';
 
   @override
-  String get memoryAppResident => 'Resident memory';
+  String get memoryStale => 'Update failed. Showing the last reading.';
 
   @override
-  String get memoryAppShared => 'App & shared';
+  String get memoryBody => 'MITM body pool';
+
+  @override
+  String get memoryCapture => 'Captures';
+
+  @override
+  String get memoryQuickJs => 'QuickJS quota';
+
+  @override
+  String get memoryJq => 'jq parse trees';
+
+  @override
+  String get memoryUdpFlows => 'UDP flows';
+
+  @override
+  String get memoryDns => 'Main DNS cache';
+
+  @override
+  String get memoryRules => 'Main rule table';
+
+  @override
+  String get memoryProgramEstimated => 'Rule program (incl. table)';
+
+  @override
+  String get memoryProviderCount => 'Rule sets';
+
+  @override
+  String get memoryProviderEstimated => 'Rule sets (est.)';
+
+  @override
+  String get memoryCachedLeafCount => 'Cached leaf certificates';
+
+  @override
+  String get memoryCachedLeafDer => 'Leaf certificates (DER)';
+
+  @override
+  String get memoryRecordEstimated => 'Connection records (est.)';
+
+  @override
+  String get memoryUdpStateEstimated => 'UDP state (est.)';
+
+  @override
+  String get memoryCacheEntries => 'DNS cache entries';
+
+  @override
+  String get memoryCacheStorageEstimated => 'DNS cache (est.)';
+
+  @override
+  String get memoryFakeIpV4 => 'Fake-IP (IPv4)';
+
+  @override
+  String get memoryFakeIpV6 => 'Fake-IP (IPv6)';
+
+  @override
+  String get memoryFakeIpStorageEstimated => 'Fake-IP storage (est.)';
+
+  @override
+  String get memoryIpSource => 'GeoIP source size';
+
+  @override
+  String get memoryAsnSource => 'ASN source size';
+
+  @override
+  String get memorySiteEstimated => 'GeoSite (est.)';
+
+  @override
+  String get memorySiteCount => 'GeoSite sets';
+
+  @override
+  String get memoryRssAnon => 'Anonymous RSS';
+
+  @override
+  String get memoryRssFile => 'File-backed RSS';
+
+  @override
+  String get memoryRssShmem => 'Shared memory RSS';
+
+  @override
+  String get memoryPhysicalFootprint => 'Physical footprint';
+
+  @override
+  String get memoryPrivateCommit => 'Private commit';
+
+  @override
+  String get memoryNativeHeapInUse => 'Native heap in use';
+
+  @override
+  String get memoryNativeHeapReserved => 'Native heap reserved';
+
+  @override
+  String get memoryProcess => 'Process memory';
+
+  @override
+  String get memoryTailscale => 'Tailscale (including Go runtime)';
+
+  @override
+  String get memoryGoNote =>
+      'The Go runtime reports this Tailscale value. The system measures memory differently.';
+
+  @override
+  String get memoryBuffers => 'Idle shared buffers';
+
+  @override
+  String get memoryJsSlots => 'QuickJS slots';
+
+  @override
+  String get memoryJqSlots => 'jq slots';
+
+  @override
+  String get memoryNat => 'NAT slots';
+
+  @override
+  String get memoryRuleCount => 'Main rules';
+
+  @override
+  String get memoryDiagnostics => 'Diagnostics';
+
+  @override
+  String get memoryScriptNetwork => 'Scripts and network';
+
+  @override
+  String get memoryRx => 'Packets received';
+
+  @override
+  String get memoryDrop => 'Dropped packets';
+
+  @override
+  String get memoryTxErrors => 'Send errors';
+
+  @override
+  String get memoryHijack => 'DNS interceptions';
+
+  @override
+  String get memoryIcmp => 'ICMP echoes';
+
+  @override
+  String get memoryTcpActive => 'Active TCP connections';
+
+  @override
+  String get memoryTcpAccepted => 'TCP connections accepted';
+
+  @override
+  String get memoryTcpRefused => 'TCP connections refused';
+
+  @override
+  String get memoryUdpSessions => 'UDP sessions';
+
+  @override
+  String get memoryUdpPackets => 'UDP packets received';
+
+  @override
+  String get memoryUdpReplies => 'UDP replies';
+
+  @override
+  String get memoryUdpOversize => 'Oversized UDP packets';
+
+  @override
+  String get memoryRuntime => 'Tokio runtime';
+
+  @override
+  String get memoryWorkers => 'Worker threads';
+
+  @override
+  String get memoryTasks => 'Live tasks';
+
+  @override
+  String get memoryQueue => 'Global ready queue';
 
   @override
   String get memoryEstimateDesc =>
       'Estimated from process resident memory; it may differ from what the system reports.';
 
   @override
-  String get memoryEstimateSharedDesc =>
-      'The Core runs inside the app process. Its share is estimated from runtime stats, and the rest counts as app and shared memory.';
-
-  @override
-  String get memoryReleased => 'Memory released';
+  String get memoryReleased => 'Memory release requested';
 
   @override
   String memoryReleasedSize(Object size) {
-    return 'Released $size';
+    return 'Observed memory decrease of $size';
   }
 
   @override
@@ -3711,6 +3875,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String trafficTotal(Object value) {
     return 'Total $value';
   }
+
+  @override
+  String get ipQuality => 'Quality';
+
+  @override
+  String get ipTypeResidentialShort => 'Home';
+
+  @override
+  String get ipTypeMobileShort => 'Mobile';
+
+  @override
+  String get ipTypeBusinessShort => 'Office';
+
+  @override
+  String get ipTypeHostingShort => 'Server';
+
+  @override
+  String get ipQualityGoodShort => 'Good';
+
+  @override
+  String get ipQualityNormalShort => 'Normal';
+
+  @override
+  String get ipQualityRiskyShort => 'Risky';
 
   @override
   String get ipTypeUnknown => 'Unknown type';

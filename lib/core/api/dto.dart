@@ -199,14 +199,194 @@ class HelloResult {
   }
 }
 
+enum StatsView { summary, detail }
+
 @immutable
 class CoreStats {
   final int rss;
+  final int? sharedIdleBytes;
+  final ({int used, int limit})? bodyBytes;
+  final ({int used, int limit})? captureBytes;
+  final ({int used, int limit})? quickJsBytes;
+  final ({int used, int limit})? quickJsSlots;
+  final ({int used, int limit})? jqTreeBytes;
+  final ({int used, int limit})? jqSlots;
+  final ({int? open, int? udpFlows, int? natSlots})? connections;
+  final ({int used, int limit})? mainCache;
+  final int? mainCount;
+  final int? mainTableBytes;
+  final int? programEstimatedBytes;
+  final int? providerCount;
+  final int? providerEstimatedBytes;
+  final int? cachedLeafCount;
+  final int? cachedLeafDerBytes;
+  final int? recordEstimatedBytes;
+  final int? udpStateEstimatedBytes;
+  final int? cacheEntries;
+  final int? cacheStorageEstimatedBytes;
+  final ({int used, int limit})? fakeIpV4;
+  final ({int used, int limit})? fakeIpV6;
+  final int? fakeIpStorageEstimatedBytes;
+  final int? ipSourceBytes;
+  final int? asnSourceBytes;
+  final int? siteEstimatedBytes;
+  final int? siteCount;
+  final int? rssAnonBytes;
+  final int? rssFileBytes;
+  final int? rssShmemBytes;
+  final int? physicalFootprintBytes;
+  final int? privateCommitBytes;
+  final int? nativeHeapInUseBytes;
+  final int? nativeHeapReservedBytes;
+  final int? goBytes;
+  final ({int? workers, int? aliveTasks, int? globalQueueDepth})? runtime;
+  final ({
+    int? rxPackets,
+    int? rxDropped,
+    int? txErrors,
+    int? tcpAccepted,
+    int? tcpRefused,
+    int? tcpActive,
+    int? udpPackets,
+    int? udpReplies,
+    int? udpOversize,
+    int? udpSessions,
+    int? dnsHijacked,
+    int? icmpEcho,
+  })?
+  tun;
 
-  const CoreStats({required this.rss});
+  const CoreStats({
+    required this.rss,
+    this.sharedIdleBytes,
+    this.bodyBytes,
+    this.captureBytes,
+    this.quickJsBytes,
+    this.quickJsSlots,
+    this.jqTreeBytes,
+    this.jqSlots,
+    this.connections,
+    this.mainCache,
+    this.mainCount,
+    this.mainTableBytes,
+    this.programEstimatedBytes,
+    this.providerCount,
+    this.providerEstimatedBytes,
+    this.cachedLeafCount,
+    this.cachedLeafDerBytes,
+    this.recordEstimatedBytes,
+    this.udpStateEstimatedBytes,
+    this.cacheEntries,
+    this.cacheStorageEstimatedBytes,
+    this.fakeIpV4,
+    this.fakeIpV6,
+    this.fakeIpStorageEstimatedBytes,
+    this.ipSourceBytes,
+    this.asnSourceBytes,
+    this.siteEstimatedBytes,
+    this.siteCount,
+    this.rssAnonBytes,
+    this.rssFileBytes,
+    this.rssShmemBytes,
+    this.physicalFootprintBytes,
+    this.privateCommitBytes,
+    this.nativeHeapInUseBytes,
+    this.nativeHeapReservedBytes,
+    this.goBytes,
+    this.runtime,
+    this.tun,
+  });
 
-  factory CoreStats.fromJson(JsonMap json) =>
-      CoreStats(rss: json['rss'] as int);
+  factory CoreStats.fromJson(JsonMap json) {
+    int? count(Object? n) => n is int && n >= 0 ? n : null;
+    ({int used, int limit})? budget(Object? pair) {
+      if (pair case {
+        'used': final int used,
+        'limit': final int limit,
+      } when used >= 0 && limit >= 0) {
+        return (used: used, limit: limit);
+      }
+      return null;
+    }
+
+    final mitm = _optionalMap(json['mitm']);
+    final scripts = _optionalMap(json['scripts']);
+    final connections = _optionalMap(json['connections']);
+    final dns = _optionalMap(json['dns']);
+    final rules = _optionalMap(json['rules']);
+    final process = _optionalMap(json['process']);
+    final geo = _optionalMap(json['geo']);
+    final tailscale = _optionalMap(json['tailscale']);
+    final runtime = _optionalMap(json['runtime']);
+    final tun = _optionalMap(json['tun']);
+    return CoreStats(
+      rss: count(json['rss']) ?? (throw const FormatException('Invalid rss')),
+      sharedIdleBytes: count(json['sharedIdleBytes']),
+      bodyBytes: budget(mitm?['bodyBytes']),
+      captureBytes: budget(mitm?['captureBytes']),
+      quickJsBytes: budget(scripts?['quickJsBytes']),
+      quickJsSlots: budget(scripts?['quickJsSlots']),
+      jqTreeBytes: budget(scripts?['jqTreeBytes']),
+      jqSlots: budget(scripts?['jqSlots']),
+      connections: connections == null
+          ? null
+          : (
+              open: count(connections['open']),
+              udpFlows: count(connections['udpFlows']),
+              natSlots: count(connections['natSlots']),
+            ),
+      mainCache: budget(dns?['mainCache']),
+      mainCount: count(rules?['mainCount']),
+      mainTableBytes: count(rules?['mainTableBytes']),
+      programEstimatedBytes: count(rules?['programEstimatedBytes']),
+      providerCount: count(rules?['providerCount']),
+      providerEstimatedBytes: count(rules?['providerEstimatedBytes']),
+      cachedLeafCount: count(mitm?['cachedLeafCount']),
+      cachedLeafDerBytes: count(mitm?['cachedLeafDerBytes']),
+      recordEstimatedBytes: count(connections?['recordEstimatedBytes']),
+      udpStateEstimatedBytes: count(connections?['udpStateEstimatedBytes']),
+      cacheEntries: count(dns?['cacheEntries']),
+      cacheStorageEstimatedBytes: count(dns?['cacheStorageEstimatedBytes']),
+      fakeIpV4: budget(dns?['fakeIpV4']),
+      fakeIpV6: budget(dns?['fakeIpV6']),
+      fakeIpStorageEstimatedBytes: count(dns?['fakeIpStorageEstimatedBytes']),
+      ipSourceBytes: count(geo?['ipSourceBytes']),
+      asnSourceBytes: count(geo?['asnSourceBytes']),
+      siteEstimatedBytes: count(geo?['siteEstimatedBytes']),
+      siteCount: count(geo?['siteCount']),
+      rssAnonBytes: count(process?['rssAnonBytes']),
+      rssFileBytes: count(process?['rssFileBytes']),
+      rssShmemBytes: count(process?['rssShmemBytes']),
+      physicalFootprintBytes: count(process?['physicalFootprintBytes']),
+      privateCommitBytes: count(process?['privateCommitBytes']),
+      nativeHeapInUseBytes: count(process?['nativeHeapInUseBytes']),
+      nativeHeapReservedBytes: count(process?['nativeHeapReservedBytes']),
+      goBytes: count(tailscale?['goBytes']),
+      runtime: runtime == null
+          ? null
+          : (
+              workers: count(runtime['workers']),
+              aliveTasks: count(runtime['aliveTasks']),
+              globalQueueDepth: count(runtime['globalQueueDepth']),
+            ),
+      tun: tun == null
+          ? null
+          : (
+              rxPackets: count(tun['rxPackets']),
+              rxDropped: count(tun['rxDropped']),
+              txErrors: count(tun['txErrors']),
+              tcpAccepted: count(tun['tcpAccepted']),
+              tcpRefused: count(tun['tcpRefused']),
+              tcpActive: count(tun['tcpActive']),
+              udpPackets: count(tun['udpPackets']),
+              udpReplies: count(tun['udpReplies']),
+              udpOversize: count(tun['udpOversize']),
+              udpSessions: count(tun['udpSessions']),
+              dnsHijacked: count(tun['dnsHijacked']),
+              icmpEcho: count(tun['icmpEcho']),
+            ),
+    );
+  }
 }
 
 @immutable

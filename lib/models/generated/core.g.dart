@@ -658,24 +658,6 @@ Map<String, dynamic> _$ServiceCheckItemToJson(_ServiceCheckItem instance) =>
       'route-version': instance.routeVersion,
     };
 
-_CoreMemoryStats _$CoreMemoryStatsFromJson(Map<String, dynamic> json) =>
-    _CoreMemoryStats(
-      rss: (json['rss'] as num?)?.toInt() ?? 0,
-      heapInuse: (json['heap-inuse'] as num?)?.toInt() ?? 0,
-      heapIdle: (json['heap-idle'] as num?)?.toInt() ?? 0,
-      stackInuse: (json['stack-inuse'] as num?)?.toInt() ?? 0,
-      runtimeOther: (json['runtime-other'] as num?)?.toInt() ?? 0,
-    );
-
-Map<String, dynamic> _$CoreMemoryStatsToJson(_CoreMemoryStats instance) =>
-    <String, dynamic>{
-      'rss': instance.rss,
-      'heap-inuse': instance.heapInuse,
-      'heap-idle': instance.heapIdle,
-      'stack-inuse': instance.stackInuse,
-      'runtime-other': instance.runtimeOther,
-    };
-
 _ExternalProvider _$ExternalProviderFromJson(Map<String, dynamic> json) =>
     _ExternalProvider(
       name: json['name'] as String,

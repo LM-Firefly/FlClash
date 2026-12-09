@@ -1554,6 +1554,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get copyEnvVar => '환경 변수 복사';
 
   @override
+  String get memoryCardSettings => '메모리 카드 설정';
+
+  @override
+  String get memoryDistribution => '분포';
+
+  @override
+  String get memoryTrend => '추이';
+
+  @override
+  String secondsAgoShort(Object count) {
+    return '$count초 전';
+  }
+
+  @override
   String get memoryInfo => '메모리 정보';
 
   @override
@@ -1563,40 +1577,190 @@ class AppLocalizationsKo extends AppLocalizations {
   String get releaseMemory => '메모리 해제';
 
   @override
-  String get memoryCoreHeapInuse => '사용 중인 힙';
-
-  @override
-  String get memoryCoreHeapIdle => '유휴 힙';
-
-  @override
-  String get memoryCoreStack => '고루틴 스택';
-
-  @override
-  String get memoryCoreRuntime => '런타임 오버헤드';
-
-  @override
   String get memoryCoreNotRunning => '코어가 실행 중이 아닙니다';
 
   @override
-  String get memoryAppResident => '상주 메모리';
+  String get memoryStale => '업데이트하지 못해 이전 측정값을 표시합니다.';
 
   @override
-  String get memoryAppShared => '앱 및 공유';
+  String get memoryBody => 'MITM 본문 풀';
+
+  @override
+  String get memoryCapture => '캡처 기록';
+
+  @override
+  String get memoryQuickJs => 'QuickJS 할당량';
+
+  @override
+  String get memoryJq => 'jq 구문 트리';
+
+  @override
+  String get memoryUdpFlows => 'UDP 흐름';
+
+  @override
+  String get memoryDns => '기본 DNS 캐시';
+
+  @override
+  String get memoryRules => '기본 규칙 테이블';
+
+  @override
+  String get memoryProgramEstimated => '규칙 프로그램(기본 표 포함)';
+
+  @override
+  String get memoryProviderCount => '규칙 세트 수';
+
+  @override
+  String get memoryProviderEstimated => '규칙 세트(추정)';
+
+  @override
+  String get memoryCachedLeafCount => '캐시된 리프 인증서 수';
+
+  @override
+  String get memoryCachedLeafDer => '리프 인증서(DER)';
+
+  @override
+  String get memoryRecordEstimated => '연결 기록(추정)';
+
+  @override
+  String get memoryUdpStateEstimated => 'UDP 상태(추정)';
+
+  @override
+  String get memoryCacheEntries => 'DNS 캐시 항목 수';
+
+  @override
+  String get memoryCacheStorageEstimated => 'DNS 캐시(추정)';
+
+  @override
+  String get memoryFakeIpV4 => 'Fake-IP(IPv4)';
+
+  @override
+  String get memoryFakeIpV6 => 'Fake-IP(IPv6)';
+
+  @override
+  String get memoryFakeIpStorageEstimated => 'Fake-IP 저장 공간(추정)';
+
+  @override
+  String get memoryIpSource => 'GeoIP 원본 크기';
+
+  @override
+  String get memoryAsnSource => 'ASN 원본 크기';
+
+  @override
+  String get memorySiteEstimated => 'GeoSite(추정)';
+
+  @override
+  String get memorySiteCount => 'GeoSite 세트 수';
+
+  @override
+  String get memoryRssAnon => '익명 RSS';
+
+  @override
+  String get memoryRssFile => '파일 기반 RSS';
+
+  @override
+  String get memoryRssShmem => '공유 메모리 RSS';
+
+  @override
+  String get memoryPhysicalFootprint => '물리 메모리 사용량';
+
+  @override
+  String get memoryPrivateCommit => '전용 커밋';
+
+  @override
+  String get memoryNativeHeapInUse => '네이티브 힙 사용량';
+
+  @override
+  String get memoryNativeHeapReserved => '네이티브 힙 예약량';
+
+  @override
+  String get memoryProcess => '프로세스 메모리';
+
+  @override
+  String get memoryTailscale => 'Tailscale(Go 런타임 포함)';
+
+  @override
+  String get memoryGoNote =>
+      'Tailscale 수치는 Go 런타임이 보고한 값으로, 시스템과 메모리 집계 방식이 다릅니다.';
+
+  @override
+  String get memoryBuffers => '유휴 공유 버퍼';
+
+  @override
+  String get memoryJsSlots => 'QuickJS 동시 실행';
+
+  @override
+  String get memoryJqSlots => 'jq 동시 실행';
+
+  @override
+  String get memoryNat => 'NAT 슬롯';
+
+  @override
+  String get memoryRuleCount => '기본 규칙 수';
+
+  @override
+  String get memoryDiagnostics => '진단';
+
+  @override
+  String get memoryScriptNetwork => '스크립트 및 네트워크';
+
+  @override
+  String get memoryRx => '수신 패킷';
+
+  @override
+  String get memoryDrop => '폐기 패킷';
+
+  @override
+  String get memoryTxErrors => '전송 오류';
+
+  @override
+  String get memoryHijack => 'DNS 가로채기';
+
+  @override
+  String get memoryIcmp => 'ICMP 에코';
+
+  @override
+  String get memoryTcpActive => '활성 TCP 연결';
+
+  @override
+  String get memoryTcpAccepted => '수락한 TCP 연결';
+
+  @override
+  String get memoryTcpRefused => '거부한 TCP 연결';
+
+  @override
+  String get memoryUdpSessions => 'UDP 세션';
+
+  @override
+  String get memoryUdpPackets => '수신 UDP 패킷';
+
+  @override
+  String get memoryUdpReplies => 'UDP 응답';
+
+  @override
+  String get memoryUdpOversize => '크기 초과 UDP 패킷';
+
+  @override
+  String get memoryRuntime => 'Tokio 런타임';
+
+  @override
+  String get memoryWorkers => '작업 스레드';
+
+  @override
+  String get memoryTasks => '활성 작업';
+
+  @override
+  String get memoryQueue => '전역 준비 큐';
 
   @override
   String get memoryEstimateDesc =>
       '프로세스 상주 메모리로 추정한 값이며 시스템에 표시되는 값과 다를 수 있습니다.';
 
   @override
-  String get memoryEstimateSharedDesc =>
-      '코어는 앱 프로세스 안에서 실행됩니다. 코어의 점유량은 런타임 통계로 추정하며, 나머지는 앱 및 공유 메모리로 집계합니다.';
-
-  @override
-  String get memoryReleased => '메모리를 해제했습니다';
+  String get memoryReleased => '메모리 해제를 요청했습니다';
 
   @override
   String memoryReleasedSize(Object size) {
-    return '$size 해제됨';
+    return '관측된 메모리 감소량은 $size입니다';
   }
 
   @override
@@ -3623,6 +3787,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String trafficTotal(Object value) {
     return '합계 $value';
   }
+
+  @override
+  String get ipQuality => '품질';
+
+  @override
+  String get ipTypeResidentialShort => '가정용';
+
+  @override
+  String get ipTypeMobileShort => '모바일';
+
+  @override
+  String get ipTypeBusinessShort => '기업용';
+
+  @override
+  String get ipTypeHostingShort => '서버';
+
+  @override
+  String get ipQualityGoodShort => '양호';
+
+  @override
+  String get ipQualityNormalShort => '보통';
+
+  @override
+  String get ipQualityRiskyShort => '위험';
 
   @override
   String get ipTypeUnknown => '알 수 없는 유형';

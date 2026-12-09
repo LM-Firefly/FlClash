@@ -1548,6 +1548,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get copyEnvVar => '复制环境变量';
 
   @override
+  String get memoryCardSettings => '内存卡设置';
+
+  @override
+  String get memoryDistribution => '分布';
+
+  @override
+  String get memoryTrend => '趋势';
+
+  @override
+  String secondsAgoShort(Object count) {
+    return '$count 秒前';
+  }
+
+  @override
   String get memoryInfo => '内存信息';
 
   @override
@@ -1557,39 +1571,188 @@ class AppLocalizationsZh extends AppLocalizations {
   String get releaseMemory => '释放内存';
 
   @override
-  String get memoryCoreHeapInuse => '堆内存使用中';
-
-  @override
-  String get memoryCoreHeapIdle => '堆内存空闲';
-
-  @override
-  String get memoryCoreStack => '协程栈';
-
-  @override
-  String get memoryCoreRuntime => '运行时开销';
-
-  @override
   String get memoryCoreNotRunning => '内核未运行';
 
   @override
-  String get memoryAppResident => '常驻内存';
+  String get memoryStale => '更新失败，显示上次读数。';
 
   @override
-  String get memoryAppShared => '应用及共享';
+  String get memoryBody => 'MITM 正文池';
+
+  @override
+  String get memoryCapture => '抓包记录';
+
+  @override
+  String get memoryQuickJs => 'QuickJS 配额';
+
+  @override
+  String get memoryJq => 'jq 解析树';
+
+  @override
+  String get memoryUdpFlows => 'UDP 流';
+
+  @override
+  String get memoryDns => '主 DNS 缓存';
+
+  @override
+  String get memoryRules => '主规则表';
+
+  @override
+  String get memoryProgramEstimated => '规则程序（含主表）';
+
+  @override
+  String get memoryProviderCount => '规则集数量';
+
+  @override
+  String get memoryProviderEstimated => '规则集估算';
+
+  @override
+  String get memoryCachedLeafCount => '缓存的叶证书数';
+
+  @override
+  String get memoryCachedLeafDer => '叶证书 DER 大小';
+
+  @override
+  String get memoryRecordEstimated => '连接记录估算';
+
+  @override
+  String get memoryUdpStateEstimated => 'UDP 状态估算';
+
+  @override
+  String get memoryCacheEntries => 'DNS 缓存条目数';
+
+  @override
+  String get memoryCacheStorageEstimated => 'DNS 缓存估算';
+
+  @override
+  String get memoryFakeIpV4 => 'Fake-IP（IPv4）';
+
+  @override
+  String get memoryFakeIpV6 => 'Fake-IP（IPv6）';
+
+  @override
+  String get memoryFakeIpStorageEstimated => 'Fake-IP 存储估算';
+
+  @override
+  String get memoryIpSource => 'GeoIP 数据源大小';
+
+  @override
+  String get memoryAsnSource => 'ASN 数据源大小';
+
+  @override
+  String get memorySiteEstimated => 'GeoSite 估算';
+
+  @override
+  String get memorySiteCount => 'GeoSite 集合数';
+
+  @override
+  String get memoryRssAnon => '匿名页 RSS';
+
+  @override
+  String get memoryRssFile => '文件映射 RSS';
+
+  @override
+  String get memoryRssShmem => '共享内存 RSS';
+
+  @override
+  String get memoryPhysicalFootprint => '物理内存占用';
+
+  @override
+  String get memoryPrivateCommit => '私有提交量';
+
+  @override
+  String get memoryNativeHeapInUse => '原生堆已用';
+
+  @override
+  String get memoryNativeHeapReserved => '原生堆预留';
+
+  @override
+  String get memoryProcess => '进程内存';
+
+  @override
+  String get memoryTailscale => 'Tailscale（含 Go 运行时）';
+
+  @override
+  String get memoryGoNote => 'Tailscale 这一项是 Go 运行时自报的数值，与系统统计口径不同。';
+
+  @override
+  String get memoryBuffers => '共享空闲缓冲';
+
+  @override
+  String get memoryJsSlots => 'QuickJS 并发';
+
+  @override
+  String get memoryJqSlots => 'jq 并发';
+
+  @override
+  String get memoryNat => 'NAT 槽';
+
+  @override
+  String get memoryRuleCount => '主规则数';
+
+  @override
+  String get memoryDiagnostics => '诊断';
+
+  @override
+  String get memoryScriptNetwork => '脚本与网络';
+
+  @override
+  String get memoryRx => '接收包';
+
+  @override
+  String get memoryDrop => '丢弃包';
+
+  @override
+  String get memoryTxErrors => '发送错误';
+
+  @override
+  String get memoryHijack => 'DNS 劫持';
+
+  @override
+  String get memoryIcmp => 'ICMP 回显';
+
+  @override
+  String get memoryTcpActive => '活跃 TCP 连接';
+
+  @override
+  String get memoryTcpAccepted => '累计接收 TCP';
+
+  @override
+  String get memoryTcpRefused => '拒绝 TCP';
+
+  @override
+  String get memoryUdpSessions => 'UDP 会话';
+
+  @override
+  String get memoryUdpPackets => 'UDP 收包';
+
+  @override
+  String get memoryUdpReplies => 'UDP 回复';
+
+  @override
+  String get memoryUdpOversize => '超长 UDP 包';
+
+  @override
+  String get memoryRuntime => 'Tokio 运行时';
+
+  @override
+  String get memoryWorkers => '工作线程';
+
+  @override
+  String get memoryTasks => '存活任务';
+
+  @override
+  String get memoryQueue => '全局就绪队列';
 
   @override
   String get memoryEstimateDesc => '基于进程常驻内存估算，可能与系统显示的数值不同。';
 
   @override
-  String get memoryEstimateSharedDesc =>
-      '内核与应用运行在同一进程，内核部分按运行时统计估算，其余计入应用及共享内存。';
-
-  @override
-  String get memoryReleased => '内存已释放';
+  String get memoryReleased => '已请求释放内存';
 
   @override
   String memoryReleasedSize(Object size) {
-    return '已释放 $size';
+    return '观测到的内存下降为 $size';
   }
 
   @override
@@ -3530,6 +3693,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String trafficTotal(Object value) {
     return '累计 $value';
   }
+
+  @override
+  String get ipQuality => '质量';
+
+  @override
+  String get ipTypeResidentialShort => '住宅';
+
+  @override
+  String get ipTypeMobileShort => '移动网络';
+
+  @override
+  String get ipTypeBusinessShort => '商业';
+
+  @override
+  String get ipTypeHostingShort => '机房';
+
+  @override
+  String get ipQualityGoodShort => '优';
+
+  @override
+  String get ipQualityNormalShort => '普通';
+
+  @override
+  String get ipQualityRiskyShort => '风险';
 
   @override
   String get ipTypeUnknown => '类型未知';

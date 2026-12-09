@@ -1611,6 +1611,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get copyEnvVar => 'Copier les variables d’environnement';
 
   @override
+  String get memoryCardSettings => 'Réglages de la carte mémoire';
+
+  @override
+  String get memoryDistribution => 'Répartition';
+
+  @override
+  String get memoryTrend => 'Évolution';
+
+  @override
+  String secondsAgoShort(Object count) {
+    return 'Il y a $count s';
+  }
+
+  @override
   String get memoryInfo => 'Infos mémoire';
 
   @override
@@ -1620,40 +1634,191 @@ class AppLocalizationsFr extends AppLocalizations {
   String get releaseMemory => 'Libérer la mémoire';
 
   @override
-  String get memoryCoreHeapInuse => 'Tas utilisé';
-
-  @override
-  String get memoryCoreHeapIdle => 'Tas inactif';
-
-  @override
-  String get memoryCoreStack => 'Piles de goroutines';
-
-  @override
-  String get memoryCoreRuntime => 'Surcharge du runtime';
-
-  @override
   String get memoryCoreNotRunning => 'Le cœur n’est pas en cours d’exécution';
 
   @override
-  String get memoryAppResident => 'Mémoire résidente';
+  String get memoryStale =>
+      'Échec de la mise à jour. Dernière mesure affichée.';
 
   @override
-  String get memoryAppShared => 'App et partagée';
+  String get memoryBody => 'Corps MITM';
+
+  @override
+  String get memoryCapture => 'Captures';
+
+  @override
+  String get memoryQuickJs => 'Quota QuickJS';
+
+  @override
+  String get memoryJq => 'Arbres syntaxiques jq';
+
+  @override
+  String get memoryUdpFlows => 'Flux UDP';
+
+  @override
+  String get memoryDns => 'Cache DNS principal';
+
+  @override
+  String get memoryRules => 'Table de règles principale';
+
+  @override
+  String get memoryProgramEstimated => 'Programme de règles avec table';
+
+  @override
+  String get memoryProviderCount => 'Nombre de jeux de règles';
+
+  @override
+  String get memoryProviderEstimated => 'Jeux de règles (est.)';
+
+  @override
+  String get memoryCachedLeafCount => 'Certificats finaux en cache';
+
+  @override
+  String get memoryCachedLeafDer => 'Certificats finaux (DER)';
+
+  @override
+  String get memoryRecordEstimated => 'Fiches de connexion (est.)';
+
+  @override
+  String get memoryUdpStateEstimated => 'État UDP (est.)';
+
+  @override
+  String get memoryCacheEntries => 'Entrées du cache DNS';
+
+  @override
+  String get memoryCacheStorageEstimated => 'Cache DNS (est.)';
+
+  @override
+  String get memoryFakeIpV4 => 'Fake-IP (IPv4)';
+
+  @override
+  String get memoryFakeIpV6 => 'Fake-IP (IPv6)';
+
+  @override
+  String get memoryFakeIpStorageEstimated => 'Stockage Fake-IP (est.)';
+
+  @override
+  String get memoryIpSource => 'Taille de la source GeoIP';
+
+  @override
+  String get memoryAsnSource => 'Taille de la source ASN';
+
+  @override
+  String get memorySiteEstimated => 'GeoSite (est.)';
+
+  @override
+  String get memorySiteCount => 'Ensembles GeoSite';
+
+  @override
+  String get memoryRssAnon => 'RSS anonyme';
+
+  @override
+  String get memoryRssFile => 'RSS des fichiers';
+
+  @override
+  String get memoryRssShmem => 'RSS de mémoire partagée';
+
+  @override
+  String get memoryPhysicalFootprint => 'Empreinte physique';
+
+  @override
+  String get memoryPrivateCommit => 'Mémoire privée engagée';
+
+  @override
+  String get memoryNativeHeapInUse => 'Tas natif utilisé';
+
+  @override
+  String get memoryNativeHeapReserved => 'Tas natif réservé';
+
+  @override
+  String get memoryProcess => 'Mémoire du processus';
+
+  @override
+  String get memoryTailscale => 'Tailscale (runtime Go inclus)';
+
+  @override
+  String get memoryGoNote =>
+      'Le runtime Go fournit cette valeur pour Tailscale. Le système mesure la mémoire différemment.';
+
+  @override
+  String get memoryBuffers => 'Tampons partagés libres';
+
+  @override
+  String get memoryJsSlots => 'Places QuickJS';
+
+  @override
+  String get memoryJqSlots => 'Places jq';
+
+  @override
+  String get memoryNat => 'Emplacements NAT';
+
+  @override
+  String get memoryRuleCount => 'Règles principales';
+
+  @override
+  String get memoryDiagnostics => 'Diagnostic';
+
+  @override
+  String get memoryScriptNetwork => 'Scripts et réseau';
+
+  @override
+  String get memoryRx => 'Paquets reçus';
+
+  @override
+  String get memoryDrop => 'Paquets rejetés';
+
+  @override
+  String get memoryTxErrors => 'Erreurs d’envoi';
+
+  @override
+  String get memoryHijack => 'Interceptions DNS';
+
+  @override
+  String get memoryIcmp => 'Échos ICMP';
+
+  @override
+  String get memoryTcpActive => 'Connexions TCP actives';
+
+  @override
+  String get memoryTcpAccepted => 'Connexions TCP acceptées';
+
+  @override
+  String get memoryTcpRefused => 'Connexions TCP refusées';
+
+  @override
+  String get memoryUdpSessions => 'Sessions UDP';
+
+  @override
+  String get memoryUdpPackets => 'Paquets UDP reçus';
+
+  @override
+  String get memoryUdpReplies => 'Réponses UDP';
+
+  @override
+  String get memoryUdpOversize => 'Paquets UDP trop grands';
+
+  @override
+  String get memoryRuntime => 'Environnement Tokio';
+
+  @override
+  String get memoryWorkers => 'Threads de travail';
+
+  @override
+  String get memoryTasks => 'Tâches en cours';
+
+  @override
+  String get memoryQueue => 'File globale des tâches prêtes';
 
   @override
   String get memoryEstimateDesc =>
       'Estimation d’après la mémoire résidente du processus ; elle peut différer de ce qu’indique le système.';
 
   @override
-  String get memoryEstimateSharedDesc =>
-      'Le cœur s’exécute dans le processus de l’app. Sa part est estimée à partir des statistiques du runtime, et le reste compte comme mémoire de l’app et partagée.';
-
-  @override
-  String get memoryReleased => 'Mémoire libérée';
+  String get memoryReleased => 'Libération de mémoire demandée';
 
   @override
   String memoryReleasedSize(Object size) {
-    return '$size libérés';
+    return 'Baisse de mémoire observée de $size';
   }
 
   @override
@@ -3750,6 +3915,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String trafficTotal(Object value) {
     return 'Total $value';
   }
+
+  @override
+  String get ipQuality => 'Qualité';
+
+  @override
+  String get ipTypeResidentialShort => 'Foyer';
+
+  @override
+  String get ipTypeMobileShort => 'Mob.';
+
+  @override
+  String get ipTypeBusinessShort => 'Pro';
+
+  @override
+  String get ipTypeHostingShort => 'Serveur';
+
+  @override
+  String get ipQualityGoodShort => 'Bonne';
+
+  @override
+  String get ipQualityNormalShort => 'Normale';
+
+  @override
+  String get ipQualityRiskyShort => 'À risque';
 
   @override
   String get ipTypeUnknown => 'Type inconnu';

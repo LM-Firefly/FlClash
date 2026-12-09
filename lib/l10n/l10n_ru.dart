@@ -1595,6 +1595,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get copyEnvVar => 'Копировать переменные окружения';
 
   @override
+  String get memoryCardSettings => 'Настройки карточки памяти';
+
+  @override
+  String get memoryDistribution => 'Распределение';
+
+  @override
+  String get memoryTrend => 'Динамика';
+
+  @override
+  String secondsAgoShort(Object count) {
+    return '$count с назад';
+  }
+
+  @override
   String get memoryInfo => 'Память';
 
   @override
@@ -1604,40 +1618,191 @@ class AppLocalizationsRu extends AppLocalizations {
   String get releaseMemory => 'Освободить память';
 
   @override
-  String get memoryCoreHeapInuse => 'Используемая куча';
-
-  @override
-  String get memoryCoreHeapIdle => 'Свободная куча';
-
-  @override
-  String get memoryCoreStack => 'Стеки горутин';
-
-  @override
-  String get memoryCoreRuntime => 'Накладные расходы среды';
-
-  @override
   String get memoryCoreNotRunning => 'Ядро не запущено';
 
   @override
-  String get memoryAppResident => 'Резидентная память';
+  String get memoryStale =>
+      'Не удалось обновить данные. Показаны предыдущие значения.';
 
   @override
-  String get memoryAppShared => 'Приложение и общая';
+  String get memoryBody => 'Пул тел MITM';
+
+  @override
+  String get memoryCapture => 'Записи захвата';
+
+  @override
+  String get memoryQuickJs => 'Квота QuickJS';
+
+  @override
+  String get memoryJq => 'Деревья разбора jq';
+
+  @override
+  String get memoryUdpFlows => 'Потоки UDP';
+
+  @override
+  String get memoryDns => 'Основной кеш DNS';
+
+  @override
+  String get memoryRules => 'Основная таблица правил';
+
+  @override
+  String get memoryProgramEstimated => 'Программа правил с таблицей';
+
+  @override
+  String get memoryProviderCount => 'Число наборов правил';
+
+  @override
+  String get memoryProviderEstimated => 'Наборы правил (оценка)';
+
+  @override
+  String get memoryCachedLeafCount => 'Конечные сертификаты в кеше';
+
+  @override
+  String get memoryCachedLeafDer => 'Сертификаты (DER)';
+
+  @override
+  String get memoryRecordEstimated => 'Записи соединений (оценка)';
+
+  @override
+  String get memoryUdpStateEstimated => 'Состояние UDP (оценка)';
+
+  @override
+  String get memoryCacheEntries => 'Записи кеша DNS';
+
+  @override
+  String get memoryCacheStorageEstimated => 'Кеш DNS (оценка)';
+
+  @override
+  String get memoryFakeIpV4 => 'Fake-IP (IPv4)';
+
+  @override
+  String get memoryFakeIpV6 => 'Fake-IP (IPv6)';
+
+  @override
+  String get memoryFakeIpStorageEstimated => 'Хранилище Fake-IP (оценка)';
+
+  @override
+  String get memoryIpSource => 'Размер источника GeoIP';
+
+  @override
+  String get memoryAsnSource => 'Размер источника ASN';
+
+  @override
+  String get memorySiteEstimated => 'GeoSite (оценка)';
+
+  @override
+  String get memorySiteCount => 'Наборы GeoSite';
+
+  @override
+  String get memoryRssAnon => 'Анонимная RSS';
+
+  @override
+  String get memoryRssFile => 'Файловая RSS';
+
+  @override
+  String get memoryRssShmem => 'RSS общей памяти';
+
+  @override
+  String get memoryPhysicalFootprint => 'Физическая память';
+
+  @override
+  String get memoryPrivateCommit => 'Частная выделенная память';
+
+  @override
+  String get memoryNativeHeapInUse => 'Занято в нативной куче';
+
+  @override
+  String get memoryNativeHeapReserved => 'Резерв нативной кучи';
+
+  @override
+  String get memoryProcess => 'Память процесса';
+
+  @override
+  String get memoryTailscale => 'Tailscale (включая среду Go)';
+
+  @override
+  String get memoryGoNote =>
+      'Это значение для Tailscale сообщает среда Go. Система измеряет память иначе.';
+
+  @override
+  String get memoryBuffers => 'Свободные общие буферы';
+
+  @override
+  String get memoryJsSlots => 'Слоты QuickJS';
+
+  @override
+  String get memoryJqSlots => 'Слоты jq';
+
+  @override
+  String get memoryNat => 'Слоты NAT';
+
+  @override
+  String get memoryRuleCount => 'Основные правила';
+
+  @override
+  String get memoryDiagnostics => 'Диагностика';
+
+  @override
+  String get memoryScriptNetwork => 'Скрипты и сеть';
+
+  @override
+  String get memoryRx => 'Принято пакетов';
+
+  @override
+  String get memoryDrop => 'Отброшено пакетов';
+
+  @override
+  String get memoryTxErrors => 'Ошибки отправки';
+
+  @override
+  String get memoryHijack => 'Перехваты DNS';
+
+  @override
+  String get memoryIcmp => 'Эхо ICMP';
+
+  @override
+  String get memoryTcpActive => 'Активные подключения TCP';
+
+  @override
+  String get memoryTcpAccepted => 'Принято подключений TCP';
+
+  @override
+  String get memoryTcpRefused => 'Отклонено подключений TCP';
+
+  @override
+  String get memoryUdpSessions => 'Сеансы UDP';
+
+  @override
+  String get memoryUdpPackets => 'Принято пакетов UDP';
+
+  @override
+  String get memoryUdpReplies => 'Ответы UDP';
+
+  @override
+  String get memoryUdpOversize => 'Слишком большие пакеты UDP';
+
+  @override
+  String get memoryRuntime => 'Среда Tokio';
+
+  @override
+  String get memoryWorkers => 'Рабочие потоки';
+
+  @override
+  String get memoryTasks => 'Активные задачи';
+
+  @override
+  String get memoryQueue => 'Общая очередь готовых задач';
 
   @override
   String get memoryEstimateDesc =>
       'Оценка по резидентной памяти процессов; может отличаться от данных системы.';
 
   @override
-  String get memoryEstimateSharedDesc =>
-      'Ядро работает в процессе приложения. Его доля оценивается по статистике среды выполнения, остальное относится к приложению и общей памяти.';
-
-  @override
-  String get memoryReleased => 'Память освобождена';
+  String get memoryReleased => 'Запрошено освобождение памяти';
 
   @override
   String memoryReleasedSize(Object size) {
-    return 'Освобождено $size';
+    return 'Использование памяти снизилось на $size';
   }
 
   @override
@@ -3730,6 +3895,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String trafficTotal(Object value) {
     return 'Всего $value';
   }
+
+  @override
+  String get ipQuality => 'Качество';
+
+  @override
+  String get ipTypeResidentialShort => 'Дом';
+
+  @override
+  String get ipTypeMobileShort => 'Моб.';
+
+  @override
+  String get ipTypeBusinessShort => 'Офис';
+
+  @override
+  String get ipTypeHostingShort => 'ЦОД';
+
+  @override
+  String get ipQualityGoodShort => 'Хорошо';
+
+  @override
+  String get ipQualityNormalShort => 'Норма';
+
+  @override
+  String get ipQualityRiskyShort => 'Риск';
 
   @override
   String get ipTypeUnknown => 'Тип неизвестен';

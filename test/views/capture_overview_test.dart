@@ -10,6 +10,7 @@ import 'package:fl_clash/views/connection/capture_hosts.dart';
 import 'package:fl_clash/views/connection/capture_overview.dart';
 import 'package:fl_clash/views/connection/capture_stats.dart';
 import 'package:fl_clash/views/connection/requests.dart';
+import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -271,6 +272,81 @@ void main() {
       capture(true);
       await t.pumpAndSettle();
       expect(inPane('HTTP not read yet'), findsOneWidget);
+      await close(t);
+    },
+  );
+
+  testWidgets(
+    'throughput keeps both static scales until the old peak leaves or the page remounts',
+    (t) async {
+      await open(t);
+      final traffic = container.read(trafficsProvider.notifier);
+      final charts = overview(find.byType(LineChart));
+      expect(charts, findsNothing);
+
+      double lastY(int index) {
+        final plot = find.descendant(
+          of: charts.at(index),
+          matching: find.byType(CustomPaint),
+        );
+        late double y;
+        expect(
+          t.renderObject(plot),
+          paints..something((method, args) {
+            if (method != #drawPath ||
+                (args[1] as Paint).style != PaintingStyle.stroke) {
+              return false;
+            }
+            final metric = (args.first as Path).computeMetrics().single;
+            y = metric.getTangentForOffset(metric.length)!.position.dy;
+            return true;
+          }),
+        );
+        return y;
+      }
+
+      Future<void> rollPeak() async {
+        traffic.addTraffic(const Traffic(down: 1 << 20, up: 4096));
+        await t.pump();
+        final context = t.element(charts.first);
+        final down = t.widget<LineChart>(charts.first);
+        final up = t.widget<LineChart>(charts.last);
+        expect(charts, findsNWidgets(2));
+        expect(down.color, context.colorScheme.primary);
+        expect(up.color, DashboardColors.of(context).series2);
+        expect(down.values.last, 1 << 20);
+        expect(up.values.last, 4096);
+        expect(down.minScale, 1 << 20);
+        expect(up.minScale, down.minScale);
+        expect(lastY(0), lessThan(lastY(1)));
+        for (var i = 0; i < trafficSampleLength; i++) {
+          traffic.addTraffic(const Traffic(up: 8192, down: 8192));
+        }
+        await t.pump();
+        for (final chart in t.widgetList<LineChart>(charts)) {
+          expect(chart.minScale, 8192);
+          expect(chart.values, everyElement(8192));
+        }
+        expect(lastY(0), greaterThan(lastY(1) + 20));
+        expect(t.binding.hasScheduledFrame, isFalse);
+      }
+
+      await rollPeak();
+      for (var i = 0; i < 5; i++) {
+        traffic.addTraffic(const Traffic(up: 8192, down: 8192));
+      }
+      await t.pump();
+      expect(lastY(0), closeTo(lastY(1), 0.01));
+      await rollPeak();
+      visible.value = false;
+      await t.pump();
+      expect(find.byType(LineChart, skipOffstage: false), findsNothing);
+      visible.value = true;
+      await t.pumpAndSettle();
+      expect(lastY(0), closeTo(lastY(1), 0.01));
+      traffic.clear();
+      await t.pump();
+      expect(charts, findsNothing);
       await close(t);
     },
   );

@@ -71,8 +71,11 @@ final class RpcCoreApi implements CoreApi {
   Future<void> releaseMemory() => _command('core.releaseMemory');
 
   @override
-  Future<CoreStats> stats() =>
-      _call('core.stats', (r) => CoreStats.fromJson(_object(r)));
+  Future<CoreStats> stats({StatsView? view}) => _call(
+    'core.stats',
+    (r) => CoreStats.fromJson(_object(r)),
+    params: view == null ? null : {'view': view.name},
+  );
 
   @override
   Future<CapabilitiesInfo> capabilities() =>
