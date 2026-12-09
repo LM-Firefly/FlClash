@@ -296,38 +296,74 @@ class ConditionFilterController<T extends Object, S extends Enum>
   }
 }
 
-typedef ConnectionFilterController =
-    ConditionFilterController<TrackerInfo, ConnectionStatus>;
+/// Each largest first: the newest, the most traffic, the fastest.
+enum ConnectionOrder { time, total, speed }
 
-ConnectionFilterController connectionFilters() => ConditionFilterController(
-  facets: trackerInfoFacets,
-  statuses: ConnectionStatus.values,
-  fields: ConnectionField.values,
-  labelOf: (status) => status.label,
-  statusHolds: (status, item) => status.holds(item),
-  showsText: (count) => currentAppLocalizations.conditionShows(count),
-  valuesInText: (field) => currentAppLocalizations.conditionValuesIn(field),
-  conditionTip: () => currentAppLocalizations.conditionTip,
-  fieldOf: (kind) => switch (kind) {
-    RecordFacetKind.app => ConnectionField.app,
-    RecordFacetKind.proxy => ConnectionField.exit,
-    RecordFacetKind.rule => ConnectionField.rule,
-    RecordFacetKind.network => ConnectionField.net,
-    _ => null,
-  },
-  suggestedValuesOf: (field, item) => switch (field) {
-    ConnectionField.host => [
-      item.metadata.host.isNotEmpty ? item.metadata.host : item.title,
-    ],
-    ConnectionField.app => [item.metadata.process],
-    ConnectionField.ip => [item.metadata.destinationIP],
-    _ => field.valuesOf(item),
-  },
-);
-
-extension ConnectionFilters on ConnectionFilterController {
-  bool get mergesRepeats => status == ConnectionStatus.failed;
+extension ConnectionOrderExt on ConnectionOrder {
+  String label(AppLocalizations appLocalizations) => switch (this) {
+    ConnectionOrder.time => appLocalizations.time,
+    ConnectionOrder.total => appLocalizations.totalTraffic,
+    ConnectionOrder.speed => appLocalizations.speed,
+  };
 }
+
+class ConnectionFilterController
+    extends ConditionFilterController<TrackerInfo, ConnectionStatus> {
+  var _order = ConnectionOrder.time;
+
+  ConnectionFilterController()
+    : super(
+        facets: trackerInfoFacets,
+        statuses: ConnectionStatus.values,
+        fields: ConnectionField.values,
+        labelOf: (status) => status.label,
+        statusHolds: (status, item) => status.holds(item),
+        showsText: (count) => currentAppLocalizations.conditionShows(count),
+        valuesInText: (field) =>
+            currentAppLocalizations.conditionValuesIn(field),
+        conditionTip: () => currentAppLocalizations.conditionTip,
+        fieldOf: (kind) => switch (kind) {
+          RecordFacetKind.app => ConnectionField.app,
+          RecordFacetKind.proxy => ConnectionField.exit,
+          RecordFacetKind.rule => ConnectionField.rule,
+          RecordFacetKind.network => ConnectionField.net,
+          _ => null,
+        },
+        suggestedValuesOf: (field, item) => switch (field) {
+          ConnectionField.host => [
+            item.metadata.host.isNotEmpty ? item.metadata.host : item.title,
+          ],
+          ConnectionField.app => [item.metadata.process],
+          ConnectionField.ip => [item.metadata.destinationIP],
+          _ => field.valuesOf(item),
+        },
+      );
+
+  bool get mergesRepeats => status == ConnectionStatus.failed;
+
+  /// Failed rows carry no traffic, so they keep to time.
+  List<ConnectionOrder> get orders => switch (status) {
+    ConnectionStatus.all => const [ConnectionOrder.time, ConnectionOrder.total],
+    ConnectionStatus.active => ConnectionOrder.values,
+    ConnectionStatus.failed => const [],
+  };
+
+  set order(ConnectionOrder order) {
+    if (order == _order) {
+      return;
+    }
+    _order = order;
+    notifyListeners();
+  }
+
+  ConnectionOrder get shownOrder => switch ((status, _order)) {
+    (ConnectionStatus.failed, _) => ConnectionOrder.time,
+    (ConnectionStatus.all, ConnectionOrder.speed) => ConnectionOrder.total,
+    (_, final order) => order,
+  };
+}
+
+ConnectionFilterController connectionFilters() => ConnectionFilterController();
 
 Object trackerRepeatKeyOf(TrackerInfo trackerInfo) {
   final metadata = trackerInfo.metadata;

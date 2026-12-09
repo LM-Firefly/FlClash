@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 Future<void> openDetailTab(WidgetTester tester, String label) async {
   await tester.tap(
     find.descendant(
-      of: find.byType(SegmentedControl<int>).last,
+      of: find.byType(SizedSegmentedControl<int>).last,
       matching: find.text(label),
     ),
   );

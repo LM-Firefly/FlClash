@@ -7,6 +7,12 @@ import 'package:prism_ui/inherited.dart';
 
 typedef PollGuard = bool Function();
 
+// The overlay turns tickers off on a page an opaque route covers once that
+// route has finished moving in.
+bool isPageActiveOf(BuildContext context) =>
+    PageActivityScope.isActiveOf(context) &&
+    TickerMode.valuesOf(context).enabled;
+
 mixin ActivePollingMixin<T extends StatefulWidget>
     on State<T>, WidgetsBindingObserver {
   Timer? _pollTimer;
@@ -22,6 +28,12 @@ mixin ActivePollingMixin<T extends StatefulWidget>
   Future<void> poll(PollGuard isCurrent);
 
   bool get canPoll => mounted && _isForeground && _isPageActive;
+
+  bool get isPageActive => _isPageActive;
+
+  /// Runs after the frame that shows the page again.
+  @protected
+  void didActivatePage() {}
 
   @override
   void initState() {
@@ -40,11 +52,7 @@ mixin ActivePollingMixin<T extends StatefulWidget>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The overlay turns tickers off on a page an opaque route covers once
-    // that route has finished moving in.
-    final isPageActive =
-        PageActivityScope.isActiveOf(context) &&
-        TickerMode.valuesOf(context).enabled;
+    final isPageActive = isPageActiveOf(context);
     if (_isPageActive == isPageActive) {
       return;
     }
@@ -56,9 +64,13 @@ mixin ActivePollingMixin<T extends StatefulWidget>
     // A poll starts synchronously, so one that finishes at once would change
     // state the tree is still building from.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _syncPolling();
+      if (!mounted) {
+        return;
       }
+      if (_isPageActive) {
+        didActivatePage();
+      }
+      _syncPolling();
     });
   }
 

@@ -251,7 +251,8 @@ class HttpRequestList extends StatelessWidget {
             illustration: NullStatusIllustration.requests,
           ),
           controller: scrollController,
-          timeAt: (fraction) => recordAtFraction(exchanges, fraction).start,
+          hintAt: (fraction) =>
+              recordAtFraction(exchanges, fraction).start.showFull,
           following: feed.following,
           onStopFollowing: () => feed.following = false,
           onFollow: () => feed.following = true,
