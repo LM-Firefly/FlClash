@@ -138,7 +138,9 @@ listener can change routing independently of the app's TUN toggle. These network
 boundary; they are not treated as arbitrary filesystem modification. The task disables `iptables` when its
 `inbound-interface` contains a space, because mihomo interpolates it into commands and splits their arguments on spaces.
 Safe mode clears these extra inbounds and iptables, closes DNS listening and disables NTP system time writes even after
-local overrides. The editor completes a key, proxy type, group type or rule type only where Concord applies it (T0 or
+local overrides. A remote subscription is sanitized first (`sanitizeSubscriptionConfig`): it loses `listeners`, `tunnels`,
+`ss-config`, `vmess-config`, `tuic-server`, `iptables`, its NTP system time write and `tls.custom-certificates`, but
+keeps `dns.listen`, which a `proxy-server-nameserver` of the same profile may point at. The editor completes a key, proxy type, group type or rule type only where Concord applies it (T0 or
 T1): `lib/features/editor/generated/concord_tiers.dart` carries the tiers of `concord/schema/config-schema.json`, and
 after a Concord bump `dart run tool/generate_concord_tiers.dart` rewrites it, which `test/features/clash_schema_test.dart`
 checks. Fields the schema has no tiers for, inside proxies and listeners, are listed by hand.

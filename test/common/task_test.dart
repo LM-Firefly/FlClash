@@ -766,7 +766,7 @@ void main() {
   });
 
   test(
-    'a remote subscription loses its CAs and everything safe mode turns off',
+    'a remote subscription loses its CAs and the inbounds, but keeps dns.listen',
     () {
       final sanitized = sanitizeSubscriptionConfig({
         'tls': {
@@ -794,7 +794,7 @@ void main() {
         'ss-config': '',
         'vmess-config': '',
         'tuic-server': {'enable': false},
-        'dns': {'enable': true, 'listen': ''},
+        'dns': {'enable': true, 'listen': '0.0.0.0:53'},
         'ntp': {'enable': true, 'write-to-system': false},
         'iptables': {'enable': false},
         'proxies': [

@@ -138,7 +138,8 @@ Map<String, dynamic> inboundConfigOf(
 };
 
 /// Turns off what a profile can do to the host beyond routing: inbound ports
-/// of its own, firewall rules and the system clock.
+/// of its own, firewall rules and the system clock. `dns.listen` is left to
+/// safe mode: a subscription's `proxy-server-nameserver` may point at it.
 void disableHostEffects(Map config) {
   void turnOff(String key, Object value) {
     if (config.containsKey(key)) {
@@ -159,7 +160,6 @@ void disableHostEffects(Map config) {
   turnOff('vmess-config', '');
   turnOff('tuic-server', {'enable': false});
   turnOff('iptables', {'enable': false});
-  turnOffIn('dns', 'listen', '');
   turnOffIn('ntp', NtpOverrideKey.writeToSystem.path, false);
 }
 
@@ -506,6 +506,10 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   _applyDnsAndNtp(rawConfig, data);
   if (data.safeMode) {
     disableHostEffects(rawConfig);
+    final dns = rawConfig['dns'];
+    if (dns is Map && dns.containsKey('listen')) {
+      rawConfig['dns'] = {...Map<String, dynamic>.from(dns), 'listen': ''};
+    }
   }
   _applyRulesAndGroups(rawConfig, data);
   _applyMesh(rawConfig, data);
