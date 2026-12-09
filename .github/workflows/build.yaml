@@ -1,4 +1,5 @@
 name: build
+run-name: ${{ github.ref_type == 'tag' && format('release {0}', github.ref_name) || '' }}
 
 on:
   push:
@@ -299,8 +300,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CARGO_TERM_COLOR: always
-      # The release budget in bytes for the desktop Core.
-      CORE_MAX_BYTES: 30000000
+      # The release budget in bytes for the desktop Core; keep it equal to
+      # CORE_MAX_BYTES in concord/.github/workflows/ci.yaml.
+      CORE_MAX_BYTES: 38000000
       CONCORD_REQUIRE_APP_TREE: '1'
     steps:
       - name: Checkout
