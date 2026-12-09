@@ -341,7 +341,11 @@ choose one for a new setting.
   the transport rather than wait for a disconnect that may never come.
 - A lease whose exit is unconfirmed stays the leftover Core. Every later intent releases it first and fails until that
   succeeds, preventing two Core instances from being treated as the active session. Terminal close may continue on a
-  best-effort basis because the application is exiting.
+  best-effort basis because the application is exiting, but only after a forced stop: `stop(closing)` that does not
+  confirm the exit, or throws, is followed by `stop(kill, force: true)`, which a direct lease turns into SIGKILL by the
+  recorded `Process`. The two budgets (`DesktopCoreTimeouts.closing`, `kill`) sum below
+  `SystemAction.exitWatchdogDuration`, which ends the application regardless. A Helper-owned Core is not killed from
+  the UI; it ends with its IPC host, its Job Object or cgroup, or the Helper's next `/start`.
 - An unexpected disconnect or transport failure while running is converted to `DesktopCoreFailure`, the owned process is
   cleaned up, and `CoreService` emits a Core crash event for the normal UI recovery path.
 

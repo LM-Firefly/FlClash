@@ -24,10 +24,17 @@ final class DesktopCoreTimeouts {
   final Duration connection;
   final Duration disconnection;
 
+  /// The exit's two stops, termination and then force, must end inside
+  /// `SystemAction.exitWatchdogDuration`, which ends the process regardless.
+  final Duration closing;
+  final Duration kill;
+
   const DesktopCoreTimeouts({
     this.ready = const Duration(seconds: 10),
     this.connection = const Duration(seconds: 10),
     this.disconnection = const Duration(seconds: 10),
+    this.closing = const Duration(milliseconds: 1500),
+    this.kill = const Duration(seconds: 1),
   });
 }
 
@@ -44,7 +51,8 @@ abstract interface class CoreProcessLease {
 
   int get pid;
 
-  Future<CoreProcessStopResult> stop(Duration timeout);
+  /// A [force] stop is the last resort for a process that ignored the first.
+  Future<CoreProcessStopResult> stop(Duration timeout, {bool force = false});
 }
 
 final class DesktopCoreSession {

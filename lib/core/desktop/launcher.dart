@@ -92,13 +92,13 @@ final class DirectCoreLease implements CoreProcessLease {
   int get pid => _process.pid;
 
   @override
-  Future<CoreProcessStopResult> stop(Duration timeout) {
+  Future<CoreProcessStopResult> stop(Duration timeout, {bool force = false}) {
     _stopRequested = true;
     final stopOperation = _stopOperation;
-    if (stopOperation != null) {
+    if (stopOperation != null && !force) {
       return stopOperation;
     }
-    final nextOperation = _stop(timeout).then((result) {
+    final nextOperation = _stop(timeout, force).then((result) {
       if (!result.exitConfirmed) {
         _stopOperation = null;
       }
@@ -108,8 +108,8 @@ final class DirectCoreLease implements CoreProcessLease {
     return nextOperation;
   }
 
-  Future<CoreProcessStopResult> _stop(Duration timeout) async {
-    _process.kill();
+  Future<CoreProcessStopResult> _stop(Duration timeout, bool force) async {
+    _process.kill(force ? ProcessSignal.sigkill : ProcessSignal.sigterm);
     try {
       await _process.exitCode.timeout(timeout);
       return const CoreProcessStopResult(exitConfirmed: true);
@@ -244,7 +244,7 @@ final class HelperCoreLease implements CoreProcessLease {
   CoreProcessOwner get owner => CoreProcessOwner.helper;
 
   @override
-  Future<CoreProcessStopResult> stop(Duration timeout) {
+  Future<CoreProcessStopResult> stop(Duration timeout, {bool force = false}) {
     final stopOperation = _stopOperation;
     if (stopOperation != null) {
       return stopOperation;

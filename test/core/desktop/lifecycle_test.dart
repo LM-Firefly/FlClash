@@ -384,6 +384,84 @@ void main() {
     await lifecycle.close();
   });
 
+  test('close forces the stop an unconfirmed exit left undone', () async {
+    final transport = FakeDesktopCoreTransport();
+    final launcher = FakeLauncher(owner: CoreProcessOwner.direct, pid: 42);
+    final lifecycle = _createLifecycle(
+      transport: transport,
+      resolver: MutableLauncherResolver(launcher),
+    );
+    await _startConnected(lifecycle, transport, launcher, pid: 42);
+    launcher.lease
+      ..stopResult = const CoreProcessStopResult(exitConfirmed: false)
+      ..forceStopResult = const CoreProcessStopResult(exitConfirmed: true);
+
+    await lifecycle.close();
+
+    expect(launcher.lease.stops, [
+      (timeout: const DesktopCoreTimeouts().closing, force: false),
+      (timeout: const DesktopCoreTimeouts().kill, force: true),
+    ]);
+  });
+
+  test('close forces the stop that failed', () async {
+    final transport = FakeDesktopCoreTransport();
+    final launcher = FakeLauncher(owner: CoreProcessOwner.helper, pid: 42);
+    final lifecycle = _createLifecycle(
+      transport: transport,
+      resolver: MutableLauncherResolver(launcher),
+    );
+    await _startConnected(lifecycle, transport, launcher, pid: 42);
+    launcher.lease.stopError = StateError('helper unreachable');
+
+    await lifecycle.close();
+
+    expect(launcher.lease.stops.map((stop) => stop.force), [false, true]);
+  });
+
+  test(
+    'close ends even when the forced stop cannot confirm the exit',
+    () async {
+      final transport = FakeDesktopCoreTransport();
+      final launcher = FakeLauncher(owner: CoreProcessOwner.direct, pid: 42);
+      final lifecycle = _createLifecycle(
+        transport: transport,
+        resolver: MutableLauncherResolver(launcher),
+      );
+      await _startConnected(lifecycle, transport, launcher, pid: 42);
+      launcher.lease
+        ..stopResult = const CoreProcessStopResult(exitConfirmed: false)
+        ..forceStopError = StateError('still alive');
+
+      final result = await lifecycle.close();
+
+      expect(result.outcome, CoreLifecycleOutcome.applied);
+      expect(launcher.lease.stopCount, 2);
+      expect(lifecycle.session, isNull);
+    },
+  );
+
+  test('a stop that is not the exit is never forced', () async {
+    final transport = FakeDesktopCoreTransport();
+    final launcher = FakeLauncher(owner: CoreProcessOwner.direct, pid: 42);
+    final lifecycle = _createLifecycle(
+      transport: transport,
+      resolver: MutableLauncherResolver(launcher),
+    );
+    await _startConnected(lifecycle, transport, launcher, pid: 42);
+    launcher.lease.stopResult = const CoreProcessStopResult(
+      exitConfirmed: false,
+    );
+
+    await expectLater(
+      lifecycle.stop(),
+      throwsA(_hasCode('process_exit_unconfirmed')),
+    );
+
+    expect(launcher.lease.stops.map((stop) => stop.force), [false]);
+    await lifecycle.close();
+  });
+
   test('start after a failed stop keeps one Core', () async {
     final transport = FakeDesktopCoreTransport();
     final direct = FakeLauncher(owner: CoreProcessOwner.direct, pid: 42);
