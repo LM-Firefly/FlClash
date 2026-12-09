@@ -828,10 +828,11 @@ mod tests {
     #[allow(clippy::await_holding_lock)]
     async fn launch_releases_the_managed_core_before_rejecting_an_unverified_core() {
         let _state = lock_process_state();
+        let address = TestCoreAddress::new();
         install_core("fedcba9876543210fedcba9876543210", spawn_placeholder_core());
 
         let response = start(StartParams {
-            address: ALLOWED_CORE_ADDRESS.to_string(),
+            address: address.as_str().to_string(),
             session_id: "0123456789abcdef0123456789abcdef".to_string(),
         });
 
