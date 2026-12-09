@@ -1,14 +1,32 @@
-use crate::service::owner::{owner_sid_arguments, service_command, ServiceCommand};
-use crate::service::peer::{process_sid, serve_until};
+use crate::service::acl::{check_install_security, AllowAce, SecurityDescriptor};
+use crate::service::owner::{
+    is_valid_owner_sid, owner_sid_arguments, service_command, ServiceCommand,
+};
+use crate::service::peer::{process_sid, serve_until, sid_to_string};
 
 use anyhow::{bail, Context, Result};
-use once_cell::sync::OnceCell;
-use std::ffi::{OsStr, OsString};
+use std::ffi::{c_void, OsStr, OsString};
+use std::fmt;
+use std::io::Error as IoError;
+use std::os::windows::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+use std::ptr::null_mut;
+use std::sync::OnceLock;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
+
+use windows_sys::Win32::Foundation::{
+    LocalFree, ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_NO_SECURITY_ON_OBJECT,
+    ERROR_SUCCESS,
+};
+use windows_sys::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
+use windows_sys::Win32::Security::{
+    GetAce, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION,
+    OWNER_SECURITY_INFORMATION,
+};
 
 use windows_service::{
     define_windows_service,
@@ -23,7 +41,7 @@ use windows_service::{
     service_manager::{ServiceManager, ServiceManagerAccess},
 };
 
-const SERVICE_NAME: &str = "FlClashHelperService";
+const SERVICE_NAME: &str = env!("HELPER_SERVICE_NAME");
 const SERVICE_TYPE: ServiceType = ServiceType::OWN_PROCESS;
 const SERVICE_OPERATION_TIMEOUT: Duration = Duration::from_secs(10);
 const SERVICE_POLL_INTERVAL: Duration = Duration::from_millis(100);
@@ -35,8 +53,33 @@ const ERROR_SERVICE_DOES_NOT_EXIST: i32 = 1060;
 const ERROR_SERVICE_CANNOT_ACCEPT_CTRL: i32 = 1061;
 const ERROR_SERVICE_NOT_ACTIVE: i32 = 1062;
 const ERROR_SERVICE_MARKED_FOR_DELETE: i32 = 1072;
+const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
+const ACCESS_ALLOWED_CALLBACK_ACE_TYPE: u8 = 9;
 
-static OWNER_SID: OnceCell<String> = OnceCell::new();
+// Coupled to `helperInsecureInstallDirExitCode` in `lib/common/system.dart`.
+pub const EXIT_CODE_INSECURE_INSTALL_DIR: u8 = 78;
+
+static OWNER_SID: OnceLock<String> = OnceLock::new();
+
+#[derive(Debug)]
+pub struct InsecureInstallDirError {
+    pub path: PathBuf,
+    pub reason: String,
+}
+
+impl fmt::Display for InsecureInstallDirError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "installation directory can be modified by other accounts; \
+             install to Program Files or tighten its permissions ({}: {})",
+            self.path.display(),
+            self.reason,
+        )
+    }
+}
+
+impl std::error::Error for InsecureInstallDirError {}
 
 pub fn main() -> Result<()> {
     match service_command(std::env::args_os().skip(1))? {
@@ -51,6 +94,13 @@ fn start_service(owner_sid: String) -> windows_service::Result<()> {
     service_dispatcher::start(SERVICE_NAME, ffi_service_main)
 }
 
+pub(super) fn core_owner_sid() -> Result<&'static str, IoError> {
+    OWNER_SID
+        .get()
+        .map(String::as_str)
+        .ok_or_else(|| IoError::other("the helper service has no owner"))
+}
+
 define_windows_service!(ffi_service_main, service_main);
 
 fn service_main(_arguments: Vec<OsString>) {
@@ -58,10 +108,7 @@ fn service_main(_arguments: Vec<OsString>) {
 }
 
 fn run_windows_service() -> Result<()> {
-    let owner_sid = OWNER_SID
-        .get()
-        .cloned()
-        .context("the helper service has no owner")?;
+    let owner_sid = core_owner_sid()?.to_owned();
     let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
     let status_handle = service_control_handler::register(
         SERVICE_NAME,
@@ -147,6 +194,12 @@ fn run_windows_service() -> Result<()> {
 fn install_service(owner_pid: u32) -> Result<()> {
     let owner_sid = process_sid(owner_pid)
         .with_context(|| format!("read the account of process {owner_pid}"))?;
+    if !is_valid_owner_sid(&owner_sid) {
+        bail!("refusing to register the helper service for non-user account {owner_sid}");
+    }
+    let executable_path = std::env::current_exe().context("resolve helper executable path")?;
+    verify_install_dir(&executable_path, &owner_sid)?;
+
     let manager = ServiceManager::local_computer(
         None::<&str>,
         ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE,
@@ -154,7 +207,6 @@ fn install_service(owner_pid: u32) -> Result<()> {
     .context("open Windows service manager")?;
     remove_existing_service(&manager)?;
 
-    let executable_path = std::env::current_exe().context("resolve helper executable path")?;
     let service_info = ServiceInfo {
         name: OsString::from(SERVICE_NAME),
         display_name: OsString::from(SERVICE_NAME),
@@ -182,6 +234,93 @@ fn install_service(owner_pid: u32) -> Result<()> {
         }
     }
     wait_for_running(&service)
+}
+
+fn verify_install_dir(executable_path: &Path, owner_sid: &str) -> Result<()> {
+    let install_dir = executable_path
+        .parent()
+        .context("resolve helper installation directory")?;
+    for path in [install_dir, executable_path] {
+        let descriptor = read_security_descriptor(path)
+            .with_context(|| format!("read security descriptor of {}", path.display()))?;
+        if let Err(reason) = check_install_security(&descriptor, owner_sid) {
+            let path = path.to_path_buf();
+            return Err(InsecureInstallDirError { path, reason }.into());
+        }
+    }
+    Ok(())
+}
+
+struct LocalMem(*mut c_void);
+
+impl Drop for LocalMem {
+    fn drop(&mut self) {
+        // SAFETY: the pointer came from `GetNamedSecurityInfoW`; `LocalFree` accepts null.
+        unsafe { LocalFree(self.0) };
+    }
+}
+
+fn read_security_descriptor(path: &Path) -> Result<SecurityDescriptor> {
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut owner = null_mut();
+    let mut dacl: *mut ACL = null_mut();
+    let mut buffer = null_mut();
+    // SAFETY: `wide` is NUL-terminated; `owner`, `dacl` and every ACE point into
+    // `buffer`, which `_buffer` frees only after they are copied out.
+    unsafe {
+        let status = GetNamedSecurityInfoW(
+            wide.as_ptr(),
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+            &mut owner,
+            null_mut(),
+            &mut dacl,
+            null_mut(),
+            &mut buffer,
+        );
+        let _buffer = LocalMem(buffer);
+        match status {
+            ERROR_SUCCESS => {}
+            ERROR_INVALID_FUNCTION | ERROR_NOT_SUPPORTED | ERROR_NO_SECURITY_ON_OBJECT => {
+                return Ok(SecurityDescriptor {
+                    owner: None,
+                    aces: None,
+                });
+            }
+            _ => return Err(IoError::from_raw_os_error(status as i32).into()),
+        }
+        let owner = if owner.is_null() {
+            None
+        } else {
+            Some(sid_to_string(owner)?)
+        };
+        if dacl.is_null() {
+            return Ok(SecurityDescriptor { owner, aces: None });
+        }
+        let mut aces = Vec::new();
+        for index in 0..u32::from((*dacl).AceCount) {
+            let mut ace = null_mut();
+            if GetAce(dacl, index, &mut ace) == 0 {
+                return Err(IoError::last_os_error().into());
+            }
+            let header = &*(ace as *const ACE_HEADER);
+            if matches!(
+                header.AceType,
+                ACCESS_ALLOWED_ACE_TYPE | ACCESS_ALLOWED_CALLBACK_ACE_TYPE
+            ) {
+                let allow = &*(ace as *const ACCESS_ALLOWED_ACE);
+                aces.push(AllowAce {
+                    sid: sid_to_string(&allow.SidStart as *const u32 as *mut c_void)?,
+                    mask: allow.Mask,
+                    flags: header.AceFlags,
+                });
+            }
+        }
+        Ok(SecurityDescriptor {
+            owner,
+            aces: Some(aces),
+        })
+    }
 }
 
 /// The SCM side of the Linux unit's `Restart=on-failure`; a clean stop stays stopped.
@@ -310,5 +449,15 @@ fn service_status(
         checkpoint,
         wait_hint,
         process_id: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registers_under_the_name_the_app_looks_for() {
+        assert_eq!(SERVICE_NAME, env!("HELPER_SERVICE_NAME"));
     }
 }

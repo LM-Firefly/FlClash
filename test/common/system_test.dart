@@ -306,9 +306,19 @@ void main() {
     test('macOS hands the Core to the admin group and nobody else', () {
       expect(
         System.macOSElevationShell('/Apps/Fl Clash/core'),
-        "chown root:admin '/Apps/Fl Clash/core' && "
+        "[ -f '/Apps/Fl Clash/core' ] && [ ! -L '/Apps/Fl Clash/core' ] && "
+        "chown -h root:admin '/Apps/Fl Clash/core' && "
         "chmod 4750 '/Apps/Fl Clash/core'",
       );
+    });
+
+    test('macOS escapes backslashes and quotes for AppleScript', () {
+      final command = System.appleScriptElevationCommand(
+        '/Apps/Fl "Clash" \'RS\'/core',
+      );
+
+      expect(command, contains(r'\"Clash\"'));
+      expect(command, contains(r"'\\''RS'\\''"));
     });
 
     test('Linux hands the Core to the requesting user\'s group', () {
@@ -318,7 +328,9 @@ void main() {
         shell,
         startsWith(r'group=$(id -g "${PKEXEC_UID:-$SUDO_UID}") && '),
       );
-      expect(shell, contains(r'chown "root:$group" '));
+      expect(shell, contains("[ -f '/opt/FlClash/FlClashCore' ]"));
+      expect(shell, contains("[ ! -L '/opt/FlClash/FlClashCore' ]"));
+      expect(shell, contains(r'chown -h "root:$group" '));
       expect(shell, endsWith("chmod 4750 '/opt/FlClash/FlClashCore'"));
     });
 
@@ -352,6 +364,19 @@ void main() {
   group('Windows installArguments', () {
     test('names this process as the account the Helper serves', () {
       expect(Windows.installArguments(4242), 'install --owner-pid 4242');
+    });
+  });
+
+  group('Windows helperInstallResultOf', () {
+    test('maps launch failure, insecure directory, and running codes', () {
+      expect(Windows.helperInstallResultOf(null), HelperInstallResult.failed);
+      expect(
+        Windows.helperInstallResultOf(helperInsecureInstallDirExitCode),
+        HelperInstallResult.insecureInstallDir,
+      );
+      expect(Windows.helperInstallResultOf(0), HelperInstallResult.launched);
+      expect(Windows.helperInstallResultOf(259), HelperInstallResult.launched);
+      expect(Windows.helperInstallResultOf(1), HelperInstallResult.failed);
     });
   });
 

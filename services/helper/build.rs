@@ -5,4 +5,11 @@ fn main() {
     println!("cargo:rustc-env=CORE_NAME={}", core_name);
     println!("cargo:rerun-if-env-changed=CORE_SHA256");
     println!("cargo:rerun-if-env-changed=CORE_NAME");
+
+    println!("cargo:rerun-if-changed=names.txt");
+    let names = std::fs::read_to_string("names.txt").expect("names.txt");
+    for line in names.lines() {
+        assert!(line.contains('='), "not NAME=value in names.txt: {line}");
+        println!("cargo:rustc-env={line}");
+    }
 }
