@@ -22,6 +22,7 @@ void main() {
       final first = Profile(
         id: 1,
         label: 'First',
+        overrides: const ProfileOverrides(tailscaleDialerProxy: 'X'),
         currentGroupName: 'Selector',
         url: 'https://first.example',
         lastUpdateDate: DateTime(2026, 1, 2),

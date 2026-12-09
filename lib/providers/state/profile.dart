@@ -34,6 +34,46 @@ Future<ClashConfig> clashConfig(Ref ref, int profileId) async {
   return clashConfigTask(outbounds);
 }
 
+@Riverpod(retry: _noRetry)
+Future<TailnetProxies> tailnetTargets(Ref ref, int id) async {
+  final (type, script, trust, _) = ref.watch(
+    profileProvider(id).select(
+      (p) => (p?.type, p?.scriptId, p?.trustInbounds, p?.lastUpdateDate),
+    ),
+  );
+  if (type == ProfileType.custom) {
+    final groups = ref.watch(proxyGroupsProvider(id)).requireValue;
+    final proxies = ref.watch(customProxiesProvider).requireValue;
+    final names = {for (final group in groups) ...?group.proxies};
+    return tailnetProxiesOf({
+      'proxy-groups': [
+        for (final g in groups) {'name': g.name, 'type': g.type.name},
+      ],
+      'proxies': [
+        for (final p in proxies)
+          if (names.contains(p.name)) p.definition,
+      ],
+    });
+  }
+  final core = ref.read(coreHandlerProvider);
+  if (script != null) {
+    final content = await ref
+        .watch(scriptsProvider)
+        .requireValue
+        .get(script)
+        ?.content;
+    if (content == null) throw StateError('Missing profile script');
+    if (content.isNotEmpty) {
+      final raw = await core.readConfig(id, requiredContent: true);
+      final config = type == ProfileType.url
+          ? sanitizeSubscriptionConfig(raw, trustInbounds: trust!).config
+          : raw;
+      return tailnetProxiesOf(await handleEvaluate(content, config));
+    }
+  }
+  return tailnetProxiesOf(await core.getProfileOutbounds(id));
+}
+
 /// The groups a script leaves for a MATCH target; null without a script.
 @Riverpod(retry: _noRetry)
 Future<ClashConfig?> scriptOutbounds(Ref ref, int profileId) async {
@@ -92,6 +132,7 @@ ProfileOverrides profileOverrides(Ref ref, int? profileId) {
       : ref.watch(
           patchClashConfigProvider.select(
             (state) => ProfileOverrides(
+              tailscaleDialerProxy: profile?.overrides.tailscaleDialerProxy,
               dns: state.dns,
               dnsOverrideKeys: state.dnsOverrideKeys.intersection(
                 DnsOverrideKey.normalProfileKeys,

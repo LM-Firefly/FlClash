@@ -1249,6 +1249,71 @@ void main() {
       return loadYaml(real.yaml) as YamlMap;
     }
 
+    test(
+      'Tailscale upstream only accepts static targets by category',
+      () async {
+        const excluded = [
+          '',
+          ' ',
+          'TAILSCALE',
+          'DIRECT',
+          'PASS',
+          'PASS-RULE',
+          'COMPATIBLE',
+          'REJECT',
+          'REJECT-DROP',
+          'REJECT-NO-DROP',
+          'REJECT-TINYGIF',
+          'REJECT-IMG',
+          'REJECT-DICT',
+          'REJECT-ARRAY',
+          'REJECT-200',
+          'REJECT-VIDEO',
+        ];
+        for (final explicit in [true, false]) {
+          final raw = {
+            'proxies': [
+              for (final name in [...excluded, 'GLOBAL', 'X'])
+                {'name': name, 'type': 'ss'},
+            ],
+            'proxy-groups': [
+              for (final name in [...excluded, if (explicit) 'GLOBAL', 'G'])
+                {'name': name, 'type': 'select'},
+            ],
+            'proxy-providers': {
+              'remote': {'type': 'file', 'path': 'x'},
+            },
+          };
+          final targets = tailnetProxiesOf(raw);
+          final built = await makeRealProfileTask(
+            MakeRealProfileState(
+              profilesPath: '/profiles',
+              profileId: 1,
+              rawConfig: raw,
+              realPatchConfig: const PatchClashConfig(),
+              appendSystemDns: false,
+              proxyGroups: const [],
+              rules: const [],
+              addedRules: const [],
+              defaultUA: 'test',
+              tailscale: const Tailscale(enable: true),
+              overrides: const ProfileOverrides(tailscaleDialerProxy: 'GLOBAL'),
+            ),
+          );
+          expect(targets.nodes, {'X': 'ss'});
+          expect(targets.groups, {
+            if (explicit) 'GLOBAL': 'select',
+            'G': 'select',
+          });
+          expect(built.via, explicit ? 'GLOBAL' : null);
+          expect(
+            loadYaml(built.yaml)['mesh']['tailscale']['dialer-proxy'],
+            built.via,
+          );
+        }
+      },
+    );
+
     test('off leaves no mesh section and no rule that needs one', () async {
       final config = await build(const Tailscale());
 

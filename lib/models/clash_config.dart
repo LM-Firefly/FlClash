@@ -1663,6 +1663,8 @@ abstract class ProfileOverrides with _$ProfileOverrides {
     @Default({})
     @JsonKey(name: 'proxy-providers')
     Map<String, ProxyProviderOptions> proxyProviders,
+    @JsonKey(name: 'tailscale-dialer-proxy', includeIfNull: false)
+    String? tailscaleDialerProxy,
   }) = _ProfileOverrides;
 
   factory ProfileOverrides.fromJson(Map<String, Object?> json) =>

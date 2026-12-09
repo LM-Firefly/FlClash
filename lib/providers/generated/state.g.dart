@@ -3544,6 +3544,81 @@ final class ClashConfigFamily extends $Family
   String toString() => r'clashConfigProvider';
 }
 
+@ProviderFor(tailnetTargets)
+final tailnetTargetsProvider = TailnetTargetsFamily._();
+
+final class TailnetTargetsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<TailnetProxies>,
+          TailnetProxies,
+          FutureOr<TailnetProxies>
+        >
+    with $FutureModifier<TailnetProxies>, $FutureProvider<TailnetProxies> {
+  TailnetTargetsProvider._({
+    required TailnetTargetsFamily super.from,
+    required int super.argument,
+  }) : super(
+         retry: _noRetry,
+         name: r'tailnetTargetsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$tailnetTargetsHash();
+
+  @override
+  String toString() {
+    return r'tailnetTargetsProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<TailnetProxies> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<TailnetProxies> create(Ref ref) {
+    final argument = this.argument as int;
+    return tailnetTargets(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is TailnetTargetsProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$tailnetTargetsHash() => r'b2199e2a5a5b95c8246660bfb0d7bba45fde4150';
+
+final class TailnetTargetsFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<TailnetProxies>, int> {
+  TailnetTargetsFamily._()
+    : super(
+        retry: _noRetry,
+        name: r'tailnetTargetsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  TailnetTargetsProvider call(int id) =>
+      TailnetTargetsProvider._(argument: id, from: this);
+
+  @override
+  String toString() => r'tailnetTargetsProvider';
+}
+
 /// The groups a script leaves for a MATCH target; null without a script.
 
 @ProviderFor(scriptOutbounds)
@@ -3768,7 +3843,7 @@ final class ProfileOverridesProvider
   }
 }
 
-String _$profileOverridesHash() => r'2df5e22d0d782b85bf22a0206b6066c26e77bd18';
+String _$profileOverridesHash() => r'4d29bd542231d1982668b2661aec39882d2a0297';
 
 /// What the user set over the profile: a custom profile's own settings over
 /// the app's TUN overrides, or the app's overrides for any other profile.

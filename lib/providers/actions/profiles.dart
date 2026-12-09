@@ -349,7 +349,11 @@ class ProfilesAction extends _$ProfilesAction {
     });
     profiles.updateProfile(
       profileId,
-      (profile) => profile.copyWith(overrides: config.overrides),
+      (profile) => profile.copyWith(
+        overrides: config.overrides.copyWith(
+          tailscaleDialerProxy: profile.overrides.tailscaleDialerProxy,
+        ),
+      ),
     );
     return globalState.batchRun(
       loads,

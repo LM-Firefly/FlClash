@@ -191,3 +191,11 @@ ntp:
   interval: 30
   dialer-proxy: ""
   write-to-system: true
+mesh:
+  tailscale:
+    enable: true
+    accept-routes: false
+    ephemeral: false
+    exit-node-allow-lan-access: false
+    hostname: "device"
+    dialer-proxy: "g"

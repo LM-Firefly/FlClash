@@ -11,6 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 
+part 'task_mesh.dart';
+
 Future<T> decodeJSONTask<T>(String data) async {
   return compute<String, T>(_decodeJSON, data);
 }
@@ -51,6 +53,7 @@ ClashConfig _buildClashConfig(Map<String, dynamic> configMap) {
 typedef ConfigCounts = ({int groups, int proxies, int rules});
 
 typedef RealProfile = ({
+  String? via,
   String yaml,
   String md5,
   ConfigCounts counts,
@@ -487,15 +490,6 @@ void _applyRulesAndGroups(
   rawConfig['rules'] = rules;
 }
 
-void _applyMesh(Map<dynamic, dynamic> rawConfig, MakeRealProfileState data) {
-  rawConfig.remove('mesh');
-  final tailscale = data.tailscale;
-  if (!tailscale.enable) {
-    return;
-  }
-  rawConfig['mesh'] = {'tailscale': tailscale.coreJson()};
-}
-
 Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   final rawConfig = Map.from(data.rawConfig);
   final os = data.os ?? Platform.operatingSystem;
@@ -508,11 +502,12 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     disableHostEffects(rawConfig);
   }
   _applyRulesAndGroups(rawConfig, data);
-  _applyMesh(rawConfig, data);
+  final via = _applyMesh(rawConfig, data);
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
   return (
     yaml: yaml,
     md5: yaml.toMd5(),
+    via: via,
     counts: configCountsOf(rawConfig),
     overlay: data.keepOverlay ? Map<String, dynamic>.from(rawConfig) : null,
   );

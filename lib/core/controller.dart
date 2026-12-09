@@ -202,9 +202,15 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
   Future<int> updateConfig(ConfigPatch patch, {int? generation}) =>
       api.patchConfig(patch, generation: generation);
 
-  Future<Map<String, dynamic>> readConfig(int id) async {
+  Future<Map<String, dynamic>> readConfig(
+    int id, {
+    bool requiredContent = false,
+  }) async {
     final path = await appPath.getProfilePath(id.toString());
     final read = await api.readConfig(path);
+    if (requiredContent && read.config == null) {
+      throw StateError('Missing profile content');
+    }
     return read.config ?? {};
   }
 

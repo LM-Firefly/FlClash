@@ -150,8 +150,6 @@ class MeshStatus {
 
   int get onlineCount => peers.where((peer) => peer.online).length;
 
-  int get traffic => peers.fold(0, (total, peer) => total + peer.rx + peer.tx);
-
   MeshPeer? get exitPeer =>
       peers.where((peer) => peer.id == exitNode).firstOrNull;
 }

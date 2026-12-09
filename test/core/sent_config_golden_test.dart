@@ -133,6 +133,7 @@ final _patch = defaultClashConfig.copyWith(
 );
 
 const _overrides = ProfileOverrides(
+  tailscaleDialerProxy: 'g',
   dns: _dns,
   dnsOverrideKeys: {...DnsOverrideKey.values},
   ntp: Ntp(enable: true, server: 'ntp.a.test', writeToSystem: true),
@@ -151,6 +152,7 @@ Future<String> _sent(String os) async {
       rawConfig: jsonDecode(jsonEncode(_profile)) as Map<String, dynamic>,
       realPatchConfig: _patch,
       overrides: _overrides,
+      tailscale: const Tailscale(enable: true, hostname: 'device'),
       bypassPrivateRoute: true,
       appendSystemDns: true,
       os: os,
@@ -214,6 +216,7 @@ String _setting(String path) {
   }
   return switch (section) {
     'keys' when _profile.containsKey(key) => 'profile',
+    'keys' when key == 'mesh' => 'Tailscale',
     'keys' when key == 'mitm' => 'MITM',
     'keys' when defaultClashConfig.toJson().containsKey(key) => 'general',
     'keys' when key == 'authentication' => 'network',

@@ -1,40 +1,13 @@
 part of '../action.dart';
 
-enum _RunKind {
-  start,
-  initialize,
-
-  /// Adopts a run the Android service has, config and groups alike.
-  resume,
-  stop,
-  restart,
-}
-
-/// Where a request's platform command stands. A stop report only speaks for a command sent.
-enum _DispatchPhase { pending, sent, skipped, failed }
-
-class _RunRequest {
-  final _RunKind kind;
-  var phase = _DispatchPhase.pending;
-
-  final ended = Completer<void>();
-
-  _RunRequest(this.kind);
-
-  bool get running => kind != _RunKind.stop;
-
-  bool get initialize => kind == _RunKind.initialize || kind == _RunKind.resume;
-
-  bool get resume => kind == _RunKind.resume;
-}
-
 @Riverpod(keepAlive: true)
 class SetupAction extends _$SetupAction
-    with _SetupTunAuthorization, _SetupRestart {
+    with _SetupTunAuthorization, _SetupRestart, _SetupTailnet {
   @override
   CoreController get _core => ref.read(coreHandlerProvider);
 
   late final _profileBuilder = _SetupProfileBuilder(() => ref, () => _core);
+  @override
   late final _applier = _SetupConfigApplier(
     ref: () => ref,
     core: () => _core,
@@ -43,14 +16,24 @@ class SetupAction extends _$SetupAction
     buildProfile: getProfile,
     recoverMissing: recoverMissingProfile,
   );
+  @override
   final _setupScheduler = SerialTaskScheduler();
   final _listenerScheduler = SerialTaskScheduler();
   _RunRequest? _latestRunRequest;
-  ({int revision, ServiceCommand command})? _lastSent;
+  _RunRequest? _restoring;
 
-  /// What the platform last confirmed; a request that fails before it is sent falls back to it.
+  void observeService() {
+    if (_dispatch case final _AndroidRun android) android.observe();
+  }
+
+  _RunRequest? _operationOwner(int operation, int? control) {
+    final revision = control ?? operation;
+    if (_restoring?.revision == revision) return _restoring;
+    return _latestRunRequest?.revision == revision ? _latestRunRequest : null;
+  }
+
   DateTime? _confirmedStart;
-  Completer<bool>? _heldStop;
+  _Preparation? _preparing;
   Future<void>? _initialRun;
   var _resumeOnRestart = false;
   var _pendingForceApply = false;
@@ -90,12 +73,64 @@ class SetupAction extends _$SetupAction
     _clock.setRunning(running);
   }
 
+  late final _RunDispatch _dispatch = switch (ref.read(safeModeProvider)
+      ? null
+      : _core.androidService) {
+    final service? => _AndroidRun(this, ref, service),
+    null => _DesktopRun(this, ref),
+  };
+
+  /// With no service to have kept a run, only auto-run asks for one.
   @protected
-  Future<DateTime?> serviceStartTime() async => service?.getRunTime();
+  Future<int?> restoreService(bool autoRun) => Future.value(autoRun ? 0 : null);
+
+  @protected
+  Future<void> setListening(bool on) =>
+      on ? _core.api.startEngine() : _core.api.stopEngine();
+
+  @override
+  _RunMark get _runMark {
+    final request = _latestRunRequest;
+    if (_dispatch case _AndroidRun(:final _service)) {
+      final view = ref.read(androidServiceViewProvider);
+      final value = view.last;
+      final ready =
+          view.known &&
+          value != null &&
+          value.seen >= _service.minimumSeen &&
+          request?.phase != _DispatchPhase.stop &&
+          value.settled;
+      return (
+        request: (
+          value?.intent,
+          value?.run,
+          _service.frames.generation,
+          ref.read(coreStatusProvider),
+          _service.minimumSeen,
+          view.known,
+        ),
+        confirmedStart: value?.actual?.startedAt,
+        settled: ready,
+        idle: ready && !value.wanted,
+      );
+    }
+    final start = _confirmedStart;
+    final stopped = request == null || request.phase == _DispatchPhase.stopped;
+    return (
+      request: request,
+      confirmedStart: start,
+      settled: request != null && request.running
+          ? request.phase == _DispatchPhase.sent && start != null
+          : stopped,
+      idle: !wantsRunning && start == null && stopped,
+    );
+  }
 
   Future<void> initStatus() async {
+    observeService();
+    if (_initialRun == null) await _restoreStatus();
     if (_initialRun == null) {
-      await _restoreStatus();
+      await globalState.safeRun(() => applyProfile(force: true));
     }
     Future<void>? joined;
     while (!identical(joined, _initialRun)) {
@@ -105,24 +140,37 @@ class SetupAction extends _$SetupAction
   }
 
   Future<void> _restoreStatus() async {
-    final startTime = await serviceStartTime();
-    final running = startTime?.isBeforeNow ?? false;
-    final mark = running ? await preferences.getAppliedConfigMark() : null;
-    if (_initialRun != null) {
-      return;
+    final previous = _latestRunRequest;
+    final (revision, snapshot) = _dispatch.restore(
+      ref.read(appSettingProvider).autoRun,
+    );
+    final original = _RunRequest(revision: revision);
+    if (revision != null) _restoring = original;
+    final int? time;
+    try {
+      time = await snapshot;
+    } catch (_) {
+      if (_restoring == original) _restoring = null;
+      rethrow;
     }
-    _runtime.restoreStartTime(startTime);
-    _confirmedStart = running ? startTime : null;
-    if (running) {
-      globalState.appliedConfig = switch (mark?.md5) {
-        final md5? => AppliedRunning(md5),
-        null => const AppliedUnknown(),
-      };
-      await _run(_RunKind.resume);
-    } else if (ref.read(appSettingProvider).autoRun) {
-      await setRunning(true, initialize: true);
-    } else {
-      await globalState.safeRun(() => applyProfile(force: true));
+    final accepted = await _listenerScheduler.run(() async {
+      if (_restoring == original) _restoring = null;
+      if (_latestRunRequest != previous ||
+          _initialRun != null ||
+          time == null ||
+          _observedStop(original)) {
+        return null;
+      }
+      _beginRun(original);
+      final task = _prepare(original);
+      if (time > 0 && _dispatch.endsWithCore) {
+        _confirmedStart = DateTime.fromMillisecondsSinceEpoch(time);
+        _showConfirmed();
+      }
+      return (task, time > 0 ? original : null);
+    });
+    if (accepted case (final task, final resume)) {
+      await _initialize(task, resume: resume);
     }
   }
 
@@ -130,103 +178,153 @@ class SetupAction extends _$SetupAction
 
   /// The lost session gets no stop; work begun for the old run stops counting.
   void onCoreLost() {
-    if (!_clock.running) return;
+    if (!_dispatch.endsWithCore || !_clock.running) return;
     _resumeOnRestart = true;
-    _latestRunRequest = null;
-    _lastSent = null;
+    final lost = _latestRunRequest;
+    _latestRunRequest = _RunRequest(phase: _DispatchPhase.sent);
+    if (_preparing?.target == lost) _preparing?.target = _latestRunRequest;
     _confirmedStart = null;
-    _heldStop?.complete(false);
-    _heldStop = null;
     _setLocalRunning(false);
-    ref.read(runningVpnOptionsProvider.notifier).value = null;
   }
 
   void resumeOnRestart() {
-    _resumeOnRestart = true;
+    if (_dispatch.endsWithCore) {
+      _resumeOnRestart = true;
+    } else {
+      final run = _beginRun(_RunRequest());
+      if (_preparing case final task?) task.target = run;
+    }
   }
 
   Future<bool> takeServiceStart() => _listenerScheduler.run(() async {
-    final android = _android;
-    if (android == null || !ref.read(initProvider) && _preparing == null) {
-      return false;
-    }
+    if (!ref.read(initProvider) && _preparing == null) return false;
     final previous = _latestRunRequest;
-    final taken = android.claim('take');
-    final revision = android.commandRevision;
-    if (await taken == null) return false;
+    final take = _dispatch.take();
+    if (take == null || !await take.$2) return false;
+    final accepted = _RunRequest(revision: take.$1);
     if (_latestRunRequest == previous) {
-      unawaited(
-        globalState.safeRun(() => _run(_RunRequest(revision: revision))),
-      );
+      if (_observedStop(accepted)) {
+        accepted.phase = _DispatchPhase.stopped;
+        _latestRunRequest = accepted;
+        return true;
+      }
+      unawaited(globalState.safeRun(() => _run(accepted)));
+    } else {
+      if (_dispatch case _AndroidRun(:final _service)) {
+        unawaited(globalState.safeRun(() => _service.cancel(take.$1)));
+      }
+      return false;
     }
     return true;
   });
 
   Future<bool> setRunning(bool running, {bool initialize = false}) {
-    if (!running) return _run(_RunKind.stop);
-    if (initialize) return _run(_RunKind.initialize);
-    if (!ref.read(initProvider) || _openRun?.phase == _DispatchPhase.pending) {
+    if (running &&
+        !initialize &&
+        !ref.read(initProvider) &&
+        _preparing == null) {
       return Future.value(true);
     }
-    return _run(_RunKind.start);
-  }
-
-  Future<bool> _run(_RunKind kind) {
-    final request = _beginRun(kind);
-    if (request.initialize) {
-      return _initialize(request);
-    }
-    final task = request.running ? _start(request) : _stop(request);
-    if (_initialRun != null && !ref.read(initProvider)) {
-      _initialRun = task.then<void>((_) {}, onError: (Object _) {});
-    }
-    return task;
-  }
-
-  _RunRequest _beginRun(_RunKind kind) {
-    final request = _RunRequest(kind);
-    _latestRunRequest = request;
-    _resumeOnRestart = false;
-    _setLocalRunning(request.running);
-    if (request.initialize) {
-      _initialRun = request.ended.future;
-    }
-    return request;
-  }
-
-  Future<bool> _initialize(_RunRequest request) async {
-    var applied = false;
-    try {
-      applied = await _settleSetup(
-        await _initializeStep(request, force: !request.resume),
-      );
-    } catch (error) {
-      _reportStartFailure(request, error);
-    }
-    return _endStart(request, applied);
-  }
-
-  Future<SetupResult> _initializeStep(
-    _RunRequest request, {
-    required bool force,
-    CoreRestart? restart,
-  }) {
-    return runSetup(
-      force: force,
-      preloadInvoke: () => _startCoreRunning(request),
-      restart: restart,
+    return _run(
+      _RunRequest(phase: running ? _DispatchPhase.start : _DispatchPhase.stop),
+      initialize: initialize,
     );
   }
 
-  _RunRequest? get _openRun => switch (_latestRunRequest) {
-    final run? when run.initialize && !run.ended.isCompleted => run,
-    _ => null,
-  };
+  Future<bool> _run(_RunRequest request, {bool initialize = false}) {
+    _beginRun(request);
+    if (!request.running) return _stop(request);
+    if (_preparing case final task?) {
+      task.target = request;
+      return Future.value(true);
+    }
+    if (initialize) return _initialize(_prepare(request));
+    return _start(request);
+  }
+
+  _RunRequest _beginRun(_RunRequest run) {
+    if (run.running && run.revision == null) _dispatch.claim(run);
+    _restoring = null;
+    _latestRunRequest = run;
+    _resumeOnRestart = false;
+    if (_dispatch.endsWithCore) _setLocalRunning(run.running);
+    return run;
+  }
+
+  _Preparation _prepare(_RunRequest? run) {
+    final task = _preparing = _Preparation(run);
+    _initialRun = task.ended.future;
+    return task;
+  }
+
+  Future<bool> _initialize(_Preparation task, {_RunRequest? resume}) async {
+    var applied = false;
+    try {
+      if (resume != null) {
+        final mark = await preferences.getAppliedConfigMark();
+        if (_isCurrent(resume)) {
+          _applier.recordConfig(switch (mark.md5) {
+            final md5? => AppliedRunning(md5),
+            null => const AppliedUnknown(),
+          });
+        }
+      }
+      applied = await _settleSetup(
+        await _initializeStep(
+          task,
+          force: resume == null || !_isCurrent(resume),
+        ),
+      );
+    } catch (error) {
+      _reportStartFailure(task.target, error);
+    }
+    return _endStart(task, applied);
+  }
+
+  Future<SetupResult> _initializeStep(
+    _Preparation task, {
+    required bool force,
+    CoreRestart? restart,
+    _RestartStep step = _RestartStep.idle,
+  }) => runSetup(
+    force: force,
+    preloadInvoke: () async {
+      final run = await _listenerScheduler.run(() async {
+        final handingOff = _preparing == task;
+        if (handingOff) _preparing = null;
+        if (_dispatch.endsWithCore && step == _RestartStep.fresh) {
+          return wantsRunning ? _latestRunRequest : null;
+        }
+        if (!handingOff) return null;
+        final target = task.target;
+        if (target == null ||
+            !_isCurrent(target) ||
+            !target.running ||
+            _observedStop(target)) {
+          return null;
+        }
+        // A new preload takes the control number, never the earlier
+        // preparation's mutable rollback target.
+        if (!_dispatch.endsWithCore && target.phase == _DispatchPhase.sent) {
+          final next = _RunRequest(
+            phase: target.phase,
+            revision: target.revision,
+          )..terminalConsumed = target.terminalConsumed;
+          task.target = _latestRunRequest = next;
+          return next;
+        }
+        return target;
+      });
+      if (run != null) await _dispatch.send(run, preload: true);
+    },
+    restart: restart,
+  );
 
   Future<bool> _start(_RunRequest request) async {
     try {
-      await _acrossRestart(() => _startCoreRunning(request));
-    } catch (_) {
+      await _dispatch.send(request);
+    } catch (error) {
+      if (!_isCurrent(request) && _isUnanswered(error)) return true;
       _rollbackRunning(request);
       rethrow;
     }
@@ -237,8 +335,8 @@ class SetupAction extends _$SetupAction
     return true;
   }
 
-  void _reportStartFailure(_RunRequest request, Object error) {
-    if (_isCurrent(request)) {
+  void _reportStartFailure(_RunRequest? request, Object error) {
+    if (request != null && _isCurrent(request)) {
       dialogs.showBanner(
         userFacingErrorMessage(error, currentAppLocalizations),
         level: BannerLevel.error,
@@ -247,37 +345,53 @@ class SetupAction extends _$SetupAction
   }
 
   @override
-  Future<bool> _endStart(_RunRequest request, bool applied) async {
+  Future<bool> _endStart(_Preparation task, bool applied) async {
     try {
-      if (!applied && _isCurrent(request)) {
+      final rollback = await _listenerScheduler.run(() async {
+        if (_preparing == task) _preparing = null;
+        final run = task.target;
+        if (applied || run == null || !_isCurrent(run) || !run.running) {
+          return null;
+        }
+        final reply = _dispatch.rollback(run);
+        if (reply != null) {
+          run.phase = _DispatchPhase.stop;
+        }
+        return reply == null ? null : (reply: reply, run: run);
+      });
+      final run = task.target;
+      if (rollback != null) {
+        try {
+          if (await rollback.reply && _isCurrent(rollback.run)) {
+            _consumeTerminal(rollback.run);
+          }
+        } finally {
+          rollback.run.phase = _DispatchPhase.stopped;
+        }
+      } else if (!applied &&
+          _dispatch.endsWithCore &&
+          run != null &&
+          _isCurrent(run)) {
         await globalState.safeRun(() => setRunning(false));
       }
     } finally {
-      request.ended.complete();
+      task.ended.complete();
     }
     return applied;
-  }
-
-  Future<void> _startCoreRunning(_RunRequest request) async {
-    try {
-      await _setCoreRunning(request);
-    } catch (error) {
-      if (_isCurrent(request) || !_isUnanswered(error)) {
-        rethrow;
-      }
-    }
   }
 
   Future<bool> _stop(_RunRequest request) async {
     (Object, StackTrace)? unanswered;
     try {
-      await _acrossRestart(() => _setCoreRunning(request));
+      await _dispatch.send(request);
     } catch (error, stackTrace) {
       if (!_isUnanswered(error)) {
         _rollbackRunning(request);
         rethrow;
       }
       unanswered = (error, stackTrace);
+    } finally {
+      if (!_dispatch.endsWithCore) request.phase = _DispatchPhase.stopped;
     }
     if (!_isCurrent(request)) {
       return true;
@@ -285,6 +399,7 @@ class SetupAction extends _$SetupAction
     _resetTraffic();
     // A silent Core is gone or hung; running again would proxy traffic to it.
     if (unanswered case (final error, final stackTrace)) {
+      if (_dispatch.endsWithCore) _confirm(null);
       Error.throwWithStackTrace(error, stackTrace);
     }
     return true;
@@ -296,140 +411,22 @@ class SetupAction extends _$SetupAction
     ref.read(totalTrafficProvider.notifier).value = const Traffic();
   }
 
-  Future<void> _setCoreRunning(_RunRequest request) => _send(
-    request.kind,
-    stillWanted: () =>
-        _isCurrent(request) &&
-        !(request.running && ref.read(suspendProvider)) &&
-        !ref.read(safeModeProvider),
-    dispatch: request,
-  );
-
-  /// On Android only the send is queued: a start may wait on a consent dialog, and a stop must
-  /// still reach the service meanwhile, where it withdraws that dialog.
-  Future<void> _send(
-    _RunKind kind, {
-    required bool Function() stillWanted,
-    _RunRequest? dispatch,
-  }) async {
-    final settling = await _listenerScheduler.run(() async {
-      if (!stillWanted()) {
-        _markDispatch(dispatch, _DispatchPhase.skipped);
-        return null;
-      }
-      final ServiceCommand command;
-      final Future<ServiceRun?> reply;
-      try {
-        command = switch (kind) {
-          _RunKind.stop => const StopService(),
-          _RunKind.restart => RestartService(
-            await ref.read(vpnOptionsProvider.future),
-          ),
-          _ => StartService(await ref.read(vpnOptionsProvider.future)),
-        };
-        if (!stillWanted()) {
-          _markDispatch(dispatch, _DispatchPhase.skipped);
-          return null;
-        }
-        reply = sendServiceCommand(command);
-      } catch (_) {
-        _markDispatch(dispatch, _DispatchPhase.failed);
-        rethrow;
-      }
-      _markDispatch(dispatch, _DispatchPhase.sent);
-      Future<void> settle(bool Function() isLatest) => _settle(
-        command,
-        reply,
-        isLatest: isLatest,
-        stillWanted: stillWanted,
-        dispatch: dispatch,
-      );
-      final revision = _lastSent?.revision;
-      if (revision == null) {
-        // The desktop has no order but this queue, so it holds until the reply is booked.
-        await settle(() => true);
-        return null;
-      }
-      return (settle(() => _lastSent?.revision == revision),);
-    });
-    await settling?.$1;
+  void _confirm(DateTime? start, {bool show = true}) {
+    _confirmedStart = start;
+    if (start != null && show) _showConfirmed();
   }
 
-  /// Books the reply while [isLatest]; [stillWanted] only shapes what is shown.
-  Future<void> _settle(
-    ServiceCommand command,
-    Future<ServiceRun?> reply, {
-    required bool Function() isLatest,
-    required bool Function() stillWanted,
-    _RunRequest? dispatch,
-  }) async {
-    final ServiceRun? run;
-    try {
-      run = await reply;
-    } catch (error) {
-      dispatch?.phase = _DispatchPhase.failed;
-      if (_isUnanswered(error) && isLatest()) {
-        ref.read(runningVpnOptionsProvider.notifier).value = null;
-      }
-      rethrow;
-    }
-    // A run that did not start answers through its stop report.
-    if (!isLatest() || command is RunServiceCommand && run == null) {
-      return;
-    }
-    if (command is RestartService) {
-      _resetTraffic();
-    }
-    _confirmedStart = run?.startedAt;
-    ref.read(runningVpnOptionsProvider.notifier).value = run?.options;
-    if (run != null &&
-        (stillWanted() || _latestRunRequest?.phase == _DispatchPhase.failed)) {
-      _showConfirmed();
-    }
-  }
+  Future<bool> resetTrafficOnServiceStop(int revision, [int? control]) =>
+      _listenerScheduler.run(() async {
+        final run = _operationOwner(revision, control);
+        return run != null && _consumeTerminal(run);
+      });
 
-  /// The service stopped on its own for the command numbered [revision]. While the newest request
-  /// is still to be sent the report waits on it: sending supersedes the report, not sending takes it.
-  Future<bool> adoptServiceStop(int revision) {
-    final owned =
-        _lastSent?.revision == revision &&
-        _lastSent?.command is RunServiceCommand;
-    if (!owned || _heldStop != null) {
-      return Future.value(false);
-    }
-    if (_latestRunRequest?.phase != _DispatchPhase.pending) {
-      _adoptStop();
-      return Future.value(true);
-    }
-    final held = Completer<bool>();
-    _heldStop = held;
-    return held.future;
-  }
-
-  void _markDispatch(_RunRequest? request, _DispatchPhase phase) {
-    if (request == null) {
-      return;
-    }
-    request.phase = phase;
-    final held = _heldStop;
-    if (held == null || !_isCurrent(request) || phase == _DispatchPhase.sent) {
-      return;
-    }
-    _heldStop = null;
-    _adoptStop();
-    held.complete(true);
-  }
-
-  // Every way _lastSent changes completes a held report first, so it still owns it here.
-  void _adoptStop() {
-    _lastSent = null;
-    _confirmedStart = null;
-    _latestRunRequest = _RunRequest(_RunKind.stop)
-      ..phase = _DispatchPhase.skipped;
-    _resumeOnRestart = false;
-    _setLocalRunning(false);
-    ref.read(runningVpnOptionsProvider.notifier).value = null;
+  bool _consumeTerminal(_RunRequest run) {
+    if (run.terminalConsumed) return false;
+    run.terminalConsumed = true;
     _resetTraffic();
+    return true;
   }
 
   bool _isUnanswered(Object error) => isUnansweredCoreError(error);
@@ -437,17 +434,14 @@ class SetupAction extends _$SetupAction
   void syncSuspend() {
     debouncer.call(FunctionTag.suspend, () async {
       final latest = _latestRunRequest;
-      final suspended = ref.read(suspendProvider);
-      bool stillWanted() =>
-          identical(_latestRunRequest, latest) &&
-          ref.read(isStartProvider) &&
-          !ref.read(safeModeProvider) &&
-          ref.read(suspendProvider) == suspended;
+      if (latest == null || !latest.running) return;
+      if (_dispatch.endsWithCore
+          ? !ref.read(isStartProvider)
+          : _observedStop(latest)) {
+        return;
+      }
       try {
-        await _send(
-          suspended ? _RunKind.stop : _RunKind.start,
-          stillWanted: stillWanted,
-        );
+        await _dispatch.send(latest, policy: true);
       } catch (error) {
         if (!_isUnanswered(error)) {
           rethrow;
@@ -456,15 +450,41 @@ class SetupAction extends _$SetupAction
     });
   }
 
-  Future<void> restartVpn() async {
-    if (!ref.read(isStartProvider)) {
-      return;
-    }
-    await _run(_RunKind.restart);
+  bool _observedStop(_RunRequest run) {
+    if (run.revision == null) return false;
+    final view = ref.read(androidServiceViewProvider);
+    final observed = view.last;
+    return observed != null &&
+        observed.seen >= run.revision! &&
+        !observed.wanted;
+  }
+
+  Future<void> restartVpn(VpnRestartTarget target) async {
+    final dispatch = _dispatch;
+    final run = _latestRunRequest;
+    if (dispatch is! _AndroidRun || run == null) return;
+    final restart = _VpnRestart(target, dispatch._service.frames.generation);
+    final control = run.revision;
+    final task = _preparing;
+    if (task == null) await _initialRun;
+    final send = await _listenerScheduler.run(() async {
+      if (!_isCurrent(run) ||
+          run.revision != control ||
+          run.phase != _DispatchPhase.sent ||
+          !dispatch.canRestart(run, restart)) {
+        return false;
+      }
+      if (_preparing != task || task != null && task.target != run) {
+        return false;
+      }
+      run.phase = restart;
+      return task == null;
+    });
+    if (send) await dispatch.send(run);
   }
 
   void _rollbackRunning(_RunRequest request) {
-    if (_isCurrent(request)) {
+    if (_dispatch.endsWithCore && _isCurrent(request)) {
       _showConfirmed();
     }
   }
@@ -479,18 +499,6 @@ class SetupAction extends _$SetupAction
   Future<void> updateConfigDebounce() async {
     ref.read(coreStateSyncProvider).patchScheduled();
     debouncer.call(FunctionTag.updateConfig, updateConfig);
-  }
-
-  @protected
-  Future<ServiceRun?> sendServiceCommand(ServiceCommand command) {
-    final core = _core;
-    final sending = core.sendServiceCommand(command);
-    if (core.serviceCommandRevision case final revision?) {
-      _lastSent = (revision: revision, command: command);
-      _heldStop?.complete(false);
-      _heldStop = null;
-    }
-    return sending;
   }
 
   @protected
@@ -543,6 +551,7 @@ class SetupAction extends _$SetupAction
   @protected
   Duration get maxApplyDebounce => const Duration(seconds: 10);
 
+  @override
   void applyProfileDebounce({bool silence = false, bool force = false}) {
     _pendingForceApply |= force;
     debouncer.call(
@@ -644,17 +653,42 @@ class SetupAction extends _$SetupAction
   }
 
   @override
-  Future<SetupResult> _applyAfterRestart(CoreRestart restart) {
-    if (!wantsRunning) {
-      return runSetup(force: true, restart: restart);
+  void _prepareRestart(CoreRestart restart) {
+    if (_preparing != null || _dispatch.endsWithCore) return;
+    final latest = _latestRunRequest;
+    final run =
+        latest != null &&
+            latest.running &&
+            (wantsRunning || latest.phase == _DispatchPhase.start)
+        ? latest
+        : null;
+    restart._run = _prepare(run);
+  }
+
+  @override
+  Future<SetupResult> _applyAfterRestart(
+    CoreRestart restart,
+    _RestartStep step,
+  ) async {
+    var task = restart._run ?? _preparing;
+    if (task == null &&
+        step == _RestartStep.fresh &&
+        wantsRunning &&
+        _dispatch.endsWithCore) {
+      task = restart._run = _prepare(_beginRun(_RunRequest()));
     }
-    final run = _openRun ?? (restart._run = _beginRun(_RunKind.initialize));
-    return _initializeStep(run, force: true, restart: restart).catchError((
-      Object error,
-    ) {
-      _reportStartFailure(run, error);
+    if (task == null) return runSetup(force: true, restart: restart);
+    try {
+      return await _initializeStep(
+        task,
+        force: true,
+        restart: restart,
+        step: step,
+      );
+    } catch (error) {
+      _reportStartFailure(task.target, error);
       return SetupResult.failed;
-    });
+    }
   }
 
   /// With a base, [BuiltProfile.yaml] is only the overlay the Core applies.
