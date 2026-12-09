@@ -48,6 +48,7 @@ void main() {
     ValueListenable<Brightness>? brightness,
     bool disableAnimations = false,
     bool liveGroups = false,
+    String? reveal,
   }) async {
     tester.view.physicalSize = const Size(900, 700);
     tester.view.devicePixelRatio = 1;
@@ -77,6 +78,9 @@ void main() {
     addTearDown(container.dispose);
     globalState.container = container;
     container.read(groupsProvider.notifier).value = groups;
+    if (reveal != null) {
+      container.read(proxiesRevealProvider.notifier).request(reveal);
+    }
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -159,6 +163,67 @@ void main() {
     final header = tester.getRect(headerOf('G1'));
     final card = tester.getRect(find.byKey(const ValueKey('G1.G1-25')).first);
     expect(card.top, header.bottom);
+  });
+
+  testWidgets('a reveal request lands the selected row under the pinned '
+      'header and is cleared', (tester) async {
+    await pumpList(tester, selectedMap: {'G1': 'G1-25'});
+    container.read(proxiesRevealProvider.notifier).request('G1');
+    await tester.pumpAndSettle();
+
+    final header = tester.getRect(headerOf('G1'));
+    final card = tester.getRect(find.byKey(const ValueKey('G1.G1-25')).first);
+    expect(card.top, header.bottom);
+    expect(container.read(proxiesRevealProvider), isNull);
+  });
+
+  testWidgets('a reveal request made before the list mounts scrolls once it '
+      'does', (tester) async {
+    await pumpList(tester, selectedMap: {'G1': 'G1-25'}, reveal: 'G1');
+
+    final header = tester.getRect(headerOf('G1'));
+    final card = tester.getRect(find.byKey(const ValueKey('G1.G1-25')).first);
+    expect(card.top, header.bottom);
+    expect(container.read(proxiesRevealProvider), isNull);
+  });
+
+  testWidgets('a list unmounted while its reveal request waits clears it '
+      'without an error', (tester) async {
+    await pumpList(tester, selectedMap: {'G1': 'G1-25'});
+    container.read(proxiesRevealProvider.notifier).request('G1');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(container.read(proxiesRevealProvider), isNull);
+  });
+
+  testWidgets('a cleared reveal request does not scroll a list mounted '
+      'later', (tester) async {
+    await pumpList(tester, selectedMap: {'G1': 'G1-25'});
+    container.read(proxiesRevealProvider.notifier).request('G1');
+    await tester.pumpAndSettle();
+    expect(container.read(proxiesRevealProvider), isNull);
+    expect(
+      tester.state<ScrollableState>(scrollable()).position.pixels,
+      greaterThan(0),
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
+          homeBuilder: (child) => HostScaffold(body: child),
+          child: const ProxiesListView(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final position = tester.state<ScrollableState>(scrollable()).position;
+    expect(position.pixels, 0);
   });
 
   testWidgets('a refresh that moves a card to another row keeps its element', (

@@ -42,6 +42,11 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
         _updateTabController(groupNames.length, index);
       }
     }, fireImmediately: true);
+    ref.listenManual(
+      proxiesRevealProvider,
+      (_, request) => _reveal(request),
+      fireImmediately: true,
+    );
   }
 
   @override
@@ -74,6 +79,31 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
         (_) => entry.value.dispose(),
       );
     }
+  }
+
+  void _reveal(ProxiesRevealRequest? request) {
+    if (request == null) {
+      return;
+    }
+    final groupName = request.groupName;
+    final reveal = ref.read(proxiesRevealProvider.notifier);
+    final index = ref
+        .read(proxiesTabStateProvider)
+        .groups
+        .indexWhere((group) => group.name == groupName);
+    final tabController = _tabController;
+    if (index == -1 || tabController == null) {
+      reveal.clear(request);
+      return;
+    }
+    if (tabController.index != index) {
+      tabController.animateTo(index);
+    }
+    scrollWhenSettled(
+      controllerOf: () => mounted ? _scrollControllers[groupName] : null,
+      scroll: scrollToGroupSelected,
+      done: () => reveal.clear(request),
+    );
   }
 
   void scrollToGroupSelected() {

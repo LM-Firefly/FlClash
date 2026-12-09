@@ -37,6 +37,23 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   void initState() {
     super.initState();
     _controller = sheetScrollController(context);
+    ref.listenManual(
+      proxiesRevealProvider,
+      (_, request) => _reveal(request),
+      fireImmediately: true,
+    );
+  }
+
+  void _reveal(ProxiesRevealRequest? request) {
+    if (request == null) {
+      return;
+    }
+    final reveal = ref.read(proxiesRevealProvider.notifier);
+    scrollWhenSettled(
+      controllerOf: () => mounted ? _controller : null,
+      scroll: () => _scrollToGroupSelected(request.groupName),
+      done: () => reveal.clear(request),
+    );
   }
 
   @override
@@ -80,49 +97,11 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
     return _getGroupOffsets().offsetOf(groupName);
   }
 
-  void _scrollToMakeVisibleWithPadding({
-    required double containerHeight,
-    required double pixels,
-    required double start,
-    required double end,
-    double padding = 24,
-  }) {
-    final visibleStart = pixels;
-    final visibleEnd = pixels + containerHeight;
-
-    final isElementVisible = start >= visibleStart && end <= visibleEnd;
-    if (isElementVisible) {
-      return;
-    }
-
-    double targetScrollOffset;
-
-    if (end <= visibleStart) {
-      targetScrollOffset = start;
-    } else if (start >= visibleEnd) {
-      targetScrollOffset = end - containerHeight + padding;
-    } else {
-      final visibleTopPart = end - visibleStart;
-      final visibleBottomPart = visibleEnd - start;
-      if (visibleTopPart.abs() >= visibleBottomPart.abs()) {
-        targetScrollOffset = end - containerHeight + padding;
-      } else {
-        targetScrollOffset = start;
-      }
-    }
-
-    targetScrollOffset = targetScrollOffset.clamp(
-      _controller.position.minScrollExtent,
-      _controller.position.maxScrollExtent,
-    );
-
-    _controller.jumpTo(targetScrollOffset);
-  }
-
   void _autoScrollToGroup(String groupName) {
     final pixels = _controller.position.pixels;
     final offset = _getGroupOffset(groupName);
-    _scrollToMakeVisibleWithPadding(
+    scrollToMakeVisible(
+      _controller,
       containerHeight: max(
         _controller.position.viewportDimension - context.contentTopPadding,
         0,
@@ -134,12 +113,8 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   }
 
   void _scrollToGroupSelected(String groupName) {
-    final cardType = ref.read(proxiesListStateProvider).proxyCardType;
-    final proxies = ref
-        .read(proxiesListStateProvider)
-        .groups
-        .getGroup(groupName)
-        ?.all;
+    final state = ref.read(proxiesListStateProvider);
+    final proxies = state.groups.getGroup(groupName)?.all;
     if (proxies == null) {
       return;
     }
@@ -147,7 +122,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
       proxies: proxies,
       selectedProxyName: ref.read(selectedProxyNameProvider(groupName)),
       columns: _columns,
-      rowExtent: getRowExtent(cardType),
+      rowExtent: getRowExtent(state.proxyCardType),
     );
     if (rowOffset == null) {
       return;

@@ -1,10 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/controller.dart';
-import 'package:fl_clash/core/interface.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart' as db;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -20,9 +18,9 @@ import 'package:riverpod/riverpod.dart';
 import 'package:yaml/yaml.dart';
 
 import '../helpers/app_paths.dart';
+import '../helpers/core_mocks.dart';
+import '../helpers/database.dart';
 import '../helpers/test_profiles.dart';
-
-class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
 CustomImportApp _app({
   Map<String, String> profiles = const {},
@@ -745,8 +743,8 @@ tun:
 
     test('a group the app cannot hold, naming it', () {
       expect(
-        () => _read('proxy-groups:\n  - {name: Smart, type: smart}\n'),
-        throwsA(_issue(.entry, item: 'Smart')),
+        () => _read('proxy-groups:\n  - {name: Odd, type: odd}\n'),
+        throwsA(_issue(.entry, item: 'Odd')),
       );
     });
   });
@@ -772,9 +770,9 @@ tun:
     setUp(() async {
       loadAppLocalizations(const Locale('en'));
       home = Directory.systemTemp.createTempSync('flclash-custom-import-');
+      addTearDown(() => home.deleteSync(recursive: true));
       await useAppPaths(home);
-      testDatabase = db.Database(NativeDatabase.memory());
-      db.database = testDatabase;
+      testDatabase = useTestDatabase();
       await testDatabase.profiles.put(custom.toCompanion());
       await testDatabase.customProxies.put(hongKong.toCompanion('a0'));
       await testDatabase.proxyGroups.put(
@@ -798,23 +796,23 @@ tun:
         ).toCompanion(),
       );
       compiledUrls = [];
-      final core = _MockCoreHandlerInterface();
-      when(() => core.validateConfig(any())).thenAnswer((_) async => null);
-      when(() => core.compileRuleSet(any(), url: any(named: 'url'))).thenAnswer(
-        (invocation) async {
-          compiledUrls.add(invocation.namedArguments[#url] as String);
-          return (
-            behavior: RuleProviderBehavior.classical,
-            format: RuleProviderFormat.text,
-          );
-        },
-      );
+      final mocks = coreMocks();
+      when(
+        () => mocks.api.validateConfig(any()),
+      ).thenAnswer((_) async => const []);
+      when(
+        () => mocks.api.compileRuleSet(any(), url: any(named: 'url')),
+      ).thenAnswer((invocation) async {
+        compiledUrls.add(invocation.namedArguments[#url] as String? ?? '');
+        return const RuleSetInfoDto(behavior: 'classical', format: 'text');
+      });
       container = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([custom])),
-          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+          coreHandlerProvider.overrideWithValue(mocks.controller),
         ],
       );
+      addTearDown(container.dispose);
       globalState.container = container;
       container
         ..listen(customProxiesProvider, (_, _) {})
@@ -823,12 +821,6 @@ tun:
         ..listen(profileRulesProvider(profileId), (_, _) {})
         ..listen(proxyDialersProvider(profileId), (_, _) {});
       await pumpEventQueue();
-    });
-
-    tearDown(() async {
-      container.dispose();
-      await testDatabase.close();
-      home.deleteSync(recursive: true);
     });
 
     test('replaces the profile and adds what it brings to the app', () async {
@@ -895,6 +887,30 @@ dns:
         container.read(profileProvider(profileId))?.overrides.dnsOverrideKeys,
         {DnsOverrideKey.enable},
       );
+    });
+
+    test('keeps the policy-priority of a smart group it saves', () async {
+      final action = container.read(profilesActionProvider.notifier);
+      final config = await action.readCustomImport(
+        profileId,
+        utf8.encode('''
+proxy-groups:
+  - {name: Smart, type: smart, proxies: [HK], policy-priority: 'HK:1.5;US:0.8'}
+rules:
+  - MATCH,Smart
+'''),
+      );
+
+      await action.importCustomProfile(profileId, config);
+      await pumpEventQueue();
+
+      final groups = await testDatabase.proxyGroupsDao.query(profileId).get();
+      expect(groups.single.definition, {
+        'name': 'Smart',
+        'type': 'smart',
+        'proxies': ['HK'],
+        'policy-priority': 'HK:1.5;US:0.8',
+      });
     });
 
     test('takes an app proxy carrying a dialer for the same proxy and gives '
