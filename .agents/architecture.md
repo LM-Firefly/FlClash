@@ -343,8 +343,9 @@ choose one for a new setting.
   succeeds, preventing two Core instances from being treated as the active session. Terminal close may continue on a
   best-effort basis because the application is exiting, but only after a forced stop: `stop(closing)` that does not
   confirm the exit, or throws, is followed by `stop(kill, force: true)`, which a direct lease turns into SIGKILL by the
-  recorded `Process`. The two budgets (`DesktopCoreTimeouts.closing`, `kill`) sum below
-  `SystemAction.exitWatchdogDuration`, which ends the application regardless. A Helper-owned Core is not killed from
+  recorded `Process`. The two budgets (`DesktopCoreTimeouts.closing`, `kill`) add to 2.5 s from the start of the Core
+  step; `SystemAction.exitWatchdogDuration` counts 3 s from the start of the whole exit and ends the application
+  regardless, so the steps before the Core's decide how much of the second stop it leaves. A Helper-owned Core is not killed from
   the UI; it ends with its IPC host, its Job Object or cgroup, or the Helper's next `/start`.
 - An unexpected disconnect or transport failure while running is converted to `DesktopCoreFailure`, the owned process is
   cleaned up, and `CoreService` emits a Core crash event for the normal UI recovery path.

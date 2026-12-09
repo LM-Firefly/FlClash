@@ -24,8 +24,10 @@ final class DesktopCoreTimeouts {
   final Duration connection;
   final Duration disconnection;
 
-  /// The exit's two stops, termination and then force, must end inside
-  /// `SystemAction.exitWatchdogDuration`, which ends the process regardless.
+  /// The exit's two stops add to 2.5 s from the start of the Core step.
+  /// `SystemAction.exitWatchdogDuration` counts 3 s from the start of the whole
+  /// exit and ends the process regardless, so the steps before the Core's
+  /// take their time out of what it leaves the second stop.
   final Duration closing;
   final Duration kill;
 
@@ -51,7 +53,6 @@ abstract interface class CoreProcessLease {
 
   int get pid;
 
-  /// A [force] stop is the last resort for a process that ignored the first.
   Future<CoreProcessStopResult> stop(Duration timeout, {bool force = false});
 }
 

@@ -33,6 +33,7 @@ const _makeWaySpring = SpringDescription(
 const _roomWait = Duration(milliseconds: 260);
 const _presenceDuration = Duration(milliseconds: 200);
 const _liftDuration = Duration(milliseconds: 200);
+const _collapseDuration = Duration(milliseconds: 250);
 const _appearScale = 0.92;
 const _addableTop = 14.0;
 // A card a row wide sways less, so its ends travel no further than a phone
@@ -97,6 +98,7 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
   late var _cards = widget.widgets;
   final _leaving = <DashboardWidget>{};
   final _entering = <DashboardWidget>{};
+  final _collapsing = <DashboardWidget>{};
 
   /// Counts the changes of order the cards travel for, where any other
   /// change of place, a resize among them, is taken at once.
@@ -145,6 +147,7 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
     super.didUpdateWidget(oldWidget);
     if (!widget.editing) {
       _release(keep: false);
+      _collapsing.clear();
     }
     if (!listEquals(widget.widgets, _shown)) {
       _release(keep: false);
@@ -216,10 +219,14 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
   }
 
   void _add(DashboardWidget card) {
+    if (_collapsing.contains(card)) {
+      return;
+    }
     if (_leaving.remove(card)) {
-      setState(() {});
+      setState(() => _collapsing.add(card));
     } else {
       _reorder(() {
+        _collapsing.add(card);
         _entering.add(card);
         _cards = [..._cards, card];
       });
@@ -228,6 +235,22 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
       );
     }
     _save();
+  }
+
+  void _collapsed(DashboardWidget card) {
+    void remove() {
+      if (mounted && _collapsing.remove(card)) {
+        setState(() {});
+      }
+    }
+
+    // With animations off the end arrives while the row is being built.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => remove());
+    } else {
+      remove();
+    }
   }
 
   void _settle(DashboardWidget card) {
@@ -493,32 +516,53 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
   }
 
   List<Widget> _addable(List<DashboardWidget> cards) {
-    Widget row(DashboardWidget card) =>
-        DashboardEditRow(item: card, onAdd: () => _add(card));
+    Widget row(DashboardWidget card) => _Collapse(
+      key: ValueKey(card),
+      collapsing: _collapsing.contains(card),
+      vertical: !widget.twoColumns,
+      onCollapsed: () => _collapsed(card),
+      child: ExcludeSemantics(
+        excluding: _collapsing.contains(card),
+        child: widget.twoColumns
+            ? DashboardEditRow(item: card, onAdd: () => _add(card))
+            : Padding(
+                padding: const EdgeInsets.only(bottom: DashboardEditRow.gap),
+                child: DashboardEditRow(item: card, onAdd: () => _add(card)),
+              ),
+      ),
+    );
     const below = EdgeInsets.only(bottom: DashboardEditRow.gap);
     return [
       const SizedBox(height: _addableTop),
       DashboardEditSectionLabel(
         context.appLocalizations.dashboardAddableSection,
       ),
-      if (widget.twoColumns)
-        for (var index = 0; index < cards.length; index += 2)
-          Padding(
-            padding: below,
-            child: Row(
-              spacing: widget.gap,
-              children: [
-                Expanded(child: row(cards[index])),
-                Expanded(
-                  child: index + 1 < cards.length
-                      ? row(cards[index + 1])
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          )
-      else
-        for (final card in cards) Padding(padding: below, child: row(card)),
+      IgnorePointer(
+        ignoring: _collapsing.isNotEmpty,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.twoColumns)
+              for (var index = 0; index < cards.length; index += 2)
+                Padding(
+                  padding: below,
+                  child: Row(
+                    spacing: widget.gap,
+                    children: [
+                      Expanded(child: row(cards[index])),
+                      Expanded(
+                        child: index + 1 < cards.length
+                            ? row(cards[index + 1])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                )
+            else
+              for (final card in cards) row(card),
+          ],
+        ),
+      ),
     ];
   }
 
@@ -530,7 +574,8 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
     final shown = _shown;
     final addable = [
       for (final card in DashboardWidget.values)
-        if (card.platforms.contains(widget.platform) && !shown.contains(card))
+        if (card.platforms.contains(widget.platform) &&
+            (!shown.contains(card) || _collapsing.contains(card)))
           card,
     ];
     final phoneShape = AppShape.all(DashboardCorner.mobileCard);
@@ -578,6 +623,45 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
         ),
         if (editing && addable.isNotEmpty) ..._addable(addable),
       ],
+    );
+  }
+}
+
+/// The row of a card just added closes in place and its slot takes no tap
+/// until it has, so the row below that moves up under the finger is not
+/// pressed by a second tap meant for the one that went.
+class _Collapse extends StatelessWidget {
+  const _Collapse({
+    super.key,
+    required this.collapsing,
+    required this.vertical,
+    required this.onCollapsed,
+    required this.child,
+  });
+
+  final bool collapsing;
+  final bool vertical;
+  final VoidCallback onCollapsed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: collapsing ? 0 : 1),
+      duration: context.motionDuration(_collapseDuration),
+      curve: Curves.easeOutCubic,
+      onEnd: collapsing ? onCollapsed : null,
+      builder: (_, open, child) => vertical
+          ? ClipRect(
+              clipBehavior: open == 1 ? Clip.none : Clip.hardEdge,
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: open,
+                child: child,
+              ),
+            )
+          : Transform.scale(scale: open, child: child),
+      child: child,
     );
   }
 }

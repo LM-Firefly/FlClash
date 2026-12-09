@@ -159,6 +159,132 @@ void main() {
     await teardown(tester);
   });
 
+  Finder rowOf(DashboardWidget card) => find.byWidgetPredicate(
+    (widget) => widget is DashboardEditRow && widget.item == card,
+  );
+
+  // The first two rows to add, tapped one after the other within the first
+  // row's collapse.
+  Future<void> addTwiceQuickly(WidgetTester tester) async {
+    final rows = find.byType(DashboardEditRow);
+    final first = tester.widget<DashboardEditRow>(rows.at(0)).item;
+    final second = tester.widget<DashboardEditRow>(rows.at(1)).item;
+
+    final place = tester.getCenter(rowOf(first));
+    await tester.tap(rowOf(first));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(rowOf(first), findsOneWidget);
+    await tester.tapAt(place);
+    await tester.tap(rowOf(second), warnIfMissed: false);
+    await tester.pump();
+
+    expect(saved(), contains(first));
+    expect(saved(), isNot(contains(second)));
+
+    await settle(tester);
+
+    expect(rowOf(first), findsNothing);
+    await tester.tap(rowOf(second));
+    await tester.pump();
+    expect(saved(), contains(second));
+    expect(tester.takeException(), isNull);
+
+    await teardown(tester);
+  }
+
+  testWidgets('a row just added closes before the row below can be tapped', (
+    tester,
+  ) async {
+    seed(const [DashboardWidget.currentOutbound, DashboardWidget.networkSpeed]);
+    await pumpEditor(tester);
+
+    await addTwiceQuickly(tester);
+  });
+
+  testWidgets('a wide window closes an added cell before another is tapped', (
+    tester,
+  ) async {
+    seed(const [DashboardWidget.currentOutbound, DashboardWidget.intranetIp]);
+    await pumpEditor(
+      tester,
+      platform: SupportPlatform.MacOS,
+      size: const Size(800, 900),
+    );
+
+    await addTwiceQuickly(tester);
+  });
+
+  testWidgets('the row that is closing takes no second activation', (
+    tester,
+  ) async {
+    seed(const [DashboardWidget.currentOutbound, DashboardWidget.networkSpeed]);
+    await pumpEditor(tester);
+    final first = tester
+        .widget<DashboardEditRow>(find.byType(DashboardEditRow).first)
+        .item;
+
+    await tester.tap(find.byType(DashboardEditRow).first);
+    await tester.pump(const Duration(milliseconds: 100));
+    tester.widget<DashboardEditRow>(rowOf(first)).onAdd();
+    await settle(tester);
+
+    expect(saved().where((card) => card == first), hasLength(1));
+    expect(tester.takeException(), isNull);
+
+    await teardown(tester);
+  });
+
+  testWidgets('leaving the edit while a row closes leaves the next edit '
+      'tappable', (tester) async {
+    seed(const [DashboardWidget.currentOutbound, DashboardWidget.networkSpeed]);
+    await pumpEditor(tester);
+    final rows = find.byType(DashboardEditRow);
+    final first = tester.widget<DashboardEditRow>(rows.at(0)).item;
+    final second = tester.widget<DashboardEditRow>(rows.at(1)).item;
+
+    await tester.tap(rows.first);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('Done'));
+    await settle(tester);
+    await edit(tester);
+
+    expect(rowOf(first), findsNothing);
+    await tester.tap(rowOf(second));
+    await tester.pump();
+    expect(saved(), contains(second));
+
+    await teardown(tester);
+  });
+
+  testWidgets('a row just added is gone at once when animations are off', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    seed(const [DashboardWidget.currentOutbound, DashboardWidget.networkSpeed]);
+    await pumpEditor(tester);
+    final first = tester
+        .widget<DashboardEditRow>(find.byType(DashboardEditRow).first)
+        .item;
+
+    await tester.tap(find.byType(DashboardEditRow).first);
+    await tester.pump();
+    await tester.pump();
+
+    expect(saved(), contains(first));
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is DashboardEditRow && widget.item == first,
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+
+    await teardown(tester);
+  });
+
   testWidgets('a screen reader removes a card from its badge and adds it from '
       'its row', (tester) async {
     final semantics = tester.ensureSemantics();
