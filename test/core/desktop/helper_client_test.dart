@@ -418,6 +418,73 @@ void main() {
     expect(await client.readiness(), HelperReadiness.ready);
   });
 
+  group('a Windows helper copy under Program Files', () {
+    late Directory directory;
+    late String packaged;
+    late String installed;
+
+    setUp(() {
+      directory = Directory.systemTemp.createTempSync('helper_copy');
+      packaged = '${directory.path}${Platform.pathSeparator}packaged.exe';
+      installed = '${directory.path}${Platform.pathSeparator}installed.exe';
+    });
+
+    tearDown(() => directory.deleteSync(recursive: true));
+
+    Future<HelperReadiness> readinessWith(String installedBytes) {
+      File(packaged).writeAsStringSync('helper v2');
+      File(installed).writeAsStringSync(installedBytes);
+      final adapter = _ResponseAdapter(
+        (_) => ResponseBody.fromString(
+          installed,
+          200,
+          headers: {
+            helperProtocolVersionHeader: [helperProtocolVersion],
+            Headers.contentTypeHeader: ['text/plain'],
+          },
+        ),
+      );
+      return HelperClient(
+        dio: Dio()..httpClientAdapter = adapter,
+        baseUrl: 'http://127.0.0.1:47890',
+        expectedHelperPath: () => installed,
+        packagedHelperPath: () => packaged,
+        readCoreSha256: () async => _coreSha256,
+      ).readiness();
+    }
+
+    test('is ready while it holds the packaged helper', () async {
+      expect(await readinessWith('helper v2'), HelperReadiness.ready);
+    });
+
+    test('is not ready once the package carries a newer helper', () async {
+      expect(await readinessWith('helper v1'), HelperReadiness.notReady);
+    });
+
+    test('is not ready when the copy cannot be read', () async {
+      final client = HelperClient(
+        dio: Dio()
+          ..httpClientAdapter = _ResponseAdapter(
+            (_) => ResponseBody.fromString(
+              installed,
+              200,
+              headers: {
+                helperProtocolVersionHeader: [helperProtocolVersion],
+                Headers.contentTypeHeader: ['text/plain'],
+              },
+            ),
+          ),
+        baseUrl: 'http://127.0.0.1:47890',
+        expectedHelperPath: () => installed,
+        packagedHelperPath: () => packaged,
+        readCoreSha256: () async => _coreSha256,
+      );
+      File(packaged).writeAsStringSync('helper v2');
+
+      expect(await client.readiness(), HelperReadiness.notReady);
+    });
+  });
+
   test('ping rejects repeated protocol version headers', () async {
     final client = _client(
       _ResponseAdapter(

@@ -2184,7 +2184,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get helperInsecureDirTip =>
-      'インストール先ディレクトリが他のアカウントから変更可能なため、Helper サービスを登録できません。Program Files にインストールするか、このディレクトリの権限を制限してください。';
+      'Helper のコピー先ディレクトリ（Program Files 内の FlClashHelperService）が他のアカウントから変更可能なため、Helper サービスを登録できません。このディレクトリの権限を確認してからやり直してください。';
 
   @override
   String get tunAuthorizationFailed => 'TUN を承認できなかったため、今回の実行では TUN を使用しません。';

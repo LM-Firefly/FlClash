@@ -1,4 +1,6 @@
 use crate::service::acl::{check_install_security, AllowAce, SecurityDescriptor};
+use crate::service::core::EXPECTED_CORE_SHA256;
+use crate::service::install_copy::{needs_copy, remove_install_dir, sync_install_dir};
 use crate::service::owner::{
     is_valid_owner_sid, owner_sid_arguments, service_command, ServiceCommand,
 };
@@ -8,7 +10,7 @@ use anyhow::{bail, Context, Result};
 use std::ffi::{c_void, OsStr, OsString};
 use std::fmt;
 use std::io::Error as IoError;
-use std::os::windows::ffi::OsStrExt;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use std::sync::OnceLock;
@@ -18,6 +20,7 @@ use std::time::{Duration, Instant};
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
 
+use windows_sys::core::PWSTR;
 use windows_sys::Win32::Foundation::{
     LocalFree, ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_NO_SECURITY_ON_OBJECT,
     ERROR_SUCCESS,
@@ -27,6 +30,8 @@ use windows_sys::Win32::Security::{
     GetAce, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION,
     OWNER_SECURITY_INFORMATION,
 };
+use windows_sys::Win32::System::Com::CoTaskMemFree;
+use windows_sys::Win32::UI::Shell::{FOLDERID_ProgramFiles, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
 
 use windows_service::{
     define_windows_service,
@@ -71,8 +76,8 @@ impl fmt::Display for InsecureInstallDirError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "installation directory can be modified by other accounts; \
-             install to Program Files or tighten its permissions ({}: {})",
+            "the folder the helper is copied to can be modified by other accounts; \
+             check its permissions and try again ({}: {})",
             self.path.display(),
             self.reason,
         )
@@ -197,15 +202,14 @@ fn install_service(owner_pid: u32) -> Result<()> {
     if !is_valid_owner_sid(&owner_sid) {
         bail!("refusing to register the helper service for non-user account {owner_sid}");
     }
-    let executable_path = std::env::current_exe().context("resolve helper executable path")?;
-    verify_install_dir(&executable_path, &owner_sid)?;
-
     let manager = ServiceManager::local_computer(
         None::<&str>,
         ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE,
     )
     .context("open Windows service manager")?;
     remove_existing_service(&manager)?;
+    let executable_path = install_copy_of_helper(&owner_sid)?;
+    verify_install_dir(&executable_path, &owner_sid)?;
 
     let service_info = ServiceInfo {
         name: OsString::from(SERVICE_NAME),
@@ -236,17 +240,76 @@ fn install_service(owner_pid: u32) -> Result<()> {
     wait_for_running(&service)
 }
 
+fn install_copy_of_helper(owner_sid: &str) -> Result<PathBuf> {
+    let source_exe = std::env::current_exe().context("resolve helper executable path")?;
+    let source = source_exe
+        .parent()
+        .context("resolve helper installation directory")?;
+    let destination = installed_dir().context("locate Program Files")?;
+    let helper = helper_file_name();
+    if needs_copy(source, &destination) {
+        std::fs::create_dir_all(&destination)
+            .with_context(|| format!("create {}", destination.display()))?;
+        verify_path(&destination, owner_sid)?;
+        let files: Vec<&str> = [helper.as_str(), env!("CORE_NAME"), env!("CORE_LIBRARY")]
+            .into_iter()
+            .filter(|name| !name.is_empty())
+            .collect();
+        sync_install_dir(
+            source,
+            &destination,
+            &files,
+            env!("CORE_NAME"),
+            EXPECTED_CORE_SHA256,
+        )
+        .with_context(|| format!("copy the helper to {}", destination.display()))?;
+    }
+    Ok(destination.join(helper))
+}
+
+fn helper_file_name() -> String {
+    format!("{SERVICE_NAME}.exe")
+}
+
+fn installed_dir() -> Result<PathBuf, IoError> {
+    let mut raw: PWSTR = null_mut();
+    // SAFETY: the folder id is static and `raw` is a valid out-pointer. A string it receives is
+    // NUL-terminated, read within its bounds, and freed once, after it is copied into a path.
+    let status = unsafe {
+        SHGetKnownFolderPath(
+            &FOLDERID_ProgramFiles,
+            KF_FLAG_DEFAULT as u32,
+            null_mut(),
+            &mut raw,
+        )
+    };
+    let folder = if status >= 0 && !raw.is_null() {
+        let wide = unsafe {
+            let len = (0..).take_while(|&at| *raw.add(at) != 0).count();
+            std::slice::from_raw_parts(raw, len)
+        };
+        Ok(PathBuf::from(OsString::from_wide(wide)))
+    } else {
+        Err(IoError::from_raw_os_error(status))
+    };
+    unsafe { CoTaskMemFree(raw.cast()) };
+    Ok(folder?.join(SERVICE_NAME))
+}
+
 fn verify_install_dir(executable_path: &Path, owner_sid: &str) -> Result<()> {
     let install_dir = executable_path
         .parent()
         .context("resolve helper installation directory")?;
-    for path in [install_dir, executable_path] {
-        let descriptor = read_security_descriptor(path)
-            .with_context(|| format!("read security descriptor of {}", path.display()))?;
-        if let Err(reason) = check_install_security(&descriptor, owner_sid) {
-            let path = path.to_path_buf();
-            return Err(InsecureInstallDirError { path, reason }.into());
-        }
+    verify_path(install_dir, owner_sid)?;
+    verify_path(executable_path, owner_sid)
+}
+
+fn verify_path(path: &Path, owner_sid: &str) -> Result<()> {
+    let descriptor = read_security_descriptor(path)
+        .with_context(|| format!("read security descriptor of {}", path.display()))?;
+    if let Err(reason) = check_install_security(&descriptor, owner_sid) {
+        let path = path.to_path_buf();
+        return Err(InsecureInstallDirError { path, reason }.into());
     }
     Ok(())
 }
@@ -340,7 +403,10 @@ fn crash_recovery() -> ServiceFailureActions {
 fn uninstall_service() -> Result<()> {
     let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)
         .context("open Windows service manager")?;
-    remove_existing_service(&manager)
+    remove_existing_service(&manager)?;
+    let destination = installed_dir().context("locate Program Files")?;
+    remove_install_dir(&destination)
+        .with_context(|| format!("remove the helper copy in {}", destination.display()))
 }
 
 fn remove_existing_service(manager: &ServiceManager) -> Result<()> {

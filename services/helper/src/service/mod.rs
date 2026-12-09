@@ -2,6 +2,8 @@
 pub mod acl;
 mod core;
 pub mod hub;
+#[cfg(any(all(feature = "windows-service", target_os = "windows"), test))]
+pub mod install_copy;
 #[cfg(target_os = "linux")]
 pub mod linux;
 mod logs;

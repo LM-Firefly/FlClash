@@ -2283,7 +2283,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helperInsecureDirTip =>
-      'Каталог установки доступен для изменения другим учётным записям, поэтому службу Helper нельзя зарегистрировать. Установите FlClash в Program Files или ограничьте права доступа к этому каталогу.';
+      'Каталог, в который копируется Helper (FlClashHelperService в Program Files), доступен для изменения другим учётным записям, поэтому службу Helper нельзя зарегистрировать. Проверьте права доступа к этому каталогу и повторите попытку.';
 
   @override
   String get tunAuthorizationFailed =>

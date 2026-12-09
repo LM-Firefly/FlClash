@@ -2233,7 +2233,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get helperInsecureDirTip =>
-      '설치 디렉터리를 다른 계정에서 수정할 수 있어 헬퍼 서비스를 등록할 수 없습니다. Program Files에 설치하거나 이 디렉터리의 권한을 제한하세요.';
+      'Helper가 복사되는 폴더(Program Files의 FlClashHelperService)를 다른 계정에서 수정할 수 있어 헬퍼 서비스를 등록할 수 없습니다. 해당 폴더의 권한을 확인한 뒤 다시 시도하세요.';
 
   @override
   String get tunAuthorizationFailed => 'TUN 권한을 받지 못해 이번 실행에서는 TUN을 사용하지 않습니다.';

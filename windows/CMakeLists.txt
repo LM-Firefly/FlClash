@@ -125,22 +125,6 @@ install(CODE "
     endif()
     list(APPEND core_set_files \"\${core_set_dir}/\${core_name}\")
   endforeach()
-  # A running Debug Helper holds its exe open and the copy below fails behind
-  # an opaque MSB3073; only a Debug install with a changed Helper stops it,
-  # matched by path so a Helper registered from an installed release is left alone.
-  set(helper_src \"\${core_set_dir}/FlClashHelperService.exe\")
-  set(helper_dst \"${INSTALL_BUNDLE_LIB_DIR}/FlClashHelperService.exe\")
-  if(\"\${CMAKE_INSTALL_CONFIG_NAME}\" STREQUAL \"Debug\" AND EXISTS \"\${helper_dst}\")
-    file(SHA256 \"\${helper_src}\" helper_src_hash)
-    file(SHA256 \"\${helper_dst}\" helper_dst_hash)
-    if(NOT helper_src_hash STREQUAL helper_dst_hash)
-      message(STATUS \"Stopping the Helper running from \${helper_dst} before installing the Debug build\")
-      file(TO_NATIVE_PATH \"\${helper_dst}\" helper_dst_native)
-      execute_process(COMMAND powershell -NoProfile -NonInteractive -Command
-        \"Get-Process -Name FlClashHelperService -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '\${helper_dst_native}' } | Stop-Process -Force\"
-        OUTPUT_QUIET ERROR_QUIET)
-    endif()
-  endif()
   file(INSTALL \${core_set_files} DESTINATION \"${INSTALL_BUNDLE_LIB_DIR}\" USE_SOURCE_PERMISSIONS)
 " COMPONENT Runtime)
 

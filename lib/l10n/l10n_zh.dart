@@ -2170,7 +2170,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get helperInsecureDirTip =>
-      '安装目录可被其他账号修改，无法注册 Helper 服务。请安装到 Program Files 或收紧该目录权限。';
+      'Helper 的副本目录（Program Files 下的 FlClashHelperService）可被其他账号修改，无法注册 Helper 服务。请检查该目录的权限后重试。';
 
   @override
   String get tunAuthorizationFailed => '虚拟网卡授权失败，本次运行不使用虚拟网卡。';

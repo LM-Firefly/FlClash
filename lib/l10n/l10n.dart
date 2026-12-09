@@ -4200,7 +4200,7 @@ abstract class AppLocalizations {
   /// No description provided for @helperInsecureDirTip.
   ///
   /// In en, this message translates to:
-  /// **'The installation directory can be modified by other accounts, so the Helper service cannot be registered. Install FlClash in Program Files or tighten this directory\'s permissions.'**
+  /// **'The folder the Helper is copied to (FlClashHelperService under Program Files) can be modified by other accounts, so the Helper service cannot be registered. Check that folder\'s permissions and try again.'**
   String get helperInsecureDirTip;
 
   /// No description provided for @tunAuthorizationFailed.

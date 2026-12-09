@@ -681,7 +681,7 @@
   "tolerance": "허용 오차",
   "inputProxyGroupName": "프록시 그룹 이름을 입력하세요",
   "helperCorruptTip": "헬퍼 서비스를 사용할 수 없어 TUN 모드를 켤 수 없습니다. FlClash를 다시 설치하여 복구하세요.",
-  "helperInsecureDirTip": "설치 디렉터리를 다른 계정에서 수정할 수 있어 헬퍼 서비스를 등록할 수 없습니다. Program Files에 설치하거나 이 디렉터리의 권한을 제한하세요.",
+  "helperInsecureDirTip": "Helper가 복사되는 폴더(Program Files의 FlClashHelperService)를 다른 계정에서 수정할 수 있어 헬퍼 서비스를 등록할 수 없습니다. 해당 폴더의 권한을 확인한 뒤 다시 시도하세요.",
   "tunAuthorizationFailed": "TUN 권한을 받지 못해 이번 실행에서는 TUN을 사용하지 않습니다.",
   "sudoPasswordTitle": "sudo 비밀번호를 입력하세요",
   "coreBlockedByPolicyTip": "Windows에서 FlClashCore.exe 실행을 거부했습니다(오류 {code}). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 FlClash를 허용하거나 정책을 끈 후 다시 시도하세요.",

@@ -2019,7 +2019,8 @@ Windows helper integrity/version check:
 - `/ping` is loopback-only and requires no request token. The Helper compares the requested SHA256 with its embedded value
   and checks that the fixed `FlClashCore.exe` beside it exists; `/start` performs the actual Core SHA256 verification before
   every launch. The response includes the running Helper path and protocol header; Dart checks both against the current
-  installation. The launcher selects the Helper only when `/ping` reports ready; any other readiness (missing manifest,
+  installation (on Windows the path of the copy under Program Files, and that its bytes equal the packaged Helper's).
+  The launcher selects the Helper only when `/ping` reports ready; any other readiness (missing manifest,
   unavailable Helper, or a Helper built for a different Core) falls back to the direct Core without requesting elevation.
   If `/start` reports a pre-spawn failure — `coreVerificationFailed` (the on-disk Core no longer matches the SHA the
   Helper and manifest agree on) or `processLaunchFailed` (the Core process could not be spawned) — the launcher degrades
@@ -2483,10 +2484,19 @@ The helper owns its Windows Service Control Manager lifecycle through two elevat
 
 - `FlClashHelperService.exe install --owner-pid <pid>` reads the account of that process (the app, which Dart names with
   its own PID because the elevated installer may be another administrator), stops and removes any stale registration,
-  creates the auto-start service for the current executable path with `--owner-sid <SID>` as its launch argument,
-  starts it, and waits for the running state. A service started without an owner exits instead of serving anyone.
-- `FlClashHelperService.exe uninstall` stops the service, waits for shutdown, removes its registration, and is also used
-  by the Windows package uninstaller.
+  copies itself, the Core and the Core's library (the names the setup hook gives the Helper build beside the Core
+  SHA256, so no manifest on disk is read) to `%ProgramFiles%\<service name>` (the shell's Program Files folder, not
+  the environment variable; the Core is hashed against the SHA256 embedded in the Helper before anything is written,
+  and a copy already holding the same bytes is left alone), then creates the auto-start service for the copied
+  executable with `--owner-sid <SID>` as its launch argument, starts it, and waits for the running state. The folder
+  the app was unpacked to is the user's to choose and other accounts may write it, so the SYSTEM service and the Core
+  it starts never run from there; `verify_install_dir` checks the copy, which Program Files passes by inheritance,
+  and nothing writes a custom ACL. A service started without an owner exits instead of serving anyone.
+- `FlClashHelperService.exe uninstall` stops the service, waits for shutdown, removes its registration and the copy
+  under Program Files, and is also used by the Windows package installer and uninstaller. An update therefore
+  unregisters the service and deletes the copy, and the next TUN authorization installs a fresh one; a portable copy
+  has no such step, so `HelperClient` also compares the installed Helper with the packaged one and treats a
+  difference as not ready.
 
 The Dart layer only launches the helper's `install` command through `ShellExecuteW`; it does not compose `sc.exe`,
 `taskkill`, or `cmd.exe` command lines.

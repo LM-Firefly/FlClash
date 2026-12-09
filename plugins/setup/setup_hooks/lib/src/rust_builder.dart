@@ -34,10 +34,12 @@ class RustBuilder {
   String get _helperPath => p.join(rootDir, config.helperDir);
   String get _targetDir => cargoTargetDir(_helperPath, _environment);
 
-  /// Where Cargo built the Helper pinned to [coreSha256], and what that build read.
+  /// Where Cargo built the Helper pinned to [coreSha256] and told the name of the Core's
+  /// [library], and what that build read.
   Future<({String path, List<String> inputs})> build(
     Target target,
     String coreSha256,
+    String library,
   ) async {
     final triple = target.triple;
     final args = [
@@ -51,6 +53,7 @@ class RustBuilder {
     final env = {
       'CORE_SHA256': coreSha256,
       'CORE_NAME': '$coreName${target.executableExtension}',
+      'CORE_LIBRARY': library,
       ...trimmedPathEnvironment(
         checkoutDir: rootDir,
         toolchainDir: _helperPath,

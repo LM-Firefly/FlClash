@@ -2307,7 +2307,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get helperInsecureDirTip =>
-      'Le répertoire d\'installation peut être modifié par d\'autres comptes, le service Helper ne peut donc pas être enregistré. Installez FlClash dans Program Files ou restreignez les autorisations de ce répertoire.';
+      'Le dossier où le Helper est copié (FlClashHelperService dans Program Files) peut être modifié par d\'autres comptes, le service Helper ne peut donc pas être enregistré. Vérifiez les autorisations de ce dossier puis réessayez.';
 
   @override
   String get tunAuthorizationFailed =>

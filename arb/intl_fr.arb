@@ -681,7 +681,7 @@
   "tolerance": "Tolérance",
   "inputProxyGroupName": "Saisissez le nom du groupe de proxys",
   "helperCorruptTip": "Service Helper indisponible ; le mode TUN ne peut pas être activé. Réinstallez FlClash pour le rétablir.",
-  "helperInsecureDirTip": "Le répertoire d'installation peut être modifié par d'autres comptes, le service Helper ne peut donc pas être enregistré. Installez FlClash dans Program Files ou restreignez les autorisations de ce répertoire.",
+  "helperInsecureDirTip": "Le dossier où le Helper est copié (FlClashHelperService dans Program Files) peut être modifié par d'autres comptes, le service Helper ne peut donc pas être enregistré. Vérifiez les autorisations de ce dossier puis réessayez.",
   "tunAuthorizationFailed": "Le TUN n'a pas pu être autorisé, il n'est pas utilisé pendant cette exécution.",
   "sudoPasswordTitle": "Saisissez votre mot de passe pour sudo",
   "coreBlockedByPolicyTip": "Windows a refusé d’exécuter FlClashCore.exe (erreur {code}). Une stratégie de contrôle des applications, telle que Smart App Control ou AppLocker, bloque les programmes non signés ; autorisez FlClash dans cette stratégie ou désactivez-la, puis réessayez.",

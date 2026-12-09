@@ -681,7 +681,7 @@
   "tolerance": "許容値",
   "inputProxyGroupName": "プロキシグループ名を入力してください",
   "helperCorruptTip": "Helper サービスが利用できないため、TUN モードを有効にできません。FlClash を再インストールしてください。",
-  "helperInsecureDirTip": "インストール先ディレクトリが他のアカウントから変更可能なため、Helper サービスを登録できません。Program Files にインストールするか、このディレクトリの権限を制限してください。",
+  "helperInsecureDirTip": "Helper のコピー先ディレクトリ（Program Files 内の FlClashHelperService）が他のアカウントから変更可能なため、Helper サービスを登録できません。このディレクトリの権限を確認してからやり直してください。",
   "tunAuthorizationFailed": "TUN を承認できなかったため、今回の実行では TUN を使用しません。",
   "sudoPasswordTitle": "sudo のパスワードを入力",
   "coreBlockedByPolicyTip": "Windows が FlClashCore.exe の実行を拒否しました（エラー {code}）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで FlClash を許可するか、ポリシーを無効にしてから再試行してください。",
