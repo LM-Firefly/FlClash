@@ -17,6 +17,10 @@ run() {
   bash "$checker" "$message_file" >"$temp_dir/out" 2>"$temp_dir/err"
   local status=$?
   set -e
+  if grep -Eq 'user:pass|token=|private-value' "$temp_dir/err" "$temp_dir/out"; then
+    echo 'FAIL: a hook diagnostic echoed private input' >&2
+    failures=$((failures + 1))
+  fi
   return $status
 }
 
@@ -88,11 +92,11 @@ expect_pass 'an acronym' 'fix(core): DNS leaks after wake'
 expect_fail 'an upper case first word before punctuation' 'lower case' \
   'fix(core): Keep, or drop, the socket'
 expect_fail 'a trailing period' 'period' "$subject."
-expect_fail 'a changelog translation trailer' 'Changelog-zh-CN' \
+expect_fail 'a changelog translation trailer' 'Unknown changelog trailer' \
   'feat: x' '' 'Changelog-zh-CN: 新功能'
-expect_fail 'an unknown changelog trailer' 'Changelog-de' \
+expect_fail 'an unknown changelog trailer' 'Unknown changelog trailer' \
   'feat: x' '' 'Changelog-de: Neu'
-expect_fail 'a breaking translation trailer' 'Breaking-zh-CN' \
+expect_fail 'a breaking translation trailer' 'Unknown breaking trailer' \
   'feat: x' '' 'Breaking-zh-CN: 变更'
 expect_fail 'an unknown changelog type' 'Changelog-Type' \
   'chore: x' '' 'Changelog: X' 'Changelog-Type: docs'
@@ -137,6 +141,25 @@ checker="$temp_dir/crlf/commit_msg.sh"
 expect_fail 'a module mark with the lists checked out as CRLF' 'third-party module' \
   "$subject" '' "$marker"
 checker="$script_dir/commit_msg.sh"
+
+expect_fail 'a private script link' 'links a module' "$subject" '' \
+  'https://user:pass@real.io/x.js?token=private-value'
+private='https://user:pass@a.test/sub?token=private-value'
+expect_fail 'private subject' 'Conventional Commits' "Update $private"
+expect_fail 'private long subject' '100' "fix: $private $private $private"
+expect_fail 'private capitalized description' 'lower case' "fix: Update $private"
+expect_fail 'private trailing period' 'period' "fix: update $private."
+expect_fail 'private changelog type' 'Changelog-Type' "$subject" '' "Changelog-Type: $private"
+expect_fail 'private changelog key' 'Unknown changelog trailer' "$subject" '' "Changelog-private-value: $private"
+expect_fail 'private breaking key' 'Unknown breaking trailer' "$subject" '' "Breaking-private-value: $private"
+expect_fail 'private module mark' 'third-party module' "$subject" '' "$marker $private"
+if grep -Fiq -e "$marker" "$temp_dir/err" "$temp_dir/out"; then
+  echo 'FAIL: a hook diagnostic echoed the module mark' >&2
+  failures=$((failures + 1))
+fi
+expect_fail 'private agent trailer' 'coding agent' "$subject" '' "Co-authored-by: Devin $private"
+expect_fail 'private breaking subject' 'BREAKING CHANGE' "feat!: update $private"
+expect_stderr 'private fallback' 'Changelog:' "fix: update $private"
 
 for link in \
   'https://real.io/a/x.sgmodule' \

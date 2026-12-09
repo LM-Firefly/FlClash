@@ -10,7 +10,7 @@ class Target {
 
   String get triple => rustTriple(os, architecture);
 
-  /// CMake's `FLUTTER_TARGET_PLATFORM`; macOS builds only the host's slice.
+  /// CMake's `FLUTTER_TARGET_PLATFORM`; a macOS app holds one slice, so one key serves either.
   String get key =>
       os == OS.macOS ? os.name : '${os.name}-${architecture.name}';
 

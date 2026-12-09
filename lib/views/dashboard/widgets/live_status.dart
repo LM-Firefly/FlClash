@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
-import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -13,6 +11,7 @@ import 'config_warnings_status.dart';
 import 'live_status_builtin.dart';
 import 'live_status_deck.dart';
 import 'mitm_consent_status.dart';
+import 'service_faults_status.dart';
 import 'status_badge.dart';
 import 'tailnet_status.dart';
 
@@ -26,9 +25,6 @@ abstract class LiveStatus {
 
   Object get key => preview ?? runtimeType;
 
-  /// What the bar button keeps its look for while the status changes.
-  Object get pillKind => key;
-
   bool get confirms => false;
 
   /// Whether its card grows in place to show a list; see
@@ -41,6 +37,9 @@ abstract class LiveStatus {
   Widget? pillBadgeOf(BuildContext context) => null;
 
   String? pillNumber(int count) => count > 1 ? '$count' : null;
+
+  /// The widest text [pillNumber] takes, whose width the button keeps.
+  String? get pillSizer => null;
 
   LiveStatusCard cardOf(
     BuildContext context,
@@ -109,14 +108,12 @@ class LiveStatusCardScope {
   VoidCallback effect(VoidCallback run) => live ? run : () {};
 }
 
-typedef LiveStatusSource = ({
-  List<LiveStatus> Function(WidgetRef ref, {required bool separateCore}) watch,
-  List<LiveStatus> previews,
-});
+typedef WatchStatuses = List<LiveStatus> Function(WidgetRef ref);
 
-/// In the deck's order; a running core in its own process always comes last.
+typedef LiveStatusSource = ({WatchStatuses watch, List<LiveStatus> previews});
+
 const liveStatusSources = <LiveStatusSource>[
-  (watch: watchCoreStatuses, previews: coreStatusPreviews),
+  (watch: watchServiceFaultStatuses, previews: serviceFaultStatusPreviews),
   (watch: watchUpdateStatuses, previews: updateStatusPreviews),
   (watch: watchMitmConsentStatuses, previews: mitmConsentStatusPreviews),
   (watch: watchConfigWarningStatuses, previews: configWarningStatusPreviews),
@@ -126,23 +123,25 @@ const liveStatusSources = <LiveStatusSource>[
 bool _isRunningCore(LiveStatus status) =>
     status is CoreLiveStatus && status.phase == CoreStatus.connected;
 
-/// [separateCore] is a core in its own process, which the user can watch
-/// start and restart; one inside the app only ever shows having stopped.
-List<LiveStatus> watchLiveStatuses(
-  WidgetRef ref, {
-  required bool separateCore,
-}) {
+List<LiveStatus> watchLiveStatuses(WidgetRef ref) {
+  final separateCore = ref.watch(separateCoreProvider);
   final core = ref.watch(heldCoreStatusProvider);
   return [
-    for (final source in liveStatusSources)
-      ...source.watch(ref, separateCore: separateCore),
+    if (core == CoreStatus.disconnected ||
+        separateCore && core == CoreStatus.connecting)
+      CoreLiveStatus(
+        core,
+        serviceRunning: ref.watch(
+          androidServiceViewProvider.select((s) => s.last?.run != null),
+        ),
+      ),
+    for (final source in liveStatusSources) ...source.watch(ref),
     if (separateCore && core == CoreStatus.connected)
       const CoreLiveStatus(CoreStatus.connected),
   ];
 }
 
-/// Opens the deck on one card of every kind, from the developer page.
-void showLiveStatusPreview(BuildContext context) {
+void showLiveStatus(BuildContext context, WatchStatuses watch) {
   final navigator = Navigator.of(context);
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
   final top = MediaQuery.paddingOf(context).top;
@@ -151,28 +150,31 @@ void showLiveStatusPreview(BuildContext context) {
     navigator.push(
       LiveStatusRoute(
         anchor: anchor,
-        separateCore: true,
+        watch: watch,
         barrierColor: context.colorScheme.alertScrim,
         barrierLabel: context.appLocalizations.close,
-        statuses: [
-          for (final source in liveStatusSources) ...source.previews,
-          const CoreLiveStatus(CoreStatus.connected, preview: 'running'),
-        ],
       ),
     ),
   );
 }
 
+/// Opens the deck on one card of every kind, from the developer page.
+void showLiveStatusPreview(BuildContext context) => showLiveStatus(
+  context,
+  (_) => [
+    ...coreStatusPreviews,
+    for (final source in liveStatusSources) ...source.previews,
+    const CoreLiveStatus(CoreStatus.connected, preview: 'running'),
+  ],
+);
+
 /// The dashboard's bar button: it wears the most important live status and
 /// counts the rest. A running core alone shrinks it to a check, and with an
 /// in-app core it is gone while nothing is happening.
 class LiveStatusButton extends ConsumerWidget {
-  const LiveStatusButton({super.key, this.separateCore});
+  const LiveStatusButton({super.key});
 
-  /// Whether the core runs in its own process; the build's core when null.
-  final bool? separateCore;
-
-  void _open(BuildContext context, {required bool separateCore}) {
+  void _open(BuildContext context) {
     final navigator = Navigator.of(context);
     final box = context.findRenderObject()! as RenderBox;
     final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
@@ -181,7 +183,7 @@ class LiveStatusButton extends ConsumerWidget {
       navigator.push(
         LiveStatusRoute(
           anchor: anchor,
-          separateCore: separateCore,
+          watch: watchLiveStatuses,
           barrierColor: context.colorScheme.alertScrim,
           barrierLabel: context.appLocalizations.close,
         ),
@@ -191,53 +193,36 @@ class LiveStatusButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isSeparateCore =
-        separateCore ?? ref.watch<bool>(separateCoreProvider);
-    final statuses = watchLiveStatuses(ref, separateCore: isSeparateCore);
+    final statuses = watchLiveStatuses(ref);
     final top = statuses.firstOrNull;
     return FadeScaleBox(
       alignment: Alignment.centerRight,
-      child: switch (top) {
-        null => const SizedBox.shrink(),
-        _ when _isRunningCore(top) => _RunningCoreButton(
-          key: const ValueKey(CoreStatus.connected),
-          onPressed: () => _open(context, separateCore: isSeparateCore),
-        ),
-        _ => _LiveStatusPill(
-          key: ValueKey(top.pillKind),
-          status: top,
-          count: statuses.where((it) => !_isRunningCore(it)).length,
-          onPressed: () => _open(context, separateCore: isSeparateCore),
-        ),
-      },
+      child: top == null
+          ? const SizedBox.shrink()
+          : _LiveStatusPill(
+              key: const ValueKey(_LiveStatusPill),
+              status: top,
+              count: statuses.where((it) => !_isRunningCore(it)).length,
+              onPressed: () => _open(context),
+            ),
     );
   }
 }
 
-class _RunningCoreButton extends StatelessWidget {
-  const _RunningCoreButton({super.key, required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    return IconButton.filled(
-      tooltip: context.appLocalizations.liveStatus,
-      style: statusBadgeStyle(
-        context,
-        background: colorScheme.successFill,
-        foreground: colorScheme.onSuccessFill,
-      ),
-      onPressed: onPressed,
-      icon: const GlyphIcon(AppGlyphs.check, fill: 1),
-    );
-  }
-}
+Widget _fillLayout(Widget? current, List<Widget> previous) => Stack(
+  alignment: Alignment.center,
+  fit: StackFit.expand,
+  children: [...previous, ?current],
+);
 
 /// The top status's glyph and one number: an update's progress, or how many
-/// statuses there are beside others; the cards say the rest.
+/// statuses there are beside others; the cards say the rest. It is one button
+/// for every status, easing between their looks.
 class _LiveStatusPill extends StatelessWidget {
+  static const _numberedPadding = EdgeInsets.symmetric(
+    horizontal: TonalButtonTheme.filledHorizontalPadding,
+  );
+
   const _LiveStatusPill({
     super.key,
     required this.status,
@@ -252,53 +237,101 @@ class _LiveStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
+    final duration = context.motionDuration(commonDuration);
     final (:fill, :content, :label, :glyph) = status.pillOf(context);
-    final icon = SizedBox.square(
-      dimension: globalState.measure.textHeight(AppTextStyle.subheadline),
-      child: glyph,
-    );
     final shown = status.pillNumber(count);
+    final iconOnly = shown == null;
+    final glyphSize = _isRunningCore(status)
+        ? TonalButtonSize.bar.icon
+        : TonalButtonSize.section.icon;
+    final padding = iconOnly
+        ? EdgeInsets.symmetric(
+            horizontal: (TonalButtonSize.bar.button - glyphSize) / 2,
+          )
+        : _numberedPadding;
     final style = statusBadgeStyle(
       context,
-      background: fill,
+      background: iconOnly ? fill : fill ?? context.colorScheme.primary,
       foreground: content,
+      glyphSize: glyphSize,
     );
     final badge = status.pillBadgeOf(context);
-    final button = Semantics(
-      label: shown == null ? label : '$label, $shown',
-      onTap: onPressed,
-      excludeSemantics: true,
-      button: true,
-      child: shown != null
-          ? Tooltip(
-              message: appLocalizations.liveStatus,
-              child: FilledButton.icon(
-                onPressed: onPressed,
-                style: style,
-                icon: icon,
-                label: Text(
-                  shown,
-                  style: const TextStyle(
-                    fontFeatures: [FontFeature.tabularFigures()],
+    return Stack(
+      children: [
+        Semantics(
+          label: shown == null ? label : '$label, $shown',
+          onTap: onPressed,
+          excludeSemantics: true,
+          button: true,
+          child: Tooltip(
+            message: appLocalizations.liveStatus,
+            child: FilledButton(
+              onPressed: onPressed,
+              style: style,
+              child: AnimatedSize(
+                duration: duration,
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: padding,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox.square(
+                        dimension: glyphSize,
+                        child: AnimatedSwitcher(
+                          duration: duration,
+                          layoutBuilder: _fillLayout,
+                          child: KeyedSubtree(
+                            key: ValueKey((label, glyph.runtimeType)),
+                            child: glyph,
+                          ),
+                        ),
+                      ),
+                      if (shown != null)
+                        _PillNumber(shown, sizer: status.pillSizer),
+                    ],
                   ),
                 ),
               ),
-            )
-          : IconButton.filled(
-              tooltip: appLocalizations.liveStatus,
-              style: style,
-              onPressed: onPressed,
-              icon: icon,
             ),
-    );
-    if (badge == null) {
-      return button;
-    }
-    return Stack(
-      children: [
-        button,
-        Positioned.fill(child: IgnorePointer(child: badge)),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedSwitcher(
+              duration: duration,
+              layoutBuilder: _fillLayout,
+              child: KeyedSubtree(
+                key: ValueKey(badge == null ? null : label),
+                child: badge ?? const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _PillNumber extends StatelessWidget {
+  const _PillNumber(this.text, {this.sizer});
+
+  final String text;
+  final String? sizer;
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 8),
+      child: Stack(
+        alignment: Alignment.centerRight,
+        children: [
+          if (sizer case final sizer?)
+            Opacity(opacity: 0, child: Text(sizer, style: style)),
+          Text(text, style: style),
+        ],
+      ),
     );
   }
 }

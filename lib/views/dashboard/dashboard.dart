@@ -90,15 +90,10 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final editing = _editing != null;
     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
     final appLocalizations = context.appLocalizations;
-    // The bar folds its icon actions by the number of status actions, shown or not.
-    final faults = ref.watch(serviceFaultsProvider);
     return Scaffold(
       backgroundColor: DashboardColors.of(context).page,
       title: appLocalizations.dashboard,
-      statusActions: [
-        if (!editing && faults.isNotEmpty) ServiceFaultsButton(faults),
-        if (!editing) const LiveStatusButton(),
-      ],
+      statusActions: [if (!editing) const LiveStatusButton()],
       confirmationAction: editing
           ? IconButtonData(
               glyph: AppGlyphs.check,

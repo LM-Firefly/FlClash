@@ -25,7 +25,7 @@ while IFS= read -r marker; do
   marker="${marker%$'\r'}"
   [[ -z "$marker" || "$marker" == \#* ]] && continue
   if grep -qiF -e "$marker" <<<"$cleaned"; then
-    echo "\`$marker\` marks a published third-party module: commit messages name none (.agents/rules.md)." >&2
+    echo 'Commit messages must omit third-party module names (.agents/rules.md).' >&2
     echo 'Describe the behaviour instead.' >&2
     exit 1
   fi
@@ -83,8 +83,7 @@ while IFS= read -r url; do
     link="$url"
     while [[ "$link" == *[].,\;:!?*\)}] ]]; do link="${link%?}"; done
     if module_link "$link" && ! listed_link "$link"; then
-      echo "\`$link\` links a module or script: commit messages link none (.agents/rules.md)." >&2
-      echo "A client's official reference goes in tool/hooks/mitm_links.txt as \"<URL prefix> # why\"." >&2
+      echo "The message links a module or script. Remove the link or list an official reference in tool/hooks/mitm_links.txt." >&2
       exit 1
     fi
     if [[ "${url#*://}" =~ $nested_url ]]; then url="${BASH_REMATCH[0]}"; else url=''; fi
@@ -103,9 +102,7 @@ types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 
 if [[ ! "$subject" =~ ^($types)(\([a-z0-9,./_-]+\))?!?:[[:space:]].+ ]]; then
   cat >&2 <<EOF
-Commit subject does not follow Conventional Commits:
-
-  $subject
+Commit subject does not follow Conventional Commits.
 
 Expected: <type>[(scope)][!]: <description>
 Types:    ${types//|/, }
@@ -118,7 +115,7 @@ EOF
 fi
 
 if [[ ${#subject} -gt 100 ]]; then
-  echo "Commit subject is ${#subject} characters; keep it within 100." >&2
+  echo "Keep the commit subject within 100 characters." >&2
   exit 1
 fi
 
@@ -128,13 +125,13 @@ first_word="${description%% *}"
 first_word="${first_word%%[^[:alnum:]]*}"
 
 if [[ "$first_word" =~ ^[A-Z][a-z]+$ ]]; then
-  echo "Commit description should start in lower case: $description" >&2
+  echo "Commit description should start in lower case." >&2
   echo 'Identifiers and acronyms keep their own casing, for example AppBar or DNS.' >&2
   exit 1
 fi
 
 if [[ "$description" =~ \.$ ]]; then
-  echo "Commit description should not end with a period: $description" >&2
+  echo "Commit description should not end with a period." >&2
   exit 1
 fi
 
@@ -147,20 +144,20 @@ while IFS= read -r line; do
   if [[ "$line" =~ ^Changelog-([A-Za-z0-9-]+): ]]; then
     key="${BASH_REMATCH[1]}"
     if [[ "$key" != 'Type' ]]; then
-      echo "Unknown changelog trailer: Changelog-$key" >&2
+      echo "Unknown changelog trailer." >&2
       echo "The changelog is English only; Changelog-Type is the only" >&2
       echo "suffixed trailer. Do not add translations to commit messages." >&2
       exit 1
     fi
     value="${line#*: }"
     if [[ ! "$value" =~ ^($groups)$ ]]; then
-      echo "Unknown Changelog-Type: $value" >&2
+      echo "Unknown Changelog-Type." >&2
       echo "Expected one of: ${groups//|/, }" >&2
       exit 1
     fi
   fi
   if [[ "$line" =~ ^Breaking-([A-Za-z0-9-]+): ]]; then
-    echo "Unknown breaking trailer: Breaking-${BASH_REMATCH[1]}" >&2
+    echo "Unknown breaking trailer." >&2
     echo "The changelog is English only; use BREAKING CHANGE: alone." >&2
     exit 1
   fi
@@ -196,6 +193,6 @@ if [[ "$type" =~ ^(feat|fix|perf)$ ]] && ! grep -qE '^Changelog:' <<<"$body"; th
   cat >&2 <<EOF
 Note: no "Changelog:" trailer, so the changelog will reuse this subject.
 
-  Changelog: $description
+  Changelog: The dashboard now shows the current connection status.
 EOF
 fi

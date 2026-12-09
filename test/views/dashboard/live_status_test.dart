@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -16,6 +17,7 @@ import 'package:fl_clash/views/dashboard/widgets/live_status_builtin.dart';
 import 'package:fl_clash/views/dashboard/widgets/live_status_card.dart';
 import 'package:fl_clash/views/dashboard/widgets/live_status_deck.dart';
 import 'package:fl_clash/views/dashboard/widgets/live_status_focus.dart';
+import 'package:fl_clash/views/dashboard/widgets/tailnet_status.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,14 +36,17 @@ final _profile = Profile.normal(label: 'My subscription');
 
 void main() {
   late ProviderContainer container;
+  var separate = false;
   var toAgree = <MitmModule>[];
 
   setUp(() {
+    separate = false;
     toAgree = [];
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(() => TestProfiles([_profile])),
         mitmModulesToAgreeProvider.overrideWith((ref) => toAgree),
+        separateCoreProvider.overrideWith((_) => separate),
       ],
     );
     addTearDown(() => container.dispose());
@@ -65,8 +70,10 @@ void main() {
   Future<void> pumpButton(
     WidgetTester tester, {
     bool separateCore = false,
+    bool glass = false,
     Size size = const Size(800, 900),
   }) async {
+    separate = separateCore;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -82,7 +89,10 @@ void main() {
                 alignment: Alignment.topLeft,
                 child: SizedBox(
                   height: 44,
-                  child: LiveStatusButton(separateCore: separateCore),
+                  child: TonalButtonTheme(
+                    glass: glass,
+                    child: const LiveStatusButton(),
+                  ),
                 ),
               ),
             ),
@@ -105,7 +115,7 @@ void main() {
   );
 
   testWidgets(
-    'falls back to separateCoreProvider when separateCore is omitted',
+    'shows a running core only when separateCoreProvider says it is separate',
     (tester) async {
       Future<void> pumpDefault({required bool separate}) async {
         final scoped = ProviderContainer(
@@ -167,12 +177,16 @@ void main() {
     await tester.tap(find.text('Preview'));
     await settle(tester);
 
-    final deck = tester.widget<LiveStatusDeck>(find.byType(LiveStatusDeck));
+    final deck = find.byType(LiveStatusDeck);
+    final statuses = tester
+        .widget<LiveStatusDeck>(deck)
+        .watch(tester.element(deck) as WidgetRef);
     expect(
-      [for (final status in deck.statuses!) status.key],
+      [for (final status in statuses) status.key],
       [
         'stopped',
         'starting',
+        'faults',
         'ready',
         'downloading',
         'consent',
@@ -205,10 +219,9 @@ void main() {
                   onTap: () => Navigator.of(context).push(
                     LiveStatusRoute(
                       anchor: Rect.fromLTWH(size.width - 60, 8, 44, 44),
-                      separateCore: false,
                       barrierColor: const Color(0x80000000),
                       barrierLabel: 'Close',
-                      statuses: const [_ListStatus(30)],
+                      watch: (_) => const [_ListStatus(30)],
                     ),
                   ),
                   child: const Text('Open'),
@@ -267,6 +280,7 @@ void main() {
       List<LiveStatus>? statuses, {
       bool separateCore = false,
     }) async {
+      separate = separateCore;
       tester.view.physicalSize = const Size(960, 540);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -283,10 +297,11 @@ void main() {
                   onPressed: () => Navigator.of(context).push(
                     LiveStatusRoute(
                       anchor: const Rect.fromLTWH(900, 8, 44, 44),
-                      separateCore: separateCore,
                       barrierColor: const Color(0x80000000),
                       barrierLabel: 'Close',
-                      statuses: statuses,
+                      watch: statuses == null
+                          ? watchLiveStatuses
+                          : (_) => statuses,
                     ),
                   ),
                   child: const Text('Open'),
@@ -378,8 +393,10 @@ void main() {
 
     testWidgets('keeps the arrows when the control leaves', (tester) async {
       container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      container.read(updateDownloadStateProvider.notifier).value =
-          const UpdateReady('v0.9.4', '/tmp/update');
+      container.read(appUpdateStateProvider.notifier).value = const UpdateReady(
+        'v0.9.4',
+        '/tmp/update',
+      );
       await openDeck(tester, null, separateCore: true);
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(focused(tester, front('Force restart')), isTrue);
@@ -448,7 +465,7 @@ void main() {
   testWidgets('wears the most important status and counts the rest', (
     tester,
   ) async {
-    container.read(updateDownloadStateProvider.notifier).value =
+    container.read(appUpdateStateProvider.notifier).value =
         const UpdateDownloading('v0.9.4', received: 25, total: 100);
     await pumpButton(tester);
 
@@ -464,7 +481,7 @@ void main() {
   testWidgets('shows an update in progress and a finished one as full', (
     tester,
   ) async {
-    final download = container.read(updateDownloadStateProvider.notifier);
+    final download = container.read(appUpdateStateProvider.notifier);
     download.value = const UpdateDownloading(
       'v0.9.4',
       received: 25,
@@ -478,7 +495,382 @@ void main() {
     await settle(tester);
 
     expect(badge('Update ready, 100%'), findsOneWidget);
-    expect(find.text('100%'), findsOneWidget);
+  });
+
+  group('the status button', () {
+    Size button(WidgetTester tester) =>
+        tester.getSize(find.byType(FilledButton));
+
+    Finder paintedIcon(Finder parent) => find.descendant(
+      of: parent,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is CustomPaint && widget.painter != null,
+      ),
+    );
+
+    testWidgets('paints a 24 check and a 20 error in the same circle', (
+      tester,
+    ) async {
+      await pumpButton(tester, separateCore: true);
+      expect(button(tester), const Size.square(44));
+      expect(
+        tester.getSize(paintedIcon(find.byGlyph(AppGlyphs.check))),
+        const Size.square(24),
+      );
+      container.read(coreStatusProvider.notifier).value =
+          CoreStatus.disconnected;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(button(tester), const Size.square(44));
+      await settle(tester);
+      expect(button(tester), const Size.square(44));
+      expect(
+        tester.getSize(paintedIcon(find.byGlyph(AppGlyphs.error))),
+        const Size.square(20),
+      );
+    });
+
+    testWidgets(
+      'uses primary glass only once the download shows a percentage',
+      (tester) async {
+        final download = container.read(appUpdateStateProvider.notifier);
+        download.value = const UpdateDownloading('v0.9.4', received: 25);
+        await pumpButton(tester, glass: true);
+        final pane = find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.byType(LiquidGlass),
+        );
+        final scheme = tester.element(pane).colorScheme;
+        expect(
+          tester.widget<LiquidGlass>(pane).style,
+          LiquidGlassStyle.regular(scheme),
+        );
+        expect(
+          tester
+              .widget<ActivityIndicator>(find.byType(ActivityIndicator))
+              .color,
+          scheme.onSurface,
+        );
+
+        download.value = const UpdateDownloading(
+          'v0.9.4',
+          received: 25,
+          total: 100,
+        );
+        await settle(tester);
+        expect(
+          tester.widget<LiquidGlass>(pane).style,
+          LiquidGlassStyle.tinted(scheme, scheme.primary),
+        );
+        expect(
+          DefaultTextStyle.of(tester.element(find.text('25%'))).style.color,
+          scheme.onPrimary,
+        );
+      },
+    );
+
+    testWidgets(
+      'interpolates one glass pane even when a tint changes mid-flight',
+      (tester) async {
+        final download = container.read(appUpdateStateProvider.notifier);
+        download.value = const UpdateDownloading(
+          'v0.9.4',
+          received: 25,
+          total: 100,
+        );
+        await pumpButton(tester, glass: true, separateCore: true);
+        final pane = find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.byType(LiquidGlass),
+        );
+        final element = tester.element(pane);
+        final scheme = element.colorScheme;
+        final regular = LiquidGlassStyle.regular(scheme);
+        final primary = LiquidGlassStyle.tinted(scheme, scheme.primary);
+        final ready = LiquidGlassStyle.tinted(scheme, scheme.successFill);
+        final stopped = LiquidGlassStyle.tinted(scheme, scheme.errorFill);
+        const motion = PressSurface.lookMotion;
+        final half = motion.duration ~/ 2;
+        final progress = motion.curve.transform(0.5);
+
+        LiquidGlassStyle style() {
+          expect(pane, findsOneWidget);
+          expect(tester.element(pane), same(element));
+          return tester.widget<LiquidGlass>(pane).style;
+        }
+
+        expect(style(), primary);
+        download.value = const UpdateReady('v0.9.4', '/tmp/update');
+        await tester.pump();
+        await tester.pump(half);
+        final middle = LiquidGlassStyle.lerp(primary, ready, progress);
+        expect(style(), middle);
+        expect(middle.tint, isNot(ready.tint));
+        expect(middle.tint, isNot(primary.tint));
+
+        final core = container.read(coreStatusProvider.notifier);
+        core.value = CoreStatus.disconnected;
+        await tester.pump();
+        expect(style(), middle);
+        await tester.pump(half);
+        expect(style(), LiquidGlassStyle.lerp(middle, stopped, progress));
+        await tester.pump(half);
+        expect(style(), stopped);
+
+        core.value = CoreStatus.connecting;
+        await tester.pump();
+        await tester.pump(half);
+        expect(style(), LiquidGlassStyle.lerp(stopped, primary, progress));
+        await tester.pump(half);
+        expect(style(), primary);
+
+        download.value = const UpdateIdle();
+        await tester.pump();
+        await tester.pump(half);
+        expect(style(), LiquidGlassStyle.lerp(primary, regular, progress));
+        await tester.pump(half);
+        expect(style(), regular);
+        await tester.pump(HeldCoreStatus.minimumStart);
+      },
+    );
+
+    for (final glass in [false, true]) {
+      testWidgets('uses primary while starting with a count (glass $glass)', (
+        tester,
+      ) async {
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connecting;
+        container.read(appUpdateStateProvider.notifier).value =
+            const UpdateReady('v0.9.4', '/tmp/update');
+        await pumpButton(tester, separateCore: true, glass: glass);
+
+        final button = find.byType(FilledButton);
+        final scheme = tester.element(button).colorScheme;
+        if (glass) {
+          final pane = find.descendant(
+            of: button,
+            matching: find.byType(LiquidGlass),
+          );
+          expect(
+            tester.widget<LiquidGlass>(pane).style,
+            LiquidGlassStyle.tinted(scheme, scheme.primary),
+          );
+        } else {
+          final surface = find.descendant(
+            of: button,
+            matching: find.byType(PressSurface),
+          );
+          expect(tester.widget<PressSurface>(surface).fill, scheme.primary);
+        }
+        expect(
+          tester
+              .widget<ActivityIndicator>(find.byType(ActivityIndicator))
+              .color,
+          scheme.onPrimary,
+        );
+        expect(
+          DefaultTextStyle.of(tester.element(find.text('2'))).style.color,
+          scheme.onPrimary,
+        );
+      });
+    }
+
+    testWidgets('uses the bar icon colors while starting', (tester) async {
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+      await pumpButton(tester, separateCore: true);
+      final spinner = find.byType(ActivityIndicator);
+      final context = tester.element(spinner);
+      final scheme = context.colorScheme;
+      expect(tester.widget<ActivityIndicator>(spinner).color, scheme.onSurface);
+      final surface = find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(PressSurface),
+      );
+      expect(
+        tester.widget<PressSurface>(surface).fill,
+        context.raisedSurfaceLevel.colorOf(scheme),
+      );
+      expect(tester.getSize(spinner), const Size.square(20));
+      expect(button(tester), const Size.square(44));
+    });
+
+    testWidgets(
+      'keeps its width from the first percentage to a finished update',
+      (tester) async {
+        final download = container.read(appUpdateStateProvider.notifier);
+        download.value = const UpdateDownloading('v0.9.4', total: 100);
+        await pumpButton(tester);
+        final left = tester.getTopLeft(find.byType(FilledButton));
+        final width = button(tester).width;
+
+        for (final state in <UpdateDownload>[
+          const UpdateDownloading('v0.9.4', received: 5, total: 100),
+          const UpdateDownloading('v0.9.4', received: 10, total: 100),
+          const UpdateDownloading('v0.9.4', received: 100, total: 100),
+          const UpdateReady('v0.9.4', '/tmp/update'),
+        ]) {
+          download.value = state;
+          await settle(tester);
+
+          expect(button(tester).width, width, reason: '$state');
+          expect(tester.getTopLeft(find.byType(FilledButton)), left);
+        }
+      },
+    );
+
+    testWidgets('spins in a circle until the progress ring has a total', (
+      tester,
+    ) async {
+      final download = container.read(appUpdateStateProvider.notifier);
+      download.value = const UpdateDownloading('v0.9.4', received: 5000);
+      await pumpButton(tester);
+
+      expect(badge('Downloading update'), findsOneWidget);
+      expect(button(tester), const Size.square(44));
+      expect(
+        tester.getSize(find.byType(ActivityIndicator)),
+        const Size.square(20),
+      );
+      final element = tester.element(find.byType(FilledButton));
+      download.value = const UpdateDownloading(
+        'v0.9.4',
+        received: 5000,
+        total: 20000,
+      );
+      await settle(tester);
+      expect(tester.element(find.byType(FilledButton)), same(element));
+      expect(find.byType(ActivityIndicator), findsNothing);
+      expect(find.text('25%'), findsOneWidget);
+      expect(button(tester).width, greaterThan(44));
+      final row = find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(Row),
+      );
+      expect(tester.getSize(paintedIcon(row)), const Size.square(20));
+    });
+
+    testWidgets('is the running core button too, in place', (tester) async {
+      final download = container.read(appUpdateStateProvider.notifier);
+      await pumpButton(tester, separateCore: true);
+      final element = tester.element(find.byType(FilledButton));
+      final running = button(tester);
+
+      expect(badge('Live status'), findsOneWidget);
+
+      download.value = const UpdateDownloading(
+        'v0.9.4',
+        received: 25,
+        total: 100,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(tester.element(find.byType(FilledButton)), same(element));
+      expect(find.byType(FilledButton), findsOneWidget);
+
+      await settle(tester);
+
+      expect(tester.element(find.byType(FilledButton)), same(element));
+      expect(badge('Downloading update, 25%'), findsOneWidget);
+      expect(button(tester).width, greaterThan(running.width));
+
+      download.value = const UpdateIdle();
+      await settle(tester);
+
+      expect(tester.element(find.byType(FilledButton)), same(element));
+      expect(badge('Live status'), findsOneWidget);
+      expect(button(tester), running);
+    });
+
+    testWidgets('keeps one button when the tailnet badge comes and goes', (
+      tester,
+    ) async {
+      final phase = NotifierProvider<_PhaseHolder, TailnetPhase>(
+        _PhaseHolder.new,
+      );
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([_profile])),
+          mitmModulesToAgreeProvider.overrideWith((ref) => const []),
+          tailnetPhaseProvider.overrideWith((ref) => ref.watch(phase)),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped.listen(appSettingProvider, (_, _) {});
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      scoped.read(phase.notifier).value = TailnetPhase.connecting;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: scoped,
+          child: const TestApp(
+            locale: Locale('en'),
+            child: HostScaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: TonalButtonTheme(
+                  child: SizedBox(height: 44, child: LiveStatusButton()),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      final element = tester.element(find.byType(FilledButton));
+      expect(find.byType(TailnetBadge), findsOneWidget);
+      final rect = tester.getRect(find.byType(FilledButton));
+      final disc = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(TailnetBadge),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(disc.bottomRight.dx, closeTo(rect.right, 0.01));
+      expect(disc.bottomRight.dy, closeTo(rect.bottom, 0.01));
+      expect(disc.left, greaterThan(rect.center.dx));
+      expect(disc.top, greaterThan(rect.center.dy));
+
+      scoped.read(appUpdateStateProvider.notifier).value =
+          const UpdateDownloading('v0.9.4', received: 25, total: 100);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(TailnetBadge), findsOneWidget);
+      await settle(tester);
+
+      expect(tester.element(find.byType(FilledButton)), same(element));
+      expect(find.byType(TailnetBadge), findsNothing);
+
+      scoped.read(appUpdateStateProvider.notifier).value = const UpdateIdle();
+      await settle(tester);
+
+      expect(tester.element(find.byType(FilledButton)), same(element));
+      expect(find.byType(TailnetBadge), findsOneWidget);
+    });
+
+    testWidgets('turns into the finished button in place', (tester) async {
+      final download = container.read(appUpdateStateProvider.notifier);
+      download.value = const UpdateDownloading(
+        'v0.9.4',
+        received: 99,
+        total: 100,
+      );
+      await pumpButton(tester);
+      final element = tester.element(find.byType(FilledButton));
+
+      download.value = const UpdateReady('v0.9.4', '/tmp/update');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(tester.element(find.byType(FilledButton)), same(element));
+      expect(find.byType(FilledButton), findsOneWidget);
+
+      await settle(tester);
+
+      expect(tester.element(find.byType(FilledButton)), same(element));
+      expect(badge('Update ready, 100%'), findsOneWidget);
+    });
   });
 
   testWidgets(
@@ -546,7 +938,7 @@ void main() {
     tester,
   ) async {
     container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-    container.read(updateDownloadStateProvider.notifier).value =
+    container.read(appUpdateStateProvider.notifier).value =
         const UpdateDownloading('v0.9.4', received: 25, total: 100);
     await pumpButton(tester);
     await open(tester);
@@ -568,7 +960,7 @@ void main() {
 
   testWidgets('steps round from either end of the deck', (tester) async {
     container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-    container.read(updateDownloadStateProvider.notifier).value =
+    container.read(appUpdateStateProvider.notifier).value =
         const UpdateDownloading('v0.9.4', received: 25, total: 100);
     await pumpButton(tester);
     await open(tester);
@@ -591,7 +983,7 @@ void main() {
     tester,
   ) async {
     container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-    container.read(updateDownloadStateProvider.notifier).value =
+    container.read(appUpdateStateProvider.notifier).value =
         const UpdateDownloading('v0.9.4', received: 25, total: 100);
     await pumpButton(tester);
     await open(tester);
@@ -610,7 +1002,7 @@ void main() {
 
   testWidgets('a drag down brings the next card forward', (tester) async {
     container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-    container.read(updateDownloadStateProvider.notifier).value =
+    container.read(appUpdateStateProvider.notifier).value =
         const UpdateDownloading('v0.9.4', received: 25, total: 100);
     await pumpButton(tester);
     await open(tester);
@@ -625,7 +1017,7 @@ void main() {
     tester,
   ) async {
     container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-    container.read(updateDownloadStateProvider.notifier).value =
+    container.read(appUpdateStateProvider.notifier).value =
         const UpdateDownloading('v0.9.4', received: 25, total: 100);
     await pumpButton(tester);
     await open(tester);
@@ -637,8 +1029,10 @@ void main() {
 
     expect(front('Cancel'), findsOneWidget);
 
-    container.read(updateDownloadStateProvider.notifier).value =
-        const UpdateReady('v0.9.4', '/tmp/update');
+    container.read(appUpdateStateProvider.notifier).value = const UpdateReady(
+      'v0.9.4',
+      '/tmp/update',
+    );
     await settle(tester);
 
     expect(front('Install update'), findsOneWidget);
@@ -646,7 +1040,7 @@ void main() {
   });
 
   testWidgets('cancels a download from its card', (tester) async {
-    container.read(updateDownloadStateProvider.notifier).value =
+    container.read(appUpdateStateProvider.notifier).value =
         const UpdateDownloading('v0.9.4', received: 25, total: 100);
     await pumpButton(tester);
     await open(tester);
@@ -780,7 +1174,7 @@ void main() {
   testWidgets('fades in a card that arrives behind the shown one', (
     tester,
   ) async {
-    container.read(updateDownloadStateProvider.notifier).value =
+    container.read(appUpdateStateProvider.notifier).value =
         const UpdateDownloading('v0.9.4', received: 25, total: 100);
     await pumpButton(tester);
     await open(tester);
@@ -804,7 +1198,7 @@ void main() {
 
   testWidgets('brings the next card up as the shown one goes', (tester) async {
     container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-    container.read(updateDownloadStateProvider.notifier).value =
+    container.read(appUpdateStateProvider.notifier).value =
         const UpdateDownloading('v0.9.4', received: 25, total: 100);
     await pumpButton(tester);
     await open(tester);
@@ -876,6 +1270,97 @@ void main() {
       tester.getCenter(find.byKey(const ValueKey<Object>(CoreLiveStatus)).last),
       const Offset(400, 450),
     );
+  });
+
+  group('services that did not start', () {
+    const portTaken = ServiceFault(
+      service: FaultService.mixed,
+      address: '127.0.0.1:7890',
+      reason: FaultReason.addressInUse,
+      message: 'Address already in use (os error 48)',
+    );
+    const dnsFailed = ServiceFault(
+      service: FaultService.dns,
+      address: '0.0.0.0:1053',
+      reason: FaultReason.other,
+      message: 'Start DNS server error: unsupported',
+    );
+
+    void report(List<ServiceFault> faults) {
+      container.read(serviceFaultsProvider.notifier).value = faults;
+    }
+
+    testWidgets('alone count the services on the button', (tester) async {
+      report(const [portTaken]);
+      await pumpButton(tester);
+
+      expect(badge('Services not started, 1'), findsOneWidget);
+
+      report(const [portTaken, dnsFailed]);
+      await settle(tester);
+
+      expect(badge('Services not started, 2'), findsOneWidget);
+    });
+
+    testWidgets('come before an update', (tester) async {
+      report(const [portTaken]);
+      container.read(appUpdateStateProvider.notifier).value =
+          const UpdateDownloading('v0.9.4', received: 25, total: 100);
+      await pumpButton(tester);
+
+      expect(badge('Services not started, 2'), findsOneWidget);
+
+      await open(tester);
+      expect(front('View all'), findsOneWidget);
+      expect(front('Cancel'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(front('Cancel'), findsOneWidget);
+    });
+
+    testWidgets('name the one and say why under the title', (tester) async {
+      report(const [portTaken]);
+      await pumpButton(tester);
+      await open(tester);
+
+      expect(
+        front('Mixed port 127.0.0.1:7890\nThe address is already in use.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(portTaken.message), findsNothing);
+    });
+
+    testWidgets('list each with its reason and open in place to all', (
+      tester,
+    ) async {
+      report(const [portTaken, dnsFailed]);
+      await pumpButton(tester);
+      await open(tester);
+
+      expect(front('Mixed port 127.0.0.1:7890'), findsOneWidget);
+      expect(front('DNS server 0.0.0.0:1053'), findsOneWidget);
+      expect(find.text('The address is already in use.'), findsOneWidget);
+      expect(find.text(dnsFailed.message), findsOneWidget);
+      expect(find.text('2 services did not start'), findsOneWidget);
+
+      await tester.tap(front('View all'));
+      await settle(tester);
+
+      expect(front('Collapse'), findsOneWidget);
+      expect(front(dnsFailed.message), findsOneWidget);
+    });
+
+    testWidgets('leave with the core', (tester) async {
+      report(const [portTaken]);
+      await pumpButton(tester);
+
+      container.read(coreStatusProvider.notifier).value =
+          CoreStatus.disconnected;
+      await settle(tester);
+
+      expect(badge('Core stopped'), findsOneWidget);
+    });
   });
 
   group('config warnings', () {
@@ -963,7 +1448,7 @@ void main() {
 
     testWidgets('come after an update', (tester) async {
       report(const [removed]);
-      container.read(updateDownloadStateProvider.notifier).value =
+      container.read(appUpdateStateProvider.notifier).value =
           const UpdateDownloading('v0.9.4', received: 25, total: 100);
       await pumpButton(tester);
 
@@ -1003,7 +1488,7 @@ void main() {
             message: 'rule $i was dropped',
           ),
       ]);
-      container.read(updateDownloadStateProvider.notifier).value =
+      container.read(appUpdateStateProvider.notifier).value =
           const UpdateDownloading('v0.9.4', received: 25, total: 100);
       await pumpButton(tester);
       await open(tester);
@@ -1072,7 +1557,7 @@ void main() {
 
       expect(badge('Config warnings, 2'), findsOneWidget);
 
-      container.read(updateDownloadStateProvider.notifier).value =
+      container.read(appUpdateStateProvider.notifier).value =
           const UpdateDownloading('v0.9.4', received: 25, total: 100);
       await settle(tester);
       await open(tester);
@@ -1107,7 +1592,7 @@ void main() {
 
       expect(badge('Config warnings, 1'), findsOneWidget);
 
-      container.read(updateDownloadStateProvider.notifier).value =
+      container.read(appUpdateStateProvider.notifier).value =
           const UpdateDownloading('v0.9.4', received: 25, total: 100);
       await settle(tester);
       await open(tester);
@@ -1158,7 +1643,7 @@ void main() {
             message: 'rule $i was dropped',
           ),
       ]);
-      container.read(updateDownloadStateProvider.notifier).value =
+      container.read(appUpdateStateProvider.notifier).value =
           const UpdateDownloading('v0.9.4', received: 25, total: 100);
       await pumpButton(tester);
       await open(tester);
@@ -1193,7 +1678,7 @@ void main() {
     testWidgets('running comes last and is left out of the count', (
       tester,
     ) async {
-      container.read(updateDownloadStateProvider.notifier).value =
+      container.read(appUpdateStateProvider.notifier).value =
           const UpdateDownloading('v0.9.4', received: 25, total: 100);
       await pumpButton(tester, separateCore: true);
 
@@ -1338,4 +1823,11 @@ final class _ListStatus extends LiveStatus {
     ),
     ask: null,
   );
+}
+
+class _PhaseHolder extends Notifier<TailnetPhase> {
+  @override
+  TailnetPhase build() => TailnetPhase.off;
+
+  set value(TailnetPhase phase) => state = phase;
 }

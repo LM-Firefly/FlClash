@@ -103,24 +103,14 @@ void main() {
       expect(request.target.architecture, Architecture.x64);
     });
 
-    test('skips the macOS slice the host does not run', () {
-      const builder = CoreBuilder(hostArchitecture: Architecture.arm64);
+    test('builds whichever macOS slice Flutter asks for', () {
+      for (final architecture in [Architecture.arm64, Architecture.x64]) {
+        final request = const CoreBuilder().requestFor(
+          buildInput(os: OS.macOS, architecture: architecture),
+        )!;
 
-      expect(
-        builder.requestFor(
-          buildInput(os: OS.macOS, architecture: Architecture.x64),
-        ),
-        isNull,
-      );
-      expect(
-        builder
-            .requestFor(
-              buildInput(os: OS.macOS, architecture: Architecture.arm64),
-            )!
-            .target
-            .architecture,
-        Architecture.arm64,
-      );
+        expect(request.target.architecture, architecture);
+      }
     });
 
     test('leaves Android to the :core Gradle module', () {
