@@ -8,6 +8,18 @@ import 'steps.dart';
 
 const macosProductsPath = 'build/macos/Build/Products/Release';
 
+String macosAppPath(PackageContext context) {
+  final apps = Directory(
+    context.path(macosProductsPath),
+  ).listSync().where((entity) => entity.path.endsWith('.app')).toList();
+  if (apps.length != 1) {
+    throw PackageError(
+      '$macosProductsPath holds ${apps.length} .app bundles, expected 1',
+    );
+  }
+  return apps.single.path;
+}
+
 /// appdmg writes the window layout into `.DS_Store` itself, so packaging
 /// never drives Finder.
 TargetPlan planDmg(PackageContext context) {
@@ -23,17 +35,9 @@ TargetPlan planDmg(PackageContext context) {
         'copy the .app from $macosProductsPath into $stage and write $spec',
         () async {
           await recreateDirectory(stage);
-          final apps = Directory(
-            context.path(macosProductsPath),
-          ).listSync().where((entity) => entity.path.endsWith('.app')).toList();
-          if (apps.length != 1) {
-            throw PackageError(
-              '$macosProductsPath holds ${apps.length} .app bundles, expected 1',
-            );
-          }
           await Command('cp', [
             '-RH',
-            apps.single.path,
+            macosAppPath(context),
             stage,
           ]).run(verbose: false);
           File(spec).writeAsStringSync(jsonEncode(config));
