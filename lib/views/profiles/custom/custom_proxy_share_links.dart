@@ -123,6 +123,8 @@ class _ShareLinkDialogState extends State<ShareLinkDialog> {
         minLines: 3,
         maxLines: null,
         keyboardType: TextInputType.url,
+        autocorrect: false,
+        enableIMEPersonalizedLearning: false,
         decoration: InputDecoration(
           hintText: 'vless://…',
           errorText: _error,

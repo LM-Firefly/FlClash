@@ -127,6 +127,17 @@ void main() {
     expect(controller.getLineText(2), '    port: rules:');
   });
 
+  testWidgets('the keyboard neither corrects nor learns what is typed', (
+    tester,
+  ) async {
+    await pumpEditor(tester, CodeForgeController()..text = _document);
+    await focusEditor(tester);
+
+    final configuration = tester.testTextInput.setClientArgs!;
+    expect(configuration['autocorrect'], isFalse);
+    expect(configuration['enableIMEPersonalizedLearning'], isFalse);
+  });
+
   testWidgets('read-only opens no input connection and rejects edits', (
     tester,
   ) async {

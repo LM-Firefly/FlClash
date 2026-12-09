@@ -114,6 +114,13 @@ abstract final class DashboardCorner {
   static const badge = 14.0;
 }
 
+/// What the app's large cards, the dashboard's, the usage summary and the
+/// requests detail pane, pad their content by: a phone's and a desktop's.
+abstract final class LargeCardInsets {
+  static const narrow = EdgeInsets.symmetric(horizontal: 20, vertical: 18);
+  static const wide = EdgeInsets.symmetric(horizontal: 22, vertical: 20);
+}
+
 final _groupedFormat = NumberFormat.decimalPattern('en');
 
 /// Grouped digits, as the design shows them, until they outgrow a third of a

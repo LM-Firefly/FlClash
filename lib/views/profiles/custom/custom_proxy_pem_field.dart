@@ -101,7 +101,7 @@ class _ProxyPemViewState extends ConsumerState<ProxyPemView> {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    final isPrivateKey = widget.field.isPrivateKey;
+    final isPrivateKey = widget.field.kind == ProxyFieldKind.privateKey;
     return Scaffold(
       title: widget.title,
       iconActions: [
@@ -131,9 +131,9 @@ class _ProxyPemViewState extends ConsumerState<ProxyPemView> {
             maxLines: null,
             textAlignVertical: TextAlignVertical.top,
             keyboardType: TextInputType.multiline,
-            autocorrect: !isPrivateKey,
+            autocorrect: false,
             enableSuggestions: !isPrivateKey,
-            enableIMEPersonalizedLearning: !isPrivateKey,
+            enableIMEPersonalizedLearning: false,
             style: AppTextStyle.footnote.of(context).toJetBrainsMono,
             inputFormatters: TextInputLimits.limit(widget.field.maxLength),
             onChanged: _save,

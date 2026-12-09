@@ -62,7 +62,10 @@ final class _Watch<S, E> {
       final opened = await call.result;
       _opened(call.id, opened);
     } catch (error) {
-      _requestId = null;
+      // An answer that cannot be read still opened a subscription in the Core.
+      if (_requestId case final id?) {
+        _client._notify(r'$/cancel', {'id': id});
+      }
       fail(error);
     }
   }

@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:isolate';
 
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/core/api/channels/ffi_channel.dart';
-import 'package:fl_clash/core/api/channels/method_channel_channel.dart';
 import 'package:fl_clash/core/api/frame_channel.dart';
 import 'package:fl_clash/core/desktop/model.dart';
 import 'package:fl_clash/core/lib.dart';
@@ -19,39 +17,14 @@ import 'package:mocktail/mocktail.dart';
 
 import '../helpers/core_mocks.dart';
 import '../helpers/test_profiles.dart';
-
-class _RefusingLibrary implements ConcordLibrary {
-  @override
-  bool initialize() => true;
-
-  @override
-  int open(SendPort port) => 0;
-
-  @override
-  bool send(int session, Uint8List frame) => false;
-
-  @override
-  void close(int session) {}
-}
-
-const _options = VpnOptions(
-  enable: true,
-  port: 7890,
-  ipv6: false,
-  dnsHijacking: false,
-  accessControlProps: AccessControlProps(),
-  allowBypass: false,
-  systemProxy: false,
-  bypassDomain: [],
-);
+import 'api/fake_concord_library.dart';
 
 class _FakeService implements Service {
   @override
   final SessionFrameChannel frames;
 
   _FakeService({SessionFrameChannel? frames})
-    : frames =
-          frames ?? MethodChannelFrameChannel(const MethodChannel('test/core'));
+    : frames = frames ?? FfiFrameChannel(library: FakeConcordLibrary.new);
 
   final calls = <String>[];
 
@@ -66,10 +39,6 @@ class _FakeService implements Service {
   String initError = '';
   String syncError = '';
   Exception? syncException;
-  bool shutdownResult = true;
-  ServiceRun? adopted = (options: _options, startedAt: DateTime(2026));
-  Completer<void>? shutdownGate;
-
   Completer<void>? initGate;
 
   @override
@@ -89,20 +58,13 @@ class _FakeService implements Service {
   }
 
   @override
-  Future<bool> shutdown() async {
-    _record('shutdown');
-    await shutdownGate?.future;
-    return shutdownResult;
-  }
+  Future<void> start(int revision) async => _record('start');
 
   @override
-  Future<ServiceRun?> send(ServiceCommand command) async {
-    _record(command.method);
-    return command is RunServiceCommand ? adopted : null;
+  ServiceClaim stop() {
+    _record('stop');
+    return (0, Future.value(true));
   }
-
-  @override
-  Future<DateTime?> getRunTime() async => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -154,12 +116,12 @@ void main() {
       await subscription.cancel();
     });
 
-    test('stays quiet when the lib itself stops the session', () async {
+    test('stays quiet when the lib itself replaces the session', () async {
       await lib.start();
       final reasons = <String>[];
       final subscription = lib.crashes.listen(reasons.add);
 
-      await lib.stop();
+      await lib.restart();
       await Future<void>.delayed(Duration.zero);
 
       expect(reasons, isEmpty);
@@ -206,8 +168,7 @@ void main() {
       expect(retry.outcome, CoreLifecycleOutcome.applied);
     });
 
-    test('a sync error disconnects, shuts the service down and '
-        'reopens the gate', () async {
+    test('a sync error disconnects and reopens the gate', () async {
       service.syncError = 'sync boom';
 
       await expectLater(
@@ -216,8 +177,7 @@ void main() {
           isA<StateError>().having((e) => e.message, 'message', 'sync boom'),
         ),
       );
-      expect(service.calls, ['init', 'syncState', 'shutdown']);
-      expect(service.framesLive['shutdown'], isFalse);
+      expect(service.calls, ['init', 'syncState']);
       expect(service.frames.generation, isNull);
 
       service.syncError = '';
@@ -232,7 +192,7 @@ void main() {
       service.syncException = PlatformException(code: 'sync');
 
       await expectLater(lib.start(), throwsA(isA<PlatformException>()));
-      expect(service.calls, ['init', 'syncState', 'shutdown']);
+      expect(service.calls, ['init', 'syncState']);
       expect(service.frames.generation, isNull);
 
       service.syncException = null;
@@ -276,15 +236,16 @@ void main() {
       expect(service.calls, ['init', 'syncState']);
     });
 
-    test('a Core that refuses the session shuts the service down and '
-        'leaves the gate open to a retry', () async {
+    test('a Core that refuses the session leaves none open', () async {
       final refusing = _FakeService(
-        frames: FfiFrameChannel(library: _RefusingLibrary.new),
+        frames: FfiFrameChannel(
+          library: () => const FakeConcordLibrary(session: 0),
+        ),
       );
       lib = CoreLib.scoped(refusing, api: api);
 
       await expectLater(lib.start(), throwsStateError);
-      expect(refusing.calls, ['init', 'shutdown']);
+      expect(refusing.calls, ['init']);
       expect(refusing.frames.generation, isNull);
       await refusing.frames.close();
     });
@@ -301,18 +262,7 @@ void main() {
 
       expect((await start).outcome, CoreLifecycleOutcome.superseded);
       expect((await close).outcome, CoreLifecycleOutcome.coalesced);
-      expect(service.calls, ['init', 'shutdown']);
-      expect(service.frames.generation, isNull);
-    });
-
-    test('gives way to a stop and leaves no session open', () async {
-      final start = lib.start();
-      await Future<void>.delayed(Duration.zero);
-      final stop = lib.stop();
-      service.initGate!.complete();
-
-      expect((await start).outcome, CoreLifecycleOutcome.superseded);
-      expect((await stop).outcome, CoreLifecycleOutcome.coalesced);
+      expect(service.calls, ['init']);
       expect(service.frames.generation, isNull);
     });
 
@@ -328,38 +278,6 @@ void main() {
     });
   });
 
-  group('stop', () {
-    test('coalesces when there is nothing connected', () async {
-      final result = await lib.stop();
-
-      expect(result.outcome, CoreLifecycleOutcome.coalesced);
-      expect(service.calls, isEmpty);
-    });
-
-    test('disconnects the frames then shuts the service down', () async {
-      await lib.start();
-      service.calls.clear();
-
-      final result = await lib.stop();
-
-      expect(result.outcome, CoreLifecycleOutcome.applied);
-      expect(service.calls, ['shutdown']);
-      expect(service.framesLive['shutdown'], isFalse);
-      expect(service.frames.generation, isNull);
-    });
-
-    test('a failed shutdown throws but still closes the gate', () async {
-      await lib.start();
-      service.shutdownResult = false;
-
-      await expectLater(lib.stop(), throwsA(isA<StateError>()));
-
-      service.shutdownResult = true;
-      final again = await lib.stop();
-      expect(again.outcome, CoreLifecycleOutcome.coalesced);
-    });
-  });
-
   test('restart stops before starting again on a new session', () async {
     await lib.start();
     final first = service.frames.generation;
@@ -368,43 +286,20 @@ void main() {
     final result = await lib.restart();
 
     expect(result.outcome, CoreLifecycleOutcome.applied);
-    expect(service.calls, ['shutdown', 'init', 'syncState']);
+    expect(service.calls, ['init', 'syncState']);
     expect(service.frames.generation, isNot(first));
   });
 
-  test('a stop issued while a restart shuts the old session down keeps it '
-      'from starting, and a start after that starts once', () async {
+  test('a close during a restart leaves no new session', () async {
     await lib.start();
     service.calls.clear();
-    final gate = service.shutdownGate = Completer<void>();
 
     final restart = lib.restart();
-    await pumpEventQueue();
-    expect(service.calls, ['shutdown']);
-    final stop = lib.stop();
-    final start = lib.start();
-    gate.complete();
-
-    expect((await restart).outcome, CoreLifecycleOutcome.superseded);
-    expect((await stop).outcome, CoreLifecycleOutcome.coalesced);
-    expect((await start).outcome, CoreLifecycleOutcome.applied);
-    expect(service.calls.where((call) => call == 'init'), hasLength(1));
-  });
-
-  test('close during restart shutdown leaves no new session', () async {
-    await lib.start();
-    service.calls.clear();
-    final gate = service.shutdownGate = Completer<void>();
-
-    final restart = lib.restart();
-    await pumpEventQueue();
-    expect(service.calls, ['shutdown']);
     final closing = lib.close();
-    gate.complete();
 
     expect((await restart).outcome, CoreLifecycleOutcome.superseded);
     await closing;
-    expect(service.calls, ['shutdown']);
+    expect(service.calls, isEmpty);
     expect(service.frames.generation, isNull);
     await expectLater(lib.restart(), throwsA(isA<StateError>()));
   });
@@ -417,49 +312,50 @@ void main() {
       expect(result.outcome, CoreLifecycleOutcome.applied);
 
       await expectLater(lib.start(), throwsA(isA<StateError>()));
-      await expectLater(lib.stop(), throwsA(isA<StateError>()));
+      await expectLater(lib.restart(), throwsA(isA<StateError>()));
     });
 
-    test('runs the shutdown once no matter how often it is called', () async {
+    test('with nothing connected asks the service for nothing', () async {
+      final result = await lib.close();
+
+      expect(result.outcome, CoreLifecycleOutcome.coalesced);
+      expect(service.calls, isEmpty);
+    });
+
+    test('disconnects the frames', () async {
       await lib.start();
-      service.calls.clear();
+
+      await lib.close();
+
+      expect(service.frames.generation, isNull);
+    });
+
+    test('is one operation no matter how often it is called', () async {
+      await lib.start();
 
       final first = lib.close();
       final second = lib.close();
 
       expect(identical(first, second), isTrue);
-      await first;
-      await second;
-
-      expect(service.calls, ['shutdown']);
+      expect((await first).outcome, CoreLifecycleOutcome.applied);
     });
   });
 
   group('listeners', () {
-    test('a run answers with the options the service runs on', () async {
+    test('CoreLib exposes the service stub', () async {
       await lib.start();
       service.calls.clear();
 
-      expect(
-        await lib.sendServiceCommand(const StartService(_options)),
-        service.adopted,
-      );
-      await lib.sendServiceCommand(const RestartService(_options));
-      expect(await lib.sendServiceCommand(const StopService()), isNull);
-      expect(service.calls, ['start', 'restart', 'stop']);
-
-      service.adopted = null;
-      expect(
-        await lib.sendServiceCommand(const StartService(_options)),
-        isNull,
-      );
+      await lib.androidService.start(1);
+      expect(await lib.androidService.stop().$2, isTrue);
+      expect(service.calls, ['start', 'stop']);
     });
 
     test('neither asks the Core', () async {
       await lib.start();
 
-      await lib.sendServiceCommand(const StartService(_options));
-      await lib.sendServiceCommand(const StopService());
+      await lib.androidService.start(1);
+      await lib.androidService.stop().$2;
 
       verifyZeroInteractions(api);
     });

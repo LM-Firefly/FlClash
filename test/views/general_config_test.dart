@@ -159,6 +159,9 @@ void main() {
 
     await tester.tap(find.text(l.testUrl));
     await tester.pumpAndSettle();
+    final input = tester.widget<EditableText>(find.byType(EditableText));
+    expect(input.autocorrect, isFalse);
+    expect(input.enableIMEPersonalizedLearning, isFalse);
     await tester.enterText(find.byType(TextField), 'not a url');
     await tester.tap(find.text(l.submit));
     await tester.pumpAndSettle();

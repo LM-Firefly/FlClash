@@ -2,6 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 
 import 'record_label_line.dart';
@@ -332,7 +333,7 @@ class DetailPaneState extends State<DetailPane> {
               alignment: AlignmentDirectional.centerStart,
               child: TonalButton(
                 size: TonalButtonSize.bar,
-                glyph: Glyphs.backFor(Theme.of(context).platform),
+                glyph: Glyphs.backFor(defaultTargetPlatform),
                 label: pushed.back,
                 onPressed: _pop,
               ),

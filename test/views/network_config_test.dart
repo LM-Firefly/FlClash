@@ -171,6 +171,19 @@ void main() {
     expect(container.read(networkSettingProvider).bypassDomain, ['localhost']);
   });
 
+  testWidgets('the keyboard neither corrects nor learns the interface name', (
+    tester,
+  ) async {
+    await pumpItem(tester, const InterfaceNameItem());
+
+    await tester.tap(find.text(currentAppLocalizations.interfaceName));
+    await tester.pumpAndSettle();
+
+    final input = tester.widget<EditableText>(find.byType(EditableText));
+    expect(input.autocorrect, isFalse);
+    expect(input.enableIMEPersonalizedLearning, isFalse);
+  });
+
   group('network options items', () {
     List<Type> types({
       required bool isDesktop,

@@ -294,11 +294,8 @@ class _TabExtents {
     _TabExtents? previous,
   ) {
     final style = AppTextStyle.subheadline.of(context, emphasized: true);
-    final minWidth = Card.minimumOf(context).minWidth;
-    final padding = Card.paddingOf(
-      context,
-      const EdgeInsets.symmetric(horizontal: _tabPadding),
-    ).horizontal;
+    final minWidth = Card.minimumSize.width;
+    const padding = 2 * _tabPadding;
     final names = [for (final group in groups) group.name];
     final key = (
       _NamesKey(names),
@@ -307,8 +304,6 @@ class _TabExtents {
       MediaQuery.textScalerOf(context),
       Directionality.of(context),
       Localizations.maybeLocaleOf(context),
-      minWidth,
-      padding,
     );
     if (previous != null && previous._key == key) {
       return previous;

@@ -274,6 +274,7 @@ class _LiveStatusPill extends StatelessWidget {
     );
     return Semantics(
       label: shown == null ? label : '$label, $shown',
+      onTap: onPressed,
       excludeSemantics: true,
       button: true,
       child: shown != null

@@ -190,6 +190,7 @@ class InterfaceNameItem extends ConsumerWidget {
     return ConfigTextItem(
       title: (l) => l.interfaceName,
       maxLength: TextInputLimits.name,
+      keyboardType: TextInputType.url,
       selector: patchClashConfigProvider.select((state) => state.interfaceName),
       onChanged: _tunWriter(
         (state, value) => state.copyWith(interfaceName: value.trim()),

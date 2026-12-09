@@ -43,6 +43,7 @@ abstract interface class NavigationPort {
     bool openLogs,
     bool hasProxies,
     bool capturing,
+    bool trafficStatistics,
   });
 
   Future<void> editProfile(BuildContext context, Profile profile);

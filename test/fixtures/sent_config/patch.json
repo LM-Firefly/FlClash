@@ -17,11 +17,11 @@
     "allowOrigins": [],
     "allowPrivateNetwork": false
   },
+  "hostCredential": "host:secret",
   "unifiedDelay": false,
   "authentication": [
     "user:pass"
   ],
-  "hostCredential": "host:secret",
   "geoAutoUpdate": true,
   "geoUpdateInterval": 48,
   "geoxUrl": {

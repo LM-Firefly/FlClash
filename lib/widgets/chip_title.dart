@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:clock/clock.dart' show clock;
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/widgets.dart';
@@ -16,8 +17,11 @@ class ExpireChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    PageActivityScope.isActiveOf(context);
     final colorScheme = context.colorScheme;
-    final color = expire.isBeforeNow ? colorScheme.error : colorScheme.primary;
+    final color = expire.isBefore(clock.now())
+        ? colorScheme.error
+        : colorScheme.primary;
     return Tooltip(
       message: context.appLocalizations.expireTime,
       child: DecoratedBox(

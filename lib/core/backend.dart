@@ -27,7 +27,5 @@ abstract class CoreBackend {
 
   Future<CoreLifecycleResult> restart();
 
-  Future<CoreLifecycleResult> stop();
-
   Future<CoreLifecycleResult> close();
 }

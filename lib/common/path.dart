@@ -1,7 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/constant.dart';
+import 'package:fl_clash/common/datetime.dart';
+import 'package:fl_clash/common/future.dart';
+import 'package:fl_clash/common/release_asset.dart';
+import 'package:fl_clash/common/snowflake.dart';
+import 'package:fl_clash/common/system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -62,7 +67,7 @@ class AppPath {
   }
 
   String get corePath {
-    return join(executableDirPath, 'FlClashCore$executableExtension');
+    return join(executableDirPath, '$coreFileName$executableExtension');
   }
 
   String get helperPath {
@@ -82,6 +87,11 @@ class AppPath {
   Future<String> get databasePath async {
     final mHomeDirPath = await homeDirPath;
     return join(mHomeDirPath, 'database.sqlite');
+  }
+
+  Future<String> get usageDatabasePath async {
+    final mHomeDirPath = await homeDirPath;
+    return join(mHomeDirPath, 'usage.sqlite');
   }
 
   Future<String> get tempFilePath async {

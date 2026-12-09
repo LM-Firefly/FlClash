@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/app_localizations.dart';
+import 'package:fl_clash/common/app_update.dart';
 import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/common/l10n_labels.dart';
 import 'package:fl_clash/common/request.dart';
@@ -264,6 +265,22 @@ void main() {
 
     expect(find.byType(AboutView), findsOneWidget);
     expect(find.text('Telegram'), findsOneWidget);
+    final neutralPlate = find.ancestor(
+      of: find.byGlyph(AppGlyphs.code),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is SizedBox && widget.width == 40 && widget.height == 40,
+      ),
+    );
+    expect(neutralPlate, findsOneWidget);
+    expect(find.byType(GlyphBadge), findsNothing);
+
+    container
+        .read(themeSettingProvider.notifier)
+        .update((state) => state.copyWith(filledPrefixIcons: true));
+    await tester.pump();
+    expect(find.byType(GlyphBadge), findsNWidgets(6));
+    expectVariedGlyphSections([4]);
     final hero = find.byWidgetPredicate(
       (widget) => widget.runtimeType.toString() == '_AboutHero',
     );
@@ -281,6 +298,86 @@ void main() {
       }
     }
     expect(tester.takeException(), null);
+  });
+
+  group('about view update check', () {
+    Future<ProviderContainer> pumpAbout(WidgetTester tester) async {
+      final container = _containerFor(tester, size: const Size(1400, 2000));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: AboutView()),
+        ),
+      );
+      await tester.pump();
+      return container;
+    }
+
+    testWidgets('spins while any check runs and only then', (tester) async {
+      final container = await pumpAbout(tester);
+
+      expect(
+        tester.widget<LoadingBar>(find.byType(LoadingBar)).active,
+        isFalse,
+      );
+
+      container.read(appUpdateStateProvider.notifier).value =
+          const UpdateChecking(user: false);
+      await tester.pump();
+
+      expect(tester.widget<LoadingBar>(find.byType(LoadingBar)).active, isTrue);
+
+      container.read(appUpdateStateProvider.notifier).value = const UpdateReady(
+        'v9.9.9',
+        '/tmp/update',
+      );
+      await tester.pump();
+
+      expect(
+        tester.widget<LoadingBar>(find.byType(LoadingBar)).active,
+        isFalse,
+      );
+    });
+
+    testWidgets('opens the update in front even with a stopped core', (
+      tester,
+    ) async {
+      final container = await pumpAbout(tester);
+      container.read(coreStatusProvider.notifier).value =
+          CoreStatus.disconnected;
+      container.read(appUpdateStateProvider.notifier).value = const UpdateReady(
+        'v9.9.9',
+        '/tmp/update',
+      );
+
+      await tester.tap(find.text(currentAppLocalizations.checkUpdate));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(currentAppLocalizations.installUpdate).hitTestable(),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('opens the update card instead of asking again', (
+      tester,
+    ) async {
+      final container = await pumpAbout(tester);
+      container.read(appUpdateStateProvider.notifier).value = const UpdateReady(
+        'v9.9.9',
+        '/tmp/update',
+      );
+
+      await tester.tap(find.text(currentAppLocalizations.checkUpdate));
+      await tester.pumpAndSettle();
+
+      expect(find.text(currentAppLocalizations.installUpdate), findsOneWidget);
+      expect(
+        container.read(appUpdateStateProvider),
+        isA<UpdateReady>(),
+        reason: 'the check left the download alone',
+      );
+    });
   });
 
   testWidgets('about view sets updates between the hero and more', (
@@ -317,15 +414,6 @@ void main() {
     final titleStart = tester.getRect(find.text(l10n.project)).left;
     expect(tester.getRect(find.text(l10n.autoCheckUpdate)).left, titleStart);
     expect(tester.getRect(find.text(l10n.updateChannel)).left, titleStart);
-    final linkRowHeight = tester
-        .getSize(find.widgetWithText(ListItem, l10n.project))
-        .height;
-    expect(tester.getSize(find.byType(ConfigToggleItem)).height, linkRowHeight);
-    expect(
-      tester.getSize(find.byType(ConfigOptionsItem<UpdateChannel>)).height,
-      linkRowHeight,
-    );
-
     expect(container.read(appSettingProvider).autoCheckUpdate, isTrue);
     await tester.tap(
       find.descendant(

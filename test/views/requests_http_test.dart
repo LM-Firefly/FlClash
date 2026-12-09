@@ -347,15 +347,11 @@ void main() {
 
     final tabs = find.descendant(
       of: find.byType(DetailSheet),
-      matching: find.byType(SizedSegmentedControl<int>),
+      matching: find.byType(SegmentedControl<int>),
     );
     expect(tabs, findsOneWidget);
     expect(
-      tester
-          .getRect(
-            find.ancestor(of: tabs, matching: find.byType(Scrollable)).first,
-          )
-          .right,
+      tester.getRect(tabs).right,
       lessThanOrEqualTo(tester.getRect(find.byType(DetailSheet)).right),
     );
 

@@ -10,7 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:re_highlight/languages/yaml.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
-import 'package:rust_api/rust_api.dart' show RustLib;
+import 'package:rust_api/rust_api.dart' show RustLib, isRustLibInitialized;
 import '../../helpers/host_scaffold.dart';
 import '../../helpers/test_app.dart';
 
@@ -31,7 +31,14 @@ List<String> get _libraryCandidates => [
 
 Future<void>? _nativeInit;
 
-Future<void> initEditorNative() => _nativeInit ??= () async {
+Future<void> initEditorNative() {
+  if (isRustLibInitialized) return Future.value();
+  return _nativeInit ??= _loadEditorNative().whenComplete(() {
+    if (!isRustLibInitialized) _nativeInit = null;
+  });
+}
+
+Future<void> _loadEditorNative() async {
   final overrideDir =
       Platform.environment['FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR'];
   if (overrideDir != null) return RustLib.init();
@@ -47,7 +54,7 @@ Future<void> initEditorNative() => _nativeInit ??= () async {
   await RustLib.init(
     externalLibrary: ExternalLibrary.open(File(path).absolute.path),
   );
-}();
+}
 
 Future<void> settle(WidgetTester tester, [int rounds = 6]) async {
   for (var i = 0; i < rounds; i++) {

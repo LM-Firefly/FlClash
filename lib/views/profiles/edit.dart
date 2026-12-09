@@ -495,6 +495,7 @@ class _ProfileUrlField extends StatelessWidget {
         keyboardType: TextInputType.url,
         textInputAction: TextInputAction.next,
         autocorrect: false,
+        enableIMEPersonalizedLearning: false,
         inputFormatters: TextInputLimits.limit(TextInputLimits.url),
         onChanged: onChanged,
       ),

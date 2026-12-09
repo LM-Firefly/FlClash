@@ -97,7 +97,7 @@ class ResourcesAction extends _$ResourcesAction {
             () => ref.read(scriptsActionProvider.notifier).updateScript(script),
           ),
       for (final module in modules)
-        if (rsFeature && module.isRemote)
+        if (module.isRemote)
           update(
             module.updatingKey,
             module.name,

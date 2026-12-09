@@ -4,7 +4,10 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/models/usage_period.dart';
+import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:path/path.dart' show basename;
 
 part 'generated/usage.g.dart';
 
@@ -13,6 +16,9 @@ const usageHostsPerDay = 1000;
 /// A slice is about 4 ms of statements built on the UI isolate; a batch of
 /// tens of thousands of entries is stored a slice at a time.
 const usageIngestSlice = 200;
+
+/// Concord's `CORE_NAME`, the app of the connections the Core opens itself.
+const _concordCoreName = 'concord';
 
 const _openDayMark = 'openDay';
 const _batchMark = 'batch';
@@ -42,9 +48,6 @@ class UsageSample {
 }
 
 typedef UsageStored = ({int id, List<UsageSample> samples});
-
-/// A calendar day as `yyyymmdd`, in the zone the traffic was recorded in.
-int usageDay(DateTime time) => time.year * 10000 + time.month * 100 + time.day;
 
 class UsageSum {
   const UsageSum({
@@ -142,6 +145,15 @@ class UsageDatabase extends _$UsageDatabase {
 
   @override
   int get schemaVersion => 1;
+
+  String get _ownApp => system.isAndroid
+      ? globalState.packageInfo.packageName
+      : basename(Platform.resolvedExecutable);
+
+  late final Expression<String> _app = usageRecords.app.caseMatch(
+    when: {const Constant(_concordCoreName): Constant(_ownApp)},
+    orElse: usageRecords.app,
+  );
 
   static LazyDatabase _openConnection() {
     return LazyDatabase(() async {
@@ -270,9 +282,9 @@ class UsageDatabase extends _$UsageDatabase {
 
   static final _likeWildcard = RegExp(r'[\\%_]');
 
-  GeneratedColumn<String> _nameOf(UsageDimension dimension) {
+  Expression<String> _nameOf(UsageDimension dimension) {
     return switch (dimension) {
-      UsageDimension.app => usageRecords.app,
+      UsageDimension.app => _app,
       UsageDimension.domain => usageRecords.domain,
       UsageDimension.host => usageRecords.host,
       UsageDimension.node => usageRecords.node,

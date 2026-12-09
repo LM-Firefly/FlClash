@@ -281,12 +281,64 @@ void main() {
         final moved = await upgrade(2);
         expect(moved.primaryColor, 0xFFFF8D28);
         expect(moved.primaryColors, [
+          defaultPrimaryColor,
           0xFF007AFF,
           0xFFCB30E0,
           0xFFFF8D28,
           0xFF123456,
         ]);
         expect((await upgrade(3)).primaryColor, 0xFFFF9500);
+      });
+
+      test('follows the default color from the former blue, and gives a '
+          'theme of its own the new preset, once', () async {
+        const formerColors = [
+          0xFF007AFF,
+          0xFFCB30E0,
+          0xFFFF2D55,
+          0xFFFF383C,
+          0xFFFF8D28,
+          0xFFFFCC00,
+          0xFF34C759,
+          0xFF8E8E93,
+        ];
+        Future<ThemeProps> upgrade(
+          int from, {
+          int? color = 0xFF007AFF,
+          List<int> colors = formerColors,
+        }) async {
+          final configMap = _createConfigMap();
+          (configMap['themeProps']! as Map<String, Object?>)
+            ..['primaryColor'] = color
+            ..['primaryColors'] = colors;
+          final store = _FakeMigrationStore(
+            configMap: configMap,
+            version: Migration.currentVersion,
+            upgradeVersion: from,
+          );
+          return (await Migration(store: store).run()).themeProps;
+        }
+
+        final followed = await upgrade(5);
+        expect(followed.primaryColor, defaultPrimaryColor);
+        expect(followed.primaryColors, defaultPrimaryColors);
+
+        final picked = await upgrade(5, color: 0xFF34C759);
+        expect(picked.primaryColor, 0xFF34C759);
+        expect(picked.primaryColors, defaultPrimaryColors);
+
+        final own = await upgrade(5, colors: const [0xFF007AFF, 0xFF123456]);
+        expect(own.primaryColor, 0xFF007AFF);
+        expect(own.primaryColors, [
+          defaultPrimaryColor,
+          0xFF007AFF,
+          0xFF123456,
+        ]);
+
+        final system = await upgrade(5, color: null);
+        expect(system.primaryColor, isNull);
+
+        expect((await upgrade(6)).primaryColor, 0xFF007AFF);
       });
 
       test('turns off the sidebar blur releases stored unseen, once', () async {

@@ -380,8 +380,9 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
 
   void _showContextMenu(
     BuildContext context,
-    CodeForgeContextMenuRequest request,
-  ) {
+    CodeForgeContextMenuRequest request, {
+    bool follows = false,
+  }) {
     final appLocalizations = context.appLocalizations;
     final navigator = Navigator.of(context);
     final navigatorBox = navigator.context.findRenderObject();
@@ -391,10 +392,7 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
     final point = navigatorBox.globalToLocal(request.globalPosition);
     final controller = widget.controller;
     late final PopupRoute<void> route;
-    late final ValueNotifier<List<PopupMenuItem>> items;
-    late final ValueNotifier<Rect> anchor;
-    var selection = controller.selection;
-    var selectingAll = false;
+    final selection = controller.selection;
 
     void close() {
       if (route.isCurrent) navigator.pop();
@@ -410,29 +408,30 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
             );
     }
 
-    List<PopupMenuItem> menuItems() => _buildContextMenuItems(
+    final menuItems = _buildContextMenuItems(
       appLocalizations,
       request,
       onClose: close,
       onSelectAll: () {
-        selectingAll = true;
+        // A desktop menu has closed itself by now. The edit menu leaves too,
+        // and another follows it, as on iOS.
+        final replaced = route.isCurrent;
+        close();
         request.selectAll();
-        selectingAll = false;
-        selection = controller.selection;
-        if (!route.isCurrent) return;
-        items.value = menuItems();
+        if (!replaced) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (route.isActive) anchor.value = anchorRect();
+          if (context.mounted) {
+            _showContextMenu(context, request, follows: true);
+          }
         });
       },
     );
-
-    items = ValueNotifier(menuItems());
-    if (items.value.isEmpty) {
+    if (menuItems.isEmpty) {
       return;
     }
-    anchor = ValueNotifier(anchorRect());
-    route = system.isDesktop
+    final items = ValueNotifier(menuItems);
+    final anchor = ValueNotifier(anchorRect());
+    route = isDesktopPlatform
         ? AnchoredPopupRoute<void>(
             barrierLabel: UiLocalizations.of(context).close,
             placement: PopupPlacement.belowPoint,
@@ -444,6 +443,7 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
             barrierLabel: UiLocalizations.of(context).close,
             items: items,
             selection: anchor,
+            follows: follows,
           );
     final version = controller.contentVersion;
     final composition = controller.imeComposition;
@@ -451,7 +451,6 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
     final hadFocus = focusNode?.hasFocus ?? false;
     // Typing or a focus change reaches the editor with no pointer down.
     void closeOnceOutdated() {
-      if (selectingAll) return;
       final outdated =
           controller.selection != selection ||
           controller.contentVersion != version ||

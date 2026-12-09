@@ -56,6 +56,28 @@ final class ControllerCorsArg {
   };
 }
 
+/// What a host-driven Core takes only from its host, never from a profile.
+final class HostSettings {
+  final String externalController;
+  final String secret;
+  final ControllerCorsArg externalControllerCors;
+  final String hostCredential;
+
+  const HostSettings({
+    required this.externalController,
+    required this.secret,
+    required this.externalControllerCors,
+    required this.hostCredential,
+  });
+
+  JsonMap toJson() => {
+    'externalController': externalController,
+    'secret': secret,
+    'externalControllerCors': externalControllerCors.toJson(),
+    'hostCredential': hostCredential,
+  };
+}
+
 /// A field left null keeps the value in force.
 final class ConfigPatch {
   final TunPatchArg? tun;
@@ -66,12 +88,9 @@ final class ConfigPatch {
   final LogLevel? logLevel;
   final bool? ipv6;
   final bool? tcpConcurrent;
-  final String? externalController;
-  final String? secret;
-  final ControllerCorsArg? externalControllerCors;
+  final HostSettings? host;
   final bool? unifiedDelay;
   final List<String>? authentication;
-  final String? hostCredential;
   final bool? geoAutoUpdate;
   final int? geoUpdateInterval;
   final Map<String, String>? geoxUrl;
@@ -86,12 +105,9 @@ final class ConfigPatch {
     this.logLevel,
     this.ipv6,
     this.tcpConcurrent,
-    this.externalController,
-    this.secret,
-    this.externalControllerCors,
+    this.host,
     this.unifiedDelay,
     this.authentication,
-    this.hostCredential,
     this.geoAutoUpdate,
     this.geoUpdateInterval,
     this.geoxUrl,
@@ -107,12 +123,9 @@ final class ConfigPatch {
     'logLevel': ?logLevel?.name,
     'ipv6': ?ipv6,
     'tcpConcurrent': ?tcpConcurrent,
-    'externalController': ?externalController,
-    'secret': ?secret,
-    'externalControllerCors': ?externalControllerCors?.toJson(),
+    ...?host?.toJson(),
     'unifiedDelay': ?unifiedDelay,
     'authentication': ?authentication,
-    'hostCredential': ?hostCredential,
     'geoAutoUpdate': ?geoAutoUpdate,
     'geoUpdateInterval': ?geoUpdateInterval,
     if (geoxUrl != null && geoxUrl!.isNotEmpty) 'geoxUrl': geoxUrl,

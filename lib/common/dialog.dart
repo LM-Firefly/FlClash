@@ -187,6 +187,7 @@ class Dialogs {
         title: title,
         value: value,
         labelText: appLocalizations.url,
+        keyboardType: TextInputType.url,
         inputFormatters: TextInputLimits.limit(TextInputLimits.url),
         validator: (value) {
           if (value == null || value.isEmpty) {

@@ -228,7 +228,7 @@ class _StatusTabs<T extends Object, S extends Enum> extends StatelessWidget {
       ),
       child: ListenableBuilder(
         listenable: controller.counted,
-        builder: (context, _) => ConnectedButtonBar<S>(
+        builder: (context, _) => SegmentedControl<S>(
           segments: [
             for (final status in controller.statuses)
               (

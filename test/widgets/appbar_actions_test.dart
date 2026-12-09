@@ -65,7 +65,6 @@ Future<Rect> _pumpBar(
   WidgetTester tester, {
   required Widget child,
   required Size view,
-  required TargetPlatform platform,
 }) async {
   tester.view.physicalSize = view;
   tester.view.devicePixelRatio = 1;
@@ -80,10 +79,7 @@ Future<Rect> _pumpBar(
           HostPageRoute<void>(builder: (_) => page),
         ],
       ),
-      child: Theme(
-        data: ThemeData(platform: platform),
-        child: child,
-      ),
+      child: child,
     ),
   );
   await tester.pumpAndSettle();
@@ -106,7 +102,6 @@ void main() {
           final bar = await _pumpBar(
             tester,
             view: view.value,
-            platform: platform,
             child: const Scaffold(
               title: 'Title',
               actions: [
@@ -123,6 +118,7 @@ void main() {
           expect(leading.left, _insetOf(tester, compact));
           expect(bar.right - action.right, _insetOf(tester, compact));
         },
+        variant: TargetPlatformVariant.only(platform),
       );
 
       testWidgets(
@@ -132,7 +128,6 @@ void main() {
           final bar = await _pumpBar(
             tester,
             view: view.value,
-            platform: platform,
             child: const SheetProvider(
               type: SheetType.page,
               child: Scaffold(
@@ -157,6 +152,7 @@ void main() {
           expect(leading.left, _insetOf(tester, compact));
           expect(bar.right - action.right, _insetOf(tester, compact));
         },
+        variant: TargetPlatformVariant.only(platform),
       );
     }
 
@@ -166,7 +162,6 @@ void main() {
         final bar = await _pumpBar(
           tester,
           view: view.value,
-          platform: TargetPlatform.android,
           child: const Scaffold(
             title: 'Title',
             actions: [FilledButton(onPressed: _noop, child: Text('Add'))],
@@ -188,7 +183,6 @@ void main() {
     final bar = await _pumpBar(
       tester,
       view: _desktop,
-      platform: TargetPlatform.android,
       child: const Scaffold(
         title: 'Title',
         iconActions: [
@@ -220,7 +214,6 @@ void main() {
     await _pumpBar(
       tester,
       view: _desktop,
-      platform: TargetPlatform.android,
       child: const LiquidGlassScope(
         enabled: true,
         child: Scaffold(
@@ -253,7 +246,6 @@ void main() {
     await _pumpBar(
       tester,
       view: _desktop,
-      platform: TargetPlatform.android,
       child: const Scaffold(
         title: 'Title',
         iconActions: [
@@ -345,7 +337,6 @@ void main() {
     await _pumpBar(
       tester,
       view: _desktop,
-      platform: TargetPlatform.android,
       child: const Scaffold(
         title: 'Title',
         actions: [
@@ -380,7 +371,6 @@ void main() {
       await _pumpBar(
         tester,
         view: _mobile,
-        platform: TargetPlatform.android,
         child: SheetProvider(
           type: type,
           child: const Scaffold(
@@ -424,7 +414,6 @@ void main() {
       final bar = await _pumpBar(
         tester,
         view: view,
-        platform: TargetPlatform.android,
         child: type == null
             ? scaffold
             : SheetProvider(type: type, child: scaffold),
@@ -484,7 +473,6 @@ void main() {
         final bar = await _pumpBar(
           tester,
           view: type == SheetType.bottomSheet ? _mobile : _desktop,
-          platform: TargetPlatform.android,
           child: SheetProvider(type: type, child: scaffold),
         );
         final close = tester.getRect(
@@ -532,12 +520,7 @@ void main() {
     testWidgets('$name sets its title a margin past the back button', (
       tester,
     ) async {
-      await _pumpBar(
-        tester,
-        view: view,
-        platform: TargetPlatform.android,
-        child: scaffold,
-      );
+      await _pumpBar(tester, view: view, child: scaffold);
       final back = tester.getRect(_container(_back));
       final title = tester.getRect(
         find.descendant(of: find.byType(AppBar), matching: find.text('Title')),
@@ -558,7 +541,6 @@ void main() {
       await _pumpBar(
         tester,
         view: view,
-        platform: TargetPlatform.android,
         child: Scaffold(
           title: title,
           actions: const [
@@ -642,7 +624,6 @@ void main() {
     await _pumpBar(
       tester,
       view: _desktop,
-      platform: TargetPlatform.macOS,
       child: Scaffold(
         title: 'Title',
         searchState: AppBarSearchState(onSearch: (_) {}),
@@ -661,5 +642,5 @@ void main() {
     expect(field.size, Size(280, TonalButtonSize.bar.button));
     expect(field.right, button.right);
     expect(field.center.dy, button.center.dy);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

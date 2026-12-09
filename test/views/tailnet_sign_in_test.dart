@@ -77,6 +77,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         coreHandlerProvider.overrideWithValue(core.controller),
+        separateCoreProvider.overrideWithValue(false),
         profilesProvider.overrideWith(() => TestProfiles([])),
         mitmModulesToAgreeProvider.overrideWith((ref) => []),
         tailnetDefaultHostnameProvider.overrideWith((_) async => 'mi-11'),
@@ -355,10 +356,7 @@ void main() {
       const HostScaffold(
         body: Align(
           alignment: Alignment.topRight,
-          child: SizedBox(
-            height: 44,
-            child: LiveStatusButton(separateCore: false),
-          ),
+          child: SizedBox(height: 44, child: LiveStatusButton()),
         ),
       ),
     );

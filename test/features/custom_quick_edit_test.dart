@@ -11,7 +11,6 @@ import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/profiles/custom/custom_proxies.dart';
-import 'package:fl_clash/views/profiles/custom/custom_proxy_fields.dart';
 import 'package:fl_clash/views/profiles/custom/custom_proxy_pem_field.dart';
 import 'package:fl_clash/views/profiles/custom/rules.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -461,6 +460,28 @@ void main() {
       await tester.pump();
       expect(await popped, isFalse);
       expect(proxies.replaced, isEmpty);
+
+      await _unmount(tester);
+    });
+
+    testWidgets('the keyboard neither corrects nor learns a quick edit link', (
+      tester,
+    ) async {
+      when(() => mocks.api.encodeLinks(any())).thenAnswer((_) async => ['']);
+      await pumpProxies(tester, const []);
+      await tester.tap(find.byTooltip(currentAppLocalizations.add));
+      await tester.pumpAndSettle();
+      await tester.tap(_menuItem(currentAppLocalizations.add));
+      await tester.pumpAndSettle();
+      await tester.tap(formQuickEdit());
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<EditableText>(
+        find.descendant(of: linkField(), matching: find.byType(EditableText)),
+      );
+      expect(field.autocorrect, isFalse);
+      expect(field.enableIMEPersonalizedLearning, isFalse);
+      expect(field.enableSuggestions, isTrue);
 
       await _unmount(tester);
     });
@@ -1100,7 +1121,7 @@ void main() {
       expect(tester.widget<EditableText>(pemEditor).controller.text, isEmpty);
     });
 
-    testWidgets('the keyboard learns and suggests nothing for a private key', (
+    testWidgets('the keyboard learns no PEM and suggests only a certificate', (
       tester,
     ) async {
       await pumpProxies(tester, const [
@@ -1121,7 +1142,7 @@ void main() {
       await tester.tap(find.text('Vpn'));
       await tester.pumpAndSettle();
 
-      for (final (title, helped) in [
+      for (final (title, suggests) in [
         (l10n.clientPrivateKey, false),
         (l10n.caCertificate, true),
       ]) {
@@ -1129,9 +1150,9 @@ void main() {
         await tester.tap(pemEditor);
         await tester.pumpAndSettle();
         final client = tester.testTextInput.setClientArgs!;
-        expect(client['autocorrect'], helped);
-        expect(client['enableSuggestions'], helped);
-        expect(client['enableIMEPersonalizedLearning'], helped);
+        expect(client['autocorrect'], isFalse, reason: title);
+        expect(client['enableSuggestions'], suggests, reason: title);
+        expect(client['enableIMEPersonalizedLearning'], isFalse, reason: title);
         await leavePem(tester);
       }
     });
@@ -1192,24 +1213,6 @@ void main() {
       expect(await saveAndReopen(tester, proxies), {
         ...definition,
         'ca': pasted,
-      });
-    });
-
-    test('every multi-line field is a certificate or a private key', () {
-      Set<String> keys({required bool private}) => {
-        for (final field in ProxyField.values)
-          if (field.kind == ProxyFieldKind.multiline &&
-              field.isPrivateKey == private)
-            field.path.last,
-      };
-
-      expect(keys(private: false), {'ca', 'cert', 'certificate'});
-      expect(keys(private: true), {
-        'key',
-        'private-key',
-        'tls-auth',
-        'tls-crypt',
-        'tls-crypt-v2',
       });
     });
 

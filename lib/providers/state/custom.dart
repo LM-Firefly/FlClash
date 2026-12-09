@@ -55,7 +55,7 @@ CustomProfileData? customProfileData(Ref ref, int profileId) {
     ruleProviders: ruleProviders,
     proxyGroups: groups,
     ruleTargets: {
-      ...RuleTarget.baseTargets,
+      ...ref.watch(ruleBaseTargetsProvider),
       ...groups.map((item) => item.name),
     },
     proxies: {for (final proxy in appProxies) proxy.name},

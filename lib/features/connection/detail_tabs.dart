@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
 const _clearance = 20.0;
 const _phoneHeaderGap = _clearance - 4;
+
+const _maxTabWidth = 140.0;
 
 /// Starts a tab's content [_clearance] under the tabs, for a first section
 /// that passes `atTop` to add no gap of its own.
@@ -53,9 +57,7 @@ class _DetailTabsState extends State<DetailTabs> {
     final index = _index.clamp(0, tabs.length - 1);
     final margin = context.listInsets.margin;
     final compact = ViewScope.isMobileOf(context);
-    final control = SizedSegmentedControl<int>(
-      size: TonalButtonSize.section,
-      stretches: compact,
+    final control = SegmentedControl<int>(
       segments: [
         for (final (index, (label, _)) in tabs.indexed) (index, label),
       ],
@@ -63,7 +65,11 @@ class _DetailTabsState extends State<DetailTabs> {
       onChanged: _select,
     );
     return Padding(
-      padding: EdgeInsets.only(top: context.contentTopPadding),
+      padding: EdgeInsets.only(
+        top: header == null
+            ? math.max(context.contentTopPadding, segmentedControlOverhangY)
+            : context.contentTopPadding,
+      ),
       child: MediaQuery.removePadding(
         context: context,
         removeTop: true,
@@ -90,8 +96,10 @@ class _DetailTabsState extends State<DetailTabs> {
                       ? control
                       : Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: _maxTabWidth * tabs.length,
+                            ),
                             child: control,
                           ),
                         ),

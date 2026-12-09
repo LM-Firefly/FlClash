@@ -18,8 +18,6 @@ abstract interface class DesktopCoreLifecycleController {
 
   Future<CoreLifecycleResult> restart();
 
-  Future<CoreLifecycleResult> stop();
-
   Future<CoreLifecycleResult> close();
 }
 
@@ -125,9 +123,6 @@ final class DesktopCoreLifecycle implements DesktopCoreLifecycleController {
 
   @override
   Future<CoreLifecycleResult> restart() => _submit(_Goal.running, fresh: true);
-
-  @override
-  Future<CoreLifecycleResult> stop() => _submit(_Goal.stopped);
 
   @override
   Future<CoreLifecycleResult> close() => _closing ??= _submit(_Goal.closed);

@@ -414,6 +414,8 @@ class _ProxyProviderOptionsViewState
       leading: leading,
       trailing: FormRowTextField(
         initialValue: value,
+        autocorrect: partOfName,
+        enableIMEPersonalizedLearning: partOfName,
         inputFormatters: TextInputLimits.limit(maxLength),
         onChanged: (value) => onChanged(value.isEmpty ? null : value),
         hintText: context.appLocalizations.optional,

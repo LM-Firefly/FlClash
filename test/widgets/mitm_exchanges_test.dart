@@ -179,7 +179,7 @@ Future<void> _openBarMenu(WidgetTester tester) async {
 }
 
 Finder _tab(String label) => find.descendant(
-  of: find.byType(SizedSegmentedControl<int>).last,
+  of: find.byType(SegmentedControl<int>).last,
   matching: find.textContaining(RegExp('^${RegExp.escape(label)}( \\d+)?\$')),
 );
 

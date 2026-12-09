@@ -159,7 +159,8 @@ extension ProxyGroupExt on ProxyGroup {
     final count = proxies?.length ?? 0;
     final positions = {
       for (final name in use ?? const <String>[])
-        if (usePosition?[name] case final position? when position < count)
+        if (usePosition?[name] case final position?
+            when count > 0 && position < count)
           name: position < 0 ? 0 : position,
     };
     return positions.isEmpty ? null : positions;
@@ -537,71 +538,68 @@ extension CustomProxyExt on CustomProxy {
     _ => const {},
   };
 
-  /// The rows the form always shows: the credentials and [requiredKeys].
-  List<ProxyField> get fields => switch (type) {
-    'ss' => const [ProxyField.cipher, ProxyField.password],
-    'ssr' => const [
-      ProxyField.cipher,
-      ProxyField.protocol,
-      ProxyField.obfs,
-      ProxyField.password,
-    ],
-    'vmess' => const [ProxyField.cipher, ProxyField.alterId, ProxyField.uuid],
-    'vless' => const [ProxyField.uuid],
-    'tuic' => const [ProxyField.uuid, ProxyField.password],
-    'trojan' || 'anytls' || 'hysteria2' => const [ProxyField.password],
-    'hysteria' => const [ProxyField.up, ProxyField.down, ProxyField.authStr],
-    'snell' => const [ProxyField.psk],
-    'sudoku' => const [ProxyField.key],
-    'wireguard' ||
-    'masque' => const [ProxyField.privateKey, ProxyField.publicKey],
-    'mieru' => const [
-      ProxyField.transport,
-      ProxyField.username,
-      ProxyField.password,
-    ],
-    'socks5' ||
-    'http' ||
-    'ssh' ||
-    'shadowquic' ||
-    'trusttunnel' ||
-    'gost-relay' ||
-    'naive' => const [ProxyField.username, ProxyField.password],
-    'openvpn' => const [
-      ProxyField.ca,
-      ProxyField.username,
-      ProxyField.password,
-    ],
-    _ => const [],
-  };
+  ({List<ProxyField> fields, List<ProxyField> account}) get _protocol =>
+      switch (type) {
+        'ss' => const (fields: [.cipher, .password], account: [.password]),
+        'ssr' => const (
+          fields: [.cipher, .protocol, .obfs, .password],
+          account: [.password],
+        ),
+        'vmess' => const (fields: [.cipher, .alterId, .uuid], account: [.uuid]),
+        'vless' => const (fields: [.uuid], account: [.uuid]),
+        'tuic' => const (
+          fields: [.uuid, .password],
+          account: [.uuid, .password, .token],
+        ),
+        'trojan' ||
+        'anytls' ||
+        'hysteria2' => const (fields: [.password], account: [.password]),
+        'hysteria' => const (
+          fields: [.up, .down, .authStr],
+          account: [.authStr, .hysteriaAuth],
+        ),
+        'snell' => const (fields: [.psk], account: [.psk, .userkey]),
+        'sudoku' => const (fields: [.key], account: [.key]),
+        'wireguard' => const (
+          fields: [.privateKey, .publicKey],
+          account: [.privateKey, .preSharedKey],
+        ),
+        'masque' => const (
+          fields: [.privateKey, .publicKey],
+          account: [.privateKey],
+        ),
+        'mieru' => const (
+          fields: [.transport, .username, .password],
+          account: [.username, .password],
+        ),
+        'socks5' ||
+        'http' ||
+        'shadowquic' ||
+        'trusttunnel' ||
+        'gost-relay' ||
+        'naive' => const (
+          fields: [.username, .password],
+          account: [.username, .password],
+        ),
+        'ssh' => const (
+          fields: [.username, .password],
+          account: [
+            .username,
+            .password,
+            .sshPrivateKey,
+            .privateKeyPassphrase,
+          ],
+        ),
+        'openvpn' => const (
+          fields: [.ca, .username, .password],
+          account: [.username, .password, .openVpnCert, .openVpnKey],
+        ),
+        _ => const (fields: [], account: []),
+      };
 
-  /// The username, password and UUID among [fields], which tell one account
-  /// on a server from another.
-  List<ProxyField> get credentials => [
-    for (final field in fields)
-      if (const {
-        ProxyField.username,
-        ProxyField.password,
-        ProxyField.uuid,
-      }.contains(field))
-        field,
-  ];
+  List<ProxyField> get fields => _protocol.fields;
 
-  /// What tells one account on a server from another, in a type that has no
-  /// [credentials] the key it signs in with.
-  List<ProxyField> get accountKeys => [
-    for (final field in fields)
-      if (const {
-        ProxyField.username,
-        ProxyField.password,
-        ProxyField.uuid,
-        ProxyField.psk,
-        ProxyField.key,
-        ProxyField.privateKey,
-        ProxyField.authStr,
-      }.contains(field))
-        field,
-  ];
+  List<ProxyField> get accountKeys => _protocol.account;
 
   /// The keys the form adds one at a time, each left to the core's default
   /// until then.
@@ -2170,9 +2168,19 @@ abstract class Rule with _$Rule {
   }
 
   // Mirrors mihomo's ParseRulePayload with needTarget set.
-  factory Rule.parse(String value, {int? id}) {
+  factory Rule.parse(
+    String value, {
+    int? id,
+    String? Function(String)? resolve,
+  }) {
     id ??= snowflake.id;
-    final fields = value.split(',').map((item) => item.trim()).toList();
+    final raw = value.split(',');
+    final fields = raw.map((item) => item.trim()).toList();
+    String? targetAt(int index) => index >= raw.length || fields[index].isEmpty
+        ? null
+        : resolve?.call(raw[index]) ??
+              resolve?.call(fields[index]) ??
+              fields[index];
     final type = fields.first.toUpperCase();
     if (type.isEmpty) {
       return Rule(
@@ -2190,19 +2198,18 @@ abstract class Rule with _$Rule {
     String? target;
     var params = const <String>[];
     if (action == RuleAction.MATCH) {
-      target = rest.firstOrNull;
+      target = targetAt(1);
     } else if (action.hasCommaPayload) {
-      target = rest.lastOrNull;
+      target = rest.isEmpty ? null : targetAt(raw.length - 1);
       payload = rest.length > 1
           ? rest.sublist(0, rest.length - 1).join(',')
           : null;
     } else {
       payload = rest.elementAtOrNull(0);
-      target = rest.elementAtOrNull(1);
+      target = targetAt(2);
       params = rest.skip(2).toList();
     }
     payload = payload?.isNotEmpty == true ? payload : null;
-    target = target?.isNotEmpty == true ? target : null;
 
     return Rule(
       id: id,

@@ -164,7 +164,7 @@ void main() {
   testWidgets('tools opens the logs without rebuilding for each log', (
     tester,
   ) async {
-    const window = Size(1400, 1000);
+    const window = Size(390, 844);
     tester.view.physicalSize = window;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

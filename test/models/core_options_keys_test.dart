@@ -26,7 +26,7 @@ void main() {
         const PatchClashConfig(secret: 's'),
         credential: 'h:s',
         safeMode: false,
-      );
+      ).toJson();
 
       await RpcCoreApi(client).applyConfig(
         overlay: const {},
