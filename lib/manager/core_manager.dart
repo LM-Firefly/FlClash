@@ -211,7 +211,15 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
       logLevel: coreFailureLogLevel(error),
     );
     final worker = ref.read(proxyWorkerProvider);
-    worker.onFailed = null;
+    // A snapshot that fails every time must not reopen the feed in a loop, so
+    // the handler returns only once the reopened worker has built groups.
+    worker
+      ..onFailed = null
+      ..onBuilt = () {
+        worker
+          ..onBuilt = null
+          ..onFailed = _recoverProxies;
+      };
     try {
       _watchProxies(worker);
     } catch (reopenError) {

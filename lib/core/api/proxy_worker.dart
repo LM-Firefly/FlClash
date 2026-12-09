@@ -26,6 +26,9 @@ class ProxyWorker {
 
   void Function(Object error)? onFailed;
 
+  /// Called after a build the worker answered with groups.
+  void Function()? onBuilt;
+
   void apply(ProxyUpdate update) {
     if (_closed) {
       return;
@@ -147,7 +150,11 @@ class ProxyWorker {
       return;
     }
     if (message is _BuildResponse) {
-      _pending.remove(message.id)!.complete(_applyResponse(message));
+      final groups = _applyResponse(message);
+      _pending.remove(message.id)!.complete(groups);
+      if (groups != null) {
+        onBuilt?.call();
+      }
       return;
     }
     if (message is _BuildError) {

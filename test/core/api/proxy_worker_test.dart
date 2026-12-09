@@ -167,6 +167,23 @@ void main() {
     },
   );
 
+  test(
+    'reports a build that answered with groups, not one that had none',
+    () async {
+      var built = 0;
+      worker.onBuilt = () => built++;
+
+      expect(await _build(worker), isNull);
+      expect(built, 0);
+
+      worker.apply(
+        ProxiesReset(ProxyGroupsDto(order: const ['G'], groups: [_group('G')])),
+      );
+      expect(await _build(worker), hasLength(1));
+      expect(built, 1);
+    },
+  );
+
   test('returns null before any update and on empty Core reset', () async {
     expect(await _build(worker), isNull);
 

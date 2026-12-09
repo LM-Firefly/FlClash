@@ -49,6 +49,23 @@ class _ThrowingProxyGroupsDto extends ProxyGroupsDto {
   List<GroupInfo> get groups => throw const FormatException('bad groups dto');
 }
 
+ProxyGroupsDto _proxyListing(String name) => ProxyGroupsDto(
+  order: [name],
+  groups: [
+    GroupInfo(
+      name: name,
+      type: 'Selector',
+      now: 'node',
+      all: const ['node'],
+      testUrl: '',
+      hidden: false,
+      icon: '',
+      emptyFallback: '',
+    ),
+  ],
+  nodes: const [NodeInfo(name: 'node', type: 'ss')],
+);
+
 class _ApplyRecordingSetupAction extends SetupAction {
   int updates = 0;
   int applies = 0;
@@ -1370,23 +1387,6 @@ void main() {
         watchCalls++;
         return watchCalls == 1 ? firstFeed.stream : secondFeed.stream;
       });
-      ProxyGroupsDto listing(String name) => ProxyGroupsDto(
-        order: [name],
-        groups: [
-          GroupInfo(
-            name: name,
-            type: 'Selector',
-            now: 'node',
-            all: const ['node'],
-            testUrl: '',
-            hidden: false,
-            icon: '',
-            emptyFallback: '',
-          ),
-        ],
-        nodes: const [NodeInfo(name: 'node', type: 'ss')],
-      );
-
       final container = await _pumpConnected(
         tester,
         harness,
@@ -1407,7 +1407,7 @@ void main() {
         for (final group in container.read(groupsProvider)) group.name,
       ];
 
-      firstFeed.add(ProxiesReset(listing('Initial')));
+      firstFeed.add(ProxiesReset(_proxyListing('Initial')));
       await waitUntil(() => groupNames().length == 1);
       expect(groupNames(), ['Initial']);
 
@@ -1417,7 +1417,7 @@ void main() {
       expect(firstFeed.hasListener, isFalse);
       expect(container.read(coreStatusProvider), CoreStatus.connected);
 
-      secondFeed.add(ProxiesReset(listing('Recovered')));
+      secondFeed.add(ProxiesReset(_proxyListing('Recovered')));
       await waitUntil(() => groupNames().firstOrNull == 'Recovered');
       expect(groupNames(), ['Recovered']);
 
@@ -1449,7 +1449,7 @@ void main() {
   );
 
   testWidgets(
-    'a second proxy worker failure after reopen does not reopen again',
+    'a proxy worker that fails before building groups after a reopen is not reopened again',
     (tester) async {
       final harness = _harness();
       var watchCalls = 0;
@@ -1498,6 +1498,54 @@ void main() {
       await tester.pump();
       expect(settled, isTrue);
       expect(watchCalls, 2);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'a proxy worker that built groups after a reopen is reopened again when it fails',
+    (tester) async {
+      final harness = _harness();
+      var watchCalls = 0;
+      final feeds = <StreamController<ProxyUpdate>>[];
+      when(() => harness.mocks.api.watchProxies()).thenAnswer((_) {
+        watchCalls++;
+        final controller = StreamController<ProxyUpdate>.broadcast();
+        feeds.add(controller);
+        addTearDown(controller.close);
+        return controller.stream;
+      });
+
+      final container = await _pumpConnected(
+        tester,
+        harness,
+        overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      );
+      Future<void> waitUntil(bool Function() condition) async {
+        await tester.runAsync(() async {
+          final deadline = DateTime.now().add(const Duration(seconds: 3));
+          while (!condition() && DateTime.now().isBefore(deadline)) {
+            await tester.pump();
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+        });
+        await tester.pump();
+      }
+
+      feeds[0].add(const ProxiesReset(_ThrowingProxyGroupsDto()));
+      await waitUntil(() => watchCalls == 2);
+      expect(watchCalls, 2);
+
+      feeds[1].add(ProxiesReset(_proxyListing('Recovered')));
+      await waitUntil(
+        () => container.read(groupsProvider).firstOrNull?.name == 'Recovered',
+      );
+      expect(watchCalls, 2);
+
+      feeds[1].add(const ProxiesReset(_ThrowingProxyGroupsDto()));
+      await waitUntil(() => watchCalls == 3);
+      expect(watchCalls, 3);
 
       await tester.pumpWidget(const SizedBox.shrink());
     },
