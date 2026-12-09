@@ -1,11 +1,10 @@
 package com.follow.clash
 
-import com.follow.clash.models.SharedState
+import com.follow.clash.common.BroadcastAction
 import io.flutter.embedding.engine.FlutterEngine
-import kotlinx.coroutines.Deferred
 
 object ServiceState {
-    private val machine = ServiceStateMachine(AndroidServiceStateHost)
+    internal val machine = ServiceStateMachine(AndroidServiceStateHost)
 
     val runState = machine.runState
 
@@ -24,17 +23,6 @@ object ServiceState {
 
     suspend fun handleStopAction() = machine.handleStopAction()
 
-    suspend fun handleVpnRevokeAction() = machine.handleVpnRevokeAction()
-
-    suspend fun awaitRunTime(): Long = machine.awaitRunTime()
-
-    fun requestStart(): Deferred<Boolean> = machine.requestStart()
-
-    fun requestStop(): Deferred<Boolean> = machine.requestStop()
-
-    fun syncSharedState(state: SharedState) = machine.syncSharedState(state)
-
-    internal fun captureRequestToken(): RunRequest = machine.captureRequestToken()
-
-    internal suspend fun handleServiceLost(token: RunRequest) = machine.handleServiceLost(token)
+    suspend fun handleBroadcast(action: BroadcastAction, extra: (String) -> Long?) =
+        machine.handleBroadcast(action, extra)
 }

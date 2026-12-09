@@ -7,32 +7,33 @@ import android.net.ProxyInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import androidx.core.content.getSystemService
 import com.follow.clash.common.AccessControlMode
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.RunId
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.core.Core
+import com.follow.clash.core.TunOptions
 import com.follow.clash.service.models.CIDR
 import com.follow.clash.service.models.VpnOptions
 import com.follow.clash.service.models.getIpv4RouteAddress
 import com.follow.clash.service.models.getIpv6RouteAddress
 import com.follow.clash.service.models.toCIDR
 import com.follow.clash.service.models.tunMtu
-import com.follow.clash.service.models.tunOptions
 import com.follow.clash.service.modules.ServiceModules
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 import android.net.VpnService as SystemVpnService
 
-class VpnService : SystemVpnService(), ManagedService {
+class VpnService : SystemVpnService(), ManagedService, RunResources {
     private val modules = ServiceModules(this)
+    private val runs = ManagedRuns(this)
     private val binder = LocalBinder()
-    private val tunLock = Any()
-    private var tunRunning = false
 
     override fun onDestroy() {
         try {
-            cleanup()
+            runs.end()
         } finally {
             super.onDestroy()
         }
@@ -66,25 +67,19 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private val VpnOptions.tunAddress
-        get(): String = buildString {
-            append(IPV4_ADDRESS)
-            if (ipv6) {
-                append(",")
-                append(IPV6_ADDRESS)
-            }
+        get(): List<String> = buildList {
+            add(IPV4_ADDRESS)
+            if (ipv6) add(IPV6_ADDRESS)
         }
 
     private val VpnOptions.tunDns
-        get(): String {
+        get(): List<String> {
             if (dnsHijacking) {
-                return NET_ANY
+                return listOf(NET_ANY)
             }
-            return buildString {
-                append(DNS)
-                if (ipv6) {
-                    append(",")
-                    append(DNS6)
-                }
+            return buildList {
+                add(DNS)
+                if (ipv6) add(DNS6)
             }
         }
 
@@ -118,11 +113,15 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     override fun onRevoke() {
-        stop()
-        notifyVpnRevoked()
+        val revoked = try {
+            runs.end()
+        } finally {
+            stopSelf()
+        }
+        revoked?.let(::notifyVpnRevoked)
     }
 
-    private fun handleStart(options: VpnOptions) {
+    override fun openTunnel(options: VpnOptions): Tunnel {
         val fd = with(Builder()) {
             addAddressAndRoutes(options)
             addDnsServers(options)
@@ -149,29 +148,26 @@ class VpnService : SystemVpnService(), ManagedService {
             establish()?.detachFd()
                 ?: error("VPN establishment was rejected by the system")
         }
-        synchronized(tunLock) {
-            tunRunning = true
-            try {
-                // A Core that fails to take the descriptor leaves the system
-                // routes pointing at an interface nothing reads, and it no
-                // longer keeps its own sockets out of them: every connection
-                // then hangs until it times out. Tear the VPN down instead of
-                // reporting a start that only looks successful.
-                check(
-                    Core.startTun(
-                        fd = fd,
-                        protect = this::protect,
-                        resolveUid = this::resolveUid,
-                        resolvePackage = this::resolvePackage,
-                        stack = options.stack,
+        return object : Tunnel {
+            override fun attach() {
+                Core.startTun(
+                    fd = fd,
+                    protect = this@VpnService::protect,
+                    resolveUid = this@VpnService::resolveUid,
+                    resolvePackage = this@VpnService::resolvePackage,
+                    options = TunOptions(
+                        mtu = options.tunMtu,
                         address = options.tunAddress,
                         dns = options.tunDns,
-                        options = options.tunOptions,
+                        congestionController = options.congestionController,
                     ),
-                ) { "Core rejected the tun file descriptor" }
-            } catch (error: Exception) {
-                stopTunLocked()
-                throw error
+                )
+            }
+
+            override fun discard() = ParcelFileDescriptor.adoptFd(fd).close()
+
+            override fun detach() {
+                Core.stopTun()
             }
         }
     }
@@ -255,42 +251,22 @@ class VpnService : SystemVpnService(), ManagedService {
         }
     }
 
-    override fun start() {
-        try {
-            modules.start()
-            handleStart(requireNotNull(ServiceConfig.vpnOptions) { "VPN options are missing" })
-        } catch (error: Exception) {
-            stop()
-            throw error
-        }
-    }
+    override fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean) =
+        runs.start(run, options, admitted)
+
+    override fun holds(run: RunId): Boolean = runs.holds(run)
 
     override fun stop() {
         try {
-            cleanup()
+            runs.end()
         } finally {
             stopSelf()
         }
     }
 
-    private fun cleanup() {
-        try {
-            modules.stop()
-        } finally {
-            stopTun()
-        }
-    }
+    override fun startModules() = modules.start()
 
-    private fun stopTun() = synchronized(tunLock) {
-        stopTunLocked()
-    }
-
-    private fun stopTunLocked() {
-        if (tunRunning) {
-            Core.stopTun()
-            tunRunning = false
-        }
-    }
+    override fun stopModules() = modules.stop()
 
     companion object {
         // mihomo's own TUN default: 198.18.0.0/15 is benchmarking space no LAN
