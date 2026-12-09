@@ -58,9 +58,11 @@ class DashboardCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final density = DashboardDensityScope.of(context);
     final shape = AppShape.all(dashboardCardRadius(density));
-    final content = Padding(
-      padding: padding ?? dashboardCardPadding(density),
-      child: child,
+    final content = RepaintBoundary(
+      child: Padding(
+        padding: padding ?? dashboardCardPadding(density),
+        child: child,
+      ),
     );
     final onTap = this.onTap;
     final color = DashboardColors.of(context).card;
@@ -365,8 +367,8 @@ class DashboardChip extends StatelessWidget {
     final colors = DashboardColors.of(context);
     final (background, foreground) = switch (tone) {
       DashboardChipTone.idle => (colors.tone, colorScheme.onSurfaceVariant),
-      DashboardChipTone.ok => (colors.okContainer, colors.onOkContainer),
-      DashboardChipTone.warn => (colors.warnContainer, colors.onWarnContainer),
+      DashboardChipTone.ok => (colors.okFill, colors.onOkFill),
+      DashboardChipTone.warn => (colors.warnFill, colors.onWarnFill),
     };
     return Container(
       height: large ? 28 : 24,
@@ -384,13 +386,16 @@ class DashboardChip extends StatelessWidget {
               ),
               child: const SizedBox.square(dimension: 6),
             ),
-          Text(
-            label,
-            maxLines: 1,
-            style: AppTextStyle.caption1
-                .of(context, emphasized: true)
-                .toTabular
-                .copyWith(color: foreground),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.caption1
+                  .of(context, emphasized: true)
+                  .toTabular
+                  .copyWith(color: foreground),
+            ),
           ),
         ],
       ),

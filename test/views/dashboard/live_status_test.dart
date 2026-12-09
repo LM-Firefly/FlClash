@@ -1,6 +1,4 @@
-import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/mitm_module.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -8,15 +6,24 @@ import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/widgets/card.dart';
+import 'package:fl_clash/views/dashboard/widgets/config_warnings_status.dart';
 import 'package:fl_clash/views/dashboard/widgets/live_status.dart';
+import 'package:fl_clash/views/dashboard/widgets/live_status_builtin.dart';
+import 'package:fl_clash/views/dashboard/widgets/live_status_card.dart';
+import 'package:fl_clash/views/dashboard/widgets/live_status_deck.dart';
+import 'package:fl_clash/views/dashboard/widgets/live_status_focus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:prism_ui/prism_ui.dart';
 
+import '../../helpers/database.dart';
 import '../../helpers/glyph_finders.dart';
 import '../../helpers/host_scaffold.dart';
+import '../../helpers/module_reads.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
@@ -34,6 +41,8 @@ void main() {
         mitmModulesToAgreeProvider.overrideWith((ref) => toAgree),
       ],
     );
+    addTearDown(() => container.dispose());
+    container.listen(appSettingProvider, (_, _) {});
     globalState.container = container;
     globalState.packageInfo = PackageInfo(
       appName: 'FlClash',
@@ -43,8 +52,6 @@ void main() {
     );
     container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
   });
-
-  tearDown(() => container.dispose());
 
   // A starting core spins, so the deck never settles on its own.
   Future<void> settle(WidgetTester tester) async {
@@ -93,6 +100,341 @@ void main() {
   Finder badge(String label) => find.byWidgetPredicate(
     (widget) => widget is Semantics && widget.properties.label == label,
   );
+
+  testWidgets(
+    'falls back to separateCoreProvider when separateCore is omitted',
+    (tester) async {
+      Future<void> pumpDefault({required bool separate}) async {
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([_profile])),
+            mitmModulesToAgreeProvider.overrideWith((ref) => const []),
+            separateCoreProvider.overrideWithValue(separate),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: scoped,
+            child: const TestApp(
+              locale: Locale('en'),
+              child: HostScaffold(
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(height: 44, child: LiveStatusButton()),
+                ),
+              ),
+            ),
+          ),
+        );
+        await settle(tester);
+      }
+
+      await pumpDefault(separate: false);
+      expect(find.byTooltip('Live status'), findsNothing);
+
+      await pumpDefault(separate: true);
+      expect(find.byTooltip('Live status'), findsOneWidget);
+    },
+  );
+
+  testWidgets('the developer preview holds one card of every look', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
+          locale: const Locale('en'),
+          child: HostScaffold(
+            body: Builder(
+              builder: (context) => GestureDetector(
+                onTap: () => showLiveStatusPreview(context),
+                child: const Text('Preview'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Preview'));
+    await settle(tester);
+
+    final deck = tester.widget<LiveStatusDeck>(find.byType(LiveStatusDeck));
+    expect(
+      [for (final status in deck.statuses!) status.key],
+      [
+        'stopped',
+        'starting',
+        'ready',
+        'downloading',
+        'consent',
+        'warnings',
+        'tailnet',
+        'tailnetConnecting',
+        'tailnetSignIn',
+        'tailnetApproval',
+        'tailnetFailed',
+        'running',
+      ],
+    );
+    expect(front('Core stopped'), findsOneWidget);
+  });
+
+  group('a card with a list', () {
+    Future<void> openList(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      container.read(viewSizeProvider.notifier).value = size;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            locale: const Locale('en'),
+            child: HostScaffold(
+              body: Builder(
+                builder: (context) => GestureDetector(
+                  onTap: () => Navigator.of(context).push(
+                    LiveStatusRoute(
+                      anchor: Rect.fromLTWH(size.width - 60, 8, 44, 44),
+                      separateCore: false,
+                      barrierColor: const Color(0x80000000),
+                      barrierLabel: 'Close',
+                      statuses: const [_ListStatus(30)],
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await settle(tester);
+    }
+
+    Rect cardRect(WidgetTester tester) =>
+        tester.getRect(find.byKey(const ValueKey<Object>(_ListStatus)).last);
+
+    testWidgets('grows down from under the bar on a desktop, scrolls by key '
+        'and shrinks back', (tester) async {
+      await openList(tester, const Size(1200, 900));
+      final rest = cardRect(tester);
+      expect(rest.height, 300);
+      expect(find.byType(LandOnArrival), findsNothing);
+
+      await tester.tap(front('All'));
+      await settle(tester);
+      final open = cardRect(tester);
+      expect(open.top, rest.top);
+      expect(open.height, liveStatusMaxCardHeight);
+      expect(front('Less'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      final list = tester.state<ScrollableState>(find.byType(Scrollable).last);
+      expect(list.position.pixels, greaterThan(0));
+
+      await tester.tap(front('Less'));
+      await settle(tester);
+      expect(cardRect(tester), rest);
+    });
+
+    testWidgets('grows about its center on a phone', (tester) async {
+      await openList(tester, const Size(390, 844));
+      final rest = cardRect(tester);
+
+      await tester.tap(front('All'));
+      await settle(tester);
+      final open = cardRect(tester);
+      expect(open.height, greaterThan(rest.height));
+      expect(open.center.dy, closeTo(rest.center.dy, 0.5));
+    });
+  });
+
+  group('by a TV remote', () {
+    Future<void> openDeck(
+      WidgetTester tester,
+      List<LiveStatus>? statuses, {
+      bool separateCore = false,
+    }) async {
+      tester.view.physicalSize = const Size(960, 540);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      container.read(viewSizeProvider.notifier).value = const Size(960, 540);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            locale: const Locale('en'),
+            remoteFocus: true,
+            child: HostScaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    LiveStatusRoute(
+                      anchor: const Rect.fromLTWH(900, 8, 44, 44),
+                      separateCore: separateCore,
+                      barrierColor: const Color(0x80000000),
+                      barrierLabel: 'Close',
+                      statuses: statuses,
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      Focus.of(tester.element(find.text('Open'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await settle(tester);
+    }
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+    }
+
+    bool focused(WidgetTester tester, Finder finder) =>
+        Focus.of(tester.element(finder)).hasPrimaryFocus;
+
+    final discard = find.descendant(
+      of: find.byType(DashboardIconButton),
+      matching: find.byType(GlyphIcon),
+    );
+
+    const ready = UpdateStatus(UpdateReady('v0.9.4', '/tmp/update'));
+    const running = CoreLiveStatus(CoreStatus.connected);
+
+    testWidgets('lands on the action and reaches the close button', (
+      tester,
+    ) async {
+      await openDeck(tester, const [ready]);
+      expect(focused(tester, front('Install update')), isTrue);
+
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focused(tester, discard), isTrue);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, front('Install update')), isTrue);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(focused(tester, find.text('Open')), isTrue);
+    });
+
+    testWidgets('leaves focus alone while the cards move', (tester) async {
+      await openDeck(tester, const [ready, running]);
+      var rebuilt = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is LandOnArrival) rebuilt++;
+      };
+      try {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      } finally {
+        debugOnRebuildDirtyWidget = null;
+      }
+
+      // Once for the card that leaves the front and once for the one taking it.
+      expect(rebuilt, 2);
+    });
+
+    testWidgets('lands on the question past a card with no control', (
+      tester,
+    ) async {
+      await openDeck(tester, const [
+        CoreLiveStatus(CoreStatus.connecting),
+        UpdateStatus(UpdateDownloading('v0.9.4', received: 25, total: 100)),
+      ]);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      await press(tester, LogicalKeyboardKey.select);
+      expect(focused(tester, front('Cancel')), isTrue);
+      expect(find.text('Stop').hitTestable(), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(focused(tester, front('Cancel')), isTrue);
+      await settle(tester);
+      expect(find.text('Stop').hitTestable(), findsNothing);
+      expect(focused(tester, front('Cancel')), isTrue);
+    });
+
+    testWidgets('keeps the arrows when the control leaves', (tester) async {
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      container.read(updateDownloadStateProvider.notifier).value =
+          const UpdateReady('v0.9.4', '/tmp/update');
+      await openDeck(tester, null, separateCore: true);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, front('Force restart')), isTrue);
+
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+      await settle(tester);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      expect(focused(tester, front('Install update')), isTrue);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('lands on a control the front card gains', (tester) async {
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+      await openDeck(tester, null, separateCore: true);
+
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      await settle(tester);
+
+      expect(focused(tester, front('Force restart')), isTrue);
+    });
+
+    testWidgets('flips once the front card has nothing further that way', (
+      tester,
+    ) async {
+      await openDeck(tester, const [ready, running]);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, front('Force restart')), isTrue);
+
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focused(tester, front('Install update')), isTrue);
+    });
+
+    testWidgets('keeps stepping past a card with no control', (tester) async {
+      await openDeck(tester, const [
+        CoreLiveStatus(CoreStatus.connecting),
+        ready,
+      ]);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, front('Install update')), isTrue);
+    });
+
+    testWidgets('lands on the question and back on the action', (tester) async {
+      await openDeck(tester, const [running]);
+
+      await press(tester, LogicalKeyboardKey.select);
+      expect(focused(tester, front('Cancel')), isTrue);
+
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focused(tester, front('Restart')), isTrue);
+
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(focused(tester, front('Force restart')), isTrue);
+    });
+  });
 
   testWidgets('is gone while nothing is happening', (tester) async {
     await pumpButton(tester);
@@ -304,14 +646,9 @@ void main() {
     late Database testDatabase;
 
     setUp(() {
-      testDatabase = Database(NativeDatabase.memory());
-      database = testDatabase;
-    });
-
-    // The modules provider holds a query open until its container goes.
-    tearDown(() {
-      container.dispose();
-      return testDatabase.close();
+      testDatabase = useTestDatabase();
+      // The modules provider holds a query open until its container goes.
+      addTearDown(() => container.dispose());
     });
 
     testWidgets('the module card asks about each module in turn', (
@@ -334,9 +671,10 @@ void main() {
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([_profile])),
           for (final id in [1, 2])
-            mitmModuleContentProvider(
-              id,
-            ).overrideWith((ref) async => MitmModuleContent()),
+            mitmModuleContentProvider(id).overrideWith(
+              (ref) async =>
+                  moduleDetails('', moduleRead(declaredScripts: const [1])),
+            ),
         ],
       );
       globalState.container = container;
@@ -369,7 +707,7 @@ void main() {
   testWidgets('leaves updating resources out', (tester) async {
     container.read(updatingKeysProvider.notifier)
       ..start(_profile.updatingKey)
-      ..start(GeoResource.GEOIP.updatingKey);
+      ..start(GeoResource.GEOSITE.updatingKey);
     await pumpButton(tester);
 
     expect(find.byTooltip('Live status'), findsNothing);
@@ -474,6 +812,204 @@ void main() {
       tester.getCenter(find.byKey(const ValueKey<Object>(CoreLiveStatus)).last),
       const Offset(400, 450),
     );
+  });
+
+  group('config warnings', () {
+    const removed = ConfigWarning(
+      level: ConfigWarningLevel.warning,
+      path: 'proxies[12]',
+      message: 'masque is not supported, the proxy was removed',
+    );
+    const ignored = ConfigWarning(
+      level: ConfigWarningLevel.info,
+      path: 'experimental',
+      message: 'ignored',
+    );
+
+    void report(List<ConfigWarning> warnings) {
+      container.read(configWarningsStateProvider.notifier).value = warnings;
+    }
+
+    testWidgets(
+      'show in both the deck and hotspot count regardless of openLogs',
+      (tester) async {
+        final settings = container.read(appSettingProvider.notifier);
+        settings.value = const AppSettingProps(openLogs: false);
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connecting;
+        report(const [removed]);
+        await pumpButton(tester, separateCore: true);
+
+        expect(badge('Connecting…, 2'), findsOneWidget);
+        await open(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await settle(tester);
+        expect(
+          find.byKey(const ValueKey<Object>(WarningsStatus)),
+          findsWidgets,
+        );
+        expect(front('View all'), findsOneWidget);
+        expect(find.text(removed.message), findsOneWidget);
+
+        settings.value = settings.value.copyWith(openLogs: true);
+        await settle(tester);
+        expect(badge('Connecting…, 2'), findsOneWidget);
+        expect(front('View all'), findsOneWidget);
+
+        settings.value = settings.value.copyWith(openLogs: false);
+        await settle(tester);
+        expect(badge('Connecting…, 2'), findsOneWidget);
+        expect(front('View all'), findsOneWidget);
+        expect(container.read(configWarningsStateProvider), const [removed]);
+      },
+    );
+
+    testWidgets('alone show on the button even while logs are off', (
+      tester,
+    ) async {
+      container.read(appSettingProvider.notifier).value = const AppSettingProps(
+        openLogs: false,
+      );
+      report(const [removed]);
+      await pumpButton(tester);
+      expect(badge('Config warnings, 1'), findsOneWidget);
+    });
+
+    testWidgets('alone count the warnings on the button', (tester) async {
+      report(const [
+        removed,
+        ConfigWarning(
+          level: ConfigWarningLevel.warning,
+          path: 'rules[3]',
+          message: 'rule 3 was dropped',
+        ),
+      ]);
+      await pumpButton(tester);
+
+      expect(badge('Config warnings, 2'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+    });
+
+    testWidgets('notes of the info level alone show nothing', (tester) async {
+      report(const [ignored]);
+      await pumpButton(tester);
+
+      expect(find.byTooltip('Live status'), findsNothing);
+    });
+
+    testWidgets('come after an update', (tester) async {
+      report(const [removed]);
+      container.read(updateDownloadStateProvider.notifier).value =
+          const UpdateDownloading('v0.9.4', received: 25, total: 100);
+      await pumpButton(tester);
+
+      expect(badge('Downloading update, 25%'), findsOneWidget);
+
+      await open(tester);
+
+      expect(front('Cancel'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+
+      expect(front('View all'), findsOneWidget);
+    });
+
+    testWidgets('leave with the core', (tester) async {
+      report(const [removed]);
+      await pumpButton(tester);
+
+      container.read(coreStatusProvider.notifier).value =
+          CoreStatus.disconnected;
+      await settle(tester);
+
+      expect(badge('Core stopped'), findsOneWidget);
+    });
+
+    testWidgets('list the first on their card and open it in place to all', (
+      tester,
+    ) async {
+      report([
+        removed,
+        ignored,
+        for (var i = 1; i <= 6; i++)
+          ConfigWarning(
+            level: ConfigWarningLevel.warning,
+            path: 'rules[$i]',
+            message: 'rule $i was dropped',
+          ),
+      ]);
+      container.read(updateDownloadStateProvider.notifier).value =
+          const UpdateDownloading('v0.9.4', received: 25, total: 100);
+      await pumpButton(tester);
+      await open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      final card = find.byKey(const ValueKey<Object>(WarningsStatus)).last;
+      final route = ModalRoute.of(tester.element(card));
+
+      expect(find.text(removed.message), findsOneWidget);
+      expect(find.text('proxies[12]'), findsOneWidget);
+      expect(find.text('rule 2 was dropped'), findsOneWidget);
+      expect(find.text('rule 3 was dropped'), findsNothing);
+      expect(find.text('7 warnings from loading the config'), findsOneWidget);
+      expect(find.text(ignored.message), findsNothing);
+      expect(tester.getSize(card).height, 300);
+
+      await tester.tap(front('View all'));
+      await settle(tester);
+
+      expect(ModalRoute.of(tester.element(card)), same(route));
+      expect(route!.isCurrent, isTrue);
+      expect(tester.getSize(card).height, greaterThan(300));
+      expect(tester.getSize(card).height, lessThanOrEqualTo(460));
+      expect(front('Collapse'), findsOneWidget);
+      expect(
+        find.text('7 warnings from loading the config').hitTestable(),
+        findsNothing,
+      );
+      expect(find.text('rule 3 was dropped').hitTestable(), findsOneWidget);
+      expect(find.text('rules[3]').hitTestable(), findsOneWidget);
+      expect(find.text(ignored.message), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+
+      expect(front('Collapse'), findsOneWidget);
+
+      await tester.tap(front('Collapse'));
+      await settle(tester);
+
+      expect(tester.getSize(card).height, 300);
+      expect(front('View all'), findsOneWidget);
+      expect(find.text('rule 3 was dropped'), findsNothing);
+    });
+
+    testWidgets('opened to all lay out only the rows in view', (tester) async {
+      report([
+        for (var i = 1; i <= 500; i++)
+          ConfigWarning(
+            level: ConfigWarningLevel.warning,
+            path: 'rules[$i]',
+            message: 'rule $i was dropped',
+          ),
+      ]);
+      container.read(updateDownloadStateProvider.notifier).value =
+          const UpdateDownloading('v0.9.4', received: 25, total: 100);
+      await pumpButton(tester);
+      await open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+
+      await tester.tap(front('View all'));
+      await settle(tester);
+
+      expect(find.text('rule 3 was dropped').hitTestable(), findsOneWidget);
+      expect(
+        find.text('rule 500 was dropped', skipOffstage: false),
+        findsNothing,
+      );
+    });
   });
 
   group('a separate core', () {
@@ -596,4 +1132,46 @@ void main() {
       );
     });
   });
+}
+
+final class _ListStatus extends LiveStatus {
+  const _ListStatus(this.rows);
+
+  final int rows;
+
+  @override
+  bool get expands => true;
+
+  @override
+  LiveStatusPill pillOf(BuildContext context) =>
+      (fill: null, content: null, label: 'Rows', glyph: const SizedBox());
+
+  @override
+  LiveStatusCard cardOf(
+    BuildContext context,
+    WidgetRef ref,
+    LiveStatusCardScope scope,
+  ) => (
+    tint: scope.neutral,
+    hero: scope.listScroll == null
+        ? const SizedBox()
+        : SingleChildScrollView(
+            controller: scope.listScroll,
+            child: Column(
+              children: [
+                for (var i = 0; i < rows; i++)
+                  SizedBox(height: 40, child: Text('row $i')),
+              ],
+            ),
+          ),
+    title: 'Rows',
+    body: '$rows rows',
+    action: (
+      label: scope.listOpen ? 'Less' : 'All',
+      onPressed: scope.effect(scope.toggleList),
+      background: scope.neutral,
+      foreground: const Color(0xff000000),
+    ),
+    ask: null,
+  );
 }
