@@ -4,9 +4,14 @@ import com.follow.clash.core.CoreCallException
 import com.follow.clash.core.CoreClient
 import com.follow.clash.core.FrameReceiver
 import com.follow.clash.core.FrameTransport
+import com.google.gson.JsonParser
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,7 +29,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-private fun batch(id: Long) = """{"id":$id,"entries":[]}"""
+private fun batch(id: Long, vararg entries: String) = """{"id":$id,"entries":[${entries.joinToString(",")}]}"""
+
+private fun entry(host: String, up: Long, down: Long, slot: Long = 0) =
+    """{"slot":$slot,"app":"app","domain":"$host","host":"$host","node":"node","direct":false,"up":$up,"down":$down}"""
+
+internal data class Kept(val file: String, val batch: String)
+
+internal fun UsageSpool.head(): Kept? = kept().firstOrNull()?.let { Kept(it, read(it)) }
 
 private class Transport(
     private val open: () -> Long,
@@ -40,6 +52,8 @@ private class Transport(
 internal class FakeSource(vararg batches: Long) : UsageSource {
     val waiting = batches.toMutableList()
     val acked = mutableListOf<Long>()
+    val moved = mutableMapOf<Long, List<String>>()
+    var takenAtMillis = 0L
     var takes = 0
     var stops = 0
     var recording = false
@@ -60,11 +74,12 @@ internal class FakeSource(vararg batches: Long) : UsageSource {
         onStop()
     }
 
-    override fun take(): String {
+    override fun take(): UsageBatch {
         takes++
         recording = true
         onTake()
-        return batch(waiting.firstOrNull() ?: 0)
+        val id = waiting.firstOrNull() ?: 0
+        return UsageBatch(batch(id, *moved[id].orEmpty().toTypedArray()), takenAtMillis)
     }
 
     override fun ack(id: Long) {
@@ -81,7 +96,17 @@ class UsageSpoolTest {
 
     private val dir get() = File(folder.root, "spool")
 
-    private fun spool(source: UsageSource, dir: File = this.dir) = UsageSpool(dir, source).apply { accept(true) }
+    private fun spool(source: UsageSource, dir: File = this.dir) =
+        UsageSpool(dir, source).apply { accept(true) }
+
+    private fun listedSpool(source: FakeSource) = spool(source).also { spool ->
+        source.onAck = { spool.kept() }
+    }
+
+    private fun files() = dir.list()!!.sorted()
+
+    private fun assertHolds(name: String, expected: String) =
+        assertEquals(JsonParser.parseString(expected), JsonParser.parseString(File(dir, name).readText()))
 
     private fun fill(count: Int) {
         dir.mkdirs()
@@ -101,6 +126,22 @@ class UsageSpoolTest {
         spool.collect()
 
         assertEquals(listOf(7L), source.acked)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `it says when a batch has been written, and nothing for an empty answer`() = runTest {
+        val source = FakeSource()
+        val spool = spool(source)
+        var said = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { spool.written.collect { said++ } }
+
+        spool.collect()
+        assertEquals(0, said)
+
+        source.waiting += 7
+        spool.collect()
+        assertEquals(1, said)
     }
 
     @Test
@@ -128,11 +169,17 @@ class UsageSpoolTest {
 
     @Test
     fun `a run that ends takes twice, since the first may only answer a batch left over`() {
-        val source = FakeSource(7, 8)
+        val source = FakeSource()
         val spool = spool(source)
+        spool.collect()
+        source.traffic(7)
+        source.traffic(8)
+        source.takenAtMillis = USAGE_SLOT_MILLIS - 1
+        source.onAck = { source.takenAtMillis = USAGE_SLOT_MILLIS }
 
         spool.endRun()
 
+        assertEquals(listOf(7L, 8L), source.acked)
         assertEquals(listOf(batch(7), batch(8)), spool.batches())
         assertEquals(0, source.stops)
     }
@@ -144,12 +191,15 @@ class UsageSpoolTest {
         spool.collect()
         source.traffic(7)
         source.traffic(8)
+        source.takenAtMillis = USAGE_SLOT_MILLIS - 1
+        source.onAck = { source.takenAtMillis = USAGE_SLOT_MILLIS }
         spool.accept(false)
 
         spool.collect()
         spool.collect()
 
         assertEquals(listOf(7L, 8L), source.acked)
+        assertEquals(listOf(batch(7), batch(8)), spool.batches())
         assertEquals(1, source.stops)
         assertFalse(source.recording)
         assertEquals(3, source.takes)
@@ -174,7 +224,7 @@ class UsageSpoolTest {
     @Test
     fun `a step asked for during the timer's waits for it and is read only after both`() {
         val source = FakeSource(7, 8)
-        val spool = spool(source)
+        val spool = listedSpool(source)
         val taking = CountDownLatch(1)
         val release = CountDownLatch(1)
         source.onTake = {
@@ -204,7 +254,7 @@ class UsageSpoolTest {
     @Test
     fun `closing the switch on a full spool still keeps its last two before the stop`() {
         val source = FakeSource()
-        val spool = spool(source)
+        val spool = listedSpool(source)
         spool.collect()
         fill(2000)
         source.traffic(7)
@@ -221,7 +271,7 @@ class UsageSpoolTest {
     @Test
     fun `closing the switch with one place left keeps both of the last two`() {
         val source = FakeSource()
-        val spool = spool(source)
+        val spool = listedSpool(source)
         spool.collect()
         fill(1999)
         source.traffic(7)
@@ -481,7 +531,7 @@ class UsageSpoolTest {
     @Test
     fun `the oldest comes first and a batch number is ordered as a number`() {
         val source = FakeSource(9, 10, 100)
-        val spool = spool(source)
+        val spool = listedSpool(source)
 
         repeat(3) { spool.collect() }
 
@@ -489,9 +539,20 @@ class UsageSpoolTest {
     }
 
     @Test
+    fun `every kept batch is listed, oldest first, and stays until it is dropped`() {
+        val source = FakeSource(9, 10)
+        val spool = listedSpool(source)
+        repeat(2) { spool.collect() }
+
+        assertEquals(listOf("9.json", "10.json"), spool.kept())
+        assertEquals(batch(10), spool.read("10.json"))
+        assertEquals(listOf("9.json", "10.json"), spool.kept())
+    }
+
+    @Test
     fun `the head stays until it is dropped and a drop takes only that one`() {
         val source = FakeSource(1, 2)
-        val spool = spool(source)
+        val spool = listedSpool(source)
         repeat(2) { spool.collect() }
 
         val head = spool.head()!!
@@ -513,12 +574,13 @@ class UsageSpoolTest {
     }
 
     @Test
-    fun `a drop names a kept batch and nothing outside the spool`() {
+    fun `a read or a drop names a kept batch and nothing outside the spool`() {
         val outside = folder.newFile("outside.json")
         val spool = spool(FakeSource())
 
         for (name in listOf("../outside.json", outside.path, "3.json.tmp", "")) {
             assertThrows(IllegalArgumentException::class.java) { spool.discard(name) }
+            assertThrows(IllegalArgumentException::class.java) { spool.read(name) }
         }
 
         assertTrue(outside.exists())
@@ -568,6 +630,213 @@ class UsageSpoolTest {
         spool.collect()
         assertEquals(listOf(7L), source.acked)
         assertEquals(2000, dir.list()!!.size)
+    }
+
+    private val other = entry("b.test", 3, 4)
+    private val later = entry("a.test", 5, 6, slot = USAGE_SLOT_MILLIS)
+
+    private fun threeBatches() = FakeSource(7, 8, 9).apply {
+        moved[7] = listOf(entry("a.test", 1, 2), other)
+        moved[8] = listOf(entry("a.test", 10, 20))
+        moved[9] = listOf(entry("a.test", 100, 200), later)
+    }
+
+    private fun assertMergedBatches() {
+        assertEquals(listOf("7.json"), files())
+        assertHolds("7.json", batch(7, entry("a.test", 111, 222), other, later))
+    }
+
+    @Test
+    fun `consecutive batches merge by key and entry slot within each quarter`() {
+        val source = threeBatches()
+        val spool = spool(source)
+
+        repeat(3) { spool.collect() }
+
+        assertMergedBatches()
+        assertEquals(listOf(7L, 8L, 9L), source.acked)
+    }
+
+    @Test
+    fun `the quarter changes exactly at the slot boundary`() {
+        val boundary = 4 * USAGE_SLOT_MILLIS
+        assertEquals(3L, usageQuarter(boundary - USAGE_SLOT_MILLIS))
+        assertEquals(3L, usageQuarter(boundary - 1))
+        assertEquals(4L, usageQuarter(boundary))
+        assertEquals(4L, usageQuarter(boundary + USAGE_SLOT_MILLIS - 1))
+    }
+
+    @Test
+    fun `only a small unlisted file in the same quarter can grow`() {
+        val limit = 256 * 1024L
+        assertTrue(canMergeUsage(3, 3, limit - 1))
+        assertFalse(canMergeUsage(3, 4, limit - 1))
+        assertFalse(canMergeUsage(3, 3, limit))
+        assertFalse(canMergeUsage(3, 3, limit + 1))
+    }
+
+    @Test
+    fun `the next quarter starts a new file`() {
+        val source = threeBatches()
+        val spool = spool(source)
+
+        spool.collect()
+        source.takenAtMillis = USAGE_SLOT_MILLIS - 1
+        spool.collect()
+        source.takenAtMillis = USAGE_SLOT_MILLIS
+        spool.collect()
+
+        assertEquals(listOf("7.json", "9.json"), files())
+        assertHolds("7.json", batch(7, entry("a.test", 11, 22), other))
+        assertHolds("9.json", batch(9, entry("a.test", 100, 200), later))
+        assertEquals(listOf(7L, 8L, 9L), source.acked)
+    }
+
+    @Test
+    fun `a file the app has listed takes nothing more`() {
+        val source = FakeSource(7, 8)
+        source.moved[7] = listOf(entry("a.test", 1, 2))
+        source.moved[8] = listOf(entry("a.test", 10, 20))
+        val spool = spool(source)
+        spool.collect()
+
+        assertEquals(listOf("7.json"), spool.kept())
+        spool.collect()
+
+        assertEquals(listOf("7.json", "8.json"), files())
+        assertHolds("7.json", batch(7, entry("a.test", 1, 2)))
+        assertHolds("8.json", batch(8, entry("a.test", 10, 20)))
+    }
+
+    private fun FakeSource.addedButNotAcked(spool: UsageSpool) {
+        spool.collect()
+        failAck = true
+        assertThrows(IllegalStateException::class.java) { spool.collect() }
+        failAck = false
+        assertEquals(listOf(7L), acked)
+        assertEquals(8L, waiting.first())
+    }
+
+    @Test
+    fun `a batch added to a file but not acked is not added again`() {
+        val source = threeBatches()
+        val spool = spool(source)
+        source.addedButNotAcked(spool)
+        val before = files().associateWith(spool::read)
+
+        spool.collect()
+        assertEquals(before, files().associateWith(spool::read))
+        spool.collect()
+
+        assertMergedBatches()
+        assertEquals(listOf(7L, 8L, 9L), source.acked)
+    }
+
+    @Test
+    fun `a batch added but not acked is not kept again once the app has stored the file`() {
+        val source = threeBatches()
+        val spool = spool(source)
+        source.addedButNotAcked(spool)
+        spool.kept().forEach(spool::discard)
+
+        spool.collect()
+
+        assertEquals(emptyList<String>(), files())
+        assertEquals(listOf(7L, 8L), source.acked)
+        assertEquals(listOf(9L), source.waiting)
+    }
+
+    @Test
+    fun `a failed write preserves the files and the pending batch until the merge succeeds`() {
+        val source = threeBatches()
+        val spool = spool(source)
+        spool.collect()
+        assertHolds("7.json", batch(7, entry("a.test", 1, 2), other))
+
+        for (id in 8L..9L) {
+            val before = files().associateWith(spool::read)
+            val blocked = File(dir, "kept.tmp")
+            assertTrue(blocked.mkdir())
+            assertThrows(java.io.IOException::class.java) { spool.collect() }
+            assertTrue(blocked.delete())
+            assertEquals(before, files().associateWith(spool::read))
+            assertEquals((7L until id).toList(), source.acked)
+            assertEquals(id, source.waiting.first())
+
+            spool.collect()
+            assertEquals(listOf("7.json"), files())
+            if (id == 8L) assertHolds("7.json", batch(7, entry("a.test", 11, 22), other))
+            assertEquals((7L..id).toList(), source.acked)
+        }
+
+        assertMergedBatches()
+        assertTrue(source.waiting.isEmpty())
+    }
+
+    @Test
+    fun `a new process leaves what the one before it kept, half written or whole`() {
+        val first = FakeSource(7)
+        first.moved[7] = listOf(entry("a.test", 1, 2))
+        spool(first).collect()
+        File(dir, "kept.tmp").writeText("{")
+        val second = spool(FakeSource(9))
+
+        second.collect()
+
+        assertEquals(listOf("7.json", "9.json"), second.kept())
+        assertHolds("7.json", batch(7, entry("a.test", 1, 2)))
+    }
+
+    @Test
+    fun `a file that has grown large takes nothing more`() {
+        val source = FakeSource(7, 8)
+        source.moved[7] = listOf(entry("a".repeat(256 * 1024), 1, 2))
+
+        val spool = spool(source)
+        repeat(2) { spool.collect() }
+
+        assertEquals(listOf("7.json", "8.json"), files())
+    }
+
+    @Test
+    fun `a full spool leaves a periodic batch with the Core and still takes in the last two`() {
+        val source = FakeSource().apply { takenAtMillis = USAGE_SLOT_MILLIS - 1 }
+        val spool = spool(source)
+        spool.collect()
+        fill(1999)
+        source.traffic(5000)
+        spool.collect()
+        source.moved[5001] = listOf(entry("a.test", 1, 2))
+        source.traffic(5001)
+        spool.collect()
+        assertEquals(listOf(5001L), source.waiting)
+        assertEquals(listOf(5000L), source.acked)
+        assertEquals(2000, files().size)
+        source.moved[5002] = listOf(entry("a.test", 10, 20))
+        source.traffic(5002)
+        spool.accept(false)
+
+        spool.collect()
+
+        assertEquals(listOf(5000L, 5001L, 5002L), source.acked)
+        assertEquals(2000, files().size)
+        assertHolds("5000.json", batch(5000, entry("a.test", 11, 22)))
+    }
+
+    @Test
+    fun `after a clear the next batch starts a file`() {
+        val source = FakeSource()
+        val spool = spool(source)
+        spool.collect()
+        source.traffic(7)
+        spool.collect()
+
+        spool.clear()
+        spool.collect()
+        source.traffic(8)
+        spool.collect()
+
+        assertEquals(listOf("8.json"), files())
     }
 
     @Test
@@ -669,14 +938,34 @@ class UsageCollectorTest {
     val folder = TemporaryFolder()
 
     private val state = MutableStateFlow(RunState.STOPPED)
+    private val screen = MutableSharedFlow<Boolean>(replay = 1, extraBufferCapacity = 16).apply { tryEmit(true) }
     private val source = FakeSource()
     private var startOn = true
     private val spool by lazy { UsageSpool(File(folder.root, "spool"), source).apply { if (startOn) accept(true) } }
 
-    private fun TestScope.startCollector() = UsageCollector(spool, state, log = {}).start(backgroundScope)
+    private fun TestScope.startCollector() =
+        UsageCollector(spool, state, screen, log = {}).start(backgroundScope)
+
+    private fun TestScope.turnScreen(on: Boolean) {
+        assertTrue(screen.tryEmit(on))
+        runCurrent()
+    }
 
     @Test
-    fun `it takes at once when a run comes up, then each minute, and twice as it ends`() = runTest {
+    fun `screen on waits one minute and screen off targets one second past the next quarter`() {
+        val now = 4 * QUARTER + 12 * MINUTE
+        assertEquals(MINUTE, UsageCollector.nextDelayMillis(true, now))
+        assertEquals(3 * MINUTE + SECOND, UsageCollector.nextDelayMillis(false, now))
+        val target = QUARTER + SECOND
+        assertEquals(MINUTE, UsageCollector.nextDelayMillis(true, target - 1))
+        assertEquals(1L, UsageCollector.nextDelayMillis(false, target - 1))
+        assertEquals(QUARTER, UsageCollector.nextDelayMillis(false, target))
+        assertEquals(QUARTER - 1, UsageCollector.nextDelayMillis(false, target + 1))
+    }
+
+    @Test
+    fun `with the screen off it takes at once when a run comes up, repeats, and takes twice as it ends`() = runTest {
+        turnScreen(false)
         startCollector()
         advanceTimeBy(5 * MINUTE)
         assertEquals(0, source.takes)
@@ -684,14 +973,147 @@ class UsageCollectorTest {
         state.value = RunState.STARTED
         runCurrent()
         assertEquals(1, source.takes)
-        advanceTimeBy(2 * MINUTE + 1)
+        val third = CompletableDeferred<Unit>()
+        source.onTake = { if (source.takes == 3) third.complete(Unit) }
+        third.await()
         assertEquals(3, source.takes)
 
         state.value = RunState.STOPPING
         advanceTimeBy(1)
         state.value = RunState.STOPPED
-        advanceTimeBy(5 * MINUTE)
+        advanceTimeBy(QUARTER)
         assertEquals(5, source.takes)
+    }
+
+    @Test
+    fun `with the screen on it takes every minute`() = runTest {
+        state.value = RunState.STARTED
+        startCollector()
+        runCurrent()
+        assertEquals(1, source.takes)
+
+        advanceTimeBy(MINUTE)
+        assertEquals(1, source.takes)
+        advanceTimeBy(1)
+        assertEquals(2, source.takes)
+        advanceTimeBy(30 * MINUTE)
+        assertEquals(32, source.takes)
+    }
+
+    @Test
+    fun `the screen going off takes at once and keeps collecting`() = runTest {
+        state.value = RunState.STARTED
+        startCollector()
+        advanceTimeBy(30 * SECOND)
+        assertEquals(1, source.takes)
+
+        turnScreen(false)
+        assertEquals(2, source.takes)
+
+        val next = CompletableDeferred<Unit>()
+        source.onTake = { next.complete(Unit) }
+        next.await()
+        assertEquals(3, source.takes)
+    }
+
+    @Test
+    fun `a screen turned off and on again and again leaves one loop`() = runTest {
+        state.value = RunState.STARTED
+        startCollector()
+        runCurrent()
+
+        repeat(5) {
+            turnScreen(false)
+            turnScreen(true)
+            advanceTimeBy(SECOND)
+        }
+        assertEquals(11, source.takes)
+
+        advanceTimeBy(10 * MINUTE)
+        assertEquals(21, source.takes)
+
+        turnScreen(false)
+        assertEquals(22, source.takes)
+    }
+
+    @Test
+    fun `a run starts with the latest screen state and listens only while running`() = runTest {
+        startCollector()
+        turnScreen(false)
+        assertEquals(0, screen.subscriptionCount.value)
+
+        state.value = RunState.STARTED
+        runCurrent()
+        assertEquals(1, screen.subscriptionCount.value)
+        assertEquals(1, source.takes)
+        turnScreen(true)
+        assertEquals(2, source.takes)
+
+        state.value = RunState.STOPPED
+        runCurrent()
+        assertEquals(0, screen.subscriptionCount.value)
+    }
+
+    @Test
+    fun `a screen change during the first take is processed after it`() = runTest {
+        source.onTake = { if (source.takes == 1) check(screen.tryEmit(false)) }
+        state.value = RunState.STARTED
+        startCollector()
+        runCurrent()
+
+        assertEquals(2, source.takes)
+        turnScreen(true)
+        assertEquals(3, source.takes)
+    }
+
+    @Test
+    fun `a screen state reported again changes nothing`() = runTest {
+        state.value = RunState.STARTED
+        startCollector()
+        advanceTimeBy(30 * SECOND)
+
+        turnScreen(true)
+        assertEquals(1, source.takes)
+
+        advanceTimeBy(30 * SECOND + 1)
+        assertEquals(2, source.takes)
+    }
+
+    @Test
+    fun `once a run has ended the screen takes nothing more`() = runTest {
+        state.value = RunState.STARTED
+        startCollector()
+        runCurrent()
+
+        state.value = RunState.STOPPED
+        runCurrent()
+        assertEquals(3, source.takes)
+
+        turnScreen(false)
+        advanceTimeBy(QUARTER)
+        turnScreen(true)
+        advanceTimeBy(QUARTER)
+
+        assertEquals(3, source.takes)
+    }
+
+    @Test
+    fun `a run that ends during the take for a screen change ends after it`() = runTest {
+        state.value = RunState.STARTED
+        startCollector()
+        runCurrent()
+        val order = mutableListOf<String>()
+        source.onTake = {
+            order += "take"
+            if (order.size == 1) state.value = RunState.STOPPED
+        }
+        source.onAck = { order += "ack $it" }
+        source.waiting += listOf(7L, 8L, 9L)
+
+        turnScreen(false)
+        advanceTimeBy(QUARTER)
+
+        assertEquals(listOf("take", "ack 7", "take", "ack 8", "take", "ack 9"), order)
     }
 
     @Test
@@ -710,7 +1132,7 @@ class UsageCollectorTest {
         startCollector()
 
         state.value = RunState.STARTED
-        advanceTimeBy(3 * MINUTE)
+        advanceTimeBy(2 * QUARTER)
         state.value = RunState.STOPPED
         advanceTimeBy(MINUTE)
 
@@ -718,6 +1140,8 @@ class UsageCollectorTest {
     }
 
     private companion object {
-        const val MINUTE = 60_000L
+        const val SECOND = 1_000L
+        const val MINUTE = 60 * SECOND
+        const val QUARTER = 15 * MINUTE
     }
 }

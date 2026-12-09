@@ -1,18 +1,13 @@
 package com.follow.clash.plugins
 
-import com.follow.clash.ServiceController
 import com.follow.clash.ServiceState
-import com.follow.clash.StartFailure
-import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.core.Core
 import com.follow.clash.core.NativeCore
 import com.follow.clash.service.NetworkObserver
 import io.flutter.embedding.engine.plugins.FlutterPlugin
-import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugin.common.StandardMethodCodec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,9 +15,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
-    private lateinit var messenger: BinaryMessenger
-    private lateinit var serviceChannel: ServiceChannel
-    private lateinit var coreChannel: MethodChannel
+    internal lateinit var serviceChannel: ServiceChannel
+        private set
     private lateinit var scope: CoroutineScope
 
     @Volatile
@@ -35,55 +29,32 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             runCatching { Core.load() }
                 .onFailure { error -> GlobalState.log("Unable to load the Core: $error") }
         }
-        messenger = binding.binaryMessenger
-        serviceChannel = ServiceChannel(messenger, ServiceState.machine, scope, onPluginCall = this)
-        // Serial: watchRoute keeps the latest intent by the order calls reach the Core.
-        coreChannel = MethodChannel(
-            messenger,
-            CORE_CHANNEL,
-            StandardMethodCodec.INSTANCE,
-            messenger.makeBackgroundTaskQueue(),
-        )
-        coreChannel.setMethodCallHandler(::onCoreMethodCall)
+        serviceChannel =
+            ServiceChannel(binding.binaryMessenger, ServiceState.machine, scope, onPluginCall = this)
+        serviceChannel.reportUsageKept()
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         serviceChannel.detach()
-        coreChannel.setMethodCallHandler(null)
         scope.cancel()
-        ServiceController.setEventListener(null)
         closeDartSession()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "init" -> initialize(call, result)
+            "init" -> initialize(result)
             "session" -> attachSession(call, result)
-            "shutdown" -> shutdown(result)
             else -> result.notImplemented()
         }
     }
 
-    private fun onCoreMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        when (call.method) {
-            "send" -> sendFrame(call, result)
-            else -> result.notImplemented()
-        }
-    }
-
-    private fun initialize(call: MethodCall, result: MethodChannel.Result) {
+    private fun initialize(result: MethodChannel.Result) {
         NetworkObserver.start()
-        if (call.arguments == FRAMES_FFI) {
-            scope.launch {
-                runCatching { Core.load() }
-                    .onSuccess { result.success("") }
-                    .onFailure { error -> result.success(error.message.orEmpty()) }
-            }
-            return
+        scope.launch {
+            runCatching { Core.load() }
+                .onSuccess { result.success("") }
+                .onFailure { error -> result.success(error.message.orEmpty()) }
         }
-        ServiceController.setEventListener(::sendEvent)
-            .onSuccess { result.success("") }
-            .onFailure { error -> result.success(error.message.orEmpty()) }
     }
 
     private fun attachSession(call: MethodCall, result: MethodChannel.Result) {
@@ -95,36 +66,5 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         val session = dartSession
         dartSession = 0L
         if (session != 0L) NativeCore.close(session)
-    }
-
-    private fun shutdown(result: MethodChannel.Result) {
-        ServiceController.setEventListener(null)
-        result.success(true)
-    }
-
-    private fun sendFrame(call: MethodCall, result: MethodChannel.Result) {
-        val data = call.arguments as? ByteArray
-        if (data == null) {
-            result.error("INVALID_ARGUMENT", "A frame must be a byte array", null)
-            return
-        }
-        ServiceController.sendFrame(data)
-            .onSuccess { result.success(null) }
-            .onFailure { error -> result.error("CORE_ERROR", error.message, null) }
-    }
-
-    internal fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean) =
-        serviceChannel.notifyStopped(failure, stillCurrent)
-
-    private fun sendEvent(value: ByteArray) {
-        val message = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("event", value))
-        scope.launch(Dispatchers.Main) {
-            messenger.send(ServiceChannel.NAME, message)
-        }
-    }
-
-    private companion object {
-        val CORE_CHANNEL = "${Components.PACKAGE_NAME}/core"
-        const val FRAMES_FFI = "ffi"
     }
 }

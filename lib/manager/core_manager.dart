@@ -34,6 +34,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
   ProviderSubscription<ConfigPatch>? _edits;
   bool _away = false;
   var _shownSince = 0;
+  bool _usageOn = false;
   Timer? _usageTimer;
 
   static const _usageInterval = Duration(minutes: 1);
@@ -96,9 +97,10 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     });
     ref.listenManual(appVisibleProvider, (_, visible) {
       _setAway(!visible);
-      if (visible && _usageTimer != null) {
+      if (visible && _usageOn) {
         _collectUsage();
       }
+      _syncUsage();
     }, fireImmediately: true);
     ref.listenManual(
       appSettingProvider.select((state) => state.trafficStatistics),
@@ -125,18 +127,25 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     }, fireImmediately: true);
   }
 
+  /// The Android service takes by its own clock, so the app runs no timer
+  /// there.
   void _syncUsage() {
-    if (ref.read(coreStatusProvider) != CoreStatus.connected ||
-        !ref.read(appSettingProvider).trafficStatistics) {
-      _usageTimer?.cancel();
-      _usageTimer = null;
+    final android = !ref.read(separateCoreProvider);
+    final on =
+        ref.read(coreStatusProvider) == CoreStatus.connected &&
+        ref.read(appSettingProvider).trafficStatistics &&
+        (!android || ref.read(appVisibleProvider));
+    if (on == _usageOn) {
       return;
     }
-    if (_usageTimer != null) {
-      return;
+    _usageOn = on;
+    _usageTimer?.cancel();
+    _usageTimer = on && !android
+        ? Timer.periodic(_usageInterval, (_) => _collectUsage())
+        : null;
+    if (on) {
+      _collectUsage();
     }
-    _usageTimer = Timer.periodic(_usageInterval, (_) => _collectUsage());
-    _collectUsage();
   }
 
   void _collectUsage() {

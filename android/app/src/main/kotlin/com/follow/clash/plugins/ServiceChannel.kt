@@ -1,20 +1,19 @@
 package com.follow.clash.plugins
 
 import com.follow.clash.ServiceStateMachine
-import com.follow.clash.StartFailure
 import com.follow.clash.UsageCollector
 import com.follow.clash.UsageSpool
 import com.follow.clash.common.Components
-import com.follow.clash.models.RunObservation
+import com.follow.clash.common.RunId
 import com.follow.clash.models.SharedState
-import com.follow.clash.service.models.VpnOptions
 import com.google.gson.Gson
 import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal class ServiceChannel(
@@ -26,29 +25,99 @@ internal class ServiceChannel(
 ) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, NAME)
     private val gson = Gson()
-    private var commandRevision = 0
+    private val observations = EventChannel(messenger, "$NAME/observation")
+    private var collector: Job? = null
+    private var listener: Int? = null
+    private var seen = 0
+    @Volatile
+    var detached = false
+        private set
 
     init {
         channel.setMethodCallHandler(this)
+        observations.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                if (!machine.attached(this@ServiceChannel)) return events.endOfStream()
+                collector?.cancel()
+                val id = arguments as Int
+                listener = id
+                machine.refresh()
+                collector = scope.launch(Dispatchers.Main) {
+                    machine.changes.collect { value ->
+                        if (value == null || listener != id || !machine.attached(this@ServiceChannel)) return@collect
+                        val payload = gson.toJson(value)
+                        if (listener == id && machine.fresh(value) && machine.attached(this@ServiceChannel)) {
+                            events.success(mapOf("listener" to id, "seen" to seen, "snapshot" to payload))
+                        }
+                    }
+                }
+            }
+
+            override fun onCancel(arguments: Any?) {
+                if (arguments == null || arguments == listener) {
+                    listener = null
+                    collector?.cancel()
+                }
+            }
+        })
     }
 
-    fun detach() = channel.setMethodCallHandler(null)
+    fun detach() {
+        if (detached) return
+        detached = true
+        listener = null
+        collector?.cancel()
+        observations.setStreamHandler(null)
+        machine.release(this)
+        channel.setMethodCallHandler(null)
+    }
+
+    fun wake(reject: () -> Unit) {
+        if (!machine.attached(this)) return reject()
+        runCatching {
+            channel.invokeMethod("start", null, object : MethodChannel.Result {
+                override fun success(result: Any?) {
+                    if (result != true) reject()
+                }
+                override fun error(code: String, message: String?, details: Any?) = reject()
+                override fun notImplemented() = reject()
+            })
+        }.onFailure { reject() }
+    }
+
+    private fun MethodChannel.Result.taken(taken: Boolean) = success(if (taken) 0L else null)
+
+    private fun stop(expected: Int?, result: MethodChannel.Result) {
+        val stopped = machine.requestStop(this, expected)
+        scope.launch { result.taken(stopped.await()) }
+    }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (!machine.attached(this)) return result.error("DETACHED", "Service channel detached", null)
+        fun revision() = call.argument<Int>("revision")!!
         when (call.method) {
-            "getRunTime" -> getRunTime(result)
             "syncState" -> syncState(call, result)
-            "start" -> run(call, result, machine::requestStart)
-            "restart" -> run(call, result, machine::requestRestart)
-            "stop" -> stop(call, result)
+            "start", "restart", "cancel" -> run(call, result)
+            "restore" -> {
+                val snapshot = machine.restore(this, revision(), call.argument<Boolean>("autoRun") == true)
+                scope.launch { result.success(snapshot.await()) }
+            }
+            "stop" -> stop(null, result)
+            "rollback" -> stop(call.argument<Int>("expected")!!, result)
+            "claim" -> {
+                machine.claimStart(this, revision())
+                result.success(0L)
+            }
+            "take" -> result.taken(machine.take(this, revision()))
+            "pause" -> result.taken(machine.pause(this, revision(), call.argument("expected")))
+            "resume" -> result.taken(machine.resume(this, revision(), call.argument("expected")))
             "setUsageRecording" -> setUsageRecording(call, result)
             "collectUsage" -> usageCall(result) {
                 spool().collect()
                 null
             }
-            "headUsage" -> usageCall(result) {
-                spool().head()?.let { mapOf("file" to it.file, "batch" to it.batch) }
-            }
+            "listUsage" -> usageCall(result) { spool().kept() }
+            "readUsage" -> usageCall(result) { spool().read(call.arguments as String) }
             "dropUsage" -> usageCall(result) {
                 spool().discard(call.arguments as String)
                 null
@@ -59,11 +128,12 @@ internal class ServiceChannel(
             }
             else -> onPluginCall.onMethodCall(call, result)
         }
-    }
-
-    private fun getRunTime(result: MethodChannel.Result) {
-        scope.launch {
-            result.success(machine.awaitRunTime())
+        if (call.arguments is Map<*, *>) {
+            val number = call.argument<Int>("revision")
+            if (number != null && number > seen) {
+                seen = number
+                machine.refresh()
+            }
         }
     }
 
@@ -79,28 +149,20 @@ internal class ServiceChannel(
         result.success("")
     }
 
-    // The options are parsed where the command arrives, so its request is claimed in call order.
-    private fun run(
-        call: MethodCall,
-        result: MethodChannel.Result,
-        request: (VpnOptions, () -> Unit) -> Deferred<RunObservation?>,
-    ) {
-        val options = runCatching {
-            gson.fromJson(call.argument<String>("options"), VpnOptions::class.java)
-        }.getOrNull()
-        if (options == null) {
-            result.error("INVALID_ARGUMENT", "A run command carries its options", null)
-            return
+    private fun run(call: MethodCall, result: MethodChannel.Result) {
+        val revision = call.argument<Int>("revision")!!
+        if (call.method == "restart") {
+            val expected = call.argument<Int>("expected") ?: return result.taken(false)
+            val run = RunId(call.argument<Number>("generation")!!.toLong(), call.argument<Number>("serial")!!.toLong())
+            val restarted = machine.restart(this, revision, expected, run)
+            scope.launch { result.taken(restarted.await()) }
+        } else {
+            val settled = machine.finish(this, revision, deliver = call.method == "start")
+            scope.launch {
+                settled.await()
+                result.success(null)
+            }
         }
-        val revision = call.argument<Int>("revision")
-        val settled = request(options) { recordCommand(revision) }
-        scope.launch { result.success(settled.await()?.let(gson::toJson)) }
-    }
-
-    private fun stop(call: MethodCall, result: MethodChannel.Result) {
-        val revision = call.argument<Int>("revision")
-        machine.requestStop { recordCommand(revision) }
-        result.success(null)
     }
 
     private fun setUsageRecording(call: MethodCall, result: MethodChannel.Result) {
@@ -126,18 +188,19 @@ internal class ServiceChannel(
         }
     }
 
-    private fun recordCommand(revision: Int?) {
-        commandRevision = revision ?: commandRevision
+    fun reportUsageKept() {
+        scope.launch(Dispatchers.Main) {
+            spool().written.collect { channel.invokeMethod("usageKept", null) }
+        }
     }
 
-    internal fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean) {
+    internal fun notifyStopped(stillCurrent: () -> Boolean) {
         scope.launch(Dispatchers.Main) {
-            if (stillCurrent()) {
-                channel.invokeMethod(
-                    "stopped",
-                    mapOf("revision" to commandRevision, "failure" to failure?.code),
-                )
-            }
+            val (operation, control) = machine.stopReport(this@ServiceChannel, stillCurrent) ?: return@launch
+            channel.invokeMethod(
+                "stopped",
+                mapOf("revision" to operation, "control" to control),
+            )
         }
     }
 

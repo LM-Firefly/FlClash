@@ -101,6 +101,15 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     super.dispose();
   }
 
+  /// An app that is away stores what has piled up when it is back.
+  @override
+  void onUsageKept() {
+    if (ref.read(appVisibleProvider)) {
+      unawaited(ref.read(usageActionProvider.notifier).storeKept());
+    }
+    super.onUsageKept();
+  }
+
   @override
   Future<bool> onServiceStart() async {
     final taken = await ref
