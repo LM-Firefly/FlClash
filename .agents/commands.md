@@ -608,12 +608,12 @@ plugin package needs no workflow edit.
 
 A run restores only cache entries saved on its own branch or tag, or on the default branch (`main`), and the
 repository holds 10 GB before evicting the least recently used entries. Every release is a new tag that no later run
-reads from, so `BRANCH_CACHE` turns caching off in tag runs, whose entries would evict what `dev` saved. Release
-builds therefore start cold; branch runs, chiefly `dev`, keep the caches.
+reads from, so `BRANCH_CACHE` turns caching off in tag runs, whose entries would evict what `pre` saved. Release
+builds therefore start cold; branch runs, chiefly `pre`, keep the caches.
 
 - `Swatinem/rust-cache` keys each entry on its `workspaces` and `key`, and the branch jobs save only when
   `BRANCH_CACHE` is on; `desktop` adds a per-platform `key` to get an entry of its own.
-- setup-gradle writes only on the default branch unless told otherwise, so `android` lets `dev` write as well. Its
+- setup-gradle writes only on the default branch unless told otherwise, so `android` lets `pre` write as well. Its
   entries are keyed by job, which is one more reason the release build gains nothing from caching.
 - setup-go caches the Go build and module caches by default; its shared step passes `cache: BRANCH_CACHE`, so a
   release builds the Tailscale library from an empty cache.
