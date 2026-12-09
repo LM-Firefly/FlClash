@@ -414,13 +414,19 @@ Uint8List decompressUnlabeled(Uint8List bytes) {
   );
 }
 
-String _decodeUserInfo(String value) {
+/// A stray `%` throws [ArgumentError]; a valid escape of bytes that are not
+/// UTF-8, such as `%FF`, throws [FormatException].
+String? _tryDecodeComponent(String value) {
   try {
     return Uri.decodeComponent(value);
   } on ArgumentError {
-    return value;
+    return null;
+  } on FormatException {
+    return null;
   }
 }
+
+String _decodeUserInfo(String value) => _tryDecodeComponent(value) ?? value;
 
 String? getFileNameForDisposition(String? disposition) {
   if (disposition == null) return null;
@@ -432,8 +438,10 @@ String? getFileNameForDisposition(String? disposition) {
   );
   if (fileNamePointKey.isNotEmpty) {
     final res = parameters[fileNamePointKey]?.split("''") ?? [];
-    if (res.length >= 2) {
-      return Uri.decodeComponent(res[1]);
+    // RFC 6266 §3: a field that does not decode is ignored.
+    final decoded = res.length >= 2 ? _tryDecodeComponent(res[1]) : null;
+    if (decoded != null) {
+      return decoded;
     }
   }
   final fileNameKey = parameters.keys.firstWhere(

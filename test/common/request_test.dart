@@ -598,6 +598,17 @@ void main() {
         );
       }
     });
+
+    test('keeps credentials whose escapes do not decode as they are', () {
+      for (final userInfo in ['me:p%', 'me:p%FF']) {
+        final target = downloadTarget('https://$userInfo@dav.example.com/a');
+
+        expect(
+          target.headers[HttpHeaders.authorizationHeader],
+          'Basic ${base64.encode(utf8.encode(userInfo))}',
+        );
+      }
+    });
   });
 
   group('decompressUnlabeled', () {
