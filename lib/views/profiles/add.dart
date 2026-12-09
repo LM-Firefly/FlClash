@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/pages/scan.dart';
-import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
@@ -84,14 +83,15 @@ class AddProfileMenu extends ConsumerWidget {
 
   Future<void> _toSendFromPhone(WidgetRef ref) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
-    if (!(await app?.requestLocalNetworkPermission() ?? true)) {
+    final systemAction = ref.read(systemActionProvider.notifier);
+    if (!await systemAction.requestLocalNetworkPermission()) {
       final appLocalizations = currentAppLocalizations;
       final res = await dialogs.showMessage(
         message: TextSpan(text: appLocalizations.sendFromPhonePermissionDenied),
         confirmText: appLocalizations.settings,
       );
       if (res == true) {
-        await app?.openAppSettings();
+        await systemAction.openAppSettings();
       }
       return;
     }

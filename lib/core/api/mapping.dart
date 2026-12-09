@@ -224,18 +224,6 @@ models.RouteSnapshot routeSnapshotOf(RouteStampDto stamp) =>
       running: stamp.running,
     );
 
-models.RouteHit routeHitOf(RouteHitDto hit) =>
-    models.RouteHit(host: hit.host, proxy: hit.proxy, exit: hit.exit);
-
-RouteHitDto routeHitDtoOf(models.RouteHit hit) =>
-    RouteHitDto(host: hit.host, proxy: hit.proxy, exit: hit.exit);
-
-models.RouteCheck routeCheckOf(RouteCheckResult result) => models.RouteCheck(
-  coreEpoch: result.stamp.epoch,
-  routeVersion: result.stamp.version,
-  held: result.held,
-);
-
 models.OutboundIpResult outboundIpResultOf(OutboundIp result) =>
     models.OutboundIpResult(
       url: result.url,
@@ -245,8 +233,6 @@ models.OutboundIpResult outboundIpResultOf(OutboundIp result) =>
       error: result.error,
       coreEpoch: result.stamp.epoch,
       routeVersion: result.stamp.version,
-      hits: result.hits.map(routeHitOf).toList(),
-      nodeHits: result.nodeHits.map(routeHitOf).toList(),
     );
 
 models.ServiceCheckItem serviceCheckItemOf(ServiceItem item) =>
@@ -260,7 +246,6 @@ models.ServiceCheckItem serviceCheckItemOf(ServiceItem item) =>
       checkedAt: item.checkedAt,
       coreEpoch: item.stamp.epoch,
       routeVersion: item.stamp.version,
-      hits: item.hits.map(routeHitOf).toList(),
     );
 
 models.ProfileBase profileBaseOf(ProfileInspect inspect) => models.ProfileBase(

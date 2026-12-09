@@ -42,7 +42,6 @@ class ServiceStatus extends _$ServiceStatus
           value: check,
           coreEpoch: check.coreEpoch,
           routeVersion: check.routeVersion,
-          hits: check.hits,
           timedOut: check.status == ServiceProbeStatus.timeout,
         ),
     };

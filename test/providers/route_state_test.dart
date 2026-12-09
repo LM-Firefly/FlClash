@@ -54,15 +54,13 @@ RouteStamp _stamp({
   routeVersion: routeVersion,
   hostEpoch: hostEpoch,
   proxied: proxied,
-  hits: const [RouteHit(host: 'example.com:443', exit: 'HK-01')],
 );
 
 void main() {
   group('isFresh', () {
-    test('holds under the route version it was made or checked at', () {
+    test('holds under the route version it was made at', () {
       expect(_state.isFresh(_stamp()), isTrue);
       expect(_state.isFresh(_stamp(routeVersion: 4)), isFalse);
-      expect(_state.isFresh(_stamp(routeVersion: 4).verifiedAt(5)), isTrue);
     });
 
     test('a newer route version is no move', () {

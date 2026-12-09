@@ -119,6 +119,7 @@ ProviderContainer _containerFor(
 
   final container = ProviderContainer(
     overrides: [
+      initProvider.overrideWithBuild((_, _) => true),
       profilesProvider.overrideWith(
         profiles == null ? TestProfiles.new : () => TestProfiles(profiles),
       ),

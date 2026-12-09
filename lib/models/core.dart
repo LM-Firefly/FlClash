@@ -407,31 +407,6 @@ abstract class RouteSnapshot with _$RouteSnapshot {
   }) = _RouteSnapshot;
 }
 
-/// [exit] is the Core's name for where a connection left, only compared whole.
-@freezed
-abstract class RouteHit with _$RouteHit {
-  const factory RouteHit({
-    @Default('') String host,
-    @Default('') String proxy,
-    @Default('') String exit,
-  }) = _RouteHit;
-
-  factory RouteHit.fromJson(Map<String, Object?> json) =>
-      _$RouteHitFromJson(json);
-}
-
-@freezed
-abstract class RouteCheck with _$RouteCheck {
-  const factory RouteCheck({
-    @JsonKey(name: 'core-epoch') @Default(0) int coreEpoch,
-    @JsonKey(name: 'route-version') @Default(0) int routeVersion,
-    @Default([]) List<bool> held,
-  }) = _RouteCheck;
-
-  factory RouteCheck.fromJson(Map<String, Object?> json) =>
-      _$RouteCheckFromJson(json);
-}
-
 @freezed
 abstract class Delay with _$Delay {
   const factory Delay({required String name, required String url, int? value}) =
@@ -462,8 +437,6 @@ abstract class OutboundIpResult with _$OutboundIpResult {
     String? error,
     @JsonKey(name: 'core-epoch') @Default(0) int coreEpoch,
     @JsonKey(name: 'route-version') @Default(0) int routeVersion,
-    @Default([]) List<RouteHit> hits,
-    @JsonKey(name: 'node-hits') @Default([]) List<RouteHit> nodeHits,
   }) = _OutboundIpResult;
 
   factory OutboundIpResult.fromJson(Map<String, Object?> json) =>
@@ -494,7 +467,6 @@ abstract class ServiceCheckItem with _$ServiceCheckItem {
     @JsonKey(name: 'checked-at') @Default(0) int checkedAt,
     @JsonKey(name: 'core-epoch') @Default(0) int coreEpoch,
     @JsonKey(name: 'route-version') @Default(0) int routeVersion,
-    @Default([]) List<RouteHit> hits,
   }) = _ServiceCheckItem;
 
   factory ServiceCheckItem.fromJson(Map<String, Object?> json) =>

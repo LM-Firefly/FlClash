@@ -660,24 +660,6 @@ void main() {
   });
 
   group('model views of the API', () {
-    test('a route check is read as the stamp and sent as its hits', () {
-      final check = routeCheckOf(
-        const RouteCheckResult(
-          stamp: RouteStampDto(epoch: 3, version: 2),
-          held: [true],
-        ),
-      );
-      final hit = routeHitDtoOf(
-        const RouteHit(host: 'example.com:443', exit: 'HK-01'),
-      );
-
-      expect(check.coreEpoch, 3);
-      expect(check.routeVersion, 2);
-      expect(check.held, [true]);
-      expect(hit.host, 'example.com:443');
-      expect(hit.exit, 'HK-01');
-    });
-
     test('getExternalProviders maps the providers', () async {
       when(() => api.providers()).thenAnswer(
         (_) async => const [

@@ -103,7 +103,10 @@ final Map<String, _Call> _calls = {
   'profile.outbounds': (api) => api.profileOutbounds('/p.yaml'),
   'profile.build': (api) => api.buildProfile('/p.yaml', const {'rules': []}),
   'profile.clearEffect': (api) => api.clearEffect(1),
-  'proxy.watch': (api) => _first(api.watchProxies()),
+  'proxy.watch': (api) async =>
+      (await api.watchProxies().first.timeout(const Duration(seconds: 2))
+              as ProxiesReset)
+          .groups,
   'proxy.select': (api) => api.selectProxy('g', 'p'),
   'proxy.definition': (api) => api.proxyDefinition('p'),
   'delay.test': (api) => api.testDelay('p', url: 'http://u', timeout: 1000),
@@ -150,9 +153,6 @@ final Map<String, _Call> _calls = {
       .watchEvents(delays: true, state: true)
       .first
       .timeout(const Duration(seconds: 2)),
-  'route.check': (api) => api.checkRoutes([
-    [const RouteHitDto(host: 'h', proxy: 'p', exit: 'e')],
-  ], timeout: const Duration(seconds: 5)),
   'probe.outboundIp': (api) => api.outboundIp(
     'p',
     ['http://u'],

@@ -149,10 +149,12 @@ sealed class ProxyUpdate {
   const ProxyUpdate();
 }
 
-final class ProxiesReset extends ProxyUpdate {
-  final ProxyGroupsDto groups;
+/// The whole listing, on subscribing and after a resync. One from the Core
+/// decodes when [groups] is first read, which is left to the proxy worker.
+abstract base class ProxiesReset extends ProxyUpdate {
+  const ProxiesReset();
 
-  const ProxiesReset(this.groups);
+  ProxyGroupsDto get groups;
 }
 
 final class ProxiesChanged extends ProxyUpdate {
@@ -334,11 +336,6 @@ abstract interface class CoreApi {
   Stream<List<CoreEventDto>> watchEvents({
     bool delays = false,
     bool state = false,
-  });
-
-  Future<RouteCheckResult> checkRoutes(
-    List<List<RouteHitDto>> routes, {
-    Duration? timeout,
   });
 
   Future<OutboundIp> outboundIp(

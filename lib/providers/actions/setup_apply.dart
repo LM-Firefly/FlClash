@@ -289,6 +289,7 @@ class _SetupConfigApplier {
     bool silence = false,
     Future<void> Function()? preloadInvoke,
     FutureOr Function()? onUpdated,
+    FutureOr Function()? onUnchanged,
     CoreRestart? restart,
   }) async {
     final profile = await _refreshCurrentProfile();
@@ -373,6 +374,7 @@ class _SetupConfigApplier {
       await preloadInvoke?.call();
       await _loadConfigWarnings();
       await _patchHostSettings(realPatchConfig, session);
+      await onUnchanged?.call();
       return SetupResult.applied;
     }
     lastPushDuration = pushWatch.elapsed;

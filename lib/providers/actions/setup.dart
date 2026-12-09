@@ -42,7 +42,6 @@ class SetupAction extends _$SetupAction
   void build() {}
 
   Future<bool> fullSetup() async {
-    if (!ref.read(initProvider)) return true;
     ref.read(proxiesActionProvider.notifier).cancelDelayTests();
     ref.read(delayDataSourceProvider.notifier).value = {};
     final setupResult = applyProfile(force: true);
@@ -635,9 +634,11 @@ class SetupAction extends _$SetupAction
         preloadInvoke: preloadInvoke,
         restart: restart,
         onUpdated: () async {
-          await ref.read(proxiesActionProvider.notifier).updateGroups();
+          await ref.read(proxiesActionProvider.notifier).reloadGroups();
           await ref.read(providersProvider.notifier).syncProviders();
         },
+        onUnchanged: () =>
+            ref.read(proxiesActionProvider.notifier).groupsListed(),
       );
     });
   }

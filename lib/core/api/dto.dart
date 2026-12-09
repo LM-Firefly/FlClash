@@ -585,40 +585,6 @@ class RouteStampDto {
 }
 
 @immutable
-class RouteHitDto {
-  final String host;
-  final String proxy;
-  final String exit;
-
-  const RouteHitDto({required this.host, this.proxy = '', required this.exit});
-
-  factory RouteHitDto.fromJson(JsonMap json) => RouteHitDto(
-    host: json['host'] as String,
-    proxy: json['proxy'] as String? ?? '',
-    exit: json['exit'] as String,
-  );
-
-  JsonMap toJson() => {
-    'host': host,
-    if (proxy.isNotEmpty) 'proxy': proxy,
-    'exit': exit,
-  };
-}
-
-@immutable
-class RouteCheckResult {
-  final RouteStampDto stamp;
-  final List<bool> held;
-
-  const RouteCheckResult({required this.stamp, required this.held});
-
-  factory RouteCheckResult.fromJson(JsonMap json) => RouteCheckResult(
-    stamp: RouteStampDto.fromJson(json),
-    held: [for (final item in json['held'] as List) item as bool],
-  );
-}
-
-@immutable
 class OutboundIp {
   final String url;
   final String body;
@@ -626,8 +592,6 @@ class OutboundIp {
   final List<String> chains;
   final String? error;
   final RouteStampDto stamp;
-  final List<RouteHitDto> hits;
-  final List<RouteHitDto> nodeHits;
 
   const OutboundIp({
     required this.url,
@@ -636,8 +600,6 @@ class OutboundIp {
     required this.chains,
     this.error,
     required this.stamp,
-    required this.hits,
-    required this.nodeHits,
   });
 
   factory OutboundIp.fromJson(JsonMap json) => OutboundIp(
@@ -647,8 +609,6 @@ class OutboundIp {
     chains: _strings(json['chains']),
     error: json['error'] as String?,
     stamp: RouteStampDto.fromJson(json),
-    hits: _list(json['hits'], RouteHitDto.fromJson),
-    nodeHits: _list(json['nodeHits'], RouteHitDto.fromJson),
   );
 }
 
@@ -662,7 +622,6 @@ class ServiceItem {
   final List<String> chains;
   final int checkedAt;
   final RouteStampDto stamp;
-  final List<RouteHitDto> hits;
 
   const ServiceItem({
     required this.name,
@@ -673,7 +632,6 @@ class ServiceItem {
     required this.chains,
     required this.checkedAt,
     required this.stamp,
-    required this.hits,
   });
 
   factory ServiceItem.fromJson(JsonMap json) => ServiceItem(
@@ -685,7 +643,6 @@ class ServiceItem {
     chains: _strings(json['chains']),
     checkedAt: json['checkedAt'] as int,
     stamp: RouteStampDto.fromJson(json),
-    hits: _list(json['hits'], RouteHitDto.fromJson),
   );
 }
 

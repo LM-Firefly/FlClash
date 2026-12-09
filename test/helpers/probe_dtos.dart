@@ -17,7 +17,6 @@ ServiceItem serviceItem(
   int checkedAt = 0,
   int epoch = 1,
   int version = 1,
-  List<RouteHitDto> hits = const [],
 }) => ServiceItem(
   name: name,
   status: status,
@@ -27,7 +26,6 @@ ServiceItem serviceItem(
   chains: chains,
   checkedAt: checkedAt,
   stamp: RouteStampDto(epoch: epoch, version: version),
-  hits: hits,
 );
 
 OutboundIp outboundIpOf({
@@ -38,8 +36,6 @@ OutboundIp outboundIpOf({
   String? error,
   int epoch = 1,
   int version = 1,
-  List<RouteHitDto> hits = const [],
-  List<RouteHitDto> nodeHits = const [],
 }) => OutboundIp(
   url: url,
   body: body,
@@ -47,8 +43,6 @@ OutboundIp outboundIpOf({
   chains: chains,
   error: error,
   stamp: RouteStampDto(epoch: epoch, version: version),
-  hits: hits,
-  nodeHits: nodeHits,
 );
 
 void stubCheckServices(

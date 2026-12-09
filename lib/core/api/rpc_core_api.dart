@@ -255,14 +255,14 @@ final class RpcCoreApi implements CoreApi {
   @override
   Stream<ProxyUpdate> watchProxies() {
     return client
-        .watch<ProxyGroupsDto, ProxyDelta>(
+        .watchEncoded<ProxyDelta>(
           'proxy.watch',
-          decodeSnapshot: (r) => ProxyGroupsDto.fromJson(_object(r)),
           decodeEvent: ProxyDelta.fromJson,
         )
         .expand(
           (frame) => [
-            if (frame.snapshot case final snapshot?) ProxiesReset(snapshot),
+            if (frame.snapshot case final snapshot?)
+              _EncodedProxiesReset(snapshot),
             for (final delta in frame.events) ProxiesChanged(delta),
           ],
         );
@@ -516,21 +516,6 @@ final class RpcCoreApi implements CoreApi {
   }
 
   @override
-  Future<RouteCheckResult> checkRoutes(
-    List<List<RouteHitDto>> routes, {
-    Duration? timeout,
-  }) => _call(
-    'route.check',
-    (r) => RouteCheckResult.fromJson(_object(r)),
-    params: {
-      'routes': [
-        for (final route in routes) [for (final hit in route) hit.toJson()],
-      ],
-    },
-    timeout: timeout,
-  );
-
-  @override
   Future<OutboundIp> outboundIp(
     String proxy,
     List<String> urls, {
@@ -681,3 +666,14 @@ final class RpcCoreApi implements CoreApi {
 }
 
 Object? _resultOrNull(Object? result) => _object(result)['result'];
+
+final class _EncodedProxiesReset extends ProxiesReset {
+  final EncodedSnapshot _snapshot;
+
+  _EncodedProxiesReset(this._snapshot);
+
+  @override
+  late final ProxyGroupsDto groups = ProxyGroupsDto.fromJson(
+    _object(_snapshot.decode()),
+  );
+}
