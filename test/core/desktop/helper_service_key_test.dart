@@ -67,9 +67,6 @@ void main() {
         'windows/CMakeLists.txt': [
           '\${CORE_ARTIFACTS_DIR}/$current\\"',
           'set(core_manifest_file \\"\\\${core_set_dir}/$manifest\\")',
-          'set(helper_src \\"\\\${core_set_dir}/$exe\\")',
-          'set(helper_dst \\"\${INSTALL_BUNDLE_LIB_DIR}/$exe\\")',
-          'Get-Process -Name $appHelperService -ErrorAction',
         ],
         'linux/CMakeLists.txt': [
           '\${CORE_ARTIFACTS_DIR}/$current\\"',

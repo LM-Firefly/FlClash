@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
@@ -39,6 +40,7 @@ final class HelperException implements Exception {
 final class HelperClient {
   final Dio _dio;
   final String Function() _expectedHelperPath;
+  final String Function()? _packagedHelperPath;
   final Future<String> Function() _readCoreSha256;
   final String Function() _baseUrl;
   String? _coreSha256Cache;
@@ -46,6 +48,7 @@ final class HelperClient {
   HelperClient({
     Dio? dio,
     String Function()? expectedHelperPath,
+    String Function()? packagedHelperPath,
     Future<String> Function()? readCoreSha256,
     String? baseUrl,
   }) : _dio =
@@ -55,6 +58,11 @@ final class HelperClient {
            ),
        _baseUrl = baseUrl == null ? _defaultBaseUrl : (() => baseUrl),
        _expectedHelperPath = expectedHelperPath ?? _defaultHelperPath,
+       _packagedHelperPath =
+           packagedHelperPath ??
+           (expectedHelperPath == null && Platform.isWindows
+               ? _packagedHelper
+               : null),
        _readCoreSha256 = readCoreSha256 ?? _readBundledCoreSha256;
 
   // The bundled manifest.json is a fixed build artifact; a usable value is read
@@ -128,12 +136,52 @@ final class HelperClient {
     );
   }
 
-  static String _defaultHelperPath() {
+  static String _packagedHelper() {
     final context = _pathContext;
     return context.join(
       context.dirname(Platform.resolvedExecutable),
       Platform.isWindows ? '$appHelperService.exe' : appHelperService,
     );
+  }
+
+  /// The Windows service runs from a copy the elevated install made under Program
+  /// Files, named after the service like the Helper names it.
+  static String _defaultHelperPath() {
+    if (!Platform.isWindows) {
+      return _packagedHelper();
+    }
+    final programFiles = rust_api.programFilesDir();
+    return programFiles == null
+        ? ''
+        : _pathContext.join(
+            programFiles,
+            appHelperService,
+            '$appHelperService.exe',
+          );
+  }
+
+  Future<bool> _installedCopyIsCurrent(String installedPath) async {
+    final packagedPath = _packagedHelperPath?.call();
+    if (packagedPath == null) {
+      return true;
+    }
+    return Isolate.run(() {
+      try {
+        final packaged = File(packagedPath).readAsBytesSync();
+        final installed = File(installedPath).readAsBytesSync();
+        if (packaged.length != installed.length) {
+          return false;
+        }
+        for (var index = 0; index < packaged.length; index++) {
+          if (packaged[index] != installed[index]) {
+            return false;
+          }
+        }
+        return true;
+      } on FileSystemException {
+        return false;
+      }
+    });
   }
 
   Future<HelperReadiness> readiness({
@@ -178,11 +226,14 @@ final class HelperClient {
       options: _options(ResponseType.plain, acceptAnyStatus: true),
     );
     return response.statusCode == HttpStatus.ok
-        ? _readyFromOk(response, logFailure)
+        ? await _readyFromOk(response, logFailure)
         : _notReadyFromPing(response, logFailure);
   }
 
-  HelperReadiness _readyFromOk(Response<Object?> response, bool logFailure) {
+  Future<HelperReadiness> _readyFromOk(
+    Response<Object?> response,
+    bool logFailure,
+  ) async {
     final protocolVersion =
         response.headers[helperProtocolVersionHeader]?.singleOrNull;
     final helperPath = response.data;
@@ -200,6 +251,13 @@ final class HelperClient {
     );
     if (!matches) {
       _logPingFailure('helper executable path mismatch', logFailure);
+      return HelperReadiness.notReady;
+    }
+    if (!await _installedCopyIsCurrent(helperPath.trim())) {
+      _logPingFailure(
+        'helper copy differs from the packaged helper',
+        logFailure,
+      );
       return HelperReadiness.notReady;
     }
     return HelperReadiness.ready;

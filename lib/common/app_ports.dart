@@ -27,6 +27,8 @@ abstract interface class WindowPort {
 }
 
 abstract interface class TrayPort {
+  bool get listsGroups;
+
   Future<void> shutdown();
 
   Future<void> update({

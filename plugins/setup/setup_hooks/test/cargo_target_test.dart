@@ -64,9 +64,39 @@ void main() {
       cache: BuildCache(rootDir: root.path),
       cargo: cargo('helper'),
       environment: {'CARGO_TARGET_DIR': inherited},
-    ).build(target, 'core-sha256');
+    ).build(target, 'core-sha256', 'library.dll');
 
     expect(helper.path, startsWith(inherited));
     expect(File(helper.path).readAsStringSync(), 'fresh');
   });
+
+  test(
+    'the Helper build is told the Core it pins and the library beside it',
+    () async {
+      Directory(
+        p.join(root.path, config.helperDir),
+      ).createSync(recursive: true);
+      Map<String, String>? seen;
+      final built = cargo('helper');
+
+      await RustBuilder(
+        rootDir: root.path,
+        config: config,
+        cache: BuildCache(rootDir: root.path),
+        cargo: (executable, arguments, {workingDirectory, environment}) {
+          seen = environment;
+          return built(
+            executable,
+            arguments,
+            workingDirectory: workingDirectory,
+            environment: environment,
+          );
+        },
+        environment: {'CARGO_TARGET_DIR': inherited},
+      ).build(target, 'core-sha256', 'concord_tsnet.dll');
+
+      expect(seen?['CORE_SHA256'], 'core-sha256');
+      expect(seen?['CORE_LIBRARY'], 'concord_tsnet.dll');
+    },
+  );
 }

@@ -84,7 +84,7 @@ Future<BuildReport> buildPlatform(BuildRequest request) async {
         config: config,
         cache: cache,
         harnessInputs: harnessInputs,
-      ).build(target, coreSha256);
+      ).build(target, coreSha256, dist.manifest.library);
       files['$helperName$ext'] = helper.path;
       inputs.addAll(helper.inputs);
     }
