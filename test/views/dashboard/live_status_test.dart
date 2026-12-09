@@ -478,6 +478,20 @@ void main() {
     expect(find.text('100%'), findsOneWidget);
   });
 
+  testWidgets('opens the deck from a screen reader tap on the button', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    await pumpButton(tester);
+
+    tester.semantics.tap(find.semantics.byLabel(RegExp('^Core stopped')));
+    await settle(tester);
+
+    expect(front('Restart core'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('opens the deck on the top status and steps through it', (
     tester,
   ) async {

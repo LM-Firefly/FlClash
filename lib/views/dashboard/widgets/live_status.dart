@@ -266,6 +266,7 @@ class _LiveStatusPill extends StatelessWidget {
     final badge = status.pillBadgeOf(context);
     final button = Semantics(
       label: shown == null ? label : '$label, $shown',
+      onTap: onPressed,
       excludeSemantics: true,
       button: true,
       child: shown != null

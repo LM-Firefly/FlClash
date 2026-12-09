@@ -159,6 +159,27 @@ void main() {
     await teardown(tester);
   });
 
+  testWidgets('a screen reader removes a card from its badge and adds it from '
+      'its row', (tester) async {
+    final semantics = tester.ensureSemantics();
+    seed(const [DashboardWidget.currentOutbound, DashboardWidget.networkSpeed]);
+    await pumpEditor(tester);
+
+    tester.semantics.tap(find.semantics.byLabel('Remove Network speed'));
+    await settle(tester);
+    expect(saved(), const [DashboardWidget.currentOutbound]);
+
+    tester.semantics.tap(find.semantics.byLabel('Add Network speed'));
+    await settle(tester);
+    expect(saved(), const [
+      DashboardWidget.currentOutbound,
+      DashboardWidget.networkSpeed,
+    ]);
+
+    await teardown(tester);
+    semantics.dispose();
+  });
+
   testWidgets('the current outbound holds the start button and stays', (
     tester,
   ) async {

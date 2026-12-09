@@ -2051,6 +2051,35 @@ void main() {
     await teardownView(tester);
   });
 
+  testWidgets('a screen reader deletes a condition chip from its remove '
+      'button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    seedRequests([
+      _tracker(id: 1, host: 'alpha.test'),
+      _tracker(id: 2, host: 'beta.test'),
+    ]);
+
+    await pumpRequests(tester, size: _listSize);
+    await tester.tap(addCondition);
+    await tester.pumpAndSettle();
+    await tester.enterText(dialogField, 'alpha');
+    await tester.tap(inDialog(find.text('Excludes')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(inBlock(find.text('Excludes alpha')), findsOneWidget);
+    expect(targetOf('alpha.test'), findsNothing);
+
+    tester.semantics.tap(find.semantics.byLabel('Remove'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ConditionBlock<TrackerInfo>), findsNothing);
+    expect(targetOf('alpha.test'), findsWidgets);
+
+    await teardownView(tester);
+    semantics.dispose();
+  });
+
   testWidgets('the add button asks in a dialog, whose values from the list '
       'fill the field and whose count follows the draft', (tester) async {
     seedRequests([

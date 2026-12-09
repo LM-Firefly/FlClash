@@ -159,6 +159,7 @@ class DashboardEditRow extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${context.appLocalizations.add} $label',
+      onTap: onAdd,
       excludeSemantics: true,
       child: PressSurface(
         fill: colors.card,
@@ -278,6 +279,7 @@ class DashboardEditBadge extends StatelessWidget {
               child: Semantics(
                 button: true,
                 label: tooltip,
+                onTap: onPressed,
                 excludeSemantics: true,
                 child: PressSurface(
                   fill: fill,
