@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/common/cidr.dart';
@@ -897,6 +899,36 @@ void main() {
       subtractCidrs(const [], privateRouteAddress, wholeWhenEmpty: true),
     );
   });
+
+  test(
+    'shared state serializes a fully excluded module route as empty',
+    () async {
+      loadAppLocalizations(const Locale('en'));
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          mitmModuleNetworkProvider.overrideWith(
+            (ref) async => const MitmNetwork(
+              routeExcludeAddress: MitmListEdit(before: ['::/0']),
+            ),
+          ),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) =>
+                state.copyWith.tun(routeExcludeAddress: const ['0.0.0.0/0']),
+          );
+      await scoped.read(vpnOptionsProvider.future);
+      final state =
+          json.decode(json.encode(scoped.read(sharedStateProvider))) as Map;
+      final options = state['vpnOptions'] as Map;
+      expect(options['routes'], isEmpty);
+      expect(options.containsKey('routeAddress'), isFalse);
+    },
+  );
 
   test('modules add their routes and bypass domains to the VPN', () async {
     final scoped = ProviderContainer(

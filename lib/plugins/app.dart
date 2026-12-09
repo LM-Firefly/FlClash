@@ -166,6 +166,15 @@ class App extends AppIconSource {
     });
   }
 
+  Future<bool> isBootRestoreEnabled() async =>
+      await methodChannel.invokeMethod<bool>('isBootRestoreEnabled') ?? false;
+
+  Future<bool> setBootRestore(bool enabled) async =>
+      await methodChannel.invokeMethod<bool>('setBootRestore', {
+        'enabled': enabled,
+      }) ??
+      false;
+
   Future<void> extractAsset(String asset, String path) async {
     await methodChannel.invokeMethod<bool>('extractAsset', {
       'asset': asset,

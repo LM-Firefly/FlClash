@@ -1205,6 +1205,8 @@
   "fallbackFilterIpcidrDesc": "Si Nameserver devuelve una IP de estos rangos, se usa la respuesta de Fallback.",
   "fallbackFilterDomainDesc": "Estos dominios se resuelven directamente con Fallback.",
   "liveStatus": "Estado en vivo",
+  "coreDisconnected": "Se perdió la conexión con el núcleo",
+  "serviceStillRunning": "El servicio sigue activo. Puedes volver a conectarte al núcleo.",
   "coreStopped": "Núcleo detenido",
   "coreStoppedDesc": "La app perdió la conexión con el núcleo",
   "coreStoppedWithReason": "La app perdió la conexión con el núcleo: {reason}",

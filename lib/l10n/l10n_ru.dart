@@ -4181,6 +4181,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get liveStatus => 'Текущее состояние';
 
   @override
+  String get coreDisconnected => 'Соединение с ядром потеряно';
+
+  @override
+  String get serviceStillRunning =>
+      'Служба продолжает работать. Можно снова подключиться к ядру.';
+
+  @override
   String get coreStopped => 'Ядро остановлено';
 
   @override

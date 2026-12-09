@@ -4183,6 +4183,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveStatus => 'Live status';
 
   @override
+  String get coreDisconnected => 'Core disconnected';
+
+  @override
+  String get serviceStillRunning =>
+      'The service is still running. Reconnect to the core to manage it.';
+
+  @override
   String get coreStopped => 'Core stopped';
 
   @override

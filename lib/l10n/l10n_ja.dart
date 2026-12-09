@@ -3981,6 +3981,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveStatus => 'リアルタイムの状態';
 
   @override
+  String get coreDisconnected => 'コアとの接続が切れました';
+
+  @override
+  String get serviceStillRunning => 'サービスは引き続き実行中です。コアに再接続できます。';
+
+  @override
   String get coreStopped => 'コアが停止しました';
 
   @override

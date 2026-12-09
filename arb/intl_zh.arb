@@ -1205,6 +1205,8 @@
   "fallbackFilterIpcidrDesc": "Nameserver 返回这些网段内的 IP 时，改用 Fallback 的结果。",
   "fallbackFilterDomainDesc": "这些域名直接使用 Fallback 解析。",
   "liveStatus": "实时状态",
+  "coreDisconnected": "与核心的连接已断开",
+  "serviceStillRunning": "服务仍在运行。可以重新连接核心。",
   "coreStopped": "核心已停止",
   "coreStoppedDesc": "应用与核心的连接已断开",
   "coreStoppedWithReason": "应用与核心的连接已断开：{reason}",

@@ -31,6 +31,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
 
   final _feeds = <String, StreamSubscription<Object?>>{};
   StreamSubscription<String>? _crashes;
+  ProviderSubscription<ConfigPatch>? _edits;
   bool _away = false;
   var _shownSince = 0;
   Timer? _usageTimer;
@@ -53,11 +54,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
         unawaited(ref.read(setupActionProvider.notifier).fullSetup());
       });
     });
-    ref.listenManual(updateParamsProvider, (prev, next) {
-      if (prev != next) {
-        ref.read(setupActionProvider.notifier).updateConfigDebounce();
-      }
-    });
+    _watchEdits();
     ref.listenManual(setupPatchProvider, (prev, next) {
       if (prev != next) {
         ref
@@ -379,6 +376,23 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     }
   }
 
+  void _watchEdits() {
+    _edits = ref.listenManual(updateParamsProvider, (prev, next) {
+      if (prev != next) {
+        ref.read(setupActionProvider.notifier).updateConfigDebounce();
+      }
+    });
+  }
+
+  void _hearPendingEdits() => ref.read(updateParamsProvider);
+
+  void _adoptWithoutSendingBack(GeneralSettings general) {
+    _hearPendingEdits();
+    _edits?.close();
+    ref.read(coreGeneralActionProvider.notifier).adopt(general);
+    _watchEdits();
+  }
+
   void _writeState(List<StateWrite> writes) {
     for (final write in writes) {
       switch (write) {
@@ -390,8 +404,8 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
                 .read(profilesActionProvider.notifier)
                 .setSelection(profileId, group, proxy);
           }
-        case GeneralWrite(:final change):
-          ref.read(setupActionProvider.notifier).adoptCoreGeneral(change);
+        case GeneralWrite(:final general):
+          _adoptWithoutSendingBack(general);
       }
     }
   }

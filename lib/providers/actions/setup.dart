@@ -17,8 +17,6 @@ class _RunRequest {
   final _RunKind kind;
   var phase = _DispatchPhase.pending;
 
-  /// Completed by whoever began an initializing run, once its outcome and any
-  /// rollback are in.
   final ended = Completer<void>();
 
   _RunRequest(this.kind);
@@ -36,12 +34,6 @@ class SetupAction extends _$SetupAction
   @override
   CoreController get _core => ref.read(coreHandlerProvider);
 
-  late final _runtime = SetupRuntimeTicker(
-    onFeedChanged: (feed) =>
-        ref.read(commonActionProvider.notifier).setTrafficFeed(feed),
-    readRunTime: () => ref.read(runTimeProvider),
-    writeRunTime: (value) => ref.read(runTimeProvider.notifier).value = value,
-  );
   late final _profileBuilder = _SetupProfileBuilder(() => ref, () => _core);
   late final _applier = _SetupConfigApplier(
     ref: () => ref,
@@ -61,38 +53,10 @@ class SetupAction extends _$SetupAction
   Completer<bool>? _heldStop;
   Future<void>? _initialRun;
   var _resumeOnRestart = false;
-  var _exiting = false;
   var _pendingForceApply = false;
 
   @override
-  void build() {
-    ref.onDispose(_runtime.stop);
-    ref.listen(trafficsProvider, (_, _) => _runtime.tickWithTraffic());
-    ref.listen(appVisibleProvider, (_, _) => _syncRuntimeTicker());
-    ref.listen(screensSeenProvider, (_, _) => _syncRuntimeTicker());
-    ref.listen(
-      appSettingProvider.select((state) => state.showTrayTitle),
-      (_, _) => _syncRuntimeTicker(),
-    );
-  }
-
-  /// The clock and the chart move with every sample; the macOS menu bar title,
-  /// all a hidden window shows, needs only the samples that change it.
-  TrafficFeed get _trafficFeed {
-    if (_exiting ||
-        _runtime.startTime == null ||
-        !ref.read(screensSeenProvider)) {
-      return TrafficFeed.off;
-    }
-    if (ref.read(appVisibleProvider)) {
-      return TrafficFeed.everySecond;
-    }
-    final titled =
-        system.isMacOS &&
-        !ref.read(safeModeProvider) &&
-        ref.read(appSettingProvider).showTrayTitle;
-    return titled ? TrafficFeed.changesOnly : TrafficFeed.off;
-  }
+  void build() {}
 
   Future<bool> fullSetup() async {
     if (!ref.read(initProvider)) return true;
@@ -116,23 +80,14 @@ class SetupAction extends _$SetupAction
     }
   }
 
+  RunClock get _clock => ref.read(runClockProvider.notifier);
+
   void _setLocalRunning(bool running) {
     if (!running) {
       debouncer.cancel(FunctionTag.applyProfile);
       _pendingForceApply = false;
     }
-    _runtime.setRunning(running, feed: () => _trafficFeed);
-  }
-
-  /// Exit closes the window before the Core; a hidden window would otherwise
-  /// open a fresh menu bar title watch on a Core that is about to go.
-  void endTrafficFeedForExit() {
-    _exiting = true;
-    _syncRuntimeTicker();
-  }
-
-  void _syncRuntimeTicker() {
-    _runtime.sync(_trafficFeed);
+    _clock.setRunning(running);
   }
 
   @protected
@@ -175,9 +130,7 @@ class SetupAction extends _$SetupAction
 
   /// The lost session gets no stop; work begun for the old run stops counting.
   void onCoreLost() {
-    if (_runtime.startTime == null) {
-      return;
-    }
+    if (!_clock.running) return;
     _resumeOnRestart = true;
     _latestRunRequest = null;
     _lastSent = null;
@@ -192,17 +145,30 @@ class SetupAction extends _$SetupAction
     _resumeOnRestart = true;
   }
 
+  Future<bool> takeServiceStart() => _listenerScheduler.run(() async {
+    final android = _android;
+    if (android == null || !ref.read(initProvider) && _preparing == null) {
+      return false;
+    }
+    final previous = _latestRunRequest;
+    final taken = android.claim('take');
+    final revision = android.commandRevision;
+    if (await taken == null) return false;
+    if (_latestRunRequest == previous) {
+      unawaited(
+        globalState.safeRun(() => _run(_RunRequest(revision: revision))),
+      );
+    }
+    return true;
+  });
+
   Future<bool> setRunning(bool running, {bool initialize = false}) {
-    if (running && !initialize && !ref.read(initProvider)) {
+    if (!running) return _run(_RunKind.stop);
+    if (initialize) return _run(_RunKind.initialize);
+    if (!ref.read(initProvider) || _openRun?.phase == _DispatchPhase.pending) {
       return Future.value(true);
     }
-    return _run(
-      !running
-          ? _RunKind.stop
-          : initialize
-          ? _RunKind.initialize
-          : _RunKind.start,
-    );
+    return _run(_RunKind.start);
   }
 
   Future<bool> _run(_RunKind kind) {
@@ -339,8 +305,6 @@ class SetupAction extends _$SetupAction
     dispatch: request,
   );
 
-  /// The one way a listener command goes out. [stillWanted] is asked again once the options are
-  /// read, right before the send, because a newer request or an adopted stop may have come since.
   /// On Android only the send is queued: a start may wait on a consent dialog, and a stop must
   /// still reach the service meanwhile, where it withdraws that dialog.
   Future<void> _send(
@@ -386,7 +350,6 @@ class SetupAction extends _$SetupAction
         await settle(() => true);
         return null;
       }
-      // The Android service orders its numbered commands where they arrive; only the send is queued.
       return (settle(() => _lastSent?.revision == revision),);
     });
     await settling?.$1;
@@ -471,7 +434,6 @@ class SetupAction extends _$SetupAction
 
   bool _isUnanswered(Object error) => isUnansweredCoreError(error);
 
-  /// An excluded SSID parks the listener without ending the run.
   void syncSuspend() {
     debouncer.call(FunctionTag.suspend, () async {
       final latest = _latestRunRequest;
@@ -508,7 +470,7 @@ class SetupAction extends _$SetupAction
   }
 
   void _showConfirmed() {
-    _runtime.restoreStartTime(_confirmedStart);
+    _clock.restoreStartTime(_confirmedStart);
     _setLocalRunning(_confirmedStart != null);
   }
 
@@ -598,46 +560,6 @@ class SetupAction extends _$SetupAction
         ),
       ),
     );
-  }
-
-  void adoptCoreGeneral(GeneralChange change) {
-    if (Mode.values.asNameMap()[change.mode] case final mode?
-        when mode != ref.read(patchClashConfigProvider).mode) {
-      changeMode(mode);
-    }
-    final mixedPort = change.mixedPort;
-    final refusedPort = mixedPort != null && !isUsableMixedPort(mixedPort);
-    final keptPort = ref.read(patchClashConfigProvider).mixedPort;
-    if (mixedPort != null && !refusedPort && mixedPort != keptPort) {
-      commonPrint.log('mixed-port $keptPort -> $mixedPort from the Core');
-    }
-    final lookupForced = ref.read(appSettingProvider).trafficStatistics;
-    ref.read(patchClashConfigProvider.notifier).update((state) {
-      final overrides = state.generalOverrideKeys;
-      return state.copyWith(
-        logLevel:
-            LogLevel.values.asNameMap()[change.logLevel] ?? state.logLevel,
-        allowLan: change.allowLan ?? state.allowLan,
-        mixedPort: refusedPort ? state.mixedPort : mixedPort ?? state.mixedPort,
-        findProcessMode: switch (change.findProcessMode) {
-          // The Core echoes the forced mode, which is not the user's pick.
-          _ when lookupForced => state.findProcessMode,
-          null => state.findProcessMode,
-          final name =>
-            FindProcessMode.values.asNameMap()[name] ?? FindProcessMode.strict,
-        },
-        ipv6: overrides.contains(GeneralOverrideKey.ipv6)
-            ? change.ipv6 ?? state.ipv6
-            : state.ipv6,
-        tcpConcurrent: overrides.contains(GeneralOverrideKey.tcpConcurrent)
-            ? change.tcpConcurrent ?? state.tcpConcurrent
-            : state.tcpConcurrent,
-      );
-    });
-    if (refusedPort) {
-      dialogs.showMixedPortReset(mixedPort, keptPort);
-      updateConfigDebounce();
-    }
   }
 
   void changeMode(Mode mode) {

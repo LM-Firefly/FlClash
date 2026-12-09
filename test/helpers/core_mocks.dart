@@ -44,7 +44,7 @@ GeneralStateDto generalState(
 
 class MockCoreApi extends Mock implements CoreApi {}
 
-class MockCoreBackend extends Mock implements CoreBackend, ListenerBackend {}
+class MockCoreBackend extends Mock implements CoreBackend {}
 
 typedef CoreMocks = ({
   MockCoreBackend backend,

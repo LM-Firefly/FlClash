@@ -57,17 +57,6 @@ void main() {
     },
   );
 
-  test('opens and closes the Core listeners through the API', () async {
-    when(() => api.startEngine()).thenAnswer((_) async {});
-    when(() => api.stopEngine()).thenAnswer((_) async {});
-
-    await service.startListener();
-    await service.stopListener();
-
-    verify(() => api.startEngine()).called(1);
-    verify(() => api.stopEngine()).called(1);
-  });
-
   test('reports a lost session in words, with the cause it has', () async {
     final messages = <String>[];
     final logs = <String>[];

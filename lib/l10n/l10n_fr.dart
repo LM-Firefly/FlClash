@@ -4234,6 +4234,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get liveStatus => 'État en direct';
 
   @override
+  String get coreDisconnected => 'Connexion au cœur interrompue';
+
+  @override
+  String get serviceStillRunning =>
+      'Le service fonctionne toujours. Vous pouvez vous reconnecter au cœur.';
+
+  @override
   String get coreStopped => 'Cœur arrêté';
 
   @override

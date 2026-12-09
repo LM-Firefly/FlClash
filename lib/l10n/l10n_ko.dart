@@ -4058,6 +4058,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get liveStatus => '실시간 상태';
 
   @override
+  String get coreDisconnected => '코어 연결 끊김';
+
+  @override
+  String get serviceStillRunning => '서비스는 계속 실행 중입니다. 코어에 다시 연결할 수 있습니다.';
+
+  @override
   String get coreStopped => '코어가 중지됨';
 
   @override

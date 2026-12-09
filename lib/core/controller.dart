@@ -65,25 +65,8 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
     }
   }
 
-  /// Only the Android service takes the run's options and restarts as one command.
-  Future<ServiceRun?> sendServiceCommand(ServiceCommand command) async {
-    switch ((_backend, command)) {
-      case (final CoreLib lib, _):
-        return lib.sendServiceCommand(command);
-      case (final ListenerBackend listener, StartService(:final options)):
-        await listener.startListener();
-        return (options: options, startedAt: DateTime.now());
-      case (final ListenerBackend listener, StopService()):
-        await listener.stopListener();
-        return null;
-      case _:
-        throw UnsupportedError('Only the Android service restarts');
-    }
-  }
-
-  /// The newest Android service command, which a stop report names; null elsewhere.
-  int? get serviceCommandRevision => switch (_backend) {
-    final CoreLib lib => lib.serviceCommandRevision,
+  Service? get androidService => switch (_backend) {
+    final CoreLib lib => lib.androidService,
     _ => null,
   };
 

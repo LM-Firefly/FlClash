@@ -227,7 +227,8 @@ class CoreClientTest {
         assertEquals(false, checkedWhileDelivering)
         val apply = core.sent.single { it.get("method").asString == "config.apply" }
         assertEquals("F", apply.getAsJsonObject("params").getAsJsonObject("options").get("mitmTrustedCa").asString)
-        assertEquals("engine.start", core.methods().last())
+        assertEquals("config.apply", core.methods().last())
+        assertFalse("engine.start" in core.methods())
     }
 
     @Test

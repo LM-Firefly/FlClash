@@ -1205,6 +1205,8 @@
   "fallbackFilterIpcidrDesc": "Если Nameserver возвращает IP из этих диапазонов, используется ответ Fallback.",
   "fallbackFilterDomainDesc": "Эти домены сразу разрешаются через Fallback.",
   "liveStatus": "Текущее состояние",
+  "coreDisconnected": "Соединение с ядром потеряно",
+  "serviceStillRunning": "Служба продолжает работать. Можно снова подключиться к ядру.",
   "coreStopped": "Ядро остановлено",
   "coreStoppedDesc": "Приложение потеряло связь с ядром",
   "coreStoppedWithReason": "Приложение потеряло связь с ядром: {reason}",

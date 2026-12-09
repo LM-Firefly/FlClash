@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/common/launch.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
@@ -9,7 +9,6 @@ import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/banner.dart';
 
 class AndroidManager extends ConsumerStatefulWidget {
   final Widget child;
@@ -31,6 +30,14 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     ) {
       app?.updateExcludeFromRecents(next);
     }, fireImmediately: true);
+    ref.listenManual(appSettingProvider.select((state) => state.autoLaunch), (
+      prev,
+      next,
+    ) {
+      if (prev != next) {
+        unawaited(autoLaunch?.updateStatus(next));
+      }
+    });
     ref.listenManual(loadedLocaleProvider, (prev, next) {
       if (prev != null && prev != next && !safeModeBuild) {
         app?.initShortcuts();
@@ -46,8 +53,29 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
         }
       }
     });
+    ref.listenManual(
+      appSettingProvider.select((state) => state.trafficStatistics),
+      (_, next) => _setUsageRecording(next),
+      fireImmediately: true,
+    );
+    ref.read(setupActionProvider.notifier).observeService();
     service?.addListener(this);
     app?.onPackagesChanged = _reloadPackages;
+  }
+
+  /// What a close kept is stored once the service has answered it.
+  void _setUsageRecording(bool on) {
+    service?.setUsageRecording(on).then(
+      (_) {
+        if (mounted) {
+          ref.read(usageActionProvider.notifier).collect();
+        }
+      },
+      onError: (Object error) => commonPrint.log(
+        'usage recording not switched: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      ),
+    );
   }
 
   /// A reload reads every installed app's label, and a round of store updates
@@ -74,18 +102,21 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
   }
 
   @override
-  void onServiceEvent(CoreEvent event) {
-    coreEventManager.sendEvent(event);
-    super.onServiceEvent(event);
+  Future<bool> onServiceStart() async {
+    final taken = await ref
+        .read(setupActionProvider.notifier)
+        .takeServiceStart();
+    if (taken) unawaited(app?.tip(currentAppLocalizations.startVpn));
+    return taken;
   }
 
   @override
-  void onServiceStopped([ServiceStartFailure? failure]) {
-    unawaited(ref.read(setupActionProvider.notifier).setRunning(false));
-    if (failure != null) {
-      dialogs.showBanner(failure.label, level: BannerLevel.error);
-    }
-    super.onServiceStopped(failure);
+  void onServiceStopped(int revision, [int? control]) {
+    unawaited(
+      ref
+          .read(setupActionProvider.notifier)
+          .resetTrafficOnServiceStop(revision, control),
+    );
   }
 
   @override

@@ -1067,61 +1067,52 @@ abstract class _$RunTime extends $Notifier<int?> {
   }
 }
 
-/// What the running Android service was started with: it builds the tunnel
-/// once, so a later change waits for a restart.
+@ProviderFor(AndroidServiceView)
+final androidServiceViewProvider = AndroidServiceViewProvider._();
 
-@ProviderFor(RunningVpnOptions)
-final runningVpnOptionsProvider = RunningVpnOptionsProvider._();
-
-/// What the running Android service was started with: it builds the tunnel
-/// once, so a later change waits for a restart.
-final class RunningVpnOptionsProvider
-    extends $NotifierProvider<RunningVpnOptions, VpnOptions?> {
-  /// What the running Android service was started with: it builds the tunnel
-  /// once, so a later change waits for a restart.
-  RunningVpnOptionsProvider._()
+final class AndroidServiceViewProvider
+    extends $NotifierProvider<AndroidServiceView, ServiceView> {
+  AndroidServiceViewProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'runningVpnOptionsProvider',
+        name: r'androidServiceViewProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$runningVpnOptionsHash();
+  String debugGetCreateSourceHash() => _$androidServiceViewHash();
 
   @$internal
   @override
-  RunningVpnOptions create() => RunningVpnOptions();
+  AndroidServiceView create() => AndroidServiceView();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(VpnOptions? value) {
+  Override overrideWithValue(ServiceView value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<VpnOptions?>(value),
+      providerOverride: $SyncValueProvider<ServiceView>(value),
     );
   }
 }
 
-String _$runningVpnOptionsHash() => r'9025007c52157af09895d6e0b3ab3c1f0fa801ca';
+String _$androidServiceViewHash() =>
+    r'3a86ede9a6c4de52f354ec948b2d95e7f646d613';
 
-/// What the running Android service was started with: it builds the tunnel
-/// once, so a later change waits for a restart.
-
-abstract class _$RunningVpnOptions extends $Notifier<VpnOptions?> {
-  VpnOptions? build();
+abstract class _$AndroidServiceView extends $Notifier<ServiceView> {
+  ServiceView build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<VpnOptions?, VpnOptions?>;
+    final ref = this.ref as $Ref<ServiceView, ServiceView>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<VpnOptions?, VpnOptions?>,
-              VpnOptions?,
+              AnyNotifier<ServiceView, ServiceView>,
+              ServiceView,
               Object?,
               Object?
             >;

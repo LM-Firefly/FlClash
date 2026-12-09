@@ -1205,6 +1205,8 @@
   "fallbackFilterIpcidrDesc": "Nameserver がこれらの範囲の IP を返したときは、Fallback の結果を使います。",
   "fallbackFilterDomainDesc": "これらのドメインは、直接 Fallback で解決します。",
   "liveStatus": "リアルタイムの状態",
+  "coreDisconnected": "コアとの接続が切れました",
+  "serviceStillRunning": "サービスは引き続き実行中です。コアに再接続できます。",
   "coreStopped": "コアが停止しました",
   "coreStoppedDesc": "アプリとコアの接続が切れました",
   "coreStoppedWithReason": "アプリとコアの接続が切れました：{reason}",

@@ -1194,7 +1194,7 @@ extension TunExt on Tun {
   }) async {
     final excluded = excludedRoutes(bypassPrivateRoute: bypassPrivateRoute);
     if (routeAddress.isEmpty && excluded.isEmpty) {
-      return const [];
+      return const ['0.0.0.0/0', '::/0'];
     }
     return subtractCidrsTask(routeAddress, excluded, wholeWhenEmpty: true);
   }

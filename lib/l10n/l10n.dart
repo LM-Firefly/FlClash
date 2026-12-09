@@ -7344,6 +7344,18 @@ abstract class AppLocalizations {
   /// **'Live status'**
   String get liveStatus;
 
+  /// No description provided for @coreDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Core disconnected'**
+  String get coreDisconnected;
+
+  /// No description provided for @serviceStillRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'The service is still running. Reconnect to the core to manage it.'**
+  String get serviceStillRunning;
+
   /// No description provided for @coreStopped.
   ///
   /// In en, this message translates to:

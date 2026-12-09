@@ -4231,6 +4231,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get liveStatus => 'Estado en vivo';
 
   @override
+  String get coreDisconnected => 'Se perdió la conexión con el núcleo';
+
+  @override
+  String get serviceStillRunning =>
+      'El servicio sigue activo. Puedes volver a conectarte al núcleo.';
+
+  @override
   String get coreStopped => 'Núcleo detenido';
 
   @override

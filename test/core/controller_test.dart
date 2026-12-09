@@ -16,24 +16,12 @@ import 'package:mocktail/mocktail.dart';
 
 import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
-import 'package:fl_clash/plugins/service.dart';
 
 const _options = CoreOptions(testUrl: 'http://x.com');
 
 const _applied = CoreLifecycleResult(
   revision: 1,
   outcome: CoreLifecycleOutcome.applied,
-);
-
-const _vpnOptions = VpnOptions(
-  enable: true,
-  port: 7890,
-  ipv6: false,
-  dnsHijacking: false,
-  accessControlProps: AccessControlProps(),
-  allowBypass: false,
-  systemProxy: false,
-  bypassDomain: [],
 );
 
 void main() {
@@ -71,28 +59,6 @@ void main() {
       verify(backend.stop).called(1);
       verify(backend.close).called(1);
     });
-
-    test(
-      'a desktop backend opens its own listeners for a service command',
-      () async {
-        when(mocks.backend.startListener).thenAnswer((_) async {});
-        when(mocks.backend.stopListener).thenAnswer((_) async {});
-
-        expect(
-          (await controller.sendServiceCommand(
-            const StartService(_vpnOptions),
-          ))?.options,
-          _vpnOptions,
-        );
-        expect(
-          await controller.sendServiceCommand(const StopService()),
-          isNull,
-        );
-
-        verify(mocks.backend.startListener).called(1);
-        verify(mocks.backend.stopListener).called(1);
-      },
-    );
 
     test('crashes come from the backend', () {
       final crashes = StreamController<String>.broadcast();

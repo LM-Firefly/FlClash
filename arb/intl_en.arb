@@ -1365,6 +1365,8 @@
   "fallbackFilterIpcidrDesc": "When Nameserver returns an IP in these ranges, the Fallback answer is used.",
   "fallbackFilterDomainDesc": "These domains are resolved by Fallback directly.",
   "liveStatus": "Live status",
+  "coreDisconnected": "Core disconnected",
+  "serviceStillRunning": "The service is still running. Reconnect to the core to manage it.",
   "coreStopped": "Core stopped",
   "coreStoppedDesc": "The app lost its connection to the core",
   "coreStoppedWithReason": "The app lost its connection to the core: {reason}",

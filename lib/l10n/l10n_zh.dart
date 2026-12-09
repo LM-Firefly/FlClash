@@ -3934,6 +3934,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get liveStatus => '实时状态';
 
   @override
+  String get coreDisconnected => '与核心的连接已断开';
+
+  @override
+  String get serviceStillRunning => '服务仍在运行。可以重新连接核心。';
+
+  @override
   String get coreStopped => '核心已停止';
 
   @override

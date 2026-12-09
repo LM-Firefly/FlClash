@@ -1205,6 +1205,8 @@
   "fallbackFilterIpcidrDesc": "Si Nameserver renvoie une IP de ces plages, la réponse de Fallback est utilisée.",
   "fallbackFilterDomainDesc": "Ces domaines sont résolus directement par Fallback.",
   "liveStatus": "État en direct",
+  "coreDisconnected": "Connexion au cœur interrompue",
+  "serviceStillRunning": "Le service fonctionne toujours. Vous pouvez vous reconnecter au cœur.",
   "coreStopped": "Cœur arrêté",
   "coreStoppedDesc": "L’application a perdu la connexion au cœur",
   "coreStoppedWithReason": "L’application a perdu la connexion au cœur : {reason}",

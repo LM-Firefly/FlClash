@@ -31,9 +31,7 @@ object Core {
     }
 
     private val releasing = AtomicBoolean()
-    private val bridgeLock = Any()
     private val tunLock = Any()
-    private var bridgeSession = 0L
 
     fun load() = NativeCore.load()
 
@@ -120,25 +118,6 @@ object Core {
         }
     }
 
-    fun updateEventListener(callback: ((ByteArray) -> Unit)?) {
-        synchronized(bridgeLock) {
-            val previous = bridgeSession
-            bridgeSession = 0L
-            if (previous != 0L) NativeCore.close(previous)
-            if (callback != null) {
-                bridgeSession = NativeCore.open { frame ->
-                    callback(frame)
-                    true
-                }
-            }
-        }
-    }
-
-    fun sendFrame(data: ByteArray) {
-        val session = synchronized(bridgeLock) { bridgeSession }
-        check(session != 0L && NativeCore.send(session, data)) { "no session to take the frame" }
-    }
-
     private class Host(
         private val protect: (Int) -> Boolean,
         private val resolveUid: (Int, InetSocketAddress, InetSocketAddress) -> Int,
@@ -178,4 +157,3 @@ internal fun CoreClient.quickSetup(
         .thenCompose { callAsync("mitm.certificate").exceptionally { null } }
         .thenApplyAsync { answer -> withTrustedCa(setup, answer, trustsCa) }
         .thenCompose { params -> callAsync("config.apply", params) }
-        .thenCompose { callAsync("engine.start") }
