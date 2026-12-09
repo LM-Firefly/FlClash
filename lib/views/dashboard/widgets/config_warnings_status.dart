@@ -75,27 +75,30 @@ const configWarningStatusPreviews = <LiveStatus>[
     ConfigWarning(
       level: ConfigWarningLevel.warning,
       path: 'proxies[12]',
-      message: 'masque is not supported, the proxy was removed',
+      message: "relay-1: proxy type 'easytier' is not supported by this core",
     ),
     ConfigWarning(
       level: ConfigWarningLevel.warning,
-      path: 'sniffer.override',
-      message: 'unknown key',
+      path: 'proxy-groups.Streaming',
+      message:
+          'every member is unsupported, connections through this group are refused',
     ),
     ConfigWarning(
       level: ConfigWarningLevel.warning,
       path: 'rules[48]',
-      message: 'the rule names a missing group and goes to DIRECT instead',
+      message: 'rule script [pick] not found, so the rule never matches',
     ),
     ConfigWarning(
       level: ConfigWarningLevel.warning,
-      path: 'tun.gso',
-      message: 'offload is used whenever the device supports it',
+      path: 'tun.exclude-uid-range',
+      message:
+          'key is not supported by this core and is ignored, so the TUN captures other traffic than the profile says',
     ),
     ConfigWarning(
       level: ConfigWarningLevel.warning,
-      path: 'external-ui',
-      message: 'key is not supported by this core and is ignored',
+      path: 'dns.nameserver[0]',
+      message:
+          'dns.nameserver[0] is ignored: easytier DNS is not supported by this core',
     ),
   ], preview: 'warnings'),
 ];
