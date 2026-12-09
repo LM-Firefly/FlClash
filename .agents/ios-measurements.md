@@ -1,8 +1,8 @@
 # iOS Measurements
 
-Values in this file were measured on the Xcode 27 / iOS 27 simulator (iPhone 17, 402×874 pt unless stated). "Match iOS"
-means match these measurements, not an impression of iOS. Items marked "Deliberate deviation" are product decisions,
-not defects.
+Values in this file were measured on the Xcode 27 / iOS 27 simulator (a 402×874 pt iPhone viewport unless stated).
+"Match iOS" means match these measurements, not an impression of iOS. Items marked "Deliberate deviation" are product
+decisions, not defects.
 
 Sizes are pt on the iOS side and dp on the FlClash side. FlClash's current behaviour is documented in
 `.agents/architecture.md` (App Bar Actions, Popup Motion, Bottom Sheet Motion, Liquid Glass including the banner glass)
@@ -152,9 +152,87 @@ tuning.
   (0, 8), times 3 in dark. A resting tab bar on a white page has almost no shadow (1-3/255); FlClash's `dockShadows` is
   5-7%. That is a difference in the resting state and is kept.
 
+## Segmented control (UISegmentedControl)
+
+Measured on the iOS 27 simulator (24A5380i, iPhone 17 Pro, 402 pt) in two passes. The first built `UISegmentedControl`s
+of three segments, dumped their view and layer trees and sampled the presentation layer of the selection each frame
+after `selectedSegmentIndex` changed. The second drove a 362 pt control with real touches (XCUITest
+`press(forDuration:thenDragTo:withVelocity:thenHoldForDuration:)`), sampling the lens's presentation layer and the
+touch position each frame at 60 Hz, screenshotting during the hold and dumping the view tree. Only the iOS 27 runtime
+was installed, so nothing here was compared with iOS 26, and 120 Hz was not sampled.
+
+- Height 32, ends fully round (corner 16, continuous). The segments share the width equally; the selection is
+  inset 2 on every side, so 28 tall with corner 14. Fitted to its labels, a control of Day, Week and Month is 3 × 58
+  wide and one of Connections, HTTP and DNS 3 × 97: the widest label, 38.7 and 76.3 wide, plus about 20.
+- Labels are 13 pt, SF `.SFUI-RegularG3`; the chosen one `.SFUI-MediumG3`. Both are the primary label color, black in
+  light and white in dark: the selection is told by weight and by the lens, not by color.
+- The track over a white page reads 238, 238, 239 and over a black page 28, 28, 31: systemFill's rgb(118, 118, 128) at
+  12% in light and 24% in dark. The resting selection reads 255 in light and 90, 90, 95 in dark, with no shadow.
+- The selection is a `_UILiquidLensView`. At rest its background is a plain fill, the same white; lifted, it is a clear
+  glass lens (`ClearGlassView`: a displacement map under a gaussian blur) with a shadow of 0.06 black, blur 3 and
+  offset (0, 7). The resting fill fades out as 1 − (1 + ωt)e^(−ωt) with ω about 21.8 s⁻¹, gone by 0.33 s.
+- Moving to another segment slides the lens with a spring that fits the sampled positions to 0.28 pt rms: stiffness
+  240.25, damping 26.35, mass 1 (ω 15.5 s⁻¹, damping ratio 0.85). It overshoots by 0.72 pt of a 116 pt travel
+  (0.6%) at about 0.4 s and is within 0.5 pt of rest at about 0.57 s. The label weight changes with it.
+
+Touch, measured on a 362 × 32 control whose resting selection is 116 × 28:
+
+- A press on the chosen segment lifts the lens at once, before any movement: its bounds grow from 116 × 28 to
+  140 × 44, 12 outward on each side across and 8 along the height, the center unchanged (the layer's transform stays
+  identity). The lens then stands 6 above and below the control and 10 past its ends. The grow and the fall back on
+  release are one critically damped spring, stiffness about 600, damping about 48 (ω 24.5 s⁻¹, rms 0.06 pt), done in
+  about 0.25 s. The shadow is the one above and the corners stay a capsule. Nothing under the lens is magnified: the
+  pixel size of the chosen label is the same lifted and resting.
+- Inside the lens the labels are drawn in the chosen weight (a `_UIPortalView`, with the labels beneath the lens cut
+  out), so a lens over two labels makes both medium. The lens refracts at its edge.
+- Only a press on the chosen segment starts a drag. The lens center follows the finger across with a spring of
+  stiffness 460 to 600 and damping 38 to 48 (the finger's path is sampled sparsely, rms 3.7 pt) and does not follow it
+  vertically: a finger 3.5 heights below the track leaves the lens on the track's middle line. The center stops at
+  most about 10 past the end segments' centers.
+- Stretch and squash follow the lens's speed, the area staying within 6% (height ≈ 44 · (140 / width)^1.07). At
+  120 pt/s the width is +2%, the height −2.5%. At about 1200 pt/s it peaks at 164 × 35.7 (+17%, −19%) a few frames
+  after the speed peaks, rebounds to 118 × 51 (−15%, +17%) as the lens stops, and is back at 140 × 44 by about 0.7 s. A
+  second-order filter on the speed (ω about 12 s⁻¹, damping ratio 0.1 to 0.2) fits to 3.6 pt rms: an approximation,
+  not the formula.
+- Release chooses the segment the finger is over, with no regard to speed: a 1500 pt/s flick released short of the
+  boundary stays, a slow drag released past it moves on, and a release below the track uses the finger's x.
+- A press on another segment does not lift the lens. That label fades to 0.2 (critically damped, ω about 13 s⁻¹, about
+  0.45 s), and nothing moves until the finger lifts: then the choice changes (the weight at once), and the lens lifts,
+  slides there stretching (Day to Month peaks at 162 wide), runs 8 past it and settles in about 1.2 s. Its leading
+  edge fits one spring of stiffness 254 and damping 25, the slide spring above; the trailing edge is slower and less
+  damped (about 78 and 12.5, rms 6.4), which is the stretch.
+- Light over a white page: the lifted lens's inside reads 226 over the track's 238, with a bright iridescent rim. Dark
+  over black: the inside reads 27 over the track's 28, so only the thin rim shows, and the shadow is invisible.
+- FlClash implementation: `SegmentedControl` (`prism_ui/lib/segmented_control.dart`) at 44 tall (see deviation 1)
+  carries every length measured under a finger over by the thumbs' ratio, 36 to 28 (1.286): the lens grows 15.4 each
+  side across and 10.3 along the height (so it reaches 11.4 past the control's end where it stands, 23.4 dragged to the
+  end, and 6.3 up and down; flicked and stopped with segments up to 120 wide it reaches up to 36 across and 10 up
+  and down, the overhang the control exports), a slide long enough to lift it is
+  32, and the center may go 12 past the end segments' centers. The springs are not scaled. One ticker moves the lens
+  center, its lift and its stretch together; a press on the thumb lifts at once (stiffness 600, damping 48), the
+  center follows the finger (500, 39) and goes to the chosen segment after a release or a tap (the slide spring, 240.25
+  and 26.35), and a lift also happens while a slide of more than 32 lasts. The stretch is a spring (162, 7.6) fed by
+  the center's speed in iOS points (gain 1.2e-4 per pt/s), the width multiplied by it and the height divided by its
+  1.07th power. A release chooses the segment the finger is over. A press on another segment fades that label to 0.2 and
+  back with a critically damped spring of ω 13 s⁻¹. The labels are drawn twice, in the regular weight under the
+  control with the lens's shape cut out and in the chosen weight inside the lens (a painter, so a screen reader and a
+  test find each label once). The track is the raised surface and the lens the `primary` thumb with `onPrimary` labels,
+  with or without Liquid Glass and with no shadow: the glass lens (the dock's `lens` pane over a `pill` track) was dark
+  and heavily shadowed on a phone, so it was taken out; a glass version should start from the lens's brightness and
+  shadow.
+- Deliberate deviations: (1) the control is 44 tall with a 4 inset and 15 pt labels (the thumb 36 tall), where iOS is
+  32, 2 and 13: the size the theme page's switchers had before they became iOS's, kept at the user's word on 12-09;
+  the lengths measured under a finger are scaled by 1.286 as above; (2) the track is the raised surface and the thumb `primary` with `onPrimary` labels, as
+  the app's own switcher was before, not iOS's measured grays, and no Liquid Glass lens or shadow (see above);
+  (3) the stretch is one spring on the center's speed, which reproduces the peaks (+17% and −19% at 1200 pt/s, and the
+  squash on stopping) to about 5 pt of width, not iOS's two edges with different springs, so a tap's slide does not
+  run 8 pt past its target and its trailing edge does not lag; (4) not measured and FlClash's own: the distance beyond
+  which a slide lifts the lens (fitted on three traces), and a drag starting at the press rather than after the touch
+  slop.
+
 ## Tab bar layout
 
-- Measured on iPhone 16e, 17 and 17 Pro Max (390, 402, 440 pt) with a UITabBarController, and on a standalone
+- Measured on iPhone viewports 390, 402 and 440 pt wide with a UITabBarController, and on a standalone
   UITabBar swept from 300 to 480 pt wide, dumping view frames. The bar is 62 high and 21 from the screen's sides and
   bottom at every width, the 34 pt home indicator inset included; its items stand 4 in from its ends and are 54 high.
   Two or three items take 86 each and center the bar (188 and 274 wide); four and five fill the width.
@@ -384,8 +462,8 @@ white, 150 ms scroll view delay, no scaling, hover 4%). Measurements:
 ## Inset grouped list
 
 Measured from `UITableView(style: .insetGrouped)` with `UIListContentConfiguration` cells (`cell`, `subtitleCell`,
-`valueCell`) and `titleForHeader`/`titleForFooter`, on iPhone SE (375), 13 mini (375), 16e (390), 16 Pro and 17 Pro
-(402), iPhone 11 (414), Pro Max (440), iPad mini and iPad Pro 13, and in a table narrowed to a set width inside the
+`valueCell`) and `titleForHeader`/`titleForFooter`, on iPhone viewports 375, 390, 402, 414 and 440 pt wide,
+iPad viewports 744 and 1032 pt wide, and in a table narrowed to a set width inside the
 window. Text positions are label frames; UIKit sets a label `font.lineHeight` tall (body 20.29, subheadline 17.90,
 footnote 15.51), so baselines are compared, not boxes.
 
@@ -443,8 +521,7 @@ footnote 15.51), so baselines are compared, not boxes.
   the head's well is 40 on a phone and 48 on desktop, with the line under its name at the list's subtitle size
   (`DetailHeader`); the head stands 16 above the tabs on a phone and 20 on desktop, and the tabs 20 above the first
   section (`_clearance` in `lib/features/connection/detail_tabs.dart`); a `FigureCard` figure is headline 17. The tabs
-  and the status segments over the request lists are `TonalButtonSize.section`, 36 tall with 15 labels padded 14 on
-  each side.
+  are `SegmentedControl`s, 32 tall with 13 labels (Segmented control above).
 - Deliberate deviation: desktop uses the same sizes, at the iPad rule (20/20), and no longer tightens rows with
   `VisualDensity.compact`.
 - Deliberate deviation: a leading icon stays a 24 dp line glyph with no plate. iOS's 29 pt settings icon is a filled
@@ -534,7 +611,7 @@ CAAnimation; it is a spring inside the UIKit process, with initial velocity = re
   editor line-number gutter selects the whole line on press. In tests a single-frame `pump(duration)` does not advance a
   ticker; call `pump()` first.
 
-## Text selection and edit menu (iOS 27.0 24A5380i, iPhone 17 Pro)
+## Text selection and edit menu (iOS 27.0 24A5380i, 402 pt iPhone viewport)
 
 - Edit menu `_UIEditMenuListView` (Liquid Glass): a capsule 44 high with corner radius 22 and no arrow; width = 4 + the
   cells, and on overflow a 36 dp trailing chevron is added (a 36×36 circle filled (116,116,128,.08) with 4 dp inner
@@ -592,3 +669,33 @@ CAAnimation; it is a spring inside the UIKit process, with initial velocity = re
   hiding and the next enters about 0.05 s later; this is independent of threadIdentifier.
 - Deliberate deviation: FlClash's dwell and queueing differ from iOS by product decision; the glass details are in
   architecture.md, Liquid Glass, banner section.
+
+## Home screen edit mode (iOS 27.0 24A5380i, widgets and icons)
+
+Read out of the home screen itself in the simulator: the jiggle from the animations `SBIconView` builds, the delays
+and the make-way spring from `SBHIconEditingSettings`, the strengths and the lift from the running icon manager, and
+the spring a duration and damping ratio stand for from the `CASpringAnimation` UIKit makes of them. The simulator
+neither runs the jiggle nor starts a drag from a synthetic touch, so none of this was filmed: the lifted preview, which
+the drag service draws in its own process, and the drop were not measured at all.
+
+- Jiggle: three endless back-and-forth animations with a random start within the first second, each half eased
+  (0.36, 0, 0.63, 1), which is a sine: a turn of ±0.03 rad with a 0.128 s half (0.256 s a cycle), a shift along x of
+  ±0.4 pt with a 0.134 s half, and one along y of ±0.4 pt with a 0.142 s half. All three scale by a strength: 1 for an
+  app icon, 0.5 for a small widget (164 pt square), 0.25 for a medium (349 x 164) and a large one.
+- Pickup: a long press of 0.5 s enters edit mode; in edit mode a touch lifts what it rests on after 0.1 s, and one that
+  moves first scrolls. The home screen scales the lifted icon or widget by 1.1 on top of UIKit's own lift.
+- Make way: the others wait 0.15 s after the dragged one comes to hang over a new place, then move on a spring given as
+  0.67 s at a damping ratio of 0.85, which UIKit turns into mass 1, stiffness 168.21, damping 22.05 (settled in
+  0.71 s). Several moving together take 0.67 to 0.85 s each. A page turns after 1 s at the edge.
+- Badges: the remove badge grows from 0.01 on a spring of mass 1, stiffness 619.6, damping 44.8 (ratio 0.9, settled in
+  0.36 s) and leaves on the same one; the Edit and Done buttons scale from 0.01 and fade in 0.2 s, ease in and out.
+- FlClash (`lib/views/dashboard/flow.dart`, `edit.dart`): a card jiggles at the strength of a medium widget, the size
+  it comes closest to, with the three cycles rounded to 20, 19 and 18 a loop of 5.12 s so the loop repeats without a
+  jump; every edit badge grows from 0.01 on the remove badge's spring;
+  a touch lifts after 0.1 s; the others make way 0.15 s after the held card hangs over a place, on the measured
+  spring.
+- Deliberate deviations: the lift grows a card by 1.1 but by no more than 16 pt a side, about what a medium widget
+  gains, since a card can be a whole row wide; a card a row wide in two columns jiggles at half strength again, a size
+  iOS has no widget for; a mouse or trackpad drags at once, as desktop lists do; a card let go before the others made
+  way lands where it hung rather than where it came from; the held card stays still and the lift keeps its own 0.2 s
+  ease, both unmeasured.
