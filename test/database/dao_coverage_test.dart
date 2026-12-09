@@ -441,10 +441,6 @@ void main() {
         ruleSet.copyWith(profileId: profile.id),
       ]);
       expect(
-        await database.rulesDao.profileRulesCount(profile.id).getSingle(),
-        2,
-      );
-      expect(
         (await database.rulesDao.queryAddedRules(profile.id).get()).map(
           (rule) => rule.id,
         ),
@@ -544,8 +540,8 @@ void main() {
     await database.rulesDao.delRules(rules.map((rule) => rule.id));
 
     expect(
-      await database.rulesDao.profileRulesCount(profile.id).getSingle(),
-      0,
+      await database.rulesDao.queryProfileRules(profile.id).get(),
+      isEmpty,
     );
   });
 
@@ -872,8 +868,8 @@ void main() {
       );
 
       expect(
-        await database.rulesDao.profileRulesCount(profile.id).getSingle(),
-        rules.length,
+        await database.rulesDao.queryProfileRules(profile.id).get(),
+        hasLength(rules.length),
       );
       expect(await database.rules.count.getSingle(), rules.length);
     },

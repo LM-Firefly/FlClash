@@ -1,6 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/ip_quality.dart';
-import 'package:fl_clash/common/service_probe.dart'
+import 'package:fl_clash/core/service_probe.dart'
     show directOutbound, routedOutbound;
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';

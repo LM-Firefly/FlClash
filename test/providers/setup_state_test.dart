@@ -1,4 +1,3 @@
-import 'package:drift/native.dart';
 import 'package:fl_clash/database/database.dart' as db;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -8,18 +7,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/database.dart';
+import '../helpers/module_reads.dart';
 import '../helpers/test_profiles.dart';
 
 void main() {
   late db.Database testDatabase;
 
   setUp(() {
-    testDatabase = db.Database(NativeDatabase.memory());
-    db.database = testDatabase;
-  });
-
-  tearDown(() async {
-    await testDatabase.close();
+    testDatabase = useTestDatabase();
   });
 
   testWidgets('a custom setup disposed before its queries return resolves', (
@@ -144,5 +140,25 @@ void main() {
     final state = await container.read(setupStateProvider(profile.id).future);
 
     expect(state.proxyDialers, {30: 'Relay'});
+  });
+
+  test('every installed module goes, as off unless it was read', () {
+    final at = DateTime(2026);
+    final on = MitmModule(id: 1, name: 'On', lastUpdateTime: at);
+    final unread = MitmModule(id: 2, name: 'Unread', lastUpdateTime: at);
+    final off = MitmModule(
+      id: 3,
+      name: 'Off',
+      enabled: false,
+      lastUpdateTime: at,
+    );
+    final sources = mitmModuleSourcesOf(
+      [on, unread, off],
+      [(module: on, details: moduleDetails('', moduleRead()))],
+    );
+    expect(
+      [for (final source in sources) (source.name, source.enabled)],
+      [('1', true), ('2', false), ('3', false)],
+    );
   });
 }

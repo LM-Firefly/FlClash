@@ -431,7 +431,7 @@ as it needs anywhere else, so this part is about where work runs, not how much o
 - Work that grows with the user's data (profiles, rules, proxies, groups, dialers, icons, connections) and can take
   more than about 8 ms on the largest data the app expects runs in an isolate, through `compute` or `Isolate.run`.
   Thousands of rules or proxies and hundreds of groups are in that range. `makeRealProfileTask` in
-  `lib/common/task.dart` and the backup tasks in `lib/common/backup.dart` are the existing shape.
+  `lib/common/task.dart` and the backup tasks in `lib/database/backup.dart` are the existing shape.
 - Make the algorithm linear or cached first. Work superlinear in that data, such as a walk of the whole graph per
   item, a scan of every group per group, or a list copy per inserted element, is a defect on any isolate; moving it
   only hides the cost until the data outgrows the move.
@@ -517,6 +517,11 @@ path. `CoreLib.scoped` binds an explicit `Service` instead; reset the singleton 
 `RustLib.initMock` replaces the Rust bridge for the whole isolate, so follow it with `addTearDown(RustLib.dispose)`. A
 mock left behind makes the next `initEditorNative` throw that the bridge is initialized twice, and hands every later
 `EditorView` the mock's null `RopeBridge`.
+
+The test binding installs the `flutter/assets` handler once per isolate. `setMockMessageHandler` on that channel, with a
+handler or with null, takes the assets from every later file, and a widget waiting for one animates until
+`pumpAndSettle` times out. Intercept it with the messenger's `allMessagesHandler` and set that back to null in
+`addTearDown`.
 
 Three globals in `lib/common` reach real host state and carry a `@visibleForTesting` seam to stand in front of it:
 `AutoLaunch.entry`, `listNetworkInterfaces` and `LinkManager.uriLinkStream`. Replace the entry in particular — every
@@ -710,7 +715,7 @@ introduced it, or `git show <tag>:<path>` for the file as the release had it. A 
 two releases gets no migration; a development install holding it may lose that setting or fall back to its default.
 
 A release that resets or rewrites settings, instead of reading their old shape, adds a step to `_upgrades` in
-`lib/common/migration.dart` under the next `upgradeVersion`. A step takes and returns the `Config`, runs once on an
+`lib/database/migration.dart` under the next `upgradeVersion`. A step takes and returns the `Config`, runs once on an
 install that already had settings, and never on a new one. Leave `currentVersion` for changes to the stored format:
 backups carry it, and an older app refuses a backup stamped newer than its own, so bumping it for a reset would strand
 backups between devices on different releases.

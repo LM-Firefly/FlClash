@@ -114,7 +114,7 @@ class SystemAction extends _$SystemAction {
       if (system.isDesktop) {
         await _savePreferencesSafely();
       }
-      await system.back();
+      await app?.moveTaskToBack();
       await windowPort?.hide();
     } else {
       await handleExit();

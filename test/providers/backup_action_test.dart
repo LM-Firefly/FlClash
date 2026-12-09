@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/database/backup.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -270,9 +271,8 @@ void main() {
       );
       for (final path in [
         await dropped.path,
-        await dropped.compiledPath,
+        await dropped.legacyCompiledPath,
         await kept.path,
-        await kept.compiledPath,
       ]) {
         File(path).createSync(recursive: true);
       }
@@ -290,13 +290,8 @@ void main() {
       );
 
       expect(File(await dropped.path).existsSync(), isFalse);
-      expect(File(await dropped.compiledPath).existsSync(), isFalse);
+      expect(File(await dropped.legacyCompiledPath).existsSync(), isFalse);
       expect(File(await kept.path).existsSync(), isTrue);
-      expect(
-        File(await kept.compiledPath).existsSync(),
-        isFalse,
-        reason: 'the restored source is compiled again on first use',
-      );
     });
 
     test('rows that fail to restore take their files back out', () async {

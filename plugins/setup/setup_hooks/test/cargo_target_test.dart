@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:code_assets/code_assets.dart';
 import 'package:path/path.dart' as p;
 import 'package:setup_hooks/src/build_cache.dart';
 import 'package:setup_hooks/src/options.dart';
@@ -12,7 +13,7 @@ void main() {
   late Directory root;
   late String inherited;
   final config = BuildConfig.load(rootDir: Directory.systemTemp.path);
-  const target = Target.linuxAmd64;
+  const target = Target(OS.linux, Architecture.x64);
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('setup_cargo_target_');
@@ -29,7 +30,7 @@ void main() {
       File(
           p.join(
             environment?['CARGO_TARGET_DIR'] ?? inherited,
-            target.rustTriple,
+            target.triple,
             'release',
             binary,
           ),
@@ -39,39 +40,33 @@ void main() {
     };
   }
 
-  test('the Helper comes from where Cargo built it', () async {
+  void leaveStale(String directory, String binary) {
     File(
         p.join(
           root.path,
-          config.helperDir,
+          directory,
           'target',
-          target.rustTriple,
+          target.triple,
           'release',
-          'helper',
+          binary,
         ),
       )
       ..createSync(recursive: true)
       ..writeAsStringSync('stale');
+  }
 
-    await RustBuilder(
+  test('the Helper comes from where Cargo built it', () async {
+    leaveStale(config.helperDir, 'helper');
+
+    final helper = await RustBuilder(
       rootDir: root.path,
       config: config,
       cache: BuildCache(rootDir: root.path),
-      notice: BuildNotice(),
       cargo: cargo('helper'),
       environment: {'CARGO_TARGET_DIR': inherited},
     ).build(target, 'core-sha256');
 
-    expect(
-      File(
-        p.join(
-          root.path,
-          config.outputDir,
-          target.platformDir,
-          config.helperName,
-        ),
-      ).readAsStringSync(),
-      'fresh',
-    );
+    expect(helper.path, startsWith(inherited));
+    expect(File(helper.path).readAsStringSync(), 'fresh');
   });
 }

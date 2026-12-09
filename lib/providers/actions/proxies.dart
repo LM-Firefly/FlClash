@@ -237,8 +237,8 @@ class ProxiesAction extends _$ProxiesAction {
         clashProvidersActionProvider.notifier,
       );
       final ruleSet = await clashProvidersAction.remoteProviderOf(provider);
-      if (ruleSet != null && !await clashProvidersAction.syncRemote(ruleSet)) {
-        return;
+      if (ruleSet != null) {
+        await clashProvidersAction.syncRemote(ruleSet);
       }
       await _core.updateExternalProvider(provider.name);
       ref

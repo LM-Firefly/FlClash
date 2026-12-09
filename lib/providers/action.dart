@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart' show CancelToken, DioException;
-import 'package:fl_clash/common/app_data.dart';
-import 'package:fl_clash/common/boot_guard.dart';
+import 'package:fl_clash/core/desktop/privilege.dart';
+import 'package:fl_clash/database/backup.dart';
+import 'package:fl_clash/models/custom_profile_import.dart';
+import 'package:fl_clash/models/custom_profile_issues.dart';
+import 'package:fl_clash/models/custom_proxy_names.dart';
+import 'package:fl_clash/providers/app_data.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/macos_update.dart';
 import 'package:fl_clash/common/mitm_module.dart';

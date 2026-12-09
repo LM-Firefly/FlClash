@@ -1,12 +1,17 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'app_localizations.dart';
+import 'context.dart';
+import 'input_limits.dart';
+import 'print.dart';
+import 'string.dart';
 
 class Dialogs {
   Dialogs._();

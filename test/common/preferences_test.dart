@@ -53,11 +53,11 @@ void main() {
   });
 
   group('config', () {
-    test('getConfig returns null when nothing is stored', () async {
-      expect(await preferences.getConfig(), isNull);
+    test('getConfigMap returns null when nothing is stored', () async {
+      expect(await preferences.getConfigMap(), isNull);
     });
 
-    test('saveConfig then getConfig round-trips the model', () async {
+    test('saveConfig then getConfigMap round-trips the model', () async {
       const config = Config(
         themeProps: defaultThemeProps,
         currentProfileId: 42,
@@ -65,10 +65,11 @@ void main() {
       );
 
       expect(await preferences.saveConfig(config), isTrue);
-      final restored = await preferences.getConfig();
+      final stored = await preferences.getConfigMap();
 
-      expect(restored, isNotNull);
-      expect(restored!.currentProfileId, 42);
+      expect(stored, isNotNull);
+      final restored = Config.fromJson(stored!);
+      expect(restored.currentProfileId, 42);
       expect(restored.excludeSSIDs, ['home']);
     });
 
@@ -131,7 +132,7 @@ void main() {
     await preferences.clearPreferences();
 
     expect(await preferences.getVersion(), 0);
-    expect(await preferences.getConfig(), isNull);
+    expect(await preferences.getConfigMap(), isNull);
   });
 
   test('isInit resolves true once shared preferences are available', () async {

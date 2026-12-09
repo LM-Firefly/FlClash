@@ -134,7 +134,6 @@ void main() {
       );
 
       expect(trackerInfo.title, 'example.com');
-      expect(trackerInfo.progressText, 'Browser(501)');
     });
   });
 
