@@ -12,7 +12,6 @@ import '../helpers/preferences.dart';
 const _sharedState = SharedState(
   stopTip: 'stop',
   startTip: 'start',
-  localNetworkTip: 'local',
   currentProfileName: 'profile',
   stopText: 'stopped',
   onlyStatisticsProxy: true,
@@ -28,15 +27,52 @@ void main() {
     store = await SharedPreferences.getInstance();
   });
 
-  group('applied config md5', () {
-    test('round-trips a written md5 and forgets a cleared one', () async {
-      expect(await preferences.getAppliedConfigMd5(), isNull);
+  group('applied config mark', () {
+    test(
+      'round-trips valid, emptyFallback, and none applied config marks',
+      () async {
+        expect(
+          await preferences.getAppliedConfigMark(),
+          const AppliedConfigMark.none(),
+        );
 
-      await preferences.saveAppliedConfigMd5('abc');
-      expect(await preferences.getAppliedConfigMd5(), 'abc');
+        await preferences.saveAppliedConfigMark(
+          const AppliedConfigMark.valid('abc'),
+        );
+        final valid = await preferences.getAppliedConfigMark();
+        expect(valid, const AppliedConfigMark.valid('abc'));
+        expect(valid.kind, AppliedConfigKind.valid);
+        expect(valid.md5, 'abc');
+        expect(valid.isEmptyFallback, isFalse);
 
-      await preferences.saveAppliedConfigMd5(null);
-      expect(store.containsKey(appliedConfigMd5Key), isFalse);
+        await preferences.saveAppliedConfigMark(
+          const AppliedConfigMark.emptyFallback(),
+        );
+        final empty = await preferences.getAppliedConfigMark();
+        expect(empty, const AppliedConfigMark.emptyFallback());
+        expect(empty.kind, AppliedConfigKind.emptyFallback);
+        expect(empty.md5, isNull);
+        expect(empty.isEmptyFallback, isTrue);
+
+        await preferences.saveAppliedConfigMark(const AppliedConfigMark.none());
+        expect(
+          await preferences.getAppliedConfigMark(),
+          const AppliedConfigMark.none(),
+        );
+        expect(store.containsKey(appliedConfigMd5Key), isFalse);
+      },
+    );
+  });
+
+  group('host credential', () {
+    test('is made once, kept, and stays out of the config', () async {
+      final made = await preferences.getHostCredential();
+      final [user, password] = made.split(':');
+      expect(user, hasLength(16));
+      expect(password, hasLength(32));
+      expect(await preferences.getHostCredential(), made);
+
+      expect(store.getKeys(), {hostCredentialKey});
     });
   });
 

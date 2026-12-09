@@ -942,6 +942,9 @@ Future<void> _openAddMenuItem(WidgetTester tester, String label) async {
 Future<({EditorPage editor, BuildContext context})> _openQuickEdit(
   WidgetTester tester,
 ) async {
+  final ready = editorNativeReady;
+  editorNativeReady = () => false;
+  addTearDown(() => editorNativeReady = ready);
   await _openAddMenuItem(tester, 'Quick edit');
   return (
     editor: tester.widget<EditorPage>(find.byType(EditorPage)),

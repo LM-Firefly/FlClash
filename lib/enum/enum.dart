@@ -37,6 +37,8 @@ const desktopPlatforms = [
 
 enum GroupName { GLOBAL }
 
+enum TrafficFeed { off, everySecond, changesOnly }
+
 /// Why a dial failed, spelled as the Core sends it. `handshake`: the path to the
 /// target opened but the exchange over it failed.
 enum ConnectionFailureKind {
@@ -58,7 +60,9 @@ enum GroupType {
   @JsonValue('load-balance')
   LoadBalance('load-balance'),
   @JsonValue('relay')
-  Relay('relay');
+  Relay('relay'),
+  @JsonValue('smart')
+  Smart('smart');
 
   final String value;
 
@@ -71,6 +75,7 @@ enum GroupType {
       'fallback' => Fallback,
       'load-balance' || 'loadbalance' => LoadBalance,
       'relay' => Relay,
+      'smart' => Smart,
       String() => throw UnimplementedError(),
     };
   }
@@ -112,7 +117,11 @@ extension GroupTypeExtension on GroupType {
       GroupType.values.map((e) => e.toString().split('.').last).toList();
 
   bool get isComputedSelected {
-    return [GroupType.URLTest, GroupType.Fallback].contains(this);
+    return [
+      GroupType.URLTest,
+      GroupType.Fallback,
+      GroupType.Smart,
+    ].contains(this);
   }
 
   static GroupType? getGroupType(String value) {
@@ -183,8 +192,6 @@ enum NavigationItemMode { mobile, desktop, more, moreFull }
 
 enum ProxiesSortType { none, delay, name }
 
-enum TunStack { gvisor, system, mixed, mips }
-
 enum AccessControlMode { acceptSelected, rejectSelected }
 
 enum AccessSortType { none, name, time }
@@ -196,19 +203,6 @@ enum ResultType {
   success,
   @JsonValue(-1)
   error,
-}
-
-enum CoreEventType {
-  log,
-  delay,
-  request,
-  requestTraffic,
-  dns,
-  loaded,
-  crash,
-  geoUpdate,
-  routeChanged,
-  dialerLoop,
 }
 
 enum FindProcessMode { always, strict }
@@ -358,7 +352,6 @@ enum TunOverrideKey with OverrideKey {
   dnsHijack('dns-hijack'),
   udpTimeout('udp-timeout'),
   disableIcmpForwarding('disable-icmp-forwarding'),
-  gso('gso'),
   includeInterface('include-interface'),
   excludeInterface('exclude-interface'),
   includeUid('include-uid'),
@@ -379,8 +372,7 @@ enum GeneralOverrideKey with OverrideKey {
   testUrl('test-url'),
   unifiedDelay('unified-delay'),
   tcpConcurrent('tcp-concurrent'),
-  ipv6('ipv6'),
-  geodataLoader('geodata-loader');
+  ipv6('ipv6');
 
   const GeneralOverrideKey(this.path);
 
@@ -439,11 +431,12 @@ enum EditorFontSize {
   const EditorFontSize(this.value);
 }
 
-enum AuthorizeCode { none, success, error }
+enum AuthorizeCode { none, success, error, insecureInstallDir }
 
 enum TunAuthorizationState { none, authorized, unauthorized }
 
 enum FunctionTag {
+  scriptNotification,
   updateConfig,
   updateGroups,
   applyProfile,
@@ -474,12 +467,16 @@ enum DashboardWidget {
   proxyGroups,
   connectionStats,
   intranetIp,
-  memoryInfo;
+  memoryInfo,
+  usageToday;
 
   final List<SupportPlatform> platforms;
 
   const DashboardWidget({this.platforms = SupportPlatform.values});
 }
+
+/// How [DashboardWidget.currentOutbound] looks: its backdrop and start button.
+enum StatusCardStyle { classic, bloom }
 
 enum DnsQueryInitiator { app, rule, direct, proxy, other }
 
@@ -498,6 +495,8 @@ enum IpType { residential, mobile, business, hosting }
 
 enum IpQualityLevel { good, normal, risky }
 
+enum IpFlag { vpn, proxy, tor, abuser }
+
 enum IpQualitySource {
   identMe('ident.me'),
   ipApiCom('ip-api.com'),
@@ -513,15 +512,11 @@ enum IpQualitySource {
 
 enum IpQualitySourceStatus { noType, timeout, rateLimited, failed, ipMismatch }
 
-enum GeodataLoader { standard, memconservative }
-
 enum GeoResource {
   @JsonValue('mmdb')
   MMDB,
   @JsonValue('asn')
   ASN,
-  @JsonValue('geoip')
-  GEOIP,
   @JsonValue('geosite')
   GEOSITE;
 
@@ -529,7 +524,6 @@ enum GeoResource {
     return switch (value) {
       'mmdb' => GeoResource.MMDB,
       'asn' => GeoResource.ASN,
-      'geo-ip' || 'geoip' => GeoResource.GEOIP,
       'geo-site' || 'geosite' => GeoResource.GEOSITE,
       _ => throw ArgumentError.value(value, 'value', 'Invalid geo resource'),
     };
@@ -541,7 +535,6 @@ extension GeoResourceExt on GeoResource {
     return switch (this) {
       GeoResource.MMDB => 'mmdb',
       GeoResource.ASN => 'asn',
-      GeoResource.GEOIP => 'geoip',
       GeoResource.GEOSITE => 'geosite',
     };
   }
@@ -558,6 +551,7 @@ enum PageLabel {
   requests,
   resources,
   dns,
+  usage,
 }
 
 enum RuleAction {
@@ -806,6 +800,18 @@ extension RulePayloadErrorExt on RulePayloadError {
       RulePayloadError.dscpRange => appLocalizations.invalidDscpContent,
     };
   }
+}
+
+enum TailnetPhase {
+  off,
+
+  /// The network only runs while FlClash does.
+  idle,
+  connecting,
+  needsLogin,
+  needsApproval,
+  connected,
+  failed,
 }
 
 enum RuleTarget {

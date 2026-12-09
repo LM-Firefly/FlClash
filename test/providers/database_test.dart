@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:drift/native.dart';
 // `Profiles`, `Scripts` and `ProxyGroups` name both a drift table and a
 // notifier, so the schema side is imported behind a prefix.
 import 'package:fl_clash/common/app_localizations.dart';
@@ -12,6 +11,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/database.dart';
 
 /// Every notifier in `lib/providers/database.dart` writes optimistically: the
 /// in-memory state is mutated first and the row is persisted afterwards through
@@ -35,14 +36,9 @@ void main() {
   setUpAll(() => loadAppLocalizations(const Locale('en')));
 
   setUp(() async {
-    testDatabase = db.Database(NativeDatabase.memory());
-    db.database = testDatabase;
+    testDatabase = useTestDatabase();
     container = ProviderContainer();
-  });
-
-  tearDown(() async {
-    container.dispose();
-    await testDatabase.close();
+    addTearDown(container.dispose);
   });
 
   /// Subscribes to [provider] so it survives auto-dispose for the whole test,

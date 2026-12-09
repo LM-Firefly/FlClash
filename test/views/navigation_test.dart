@@ -43,16 +43,18 @@ void main() {
         PageLabel.proxies,
         PageLabel.requests,
         PageLabel.profiles,
+        PageLabel.logs,
+        PageLabel.usage,
         PageLabel.tools,
       ]);
     }
   });
 
-  test('logs open from the tools list alone', () {
+  test('logs sit in the desktop sidebar and the mobile tools list', () {
     for (final mode in NavigationItemMode.values) {
       expect(
         labelsFor(mode).contains(PageLabel.logs),
-        mode == NavigationItemMode.more,
+        mode == NavigationItemMode.desktop || mode == NavigationItemMode.more,
         reason: '$mode',
       );
     }

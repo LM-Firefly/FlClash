@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/app_manager.dart';
@@ -6,6 +8,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -418,11 +421,84 @@ class _FadeTabPage extends StatefulWidget {
   State<_FadeTabPage> createState() => _FadeTabPageState();
 }
 
-class _FadeTabPageState extends State<_FadeTabPage> {
-  final _snapshot = SnapshotController();
+class FadeSnapshotPainter extends SnapshotPainter {
+  double _opacity = 1;
+  final _layer = LayerHandle<OpacityLayer>();
+
+  double get opacity => _opacity;
+
+  set opacity(double value) {
+    if (_opacity == value) {
+      return;
+    }
+    _opacity = value;
+    notifyListeners();
+  }
 
   @override
   void dispose() {
+    _layer.layer = null;
+    super.dispose();
+  }
+
+  @override
+  void paintSnapshot(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    ui.Image image,
+    Size sourceSize,
+    double pixelRatio,
+  ) {
+    _layer.layer = null;
+    final alpha = ui.Color.getAlphaFromOpacity(_opacity);
+    if (alpha == 0) {
+      return;
+    }
+    final src = Rect.fromLTWH(0, 0, sourceSize.width, sourceSize.height);
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..color = ui.Color.fromARGB(alpha, 0, 0, 0);
+    context.canvas.drawImageRect(image, src, offset & size, paint);
+  }
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    PaintingContextCallback painter,
+  ) {
+    final alpha = ui.Color.getAlphaFromOpacity(_opacity);
+    if (alpha == 0) {
+      _layer.layer = null;
+      return;
+    }
+    if (alpha == 255) {
+      _layer.layer = null;
+      painter(context, offset);
+      return;
+    }
+    _layer.layer = context.pushOpacity(
+      offset,
+      alpha,
+      painter,
+      oldLayer: _layer.layer,
+    );
+  }
+
+  @override
+  bool shouldRepaint(FadeSnapshotPainter oldPainter) =>
+      oldPainter._opacity != _opacity;
+}
+
+class _FadeTabPageState extends State<_FadeTabPage> {
+  final _snapshot = SnapshotController();
+  final _painter = FadeSnapshotPainter();
+
+  @override
+  void dispose() {
+    _painter.dispose();
     _snapshot.dispose();
     super.dispose();
   }
@@ -451,13 +527,15 @@ class _FadeTabPageState extends State<_FadeTabPage> {
         _snapshot.allowSnapshotting =
             widget.switching.value || offset.abs() > _restingDelta;
         final delta = widget.enabled ? offset : 0.0;
+        _painter.opacity = 1 - delta.abs();
         return FractionalTranslation(
           translation: Offset(-delta, 0),
-          child: Opacity(opacity: 1 - delta.abs(), child: child),
+          child: child,
         );
       },
       child: SnapshotWidget(
         controller: _snapshot,
+        painter: _painter,
         mode: SnapshotMode.permissive,
         autoresize: true,
         child: LiquidGlassHost(

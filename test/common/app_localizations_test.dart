@@ -7,8 +7,7 @@ import 'package:fl_clash/common/network_error.dart';
 import 'package:fl_clash/common/webdav.dart';
 import 'package:fl_clash/core/desktop/helper_client.dart';
 import 'package:fl_clash/core/desktop/launch_policy.dart';
-import 'package:fl_clash/core/desktop/model.dart';
-import 'package:fl_clash/core/method.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -185,6 +184,67 @@ void main() {
       ),
       'proxy 0: unsupported type',
     );
+  });
+
+  test('says the Core is not running when it cannot be reached', () {
+    for (final code in const [
+      'core_unavailable',
+      'transport_disconnected',
+      'transport_error',
+    ]) {
+      expect(
+        userFacingErrorMessage(
+          CoreMethodException(code: code, message: 'Core is not connected'),
+          appLocalizations,
+        ),
+        'The core is not running. Try again once it has started.',
+        reason: code,
+      );
+    }
+    expect(
+      userFacingErrorMessage(
+        const CoreMethodException(code: 'core_unavailable', message: ''),
+        lookupAppLocalizations(const Locale('zh')),
+      ),
+      '核心未运行，请在核心启动后重试',
+    );
+  });
+
+  group('a Core start that fails', () {
+    DesktopCoreFailure wrapped(Object cause) => DesktopCoreFailure(
+      code: 'start_failed',
+      phase: DesktopCorePhase.starting,
+      revision: 1,
+      cause: cause,
+    );
+
+    test('says what its cause would say', () {
+      const unavailable = CoreMethodException(
+        code: 'core_unavailable',
+        message: 'Core is not connected',
+      );
+      const refused = CoreMethodException(code: 'io', message: 'pipe reset');
+
+      for (final cause in [unavailable, refused]) {
+        expect(
+          userFacingErrorMessage(wrapped(cause), appLocalizations),
+          userFacingErrorMessage(cause, appLocalizations),
+        );
+      }
+    });
+
+    test('calls a Core that never answers unavailable', () {
+      final silent = TimeoutException('Core method core.hello timed out');
+
+      expect(
+        userFacingErrorMessage(silent, appLocalizations),
+        appLocalizations.coreUnavailableTip,
+      );
+      expect(
+        userFacingErrorMessage(wrapped(silent), appLocalizations),
+        appLocalizations.coreUnavailableTip,
+      );
+    });
   });
 
   group('a lost Core session', () {

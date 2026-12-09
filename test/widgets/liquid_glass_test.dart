@@ -9,24 +9,6 @@ import 'package:prism_ui/prism_ui.dart';
 import '../helpers/test_app.dart';
 
 void main() {
-  test('a profile reads how far an outline reaches each way', () {
-    final box = liquidGlassProfile(
-      Path()..addRect(const Rect.fromLTWH(0, 0, 40, 20)),
-      const Offset(20, 10),
-    );
-    expect(box[0], moreOrLessEquals(20, epsilon: 1e-6));
-    expect(box[16], moreOrLessEquals(10, epsilon: 1e-6));
-    expect(box[32], moreOrLessEquals(20, epsilon: 1e-6));
-    expect(box[48], moreOrLessEquals(10, epsilon: 1e-6));
-    expect(box[8], moreOrLessEquals(10 * math.sqrt2, epsilon: 1e-6));
-
-    final round = liquidGlassProfile(
-      Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 30)),
-      Offset.zero,
-    );
-    expect(round, everyElement(moreOrLessEquals(30, epsilon: 0.05)));
-  });
-
   test('corner curves lie on the superellipse the engine clips to', () {
     for (final (size, radius) in [
       (const Size(338, 62), 31.0),
@@ -83,40 +65,6 @@ void main() {
     );
   });
 
-  testWidgets('a pane shaped by a clipper keeps to its path', (tester) async {
-    final key = GlobalKey();
-    await tester.pumpWidget(
-      HostApp(
-        home: Center(
-          child: RepaintBoundary(
-            key: key,
-            child: const SizedBox.square(
-              dimension: 40,
-              child: LiquidGlass(
-                style: LiquidGlassStyle(tint: Color(0xFF2196F3)),
-                clipper: _Diamond(),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    final boundary =
-        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = boundary.toImageSync();
-    addTearDown(image.dispose);
-
-    await tester.runAsync(() async {
-      final bytes = (await image.toByteData())!;
-      int alphaAt(int x, int y) =>
-          bytes.getUint8((y * image.width + x) * 4 + 3);
-      expect(alphaAt(5, 5), 0);
-      expect(alphaAt(34, 34), 0);
-      expect(alphaAt(20, 20), greaterThan(0));
-      expect(alphaAt(20, 3), greaterThan(0));
-    });
-  });
-
   testWidgets('a snapshot taken without panes holds only what stands on them', (
     tester,
   ) async {
@@ -155,19 +103,4 @@ void main() {
       expect(await centerAlpha(glass), greaterThan(0));
     });
   });
-}
-
-class _Diamond extends CustomClipper<Path> {
-  const _Diamond();
-
-  @override
-  Path getClip(Size size) => Path()
-    ..moveTo(size.width / 2, 0)
-    ..lineTo(size.width, size.height / 2)
-    ..lineTo(size.width / 2, size.height)
-    ..lineTo(0, size.height / 2)
-    ..close();
-
-  @override
-  bool shouldReclip(_Diamond oldClipper) => false;
 }

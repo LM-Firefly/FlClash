@@ -2,9 +2,9 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:prism_ui/color.dart';
 
-import 'app.dart';
 import 'clash_config.dart';
 import 'common.dart';
+import 'config.dart';
 import 'core.dart';
 import 'profile.dart';
 
@@ -35,12 +35,24 @@ abstract class TrayState with _$TrayState {
     required bool isStart,
     @Default(false) bool suspended,
     required List<Group> groups,
-    required Map<String, String> selectedMap,
+    @Default({}) Map<String, String> selectedNames,
     required bool showTrayTitle,
     @Default(true) bool monochromeTrayIcon,
     required bool safeMode,
     @Default({}) Map<HotAction, HotKeyAction> hotKeys,
   }) = _TrayState;
+}
+
+@freezed
+abstract class TrayDelays with _$TrayDelays {
+  const factory TrayDelays({
+    @Default({}) Map<String, String> urlOf,
+    @Default({}) Map<String, Map<String, int>> byUrl,
+  }) = _TrayDelays;
+
+  const TrayDelays._();
+
+  Map<String, int> of(String groupName) => byUrl[urlOf[groupName]] ?? const {};
 }
 
 @freezed
@@ -168,7 +180,6 @@ abstract class SharedState with _$SharedState {
     VpnOptions? vpnOptions,
     required String stopTip,
     required String startTip,
-    required String localNetworkTip,
     required String currentProfileName,
     required String stopText,
     required bool onlyStatisticsProxy,
@@ -185,32 +196,27 @@ extension SharedStateExt on SharedState {
 }
 
 @freezed
-abstract class ComputeGroupsState with _$ComputeGroupsState {
-  const factory ComputeGroupsState({
-    required ProxiesData proxiesData,
-    required ProxiesSortType sortType,
-    required DelayMap delayMap,
-    required Map<String, String> selectedMap,
-    required String defaultTestUrl,
-  }) = _ComputeGroupsState;
-}
-
-@freezed
 abstract class MakeRealProfileState with _$MakeRealProfileState {
   const factory MakeRealProfileState({
     required String profilesPath,
-    required int profileId,
+    required int? profileId,
     required Map<String, dynamic> rawConfig,
     required PatchClashConfig realPatchConfig,
     @Default(ProfileOverrides()) ProfileOverrides overrides,
     @Default(false) bool bypassPrivateRoute,
     required bool appendSystemDns,
-    String? defaultTunDnsMode,
+
+    /// `Platform.operatingSystem` of the Core the config is for; null is this one.
+    String? os,
     required List<ProxyGroup> proxyGroups,
     required List<Rule> rules,
     required List<Rule> addedRules,
     required String defaultUA,
     @Default([]) List<String> authentication,
+
+    /// Keeps the built config as an object beside its text, for a profile
+    /// whose Core merges it over the profile's own file.
+    @Default(false) bool keepOverlay,
     @Default({}) Map<String, dynamic> injectedProxyProviders,
     @Default({}) Map<String, dynamic> injectedRuleProviders,
     @Default({}) Map<String, String> exitTargets,
@@ -220,16 +226,23 @@ abstract class MakeRealProfileState with _$MakeRealProfileState {
     String? defaultExitTarget,
     @Default(false) bool safeMode,
     @Default([]) List<MitmModuleSource> mitmModules,
+    @Default(defaultTailscale) Tailscale tailscale,
   }) = _MakeRealProfileState;
 }
 
-/// An enabled module as the profile build reads it.
+/// An enabled module as the Core is handed it in `mitm.modules`, with what
+/// the profile build still does from its reading: map its [policies] to
+/// outbounds and route the TUN by its [network].
 @freezed
 abstract class MitmModuleSource with _$MitmModuleSource {
   const factory MitmModuleSource({
-    required String content,
+    required String name,
+    required String path,
     @Default({}) Map<String, String> arguments,
-    @Default({}) Map<String, String> resources,
+    @Default({}) Map<String, String> attachments,
+    @Default(true) bool enabled,
+    @Default({}) Set<String> policies,
+    @Default({}) Map<String, Object?> network,
   }) = _MitmModuleSource;
 }
 

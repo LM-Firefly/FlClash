@@ -128,8 +128,14 @@ class AboutView extends ConsumerWidget {
               _buildLinkItem(
                 glyph: AppGlyphs.cpu,
                 title: appLocalizations.core,
-                url: 'https://github.com/chen08209/Clash.Meta/tree/FlClash',
-                label: 'github.com/chen08209/Clash.Meta',
+                url: 'https://github.com/concord-net/concord',
+                label: 'github.com/concord-net/concord',
+              ),
+              _buildLinkItem(
+                glyph: AppGlyphs.layers,
+                title: appLocalizations.ui,
+                url: 'https://github.com/chen08209/prism_ui',
+                label: 'github.com/chen08209/prism_ui',
               ),
               _buildLinkItem(
                 glyph: AppGlyphs.send,

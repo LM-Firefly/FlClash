@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -16,6 +18,7 @@ import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tools.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -880,10 +883,17 @@ void main() {
     final page = find.text('page:tools');
     expect(page.hitTestable(), findsOneWidget);
     expect(
-      tester
-          .widget<Opacity>(
-            find.ancestor(of: page, matching: find.byType(Opacity)).first,
-          )
+      (tester
+                  .widget<SnapshotWidget>(
+                    find
+                        .ancestor(
+                          of: page,
+                          matching: find.byType(SnapshotWidget),
+                        )
+                        .first,
+                  )
+                  .painter
+              as FadeSnapshotPainter)
           .opacity,
       1,
     );
@@ -1071,11 +1081,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
 
-    double opacityOf(String text) => tester
-        .widget<Opacity>(
-          find.ancestor(of: find.text(text), matching: find.byType(Opacity)),
-        )
-        .opacity;
+    double opacityOf(String text) =>
+        (tester
+                    .widget<SnapshotWidget>(
+                      find
+                          .ancestor(
+                            of: find.text(text),
+                            matching: find.byType(SnapshotWidget),
+                          )
+                          .first,
+                    )
+                    .painter
+                as FadeSnapshotPainter)
+            .opacity;
     expect(tester.getTopLeft(find.text('page:dashboard')).dx, start);
     expect(tester.getTopLeft(find.text('page:tools')).dx, start);
     expect(opacityOf('page:dashboard'), inExclusiveRange(0, 1));
@@ -1083,12 +1101,143 @@ void main() {
       opacityOf('page:dashboard') + opacityOf('page:tools'),
       moreOrLessEquals(1),
     );
+    expect(
+      find.ancestor(
+        of: find
+            .ancestor(
+              of: find.text('page:dashboard'),
+              matching: find.byType(SnapshotWidget),
+            )
+            .first,
+        matching: find.byType(Opacity),
+      ),
+      findsNothing,
+    );
+
+    var opacityLayers = 0;
+    void walkLayers(Layer? layer) {
+      if (layer == null) return;
+      if (layer is OpacityLayer) opacityLayers++;
+      if (layer is ContainerLayer) {
+        for (
+          var child = layer.firstChild;
+          child != null;
+          child = child.nextSibling
+        ) {
+          walkLayers(child);
+        }
+      }
+    }
+
+    final pageBoundaries = find
+        .descendant(
+          of: find.byType(PageView),
+          matching: find.byType(RepaintBoundary),
+        )
+        .evaluate();
+    expect(pageBoundaries, isNotEmpty);
+    for (final boundary in pageBoundaries) {
+      walkLayers(boundary.renderObject!.debugLayer);
+    }
+    expect(opacityLayers, 0);
 
     await tester.pumpAndSettle();
     expect(container.read(currentPageLabelProvider), PageLabel.tools);
     expect(tester.getTopLeft(find.text('page:tools')).dx, start);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'FadeSnapshotPainter blends snapshots without OpacityLayer and falls back live',
+    (tester) async {
+      final controller = SnapshotController(allowSnapshotting: true);
+      final painter = FadeSnapshotPainter()..opacity = 0.5;
+      addTearDown(controller.dispose);
+      addTearDown(painter.dispose);
+
+      const boundaryKey = ValueKey('fade-snapshot-boundary');
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: RepaintBoundary(
+              key: boundaryKey,
+              child: ColoredBox(
+                color: const Color(0xFF000000),
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: SnapshotWidget(
+                    controller: controller,
+                    painter: painter,
+                    child: const ColoredBox(color: Color(0xFFFF0000)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      int countOpacityLayers() {
+        var count = 0;
+        void walk(Layer? layer) {
+          if (layer == null) return;
+          if (layer is OpacityLayer) count++;
+          if (layer is ContainerLayer) {
+            for (
+              var child = layer.firstChild;
+              child != null;
+              child = child.nextSibling
+            ) {
+              walk(child);
+            }
+          }
+        }
+
+        walk(tester.renderObject(find.byKey(boundaryKey)).debugLayer);
+        return count;
+      }
+
+      Future<int> centerRed() async {
+        final boundary =
+            tester.renderObject(find.byKey(boundaryKey))
+                as RenderRepaintBoundary;
+        return (await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          try {
+            final data = await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            final x = image.width ~/ 2;
+            final y = image.height ~/ 2;
+            return data!.getUint8((y * image.width + x) * 4);
+          } finally {
+            image.dispose();
+          }
+        }))!;
+      }
+
+      expect(countOpacityLayers(), 0);
+      expect(await centerRed(), inInclusiveRange(124, 132));
+
+      painter.opacity = 0;
+      await tester.pump();
+      expect(countOpacityLayers(), 0);
+      expect(await centerRed(), 0);
+
+      controller.allowSnapshotting = false;
+      painter.opacity = 0.5;
+      await tester.pump();
+      expect(countOpacityLayers(), 1);
+      expect(await centerRed(), inInclusiveRange(124, 132));
+
+      painter.opacity = 1;
+      await tester.pump();
+      expect(countOpacityLayers(), 0);
+      expect(await centerRed(), 255);
+    },
+  );
 
   for (final animation in TabAnimation.values) {
     testWidgets('a ${animation.name} tab switch draws moving pages from '
@@ -1419,6 +1568,81 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('a keyboard over a home page leaves the container around it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    var pageBuilds = 0;
+    final container = ProviderContainer(
+      overrides: [
+        navigationItemsStateProvider.overrideWithValue(
+          NavigationItemsState(
+            value: [
+              NavigationItem(
+                glyph: AppGlyphs.dashboard,
+                label: PageLabel.dashboard,
+                builder: (_) => Builder(
+                  builder: (context) {
+                    MediaQuery.viewInsetsOf(context);
+                    pageBuilds++;
+                    return EditableText(
+                      controller: controller,
+                      focusNode: focusNode,
+                      style: const TextStyle(),
+                      cursorColor: const Color(0xFF000000),
+                      backgroundCursorColor: const Color(0xFF000000),
+                    );
+                  },
+                ),
+              ),
+              NavigationItem(
+                glyph: AppGlyphs.tools,
+                label: PageLabel.tools,
+                builder: (_) => const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const _ThemeManagedTestApp(),
+      ),
+    );
+    await tester.pump();
+    focusNode.requestFocus();
+    await tester.pump();
+
+    var containerBuilds = 0;
+    pageBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is AppSidebarContainer) {
+        containerBuilds++;
+      }
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    for (var frame = 1; frame <= 10; frame++) {
+      tester.view.viewInsets = FakeViewPadding(bottom: 90.0 * frame);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    debugOnRebuildDirtyWidget = null;
+
+    expect(
+      (container: containerBuilds, page: pageBuilds),
+      (container: 0, page: 10),
+    );
   });
 
   testWidgets('a page kept alive off screen stops asking for frames', (

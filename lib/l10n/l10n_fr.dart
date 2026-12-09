@@ -42,6 +42,111 @@ class AppLocalizationsFr extends AppLocalizations {
   String get resources => 'Ressources';
 
   @override
+  String get usageDay => 'Jour';
+
+  @override
+  String get usageWeek => 'Semaine';
+
+  @override
+  String get usageMonth => 'Mois';
+
+  @override
+  String get usageToday => 'Aujourd’hui';
+
+  @override
+  String get usageYesterday => 'Hier';
+
+  @override
+  String get usageThisWeek => 'Cette semaine';
+
+  @override
+  String get usageLastWeek => 'Semaine dernière';
+
+  @override
+  String get usageThisMonth => 'Ce mois-ci';
+
+  @override
+  String get usageLastMonth => 'Mois dernier';
+
+  @override
+  String get usagePrevious => 'Précédent';
+
+  @override
+  String get usageNext => 'Suivant';
+
+  @override
+  String get usageProxy => 'Proxy';
+
+  @override
+  String get usageApps => 'Applications';
+
+  @override
+  String get usageDomains => 'Domaines';
+
+  @override
+  String get usageNodes => 'Nœuds';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$period, toute la journée';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return '$percent % via proxy';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return 'Seuls les $count plus utilisés sont affichés';
+  }
+
+  @override
+  String get usageAllApps => 'Toutes les applications';
+
+  @override
+  String get usageAllDomains => 'Tous les domaines';
+
+  @override
+  String get usageAllNodes => 'Tous les nœuds';
+
+  @override
+  String get usageAppDetail => 'Détails de l’application';
+
+  @override
+  String get usageDomainDetail => 'Détails du domaine';
+
+  @override
+  String get usageNodeDetail => 'Détails du nœud';
+
+  @override
+  String get usageHosts => 'Noms d’hôte';
+
+  @override
+  String usageShare(Object percent) {
+    return '$percent % du total';
+  }
+
+  @override
+  String get usageOff => 'Les statistiques de trafic sont désactivées';
+
+  @override
+  String get usageOffNotice => 'Le nouveau trafic n’est pas enregistré';
+
+  @override
+  String get usageOffDesc =>
+      'Activez-les pour suivre l’utilisation par application, domaine et nœud. Les données restent sur cet appareil.';
+
+  @override
+  String get usageNotRecording => 'Aucun enregistrement';
+
+  @override
+  String get usageNoTraffic => 'Pas encore de trafic';
+
+  @override
+  String get usageTodayNarrow => 'Auj.';
+
+  @override
   String get trafficUsage => 'Trafic utilisé';
 
   @override
@@ -49,6 +154,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get outboundMode => 'Mode sortant';
+
+  @override
+  String get noProfileDirect => 'Sans profil, tout le trafic passe en direct';
 
   @override
   String get serviceStatus => 'État des services';
@@ -160,6 +268,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tun => 'TUN';
+
+  @override
+  String get tailscale => 'Tailscale';
 
   @override
   String get tunDesc => 'TUN ne fonctionne qu’en mode administrateur.';
@@ -419,21 +530,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get core => 'Cœur';
 
   @override
+  String get ui => 'UI';
+
+  @override
   String get tabAnimation => 'Animation des onglets';
 
   @override
   String get desc =>
-      'Un client proxy multiplateforme basé sur ClashMeta, simple d’utilisation, open source et sans publicité.';
+      'Un client proxy multiplateforme basé sur le cœur Concord, simple d’utilisation, open source et sans publicité.';
 
   @override
   String get startVpn => 'Démarrage du VPN…';
 
   @override
   String get stopVpn => 'Arrêt du VPN…';
-
-  @override
-  String get localNetworkDeniedTip =>
-      'Autorisation du réseau local refusée : la pile gvisor est utilisée, le LAN est inaccessible.';
 
   @override
   String get compatible => 'Mode de compatibilité';
@@ -528,6 +638,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get externalControllerSecret => 'Secret du contrôleur externe';
 
   @override
+  String get externalControllerCors => 'Autoriser l’accès cross-origin';
+
+  @override
+  String get externalControllerCorsDesc =>
+      'Les tableaux de bord web peuvent se connecter depuis d’autres sites.';
+
+  @override
   String get ipv6Desc => 'Le trafic IPv6 n’est reçu que si IPv6 est activé.';
 
   @override
@@ -550,9 +667,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tcpConcurrent => 'TCP simultané';
-
-  @override
-  String get geodataLoader => 'Mode Geo à faible mémoire';
 
   @override
   String get requests => 'Requêtes';
@@ -1204,7 +1318,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get disclaimerSoftwareContent =>
-      'Le Logiciel est un client proxy réseau open source construit sur le cœur Clash.Meta (mihomo). Il se limite à fournir des outils locaux tels que la gestion de la configuration, le routage par règles et le transfert du trafic.';
+      'Le Logiciel est un client proxy réseau open source construit sur le cœur Concord. Il se limite à fournir des outils locaux tels que la gestion de la configuration, le routage par règles et le transfert du trafic.';
 
   @override
   String get disclaimerNoServiceStatement =>
@@ -1257,7 +1371,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get disclaimerLicenseContent =>
-      'Le Logiciel est open source sous licence GPL-3.0. Selon cette licence, vous pouvez l\'exécuter, l\'étudier, le modifier et le distribuer ; lorsque vous distribuez le Logiciel ou une version modifiée, vous devez également en fournir le code source sous GPL-3.0 et conserver les mentions de droits d\'auteur d\'origine.\n\nLes composants tiers du Logiciel, y compris le noyau Clash.Meta, suivent leurs propres licences. Les auteurs d\'origine ne sont pas responsables des problèmes liés aux versions modifiées ou distribuées par d\'autres.';
+      'Le Logiciel est open source sous licence GPL-3.0. Selon cette licence, vous pouvez l\'exécuter, l\'étudier, le modifier et le distribuer ; lorsque vous distribuez le Logiciel ou une version modifiée, vous devez également en fournir le code source sous GPL-3.0 et conserver les mentions de droits d\'auteur d\'origine.\n\nLes composants tiers du Logiciel, y compris le noyau Concord, suivent leurs propres licences. Les auteurs d\'origine ne sont pas responsables des problèmes liés aux versions modifiées ou distribuées par d\'autres.';
 
   @override
   String get disclaimerChangesTitle => 'Modifications de cette déclaration';
@@ -1356,9 +1470,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get hideTimeoutProxies => 'Masquer les proxys expirés';
-
-  @override
-  String get stackMode => 'Mode de pile';
 
   @override
   String get network => 'Réseau';
@@ -1542,9 +1653,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scriptFailed => 'Le script a échoué';
-
-  @override
-  String get sourceIp => 'IP source';
 
   @override
   String get noResolve => 'Ne pas résoudre l’IP';
@@ -1861,13 +1969,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get connecting => 'Connexion…';
 
   @override
-  String get restartCoreTip => 'Voulez-vous vraiment redémarrer le cœur ?';
-
-  @override
-  String get forceRestartCoreTip =>
-      'Voulez-vous vraiment forcer le redémarrage du cœur ?';
-
-  @override
   String get dnsHijacking => 'Détournement DNS';
 
   @override
@@ -2136,6 +2237,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get invalidBackupFile => 'Fichier de sauvegarde non valide';
 
   @override
+  String backupTooManyFiles(Object count) {
+    return 'La sauvegarde dépasse la limite de $count fichiers';
+  }
+
+  @override
+  String backupTooLarge(Object size) {
+    return 'La taille décompressée de la sauvegarde dépasse la limite de $size Mo';
+  }
+
+  @override
   String get pruneCache => 'Nettoyer le cache';
 
   @override
@@ -2195,8 +2306,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Service Helper indisponible ; le mode TUN ne peut pas être activé. Réinstallez FlClash pour le rétablir.';
 
   @override
+  String get helperInsecureDirTip =>
+      'Le répertoire d\'installation peut être modifié par d\'autres comptes, le service Helper ne peut donc pas être enregistré. Installez FlClash dans Program Files ou restreignez les autorisations de ce répertoire.';
+
+  @override
   String get tunAuthorizationFailed =>
-      'TUN n’a pas pu être autorisé et a donc été désactivé.';
+      'Le TUN n\'a pas pu être autorisé, il n\'est pas utilisé pendant cette exécution.';
 
   @override
   String get sudoPasswordTitle => 'Saisissez votre mot de passe pour sudo';
@@ -2648,6 +2763,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scrollToSelected => 'Défiler jusqu’à la sélection';
 
   @override
+  String viewAllInApp(Object count) {
+    return 'Tout voir dans l’app ($count au total)';
+  }
+
+  @override
   String get showMore => 'Développer';
 
   @override
@@ -2711,9 +2831,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ipAddress => 'Adresse IP';
 
   @override
-  String get ipQualityLevel => 'Niveau';
-
-  @override
   String get ipQualityGood => 'Bonne';
 
   @override
@@ -2738,9 +2855,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ipTypeHosting => 'Centre de données';
 
   @override
-  String get ipFlags => 'Indicateurs';
-
-  @override
   String get ipFlagProxy => 'Proxy';
 
   @override
@@ -2759,9 +2873,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ipAsn => 'ASN';
 
   @override
-  String get ipQualitySource => 'Réponse de';
-
-  @override
   String get ipQualitySources => 'Sources';
 
   @override
@@ -2778,6 +2889,26 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ipSourceIpMismatch => 'IP sortante différente';
+
+  @override
+  String get ipScore => 'Pureté';
+
+  @override
+  String get ipScoreBreakdown => 'Détail du score';
+
+  @override
+  String get ipScoreClear => 'Aucun signalement';
+
+  @override
+  String ipScoreHits(Object hits, Object total) {
+    return '$hits/$total sources';
+  }
+
+  @override
+  String get ipScoreUnavailable => 'Aucun score';
+
+  @override
+  String get ipScoreNoDeductions => 'Aucune déduction';
 
   @override
   String get hideIp => 'Masquer l’IP';
@@ -2956,6 +3087,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String scriptNotification(Object script, Object text) {
+    return 'Script $script\n$text';
+  }
+
+  @override
   String customIssuesSummary(Object count) {
     return '$count éléments posent problème, et l’application de ce profil peut échouer';
   }
@@ -3033,10 +3169,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get congestionController => 'Contrôle de congestion TCP';
 
   @override
-  String get congestionControllerDesc =>
-      'Le contrôle de congestion TCP ne fonctionne qu’avec la pile mips.';
-
-  @override
   String get routeExcludeAddress => 'Adresses de route exclues';
 
   @override
@@ -3110,8 +3242,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get udpTimeout => 'Délai UDP';
 
   @override
-  String get udpTimeoutDesc =>
-      'Le délai UDP est en secondes et ne fonctionne qu’avec les piles gvisor, system et mixed.';
+  String get udpTimeoutDesc => 'Le délai UDP est en secondes.';
 
   @override
   String get dnsHijackDesc =>
@@ -3345,9 +3476,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get ipQualityShort => 'Qualité';
-
-  @override
   String get ipTypeUnknown => 'Type inconnu';
 
   @override
@@ -3444,12 +3572,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get traffic => 'Trafic';
 
   @override
-  String get totalDownload => 'Reçu';
-
-  @override
-  String get totalUpload => 'Envoyé';
-
-  @override
   String get initiatorShort => 'De';
 
   @override
@@ -3469,13 +3591,31 @@ class AppLocalizationsFr extends AppLocalizations {
   String get memoryInfoDesc => 'Mémoire utilisée par l’app et le cœur';
 
   @override
-  String get editDashboard => 'Modifier le tableau de bord';
-
-  @override
   String get done => 'Terminé';
 
   @override
   String get dashboardAddableSection => 'Disponibles à l’ajout';
+
+  @override
+  String get statusCardSettings => 'Réglages de la carte d’état';
+
+  @override
+  String get statusExitAddress => 'Vérification de l’IP de sortie';
+
+  @override
+  String get statusExitAddressDesc =>
+      'Désactivée, la carte affiche la durée d’exécution, le profil et le mode de sortie';
+
+  @override
+  String get statusStyleClassic => 'Classique';
+
+  @override
+  String get statusStyleBloom => 'Éclosion';
+
+  @override
+  String dashboardReplaceCard(Object name) {
+    return 'Remplacer « $name »';
+  }
 
   @override
   String customImportDroppedSubRules(num count, Object label) {
@@ -3908,6 +4048,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les règles URL-REGEX et USER-AGENT agissent comme des réécritures d’URL, en HTTPS seulement pour les hôtes listés.';
 
   @override
+  String mitmActionModule(Object module) {
+    return 'De $module';
+  }
+
+  @override
   String mitmModuleSystemTip(Object system) {
     return 'Écrit pour $system ; certaines lignes peuvent ne pas correspondre aux applications de cet appareil.';
   }
@@ -3985,10 +4130,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mitmSkipRule => 'Ce type de règle n’est pas pris en charge';
 
   @override
-  String get mitmSkipHttpRulePolicy =>
-      'Les règles URL-REGEX et USER-AGENT n’acceptent qu’une stratégie REJECT';
-
-  @override
   String get mitmSkipFinalRule =>
       'Les règles du module passent en premier ; une règle finale masquerait toutes les suivantes';
 
@@ -4017,10 +4158,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'FlClash ne peut pas renvoyer les paquets à leur expéditeur';
 
   @override
-  String get mitmSkipConditional =>
-      'Les réécritures conditionnelles ne sont pas prises en charge';
-
-  @override
   String get mitmSkipSkipVerifyAll =>
       'La vérification des certificats n’est pas désactivée pour tous les hôtes';
 
@@ -4029,11 +4166,67 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le fichier que nomme cette ligne n’est pas joint ; utilisez une URL ou joignez-le';
 
   @override
-  String get mitmSkipNotDownloaded =>
-      'Son fichier n’a pas encore été téléchargé';
+  String get mitmSkipUnreadable => 'Cette ligne est illisible';
 
   @override
-  String get mitmSkipUnreadable => 'Cette ligne est illisible';
+  String get mitmSkipNoSection => 'Cette ligne n’est dans aucune section';
+
+  @override
+  String get mitmSkipRequirementUnreadable =>
+      'La condition requise de cette ligne est illisible';
+
+  @override
+  String get mitmSkipPolicy => 'La stratégie de cette règle ne désigne rien';
+
+  @override
+  String get mitmSkipNestedRuleSet =>
+      'Un ensemble de règles ne peut pas en inclure un autre';
+
+  @override
+  String get mitmSkipCondition => 'Cette condition ne peut pas être vérifiée';
+
+  @override
+  String get mitmSkipRuntimeValue =>
+      'Cette ligne demande une valeur que seule la requête en cours possède';
+
+  @override
+  String get mitmResources => 'Fichiers distants';
+
+  @override
+  String get mitmResourceOk => 'Téléchargé';
+
+  @override
+  String get mitmResourceFetching => 'Téléchargement en cours';
+
+  @override
+  String get mitmResourceMissing => 'Pas encore téléchargé';
+
+  @override
+  String get mitmFetchDns =>
+      'Échec du téléchargement : le nom d’hôte n’a pas pu être résolu';
+
+  @override
+  String get mitmFetchTls =>
+      'Échec du téléchargement : la connexion sécurisée n’a pas pu être établie';
+
+  @override
+  String get mitmFetchTimeout =>
+      'Échec du téléchargement : le serveur a mis trop de temps';
+
+  @override
+  String get mitmFetchConnection =>
+      'Échec du téléchargement : la connexion a été perdue';
+
+  @override
+  String get mitmFetchOther => 'Échec du téléchargement';
+
+  @override
+  String get mitmResourcesFetch => 'Télécharger à nouveau';
+
+  @override
+  String mitmFetchHttp(int status) {
+    return 'Échec du téléchargement : le serveur a répondu $status';
+  }
 
   @override
   String get mitmAddLocalFile => 'Ajouter un fichier local';
@@ -4072,6 +4265,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mitmScriptGeneric => 'Générique';
 
   @override
+  String get mitmScriptDns => 'DNS';
+
+  @override
   String get mitmExcluded => 'Exclu';
 
   @override
@@ -4108,6 +4304,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le fichier du module est illisible, on ne sait donc pas ce qu\'il modifie. Ne l\'activez que si vous faites confiance à sa source.';
 
   @override
+  String get mitmModuleHostsUnread =>
+      'Impossible de lire les hôtes de ce module';
+
+  @override
   String get skipServerCertVerify =>
       'Ignorer la vérification du certificat serveur';
 
@@ -4124,9 +4324,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String invalidOfCount(Object invalid, Object total) {
     return '$invalid sur $total invalides';
   }
-
-  @override
-  String get batchLineInputTip => 'Un élément par ligne';
 
   @override
   String get downloadingUpdate => 'Téléchargement de la mise à jour';
@@ -4248,6 +4445,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get coreUnavailableTip =>
+      'Le cœur n’est pas en marche. Réessayez une fois qu’il aura démarré.';
+
+  @override
   String mixedPortReset(Object value, Object port) {
     return 'Le port mixte ne peut pas être $value, il a été remis à $port';
   }
@@ -4277,6 +4478,43 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get forceRestartCore => 'Forcer le redémarrage';
+
+  @override
+  String get configWarnings => 'Avertissements de configuration';
+
+  @override
+  String configWarningsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count avertissements au chargement de la configuration',
+      one: '1 avertissement au chargement de la configuration',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get httpPort => 'Port HTTP';
+
+  @override
+  String get dnsServer => 'Serveur DNS';
+
+  @override
+  String get serviceFaults => 'Services non démarrés';
+
+  @override
+  String get faultAddressInUse => 'L\'adresse est déjà utilisée.';
+
+  @override
+  String get faultAddressNotAvailable =>
+      'L\'adresse n\'existe pas sur cet appareil.';
+
+  @override
+  String get faultPermissionDenied => 'Autorisation refusée.';
+
+  @override
+  String get tunStartFailed =>
+      'Le TUN n\'a pas pu démarrer et ne sera plus essayé pendant cette exécution.';
 
   @override
   String get vpnPermissionNotGranted =>
@@ -4338,4 +4576,171 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Les conditions d’un même champ en demandent une seule, celles de champs différents toutes.';
+
+  @override
+  String get meshNetworks => 'Réseau maillé';
+
+  @override
+  String get enableTailscale => 'Activer Tailscale';
+
+  @override
+  String get tailnetOff => 'Désactivé';
+
+  @override
+  String get tailnetIdle => 'Connexion au démarrage';
+
+  @override
+  String get needsSignIn => 'Connexion requise';
+
+  @override
+  String get needsApproval => 'En attente d’approbation';
+
+  @override
+  String get tailnetFailed => 'Erreur';
+
+  @override
+  String get localAddress => 'Adresse de cet appareil';
+
+  @override
+  String get meshTunOffNote =>
+      'Sans TUN, seules les applications utilisant le proxy accèdent à ce réseau.';
+
+  @override
+  String get signIn => 'Se connecter';
+
+  @override
+  String get exitNode => 'Nœud de sortie';
+
+  @override
+  String get acceptSubnetRoutes => 'Accepter les routes de sous-réseau';
+
+  @override
+  String get meshDevices => 'Appareils';
+
+  @override
+  String onlineOfTotal(Object online, Object total) {
+    return '$online/$total en ligne';
+  }
+
+  @override
+  String get meshExitNodeNote =>
+      'Le nœud de sortie ne sert qu’au trafic que les règles ou groupes envoient vers TAILSCALE.';
+
+  @override
+  String get meshSubnetBypassNote =>
+      'Tant que les adresses privées sont contournées, les routes en 10.0.0.0/8 et 192.168.0.0/16 ne passent pas par FlClash.';
+
+  @override
+  String get deviceName => 'Nom de l’appareil';
+
+  @override
+  String get controlServer => 'Serveur de contrôle';
+
+  @override
+  String get authKey => 'Clé d’authentification';
+
+  @override
+  String optionalUsesNamed(Object name) {
+    return 'Facultatif, sinon $name';
+  }
+
+  @override
+  String get optionalUsesOfficialControl =>
+      'Facultatif, sinon serveur Tailscale';
+
+  @override
+  String get authKeyEmptyTip => 'Facultatif, sinon par navigateur';
+
+  @override
+  String get advancedOptions => 'Avancé';
+
+  @override
+  String get ephemeralDevice => 'Appareil éphémère';
+
+  @override
+  String get exitNodeLanAccess => 'Autoriser le LAN avec un nœud de sortie';
+
+  @override
+  String get signOut => 'Se déconnecter';
+
+  @override
+  String get signOutTailscaleTip =>
+      'Cet appareil quitte le tailnet jusqu’à la prochaine connexion.';
+
+  @override
+  String onlineDevices(Object count) {
+    return 'En ligne $count';
+  }
+
+  @override
+  String offlineDevices(Object count) {
+    return 'Hors ligne $count';
+  }
+
+  @override
+  String lastSeenAt(Object time) {
+    return 'Vu $time';
+  }
+
+  @override
+  String get subnetRoutes => 'Routes de sous-réseau';
+
+  @override
+  String get keyExpiry => 'Expiration de la clé';
+
+  @override
+  String get ping => 'Ping';
+
+  @override
+  String pingRelayed(Object via) {
+    return 'Relayé par $via';
+  }
+
+  @override
+  String pingViaPeer(Object via) {
+    return 'Relayé par le pair $via';
+  }
+
+  @override
+  String get tailnetConnectedTitle => 'Tailscale connecté';
+
+  @override
+  String get tailnetConnectingTitle => 'Connexion à Tailscale';
+
+  @override
+  String get tailnetConnectingDesc =>
+      'Récupération des informations auprès du serveur de contrôle.';
+
+  @override
+  String get tailnetSignInTitle => 'Connectez-vous à Tailscale';
+
+  @override
+  String get tailnetSignInDesc =>
+      'La connexion se fait après l’identification dans le navigateur.';
+
+  @override
+  String get tailnetApprovalTitle => 'En attente de l’administrateur';
+
+  @override
+  String get tailnetApprovalDesc =>
+      'Identifié. La connexion se fera après l’approbation de cet appareil.';
+
+  @override
+  String get tailnetFailedTitle => 'Échec de la connexion à Tailscale';
+
+  @override
+  String get manage => 'Gérer';
+
+  @override
+  String get notSignedIn => 'Non connecté';
+
+  @override
+  String thisDeviceAddress(Object address) {
+    return 'Cet appareil $address';
+  }
+
+  @override
+  String exitNodeNamed(Object name) {
+    return 'Nœud de sortie : $name';
+  }
 }

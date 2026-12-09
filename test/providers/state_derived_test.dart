@@ -4,6 +4,7 @@ import 'package:fl_clash/common/cidr.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/common/system.dart';
+import 'package:fl_clash/common/tray.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -14,6 +15,8 @@ import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:freezed_annotation/freezed_annotation.dart'
+    show EqualUnmodifiableListView;
 import 'package:prism_ui/prism_ui.dart';
 import 'package:riverpod/riverpod.dart';
 
@@ -363,6 +366,114 @@ void main() {
     expect(names('hk'), ['HK 02']);
   });
 
+  test('search narrows, widens, and refreshes when groups change', () {
+    container
+        .read(groupsProvider.notifier)
+        .update(
+          (_) => const [
+            Group(
+              name: 'Proxy',
+              type: GroupType.Selector,
+              hidden: false,
+              all: [
+                Proxy(name: 'HK 01', type: 'ss'),
+                Proxy(name: 'HK 02', type: 'vmess'),
+                Proxy(name: 'JP', type: 'ss'),
+              ],
+            ),
+          ],
+        );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+
+    List<String> names(String query) => [
+      for (final proxy
+          in container.read(filterGroupsStateProvider(query)).value.single.all)
+        proxy.name,
+    ];
+
+    expect(names('h'), ['HK 01', 'HK 02']);
+    expect(names('HK'), ['HK 01', 'HK 02']);
+    expect(names('hk vmess'), ['HK 02']);
+    expect(names('hk'), ['HK 01', 'HK 02']);
+
+    container
+        .read(groupsProvider.notifier)
+        .update(
+          (_) => const [
+            Group(
+              name: 'Proxy',
+              type: GroupType.Selector,
+              hidden: false,
+              all: [Proxy(name: 'HK 09', type: 'ss')],
+            ),
+          ],
+        );
+    expect(names('hk'), ['HK 09']);
+  });
+
+  test('currentGroupsState preserves stable list identity across reads', () {
+    final shared = EqualUnmodifiableListView<Proxy>(const [
+      Proxy(name: 'Leaf A', type: 'ss'),
+      Proxy(name: 'Leaf B', type: 'ss'),
+    ]);
+    container
+        .read(groupsProvider.notifier)
+        .update(
+          (_) => [
+            Group(
+              name: 'Proxy',
+              type: GroupType.Selector,
+              hidden: false,
+              now: 'Leaf A',
+              all: shared,
+            ),
+          ],
+        );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+
+    final state = container.read(currentGroupsStateProvider);
+    expect(identical(state.value, state.value), isTrue);
+    expect(identical(state.value.single.all, shared), isTrue);
+  });
+
+  test('the navigation learns of proxies without keeping the groups shown', () {
+    container.read(initProvider.notifier).value = true;
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    container
+        .read(groupsProvider.notifier)
+        .update(
+          (_) => const [
+            Group(name: 'Hidden', type: GroupType.Selector, hidden: true),
+          ],
+        );
+    final subscription = container.listen(
+      navigationItemsStateProvider,
+      (_, _) {},
+    );
+    addTearDown(subscription.close);
+    bool listsProxies() => subscription.read().value.any(
+      (item) => item.label == PageLabel.proxies && item.modes.isNotEmpty,
+    );
+
+    expect(listsProxies(), isFalse);
+    container
+        .read(groupsProvider.notifier)
+        .update(
+          (groups) => [
+            ...groups,
+            const Group(name: 'Shown', type: GroupType.Selector, hidden: false),
+          ],
+        );
+    expect(listsProxies(), isTrue);
+    expect(container.read(currentGroupsStateProvider.exists), isFalse);
+  });
+
   test('navigation providers select items for width and current page', () {
     container
         .read(viewSizeProvider.notifier)
@@ -423,7 +534,7 @@ void main() {
               ),
             );
         final reason = 'decrypting: $enable, capturing: $capture';
-        final joinsBar = rsFeature && enable && capture;
+        final joinsBar = enable && capture;
 
         container
             .read(viewSizeProvider.notifier)
@@ -595,7 +706,6 @@ void main() {
     expect(tray.isStart, isTrue);
 
     final vpn = await container.read(vpnOptionsProvider.future);
-    expect(vpn.stack, container.read(patchClashConfigProvider).tun.stack.name);
     expect(vpn.port, 8899);
     expect(vpn.bypassDomain, ['localhost']);
 
@@ -656,6 +766,43 @@ void main() {
     final vpnOptions = scoped.read(sharedStateProvider).vpnOptions!;
     expect(vpnOptions.enable, isFalse);
     expect(vpnOptions.systemProxy, isFalse);
+  });
+
+  test('the shared state carries the host settings a native start applies, '
+      'and safe mode keeps the controller closed', () {
+    loadAppLocalizations(const Locale('en'));
+    ProviderContainer scopedWith({required bool safeMode}) {
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          safeModeProvider.overrideWithValue(safeMode),
+          hostCredentialProvider.overrideWithValue('h:s'),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped.listen(sharedStateProvider, (_, _) {});
+      scoped
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith(
+              externalController: ExternalControllerStatus.open,
+              secret: 's',
+            ),
+          );
+      return scoped;
+    }
+
+    final host = scopedWith(
+      safeMode: false,
+    ).read(sharedStateProvider).setupParams!.host!;
+    expect(host['externalController'], '127.0.0.1:9090');
+    expect(host['secret'], 's');
+    expect(host['hostCredential'], 'h:s');
+    final safe = scopedWith(
+      safeMode: true,
+    ).read(sharedStateProvider).setupParams!.host!;
+    expect(safe['externalController'], '');
+    expect(safe['hostCredential'], 'h:s');
   });
 
   test('the shared state tells the service whether MITM is on', () {
@@ -745,10 +892,242 @@ void main() {
       ..setDelay(const Delay(name: 'Leaf', url: defaultTestUrl, value: 42))
       ..setDelay(const Delay(name: 'Leaf', url: probeUrl, value: -1));
 
-    expect(container.read(trayDelaysProvider), {
-      'Selector': {'Leaf': 42},
-      'Probe': {'Leaf': -1},
+    final delays = container.read(trayDelaysProvider);
+    expect(delays.of('Selector'), {'Leaf': 42});
+    expect(delays.of('Probe'), {'Leaf': -1});
+  });
+
+  test('tray delays resolve nested groups and ignore orphan entries', () {
+    const autoUrl = 'https://auto.test';
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+    );
+    addTearDown(container.dispose);
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    container.read(groupsProvider.notifier).value = const [
+      Group(
+        name: 'Main',
+        type: GroupType.Selector,
+        hidden: false,
+        all: [
+          Proxy(name: 'Auto', type: 'URLTest'),
+          Proxy(name: 'DirectLeaf', type: 'Direct'),
+          Proxy(name: 'ZeroLeaf', type: 'Direct'),
+        ],
+      ),
+      Group(
+        name: 'Auto',
+        type: GroupType.URLTest,
+        hidden: true,
+        now: 'FastNode',
+        testUrl: autoUrl,
+        all: [Proxy(name: 'FastNode', type: 'ss')],
+      ),
+    ];
+    container.read(delayDataSourceProvider.notifier)
+      ..setDelay(
+        const Delay(name: 'DirectLeaf', url: defaultTestUrl, value: 33),
+      )
+      ..setDelay(const Delay(name: 'ZeroLeaf', url: defaultTestUrl, value: 0))
+      ..setDelay(const Delay(name: 'Orphan', url: defaultTestUrl, value: 77))
+      ..setDelay(const Delay(name: 'Auto', url: defaultTestUrl, value: 999))
+      ..setDelay(const Delay(name: 'FastNode', url: autoUrl, value: 18));
+
+    final delays = container.read(trayDelaysProvider);
+    expect(delays.of('Main'), {'DirectLeaf': 33, 'Auto': 18});
+  });
+
+  test('tray delays match across both sparse and orphan-heavy delay maps', () {
+    const autoUrl = 'https://auto.test';
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+    );
+    addTearDown(container.dispose);
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    final sparseMembers = [
+      const Proxy(name: 'Auto', type: 'URLTest'),
+      const Proxy(name: 'UnmeasuredAuto', type: 'URLTest'),
+      const Proxy(name: 'DirectLeaf', type: 'Direct'),
+      const Proxy(name: 'ZeroLeaf', type: 'Direct'),
+      for (var i = 0; i < 20; i++) Proxy(name: 'Node-$i', type: 'ss'),
+    ];
+    container.read(groupsProvider.notifier).value = [
+      Group(
+        name: 'Main',
+        type: GroupType.Selector,
+        hidden: false,
+        all: sparseMembers,
+      ),
+      const Group(
+        name: 'Secondary',
+        type: GroupType.Selector,
+        hidden: false,
+        all: [Proxy(name: 'SecondLeaf', type: 'ss')],
+      ),
+      const Group(
+        name: 'Auto',
+        type: GroupType.URLTest,
+        hidden: true,
+        now: 'FastNode',
+        testUrl: autoUrl,
+        all: [Proxy(name: 'FastNode', type: 'ss')],
+      ),
+      const Group(
+        name: 'UnmeasuredAuto',
+        type: GroupType.URLTest,
+        hidden: true,
+        now: 'UnknownNode',
+        testUrl: autoUrl,
+        all: [Proxy(name: 'UnknownNode', type: 'ss')],
+      ),
+    ];
+
+    container.read(delayDataSourceProvider.notifier).value = {
+      defaultTestUrl: {
+        'DirectLeaf': 33,
+        'SecondLeaf': 55,
+        'ZeroLeaf': 0,
+        'Orphan-0': 77,
+        'Auto': 999,
+        'UnmeasuredAuto': 888,
+      },
+      autoUrl: {'FastNode': 18},
+    };
+    final sparse = container.read(trayDelaysProvider);
+    expect(sparse.of('Main'), {'DirectLeaf': 33, 'SecondLeaf': 55, 'Auto': 18});
+
+    container.read(delayDataSourceProvider.notifier).value = {
+      defaultTestUrl: {
+        'DirectLeaf': 33,
+        'SecondLeaf': 55,
+        'ZeroLeaf': 0,
+        'Auto': 999,
+        'UnmeasuredAuto': 888,
+        for (var i = 0; i < 200; i++) 'Orphan-$i': 77 + i,
+      },
+      autoUrl: {'FastNode': 18},
+    };
+    container.invalidate(trayDelaysProvider);
+    final orphanHeavy = container.read(trayDelaysProvider);
+    expect(orphanHeavy.of('Main'), sparse.of('Main'));
+    expect(orphanHeavy.of('Secondary'), sparse.of('Secondary'));
+  });
+
+  test('tray delays keep one table per test URL', () {
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+    );
+    addTearDown(container.dispose);
+    const nodes = [Proxy(name: 'A', type: 'Direct')];
+    container.read(groupsProvider.notifier).value = const [
+      Group(name: 'G1', type: GroupType.Selector, hidden: false, all: nodes),
+      Group(name: 'G2', type: GroupType.Selector, hidden: false, all: nodes),
+    ];
+    container
+        .read(delayDataSourceProvider.notifier)
+        .setDelay(const Delay(name: 'A', url: defaultTestUrl, value: 42));
+
+    final delays = container.read(trayDelaysProvider);
+
+    expect(delays.byUrl, {
+      defaultTestUrl: {'A': 42},
     });
+    expect(delays.of('G1'), {'A': 42});
+  });
+
+  test('a tray without group menus leaves the shown groups uncomputed', () {
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+    );
+    addTearDown(container.dispose);
+    addTearDown(() => trayPort = null);
+    container.read(groupsProvider.notifier).value = const [
+      Group(
+        name: 'G',
+        type: GroupType.Selector,
+        hidden: false,
+        all: [Proxy(name: 'A', type: 'Direct')],
+      ),
+    ];
+
+    trayPort = AppTray.forPlatform(isMacOS: false, isWindows: true);
+    final plain = container.listen(trayStateProvider, (_, _) {});
+    expect(plain.read().groups, isEmpty);
+    expect(container.read(currentGroupsStateProvider.exists), isFalse);
+    expect(container.read(selectedProxyNameProvider('G').exists), isFalse);
+    plain.close();
+
+    trayPort = AppTray.forPlatform(isMacOS: true, isWindows: false);
+    container.invalidate(trayStateProvider);
+    final listed = container.listen(trayStateProvider, (_, _) {});
+    expect(listed.read().groups.map((group) => group.name), ['G']);
+  });
+
+  test('a hidden tray title does not follow the traffic', () {
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+    );
+    addTearDown(container.dispose);
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(showTrayTitle: false));
+    var titles = 0;
+    container.listen(trayTitleStateProvider, (_, _) => titles++);
+
+    container
+        .read(trafficsProvider.notifier)
+        .addTraffic(const Traffic(up: 1, down: 2));
+    container.read(trayTitleStateProvider);
+    expect(titles, 0);
+
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(showTrayTitle: true));
+    container.read(trayTitleStateProvider);
+    container
+        .read(trafficsProvider.notifier)
+        .addTraffic(const Traffic(up: 3, down: 4));
+
+    expect(
+      container.read(trayTitleStateProvider).traffic,
+      const Traffic(up: 3, down: 4),
+    );
+    expect(titles, 2);
+  });
+
+  testWidgets('tray delays take a burst of results once per window', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+    );
+    addTearDown(container.dispose);
+    final nodes = [
+      for (var i = 0; i < 10; i++) Proxy(name: 'N$i', type: 'Direct'),
+    ];
+    container.read(groupsProvider.notifier).value = [
+      Group(name: 'G', type: GroupType.Selector, hidden: false, all: nodes),
+    ];
+    final seen = <int>[];
+    container.listen(
+      trayDelaysProvider,
+      (_, next) => seen.add(next.of('G').length),
+    );
+
+    for (final node in nodes) {
+      container
+          .read(delayDataSourceProvider.notifier)
+          .setDelay(Delay(name: node.name, url: defaultTestUrl, value: 42));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(seen, isEmpty);
+    await tester.pump(renderThrottleDuration);
+
+    expect(seen, [nodes.length]);
   });
 
   test('tray hotkeys leave out bindings that cannot fire', () {
@@ -1045,22 +1424,34 @@ void main() {
     expect(container.read(updateParamsProvider).authentication, isEmpty);
   });
 
-  if (rsFeature) {
-    test('capture reaches the Core in its options, never by a re-apply', () {
-      container.listen(setupPatchProvider, (_, _) {});
-      container.listen(updateParamsProvider, (_, _) {});
-      final setup = container.read(setupPatchProvider);
+  test('capture reaches the Core in its options, never by a re-apply', () {
+    container.listen(setupPatchProvider, (_, _) {});
+    container.listen(updateParamsProvider, (_, _) {});
+    final setup = container.read(setupPatchProvider);
 
-      container
-          .read(patchClashConfigProvider.notifier)
-          .update(
-            (state) => state.copyWith(mitm: state.mitm.copyWith(capture: true)),
-          );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (state) => state.copyWith(mitm: state.mitm.copyWith(capture: true)),
+        );
 
-      expect(container.read(setupPatchProvider), setup);
-      expect(container.read(updateParamsProvider).options.mitmCapture, isTrue);
-    });
-  }
+    expect(container.read(setupPatchProvider), setup);
+    expect(container.read(updateParamsProvider).options?.mitmCapture, isTrue);
+  });
+
+  test('traffic statistics find every process whatever mode is saved', () {
+    container.listen(setupPatchProvider, (_, _) {});
+    container.listen(updateParamsProvider, (_, _) {});
+    final setup = container.read(setupPatchProvider);
+    expect(container.read(updateParamsProvider).findProcessMode, 'always');
+
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(trafficStatistics: false));
+
+    expect(container.read(updateParamsProvider).findProcessMode, 'strict');
+    expect(container.read(setupPatchProvider), setup);
+  });
 
   test('the setup patch changes only with what a re-apply carries', () {
     container.listen(setupPatchProvider, (_, _) {});

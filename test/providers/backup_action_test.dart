@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/native.dart';
+import 'package:archive/archive_io.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -15,6 +15,7 @@ import 'package:path/path.dart';
 import 'package:riverpod/riverpod.dart';
 
 import '../helpers/app_paths.dart';
+import '../helpers/database.dart';
 import '../helpers/preferences.dart';
 
 Profile _profile(int id, String label) =>
@@ -38,12 +39,7 @@ void main() {
   });
 
   setUp(() {
-    testDatabase = Database(NativeDatabase.memory());
-    database = testDatabase;
-  });
-
-  tearDown(() async {
-    await testDatabase.close();
+    testDatabase = useTestDatabase();
   });
 
   // AppStateManager's listen keeps the settings alive while a restore awaits.
@@ -110,8 +106,8 @@ void main() {
       expect(workDirs(), isEmpty);
     });
 
-    test('brings back the attachments of local modules and cleans the '
-        'rest', () async {
+    test('brings back the attachments of local modules and leaves other '
+        'files to the Core', () async {
       final module = MitmModule(
         id: 9,
         name: 'Mine',
@@ -137,7 +133,7 @@ void main() {
 
       expect(restored, isTrue);
       expect(own.readAsStringSync(), '{}');
-      expect(stale.existsSync(), isFalse);
+      expect(stale.existsSync(), isTrue);
     });
 
     test('removes the work directory when delivery fails', () async {
@@ -184,6 +180,77 @@ void main() {
 
       final stored = await testDatabase.profilesDao.query().get();
       expect(stored.map((item) => item.label), ['Pre-existing']);
+      expect(workDirs(), isEmpty);
+    });
+
+    test(
+      'an archive with too many entries reports the specific limit',
+      () async {
+        final tooMany = join(kept.path, 'many.zip');
+        final encoder = ZipFileEncoder()..create(tooMany);
+        encoder.addArchiveFile(
+          ArchiveFile.string(configJsonName, json.encode({'version': 1})),
+        );
+        for (var i = 0; i < maxBackupEntries; i++) {
+          encoder.addArchiveFile(
+            ArchiveFile.bytes('profiles/$i.yaml', const []),
+          );
+        }
+        await encoder.close();
+        final container = buildContainer();
+
+        await expectLater(
+          actionOf(container).restore(RestoreOption.all, (_) async => tooMany),
+          throwsA(
+            isA<MessageException>().having(
+              (error) => error.message,
+              'message',
+              currentAppLocalizations.backupTooManyFiles(maxBackupEntries),
+            ),
+          ),
+        );
+        expect(workDirs(), isEmpty);
+      },
+    );
+
+    test('an entry that inflates past its declared size is refused', () async {
+      const declared = 16;
+      final lying = join(kept.path, 'lying.zip');
+      final encoder = ZipFileEncoder()..create(lying);
+      encoder.addArchiveFile(
+        ArchiveFile.string(configJsonName, json.encode({'version': 1})),
+      );
+      encoder.addArchiveFile(
+        ArchiveFile.bytes('profiles/1.yaml', Uint8List(1 << 20)),
+      );
+      await encoder.close();
+      final bytes = File(lying).readAsBytesSync();
+      final view = ByteData.sublistView(bytes);
+      for (var i = 0; i + 4 <= bytes.length; i++) {
+        final signature = view.getUint32(i, Endian.little);
+        final sizeAt = switch (signature) {
+          0x04034b50 => i + 22,
+          0x02014b50 => i + 24,
+          _ => null,
+        };
+        if (sizeAt != null &&
+            view.getUint32(sizeAt, Endian.little) == 1 << 20) {
+          view.setUint32(sizeAt, declared, Endian.little);
+        }
+      }
+      File(lying).writeAsBytesSync(bytes);
+      final container = buildContainer();
+
+      await expectLater(
+        actionOf(container).restore(RestoreOption.all, (_) async => lying),
+        throwsA(
+          isA<MessageException>().having(
+            (error) => error.message,
+            'message',
+            currentAppLocalizations.invalidBackupFile,
+          ),
+        ),
+      );
       expect(workDirs(), isEmpty);
     });
 

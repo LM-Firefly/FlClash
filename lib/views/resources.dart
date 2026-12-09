@@ -93,7 +93,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     modules: [
       for (final module
           in ref.read(mitmModulesProvider).value ?? <MitmModule>[])
-        if (rsFeature && module.isRemote) module,
+        if (module.isRemote) module,
     ],
   );
 
@@ -255,13 +255,12 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                       key: ValueKey(script.id),
                     ),
                   ),
-                  if (rsFeature)
-                    generateSliverSection(
-                      title: appLocalizations.mitmModules,
-                      items: modules,
-                      itemBuilder: (module) =>
-                          _ModuleItem(module, key: ValueKey(module.id)),
-                    ),
+                  generateSliverSection(
+                    title: appLocalizations.mitmModules,
+                    items: modules,
+                    itemBuilder: (module) =>
+                        _ModuleItem(module, key: ValueKey(module.id)),
+                  ),
                 ],
               ),
             ),
@@ -441,7 +440,6 @@ class _FileInfoBuilderState extends ConsumerState<_FileInfoBuilder> {
 String _geoFileName(GeoResource type) => switch (type) {
   GeoResource.MMDB => MMDB,
   GeoResource.ASN => ASN,
-  GeoResource.GEOIP => GEOIP,
   GeoResource.GEOSITE => GEOSITE,
 };
 
@@ -654,7 +652,9 @@ class _ModuleItem extends ConsumerWidget {
         final updated = await ref
             .read(mitmModulesActionProvider.notifier)
             .updateModule(module);
-        await offerMitmModule(ref, updated);
+        if (context.mounted) {
+          await offerMitmModule(ref, updated);
+        }
       },
     );
   }

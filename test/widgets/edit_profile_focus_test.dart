@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -12,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../helpers/app_paths.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 import '../helpers/host_scaffold.dart';
@@ -33,6 +30,7 @@ Future<FocusNode> pumpEditProfile(
   WidgetTester tester, {
   Profile? profile,
   List<Override> overrides = const [],
+  Future<FileInfo?> Function(Profile profile)? fileInfoReader,
 }) async {
   tester.view.physicalSize = const Size(900, 800);
   tester.view.devicePixelRatio = 1;
@@ -79,6 +77,12 @@ Future<FocusNode> pumpEditProfile(
                         builder: (context) => HostScaffold(
                           body: EditProfileView(
                             profile: profile ?? _urlProfile(),
+                            fileInfoReader:
+                                fileInfoReader ??
+                                (_) async => FileInfo(
+                                  size: 0,
+                                  lastModified: DateTime.utc(2026, 11, 21, 8),
+                                ),
                           ),
                         ),
                       ),
@@ -112,19 +116,6 @@ bool _isTextFieldFocused() {
 }
 
 void main() {
-  late Directory tempDir;
-
-  setUpAll(() async {
-    tempDir = Directory.systemTemp.createTempSync('edit_profile_focus_test');
-    await useAppPaths(tempDir);
-  });
-
-  tearDownAll(() {
-    try {
-      tempDir.deleteSync(recursive: true);
-    } catch (_) {}
-  });
-
   testWidgets('tabbing into the edit page reaches the form past its bar', (
     tester,
   ) async {
@@ -146,16 +137,11 @@ void main() {
     'the profile file row shows its size and update time without chips',
     (tester) async {
       await pumpEditProfile(tester);
+      await tester.pump(commonDuration);
       final row = find.widgetWithText(
         DecorationListItem,
         currentAppLocalizations.profile,
       );
-      for (var i = 0; i < 20 && row.evaluate().isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 400));
-      }
       expect(row, findsOneWidget);
       expect(
         find.descendant(of: row, matching: find.byType(LastUpdateTimeText)),

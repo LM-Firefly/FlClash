@@ -164,7 +164,7 @@ abstract class ConnectionEnd with _$ConnectionEnd {
 @freezed
 abstract class TrackerInfo with _$TrackerInfo {
   const factory TrackerInfo({
-    required String id,
+    required int id,
     @Default(0) int upload,
     @Default(0) int download,
     required DateTime start,
@@ -187,18 +187,6 @@ abstract class TrackerInfo with _$TrackerInfo {
 
   factory TrackerInfo.fromJson(Map<String, Object?> json) =>
       _$TrackerInfoFromJson(json);
-}
-
-/// Reads the Core's `getConnections` answer.
-List<TrackerInfo> trackerInfosOf(Object? data) {
-  final connections = data is Map ? data['connections'] : null;
-  if (connections is! List) {
-    return const [];
-  }
-  return [
-    for (final item in connections.whereType<Map>())
-      TrackerInfo.fromJson(Map<String, Object?>.from(item)),
-  ];
 }
 
 typedef RequestTraffic = ({int upload, int download});
@@ -643,7 +631,7 @@ extension GroupExt on Group {
 
   /// A saved pick outlives a subscription update that renames or drops it.
   bool _isMember(String proxyName) =>
-      all.isEmpty || all.any((proxy) => proxy.name == proxyName);
+      all.isEmpty || isGroupMember(this, proxyName);
 }
 
 @freezed
@@ -1101,27 +1089,6 @@ bool _isHttpUrl(String value) {
 abstract class DelayState with _$DelayState {
   const factory DelayState({required int delay, required bool group}) =
       _DelayState;
-}
-
-extension DelayStateExt on DelayState {
-  int get priority {
-    if (delay > 0) return 0;
-    if (delay == 0) return 1;
-    if (delay == delayTimedOutValue) return 2;
-    return 3;
-  }
-
-  int compareTo(DelayState other) {
-    if (priority != other.priority) {
-      return priority.compareTo(other.priority);
-    }
-    if (delay != other.delay) {
-      return delay.compareTo(other.delay);
-    }
-    if (group && !other.group) return -1;
-    if (!group && other.group) return 1;
-    return 0;
-  }
 }
 
 @freezed
