@@ -4042,11 +4042,14 @@ void main() {
             evaluated.add(script);
             return config;
           };
-      final script = await Script(
+      final script = Script(
         id: 77,
         label: 'script',
         lastUpdateTime: DateTime(2026),
-      ).save('const main = (config) => config;');
+      );
+      await File(
+        await script.path,
+      ).writeAsStringAtomically('const main = (config) => config;');
       final mocks = coreMocks();
       when(() => mocks.api.readConfig(any())).thenAnswer(
         (_) async => ConfigReadOutput(config: Map<String, dynamic>.of({})),
@@ -4086,11 +4089,14 @@ void main() {
               json.encode({
                 'rules': ['DOMAIN,script.com,DIRECT', 'MATCH,FromScript'],
               });
-      final script = await Script(
+      final script = Script(
         id: 78,
         label: 'script',
         lastUpdateTime: DateTime(2026),
-      ).save('const main = (config) => config;');
+      );
+      await File(
+        await script.path,
+      ).writeAsStringAtomically('const main = (config) => config;');
       final mocks = coreMocks();
       when(() => mocks.api.readConfig(any())).thenAnswer(
         (_) async => ConfigReadOutput(
@@ -4143,11 +4149,14 @@ void main() {
               scriptInputs.add(json.decode(config) as Map);
               return config;
             };
-        final script = await Script(
+        final script = Script(
           id: 79,
           label: 'script',
           lastUpdateTime: DateTime(2026),
-        ).save('const main = (config) => config;');
+        );
+        await File(
+          await script.path,
+        ).writeAsStringAtomically('const main = (config) => config;');
         final mocks = coreMocks();
         const rawPayload = {
           'tls': {

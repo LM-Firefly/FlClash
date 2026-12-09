@@ -52,17 +52,17 @@ class _RecordingClashProvidersAction extends ClashProvidersAction {
     ClashProvider provider, {
     ClashProvider? previous,
     List<int>? content,
-    bool refresh = false,
   }) async {
     if (putFailure case final failure?) {
       throw failure;
     }
     put.add(provider);
-    if (refresh) {
-      refreshed.add(provider);
-    }
     return provider;
   }
+
+  @override
+  Future<void> refreshProvider(ClashProvider provider) async =>
+      refreshed.add(provider);
 
   @override
   void delProvider(ClashProvider provider) => deleted.add(provider);

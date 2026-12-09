@@ -71,7 +71,9 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
       patchClashConfigProvider.select((state) => state.mitm.enable),
       (prev, next) {
         if (prev == false && next) {
-          unawaited(ref.read(mitmModulesActionProvider.notifier).autoUpdate());
+          unawaited(
+            ref.read(resourcesActionProvider.notifier).autoUpdateModules(),
+          );
         }
       },
     );

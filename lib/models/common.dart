@@ -834,20 +834,6 @@ extension ScriptExt on Script {
   Future<FileInfo?> get fileInfo async => File(await path).getFileInfo();
 
   Future<String?> get content async => readTextFileTask(await path);
-
-  Future<Script> save(String content) async {
-    final file = File(await path);
-    if (!await file.exists()) {
-      await file.create(recursive: true);
-    }
-    await file.writeAsString(content);
-    return copyWith(lastUpdateTime: DateTime.now());
-  }
-
-  Future<Script> update() async {
-    final response = await request.getTextResponseForUrl(url!);
-    return save(response.data ?? '');
-  }
 }
 
 @freezed
@@ -882,7 +868,9 @@ abstract class MitmModule with _$MitmModule {
 extension MitmModuleExt on MitmModule {
   bool get isRemote => url != null;
 
-  String get fileName => '$id.txt';
+  static String fileNameOf(int id) => '$id.txt';
+
+  String get fileName => fileNameOf(id);
 
   String get updatingKey => 'mitm_module_$id';
 

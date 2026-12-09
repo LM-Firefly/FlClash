@@ -65,14 +65,12 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
     ClashProvider provider, {
     ClashProvider? previous,
     List<int>? content,
-    bool refresh = false,
   }) async {
     final saved = await globalState.loadingRun(
       () => _providersAction.putProvider(
         provider,
         previous: previous,
         content: content,
-        refresh: refresh,
       ),
       title: provider.label,
       tag: LoadingTag.ruleProviders,
@@ -294,7 +292,11 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
           glyph: AppGlyphs.sync,
           label: appLocalizations.sync,
           onPressed: () {
-            _put(provider, previous: provider, refresh: true);
+            globalState.loadingRun(
+              () => _providersAction.refreshProvider(provider),
+              title: provider.label,
+              tag: LoadingTag.ruleProviders,
+            );
           },
         ),
       PopupMenuItem(

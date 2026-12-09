@@ -124,14 +124,6 @@ mitm:
   script: []
   decrypt-tls: false
   ca-fingerprint: ""
-  limits:
-    max-body-size: 4194304
-    body-buffer: 33554432
-    certificate-cache: 1024
-    script-concurrency: 4
-    script-memory: 268435456
-    capture-entries: 2000
-    capture-bytes: 67108864
   modules: []
   module-language: "und"
 profile:

@@ -631,7 +631,7 @@ class _ScriptItem extends ConsumerWidget {
         lastUpdateTime: script.lastUpdateTime,
         isUpdating: isUpdating,
         onSync: () =>
-            ref.read(resourcesActionProvider.notifier).updateScript(script),
+            ref.read(scriptsActionProvider.notifier).updateScript(script),
       ),
     );
   }

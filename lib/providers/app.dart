@@ -686,6 +686,9 @@ class UpdatingKeys extends _$UpdatingKeys {
     return operation;
   }
 
+  bool isActive(String key, int operation) =>
+      _operations[key]?.contains(operation) ?? false;
+
   void stop(String key, int operation) {
     final operations = _operations[key];
     if (operations == null) {

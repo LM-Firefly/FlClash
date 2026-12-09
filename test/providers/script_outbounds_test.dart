@@ -28,11 +28,10 @@ void main() {
   setUpAll(() async {
     tempDir = await Directory.systemTemp.createTemp('script_outbounds_test');
     await useAppPaths(tempDir);
-    script = await Script(
-      id: 7,
-      label: 'rename',
-      lastUpdateTime: DateTime(2026),
-    ).save('const main = (config) => config;');
+    script = Script(id: 7, label: 'rename', lastUpdateTime: DateTime(2026));
+    await File(
+      await script.path,
+    ).writeAsStringAtomically('const main = (config) => config;');
   });
 
   tearDownAll(() => tempDir.delete(recursive: true));
