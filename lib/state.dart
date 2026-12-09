@@ -12,6 +12,35 @@ import 'common/common.dart';
 import 'enum/enum.dart';
 import 'models/models.dart';
 
+typedef AppliedInputs = (
+  SetupState,
+  PatchClashConfig,
+  NetworkProps,
+  SetupParams,
+);
+
+sealed class AppliedConfig {
+  const AppliedConfig();
+}
+
+final class AppliedUnknown extends AppliedConfig {
+  const AppliedUnknown();
+}
+
+/// The Core refused the config, or runs the empty one a failed build left.
+final class AppliedFallback extends AppliedConfig {
+  const AppliedFallback();
+}
+
+final class AppliedRunning extends AppliedConfig {
+  const AppliedRunning(this.md5, [this.built]);
+
+  final String md5;
+
+  /// Absent for a run taken over by its saved md5.
+  final ({ConfigCounts counts, AppliedInputs inputs})? built;
+}
+
 class GlobalState {
   static GlobalState? _instance;
   GlobalKey<NavigatorState> get navigatorKey => rootNavigatorKey;
@@ -29,8 +58,7 @@ class GlobalState {
     return isDebug || appEnv == 'dev';
   }
 
-  String? lastConfigMd5;
-  ConfigCounts? lastConfigCounts;
+  AppliedConfig appliedConfig = const AppliedUnknown();
   bool isAttach = false;
 
   GlobalState._internal();
@@ -39,6 +67,17 @@ class GlobalState {
     _instance ??= GlobalState._internal();
     return _instance!;
   }
+
+  String? get lastConfigMd5 => switch (appliedConfig) {
+    AppliedRunning(:final md5) => md5,
+    _ => null,
+  };
+
+  ConfigCounts? get lastConfigCounts => switch (appliedConfig) {
+    AppliedRunning(:final built) => built?.counts,
+    AppliedFallback() => configCountsOf(const {}),
+    AppliedUnknown() => null,
+  };
 
   String get ua => container
       .read(patchClashConfigProvider.select((state) => state.globalUa))

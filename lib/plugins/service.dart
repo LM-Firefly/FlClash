@@ -2,38 +2,48 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/event.dart';
-import 'package:fl_clash/core/method.dart';
-import 'package:fl_clash/core/spill.dart';
+import 'package:fl_clash/core/api/channels/android_frames.dart';
+import 'package:fl_clash/core/api/channels/ffi_channel.dart';
+import 'package:fl_clash/core/api/channels/method_channel_channel.dart';
+import 'package:fl_clash/core/api/frame_channel.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-final _utf8JsonDecoder = utf8.decoder.fuse(json.decoder);
+/// The run a run command settled to: the options it uses, and since when it runs.
+typedef ServiceRun = ({VpnOptions options, DateTime startedAt});
 
-Object? _decodeUtf8Json(Uint8List data) => _utf8JsonDecoder.convert(data);
+/// One command to the Android service; a run command carries the options it is established with.
+sealed class ServiceCommand {
+  const ServiceCommand(this.method);
 
-Map<String, Object?> _decodeResponseOf((Uint8List, CoreResultModel?) request) {
-  final (data, model) = request;
-  final decoded = _decodeUtf8Json(data);
-  return withResultModel(model, Map<String, Object?>.from(decoded as Map));
+  final String method;
 }
 
-Future<Map<String, Object?>> _decodeResponse(
-  Uint8List data,
-  CoreResultModel? model,
-) async {
-  if (data.length < coreIsolateDecodeBytes) {
-    return _decodeResponseOf((data, model));
-  }
-  return compute(_decodeResponseOf, (data, model));
+sealed class RunServiceCommand extends ServiceCommand {
+  const RunServiceCommand(super.method, this.options);
+
+  final VpnOptions options;
 }
+
+final class StartService extends RunServiceCommand {
+  const StartService(VpnOptions options) : super('start', options);
+}
+
+final class RestartService extends RunServiceCommand {
+  const RestartService(VpnOptions options) : super('restart', options);
+}
+
+final class StopService extends ServiceCommand {
+  const StopService() : super('stop');
+}
+
+typedef SpooledUsage = ({String file, String batch});
 
 abstract mixin class ServiceListener {
-  void onServiceEvent(CoreEvent event) {}
-
-  void onServiceStopped([ServiceStartFailure? failure]) {}
+  /// [revision] is the command the stop answers; whether it still matters is the listener's call.
+  void onServiceStopped(int revision, [ServiceStartFailure? failure]) {}
 }
 
 class Service {
@@ -41,11 +51,31 @@ class Service {
   late MethodChannel methodChannel;
   static const _coreChannel = MethodChannel('$packageName/core');
 
+  @visibleForTesting
+  static SessionFrameChannel Function(
+    MethodChannel coreChannel, {
+    void Function(int session)? onSession,
+  })
+  framesFactory = createAndroidFrames;
+
+  /// The frames of the Core's JSON-RPC session.
+  late final SessionFrameChannel frames = framesFactory(
+    _coreChannel,
+    onSession: _attachSession,
+  );
+
   final ObserverList<ServiceListener> _listeners =
       ObserverList<ServiceListener>();
 
   int _commandRevision = 0;
-  bool _startRequested = false;
+
+  /// The newest command sent, read right after a send to learn its number.
+  int get commandRevision => _commandRevision;
+
+  @visibleForTesting
+  static void resetInstance() {
+    _instance = null;
+  }
 
   factory Service() {
     _instance ??= Service._internal();
@@ -57,56 +87,27 @@ class Service {
     methodChannel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'event':
-          final methodCall = CoreMethodCall.fromJson(
-            Map<String, Object?>.from(
-              _decodeUtf8Json(call.arguments as Uint8List) as Map,
-            ),
-          );
-          for (final event in coreEventsFromData(methodCall.arguments)) {
-            _dispatch(
-              'Core event ${event.type.name}',
-              (listener) => listener.onServiceEvent(event),
-            );
+          final channel = frames;
+          if (channel is MethodChannelFrameChannel) {
+            channel.receive(call.arguments as Uint8List);
           }
           break;
         case 'stopped':
           final report = call.arguments as Map<Object?, Object?>;
-          // A report stamped before the newest command no longer describes it.
-          if (report['revision'] != _commandRevision || !_startRequested) {
+          final revision = report['revision'];
+          if (revision is! int) {
             break;
           }
-          _startRequested = false;
           final failure = ServiceStartFailure.fromCode(report['failure']);
           _dispatch(
             'stop report',
-            (listener) => listener.onServiceStopped(failure),
+            (listener) => listener.onServiceStopped(revision, failure),
           );
           break;
         default:
           throw MissingPluginException();
       }
     });
-  }
-
-  Future<CoreMethodResponse> invokeMethod(
-    CoreMethodCall call, {
-    CoreResultModel? model,
-  }) async {
-    model ??= coreResultModelOf(call.method);
-    final data = await _coreChannel.invokeMethod<Uint8List>(
-      'invokeMethod',
-      json.encode(call),
-    );
-    if (data == null) {
-      throw CoreMethodException(
-        code: 'no_response',
-        message: 'Core did not answer ${call.method.wireName}',
-      );
-    }
-    return resolveSpilledResponse(
-      CoreMethodResponse.fromJson(await _decodeResponse(data, model)),
-      model: model,
-    );
   }
 
   void _dispatch(String label, void Function(ServiceListener) deliver) {
@@ -122,23 +123,43 @@ class Service {
     }
   }
 
-  Future<bool> start() async {
-    _startRequested = true;
-    return await methodChannel.invokeMethod<bool>(
-          'start',
-          ++_commandRevision,
-        ) ??
-        false;
-  }
-
-  Future<bool> stop() async {
-    _startRequested = false;
-    return await methodChannel.invokeMethod<bool>('stop', ++_commandRevision) ??
-        false;
+  /// A run settles to the run the service adopted for it, null when it did not start.
+  Future<ServiceRun?> send(ServiceCommand command) async {
+    final adopted = await methodChannel.invokeMethod<String>(command.method, {
+      'revision': ++_commandRevision,
+      if (command case RunServiceCommand(:final options))
+        'options': json.encode(options),
+    });
+    if (adopted == null) {
+      return null;
+    }
+    final run = json.decode(adopted) as Map<String, Object?>;
+    return (
+      options: VpnOptions.fromJson(run['options'] as Map<String, Object?>),
+      startedAt: DateTime.fromMillisecondsSinceEpoch(run['startedAt'] as int),
+    );
   }
 
   Future<String> init() async {
-    return await methodChannel.invokeMethod<String>('init') ?? '';
+    return await methodChannel.invokeMethod<String>(
+          'init',
+          frames is FfiFrameChannel ? 'ffi' : 'method',
+        ) ??
+        '';
+  }
+
+  /// Tells the platform which session the engine owns, so that it ends with the engine.
+  void _attachSession(int session) {
+    unawaited(
+      methodChannel.invokeMethod<void>('session', session).catchError((
+        Object error,
+      ) {
+        commonPrint.log(
+          'Unable to report the Core session: $error',
+          logLevel: LogLevel.debug,
+        );
+      }),
+    );
   }
 
   Future<String> syncState(SharedState state) async {
@@ -148,6 +169,32 @@ class Service {
         ) ??
         '';
   }
+
+  Future<void> _recordingSwitch = Future.value();
+
+  Future<void> setUsageRecording(bool on) {
+    final sent = _recordingSwitch.then(
+      (_) => methodChannel.invokeMethod<void>('setUsageRecording', on),
+    );
+    _recordingSwitch = sent.catchError((_) {});
+    return sent;
+  }
+
+  Future<void> collectUsage() =>
+      methodChannel.invokeMethod<void>('collectUsage');
+
+  Future<SpooledUsage?> headUsage() async {
+    final head = await methodChannel.invokeMapMethod<String, String>(
+      'headUsage',
+    );
+    return head == null ? null : (file: head['file']!, batch: head['batch']!);
+  }
+
+  Future<void> dropUsage(String file) {
+    return methodChannel.invokeMethod<void>('dropUsage', file);
+  }
+
+  Future<void> clearUsage() => methodChannel.invokeMethod<void>('clearUsage');
 
   Future<bool> shutdown() async {
     return await methodChannel.invokeMethod<bool>('shutdown') ?? true;

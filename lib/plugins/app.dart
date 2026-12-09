@@ -79,6 +79,20 @@ class App extends AppIconSource {
     );
   }
 
+  /// The name the user gave the device, when there is one, then its model.
+  Future<List<String>> getDeviceNames() async {
+    try {
+      return await methodChannel.invokeListMethod<String>('getDeviceNames') ??
+          const [];
+    } catch (error) {
+      commonPrint.log(
+        'Failed to read the device name: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      return const [];
+    }
+  }
+
   Future<bool?> moveTaskToBack() async {
     return methodChannel.invokeMethod<bool>('moveTaskToBack');
   }
@@ -129,6 +143,9 @@ class App extends AppIconSource {
   @override
   Future<String?> loadIconFile(String id) =>
       methodChannel.invokeMethod<String>('getPackageIcon', {'packageName': id});
+
+  Future<String?> getPackageLabel(String packageName) => methodChannel
+      .invokeMethod<String>('getPackageLabel', {'packageName': packageName});
 
   Future<bool?> tip(String? message) async {
     return methodChannel.invokeMethod<bool>('tip', {'message': '$message'});
@@ -308,3 +325,9 @@ List<String> _parsePackageNames(String raw) {
 }
 
 final app = system.isAndroid ? App() : null;
+
+// Android's host name is "localhost".
+Future<List<String>> readDeviceNames() async =>
+    await app?.getDeviceNames() ?? hostDeviceNames(Platform.localHostname);
+
+List<String> hostDeviceNames(String hostName) => [hostName.split('.').first];

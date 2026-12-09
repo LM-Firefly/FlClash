@@ -1,7 +1,8 @@
+import 'dart:isolate';
+
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/core.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:yaml/yaml.dart';
 
@@ -35,8 +36,6 @@ const defaultGeoXUrl = {
       'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb',
   GeoResource.ASN:
       'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb',
-  GeoResource.GEOIP:
-      'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat',
   GeoResource.GEOSITE:
       'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat',
 };
@@ -48,13 +47,7 @@ const minTunMtu = 1280;
 const maxTunMtu = 65535;
 const defaultCongestionController = 'cubic';
 
-// The congestion controls mipstack registers, cubic first as its default.
-const congestionControllers = [
-  defaultCongestionController,
-  'reno',
-  'bbr',
-  'bbr3',
-];
+const congestionControllers = [defaultCongestionController, 'reno', 'bbr'];
 const defaultDnsHijack = ['any:53'];
 const defaultTunUdpTimeout = 300;
 
@@ -97,6 +90,7 @@ abstract class ProxyGroup with _$ProxyGroup {
     @JsonKey(name: 'exclude-type') String? excludeType,
     @JsonKey(name: 'expected-status') String? expectedStatus,
     int? tolerance,
+    @JsonKey(name: 'policy-priority') String? policyPriority,
     LoadBalanceStrategy? strategy,
     @JsonKey(name: 'hash-key') String? hashKey,
     @JsonKey(name: 'default-selected') String? defaultSelected,
@@ -143,8 +137,11 @@ extension ProxyGroupExt on ProxyGroup {
       if (includeAllProviders == true) 'include-all-providers': true,
       if (hidden != null) 'hidden': hidden,
       if (icon?.isNotEmpty == true) 'icon': icon,
-      if (type == GroupType.URLTest && tolerance != null)
+      if ((type == GroupType.URLTest || type == GroupType.Smart) &&
+          tolerance != null)
         'tolerance': tolerance,
+      if (type == GroupType.Smart && policyPriority?.isNotEmpty == true)
+        'policy-priority': policyPriority,
       if (type == GroupType.Selector && defaultSelected?.isNotEmpty == true)
         'default-selected': defaultSelected,
       if (type == GroupType.LoadBalance && strategy != null)
@@ -217,6 +214,7 @@ const proxyGroupTextKeys = [
   'exclude-type',
   'expected-status',
   'hash-key',
+  'policy-priority',
   'default-selected',
   'empty-fallback',
   'icon',
@@ -265,7 +263,6 @@ const customProxyTypes = [
   'masque',
   'trusttunnel',
   'openvpn',
-  'tailscale',
   'zerotier',
   'easytier',
 ];
@@ -636,7 +633,6 @@ extension CustomProxyExt on CustomProxy {
         'wireguard',
         'shadowquic',
         'masque',
-        'tailscale',
         'zerotier',
         'easytier',
       }.contains(type),
@@ -1143,7 +1139,6 @@ abstract class Tun with _$Tun {
   const factory Tun({
     @Default(false) bool enable,
     @Default(appName) String device,
-    @Default(TunStack.mips) TunStack stack,
     @JsonKey(name: 'route-address') @Default([]) List<String> routeAddress,
     @JsonKey(fromJson: _mtuFromJson) @Default(defaultTunMtu) int mtu,
     @JsonKey(
@@ -1186,7 +1181,7 @@ int _mtuFromJson(int value) =>
     value > 0 ? value.clamp(minTunMtu, maxTunMtu) : defaultTunMtu;
 
 String _congestionControllerFromJson(String value) =>
-    value.isEmpty ? defaultCongestionController : value;
+    congestionControllers.contains(value) ? value : defaultCongestionController;
 
 extension TunExt on Tun {
   List<String> excludedRoutes({required bool bypassPrivateRoute}) => [
@@ -1204,19 +1199,17 @@ extension TunExt on Tun {
     return subtractCidrsTask(routeAddress, excluded, wholeWhenEmpty: true);
   }
 
-  Map<String, Object?> get coreJson {
-    final json = toJson();
-    return {
-      for (final key in const ['enable', 'device', 'stack']) key: json[key],
-      'auto-route': true,
-    };
-  }
+  Map<String, Object?> get coreJson => {
+    'enable': enable,
+    'device': device,
+    'auto-route': true,
+  };
 }
 
 @freezed
 abstract class FallbackFilter with _$FallbackFilter {
   const factory FallbackFilter({
-    @Default(true) bool geoip,
+    @Default(false) bool geoip,
     @Default('') @JsonKey(name: 'geoip-code') String geoipCode,
     @Default([]) List<String> geosite,
     @Default([]) List<String> ipcidr,
@@ -1563,7 +1556,10 @@ abstract class ProfileTun with _$ProfileTun {
   const factory ProfileTun({
     @Default(defaultTunMtu) int mtu,
     @Default(defaultCongestionController)
-    @JsonKey(name: 'congestion-controller')
+    @JsonKey(
+      name: 'congestion-controller',
+      fromJson: _congestionControllerFromJson,
+    )
     String congestionController,
     @Default(false) @JsonKey(name: 'strict-route') bool strictRoute,
     @Default([]) @JsonKey(name: 'route-address') List<String> routeAddress,
@@ -1577,7 +1573,6 @@ abstract class ProfileTun with _$ProfileTun {
     @Default(false)
     @JsonKey(name: 'disable-icmp-forwarding')
     bool disableIcmpForwarding,
-    @Default(false) bool gso,
     @Default([])
     @JsonKey(name: 'include-interface')
     List<String> includeInterface,
@@ -1971,14 +1966,31 @@ String _ruleScalar(String value) {
 
 final _rulesHeader = RegExp(r'^rules\s*[:：]$', caseSensitive: false);
 
-List<({int line, Rule rule})> decodeRuleList(
+/// Decodes on another isolate; new rules take their ids back here, since each
+/// isolate keeps its own [snowflake] sequence and two could hand out one id.
+Future<List<({int line, Rule rule})>> decodeRuleList(
   String content, {
   Iterable<Rule> previous = const [],
-}) {
+}) async {
   final unusedIds = <String, List<int>>{};
   for (final rule in previous) {
     unusedIds.putIfAbsent(rule.rawValue, () => []).add(rule.id);
   }
+  final decoded = await Isolate.run(() => _decodeRuleList(content, unusedIds));
+  return [
+    for (final entry in decoded)
+      entry.rule.id == _unassignedId
+          ? (line: entry.line, rule: entry.rule.copyWith(id: snowflake.id))
+          : entry,
+  ];
+}
+
+const _unassignedId = -1;
+
+List<({int line, Rule rule})> _decodeRuleList(
+  String content,
+  Map<String, List<int>> unusedIds,
+) {
   return [
     for (final (index, line) in content.split('\n').indexed)
       if (line.trim() case final text
@@ -2014,7 +2026,7 @@ Rule _ruleAt(String value, int line, Map<String, List<int>> unusedIds) {
   if (!RuleAction.values.any((action) => action.value == type)) {
     throw RuleLineException(line);
   }
-  final rule = Rule.parse(value);
+  final rule = Rule.parse(value, id: _unassignedId);
   final ids = unusedIds[rule.rawValue];
   return ids == null || ids.isEmpty ? rule : rule.copyWith(id: ids.removeAt(0));
 }
@@ -2090,9 +2102,12 @@ Map<GeoResource, String> _geoXUrlFromJson(Map<String, Object?>? json) {
   if (json == null) {
     return defaultGeoXUrl;
   }
-  return json.map(
-    (key, value) => MapEntry(GeoResource.fromJson(key), value as String),
-  );
+  return {
+    for (final MapEntry(:key, :value) in json.entries)
+      // Saved configs from before the core stopped reading GeoIP.dat.
+      if (key != 'geoip' && key != 'geo-ip')
+        GeoResource.fromJson(key): value as String,
+  };
 }
 
 Map<String, String> _geoXUrlToJson(Map<GeoResource, String> value) {
@@ -2111,7 +2126,6 @@ const _legacyForcedGeneralKeys = [
   GeneralOverrideKey.unifiedDelay,
   GeneralOverrideKey.tcpConcurrent,
   GeneralOverrideKey.ipv6,
-  GeneralOverrideKey.geodataLoader,
 ];
 
 Map<String, Object?> _withLegacyGeneralOverrideKeys(Map<String, Object?> json) {
@@ -2182,14 +2196,14 @@ abstract class PatchClashConfig with _$PatchClashConfig {
       toJson: _geoXUrlToJson,
     )
     Map<GeoResource, String> geoXUrl,
-    @Default(GeodataLoader.memconservative)
-    @JsonKey(name: 'geodata-loader')
-    GeodataLoader geodataLoader,
     @JsonKey(name: 'global-ua') String? globalUa,
     @Default(ExternalControllerStatus.close)
     @JsonKey(name: 'external-controller')
     ExternalControllerStatus externalController,
     @Default('') String secret,
+    @Default(true)
+    @JsonKey(name: 'external-controller-cors')
+    bool externalControllerCors,
     @Default({}) Map<String, String> hosts,
     @Default(true) @JsonKey(name: 'geo-auto-update') bool geoAutoUpdate,
     @Default(24) @JsonKey(name: 'geo-update-interval') int geoUpdateInterval,
@@ -2296,7 +2310,7 @@ extension MitmExt on Mitm {
   );
 
   /// The hostnames come from [rules] alone, which the user's own lead.
-  Map<String, Object?> coreJson(MitmRules rules) {
+  Map<String, Object?> coreJson(MitmRules rules, {bool? isAndroid}) {
     final json = toJson()
       ..remove('hostname')
       ..remove('decrypt-untrusted')
@@ -2310,7 +2324,7 @@ extension MitmExt on Mitm {
       'decrypt-tls': decryptUntrusted || trustedFingerprint != null,
       'ca-fingerprint': decryptUntrusted ? '' : trustedFingerprint ?? '',
       'limits': {
-        ..._mitmLimits(isAndroid: system.isAndroid),
+        ..._mitmLimits(isAndroid: isAndroid ?? system.isAndroid),
         'capture-entries': ?captureEntries,
       },
     };
@@ -2362,8 +2376,10 @@ class MitmRules {
 }
 
 extension PatchClashConfigExt on PatchClashConfig {
-  T? _picked<T>(GeneralOverrideKey key, T value) =>
-      generalOverrideKeys.contains(key) ? value : null;
+  /// Statistics rank by app, which takes a process lookup for every
+  /// connection, whatever the saved mode says.
+  PatchClashConfig forTrafficStatistics(bool enabled) =>
+      enabled ? copyWith(findProcessMode: FindProcessMode.always) : this;
 
   Map<String, Object?> get generalOverrideJson => _overrideJson(
     toJson(),
@@ -2371,31 +2387,7 @@ extension PatchClashConfigExt on PatchClashConfig {
     generalOverrideKeys.difference(const {GeneralOverrideKey.testUrl}),
   );
 
-  UpdateParams toUpdateParams({
-    required List<String> authentication,
-    required CoreOptions options,
-  }) {
-    return UpdateParams(
-      tun: tun,
-      authentication: authentication,
-      allowLan: allowLan,
-      findProcessMode: findProcessMode,
-      mode: mode,
-      logLevel: logLevel,
-      ipv6: _picked(GeneralOverrideKey.ipv6, ipv6),
-      tcpConcurrent: _picked(GeneralOverrideKey.tcpConcurrent, tcpConcurrent),
-      externalController: externalController,
-      secret: secret,
-      unifiedDelay: _picked(GeneralOverrideKey.unifiedDelay, unifiedDelay),
-      mixedPort: mixedPort,
-      geoAutoUpdate: geoAutoUpdate,
-      geoUpdateInterval: geoUpdateInterval,
-      geoXUrl: geoXUrl.raw,
-      options: options,
-    );
-  }
-
-  /// Resets every field [toUpdateParams] patches live, leaving what only a
+  /// Resets every field [configPatchOf] patches live, leaving what only a
   /// full setup hands the Core.
   PatchClashConfig get setupOnly => copyWith(
     tun: defaultClashConfig.tun,
@@ -2408,6 +2400,7 @@ extension PatchClashConfigExt on PatchClashConfig {
     tcpConcurrent: defaultClashConfig.tcpConcurrent,
     externalController: defaultClashConfig.externalController,
     secret: defaultClashConfig.secret,
+    externalControllerCors: defaultClashConfig.externalControllerCors,
     unifiedDelay: defaultClashConfig.unifiedDelay,
     geoAutoUpdate: defaultClashConfig.geoAutoUpdate,
     geoUpdateInterval: defaultClashConfig.geoUpdateInterval,

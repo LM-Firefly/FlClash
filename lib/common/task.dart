@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/mitm_module.dart';
+import 'package:fl_clash/common/mitm_module_file.dart';
+import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
@@ -39,41 +40,6 @@ String? _readTextFile(String path) {
   return utf8.decode(file.readAsBytesSync());
 }
 
-Future<List<Group>> toGroupsTask(ComputeGroupsState data) async {
-  return compute<ComputeGroupsState, List<Group>>(buildGroups, data);
-}
-
-@visibleForTesting
-Future<List<Group>> buildGroups(ComputeGroupsState state) async {
-  final proxiesData = state.proxiesData;
-  final all = proxiesData.all;
-  final sortType = state.sortType;
-  final delayMap = state.delayMap;
-  final selectedMap = state.selectedMap;
-  final defaultTestUrl = state.defaultTestUrl;
-  final proxies = proxiesData.proxies;
-  if (proxies.isEmpty) return [];
-  final groups = <Group>[];
-  for (final groupName in all) {
-    final raw = proxies[groupName];
-    if (raw is! Map) continue;
-    if (!GroupTypeExtension.valueList.contains(raw['type'])) continue;
-    final memberNames = raw['all'];
-    final group = Map<String, dynamic>.from(raw);
-    group['all'] = memberNames is List
-        ? memberNames.map((name) => proxies[name]).nonNulls.toList()
-        : const [];
-    groups.add(Group.fromJson(group));
-  }
-  return computeSort(
-    groups: groups,
-    sortType: sortType,
-    delayMap: delayMap,
-    selectedMap: selectedMap,
-    defaultTestUrl: defaultTestUrl,
-  );
-}
-
 Future<ClashConfig> clashConfigTask(Map<String, dynamic> data) async {
   return compute<Map<String, dynamic>, ClashConfig>(_buildClashConfig, data);
 }
@@ -84,7 +50,12 @@ ClashConfig _buildClashConfig(Map<String, dynamic> configMap) {
 
 typedef ConfigCounts = ({int groups, int proxies, int rules});
 
-typedef RealProfile = ({String yaml, String md5, ConfigCounts counts});
+typedef RealProfile = ({
+  String yaml,
+  String md5,
+  ConfigCounts counts,
+  Map<String, dynamic>? overlay,
+});
 
 /// Counts what the Core was handed, not what the profile file declares.
 ConfigCounts configCountsOf(Map<Object?, Object?> config) {
@@ -139,39 +110,232 @@ String Function(String exit) exitTargetResolver({
   };
 }
 
+typedef TransparentPorts = ({bool redir, bool tproxy});
+
+/// Where the Core can open each port: redir needs the original-destination
+/// lookup, tproxy needs IP_TRANSPARENT.
+TransparentPorts transparentPortsOf(String os) =>
+    (redir: os != 'windows', tproxy: os == 'linux' || os == 'android');
+
+final transparentPorts = transparentPortsOf(Platform.operatingSystem);
+
 Map<String, dynamic> inboundConfigOf(
   PatchClashConfig config, {
   required List<String> authentication,
+  TransparentPorts? transparent,
 }) => {
   'mixed-port': config.mixedPort,
   'port': config.port,
   'socks-port': config.socksPort,
-  'redir-port': config.redirPort,
-  'tproxy-port': config.tproxyPort,
+  'redir-port': (transparent ?? transparentPorts).redir ? config.redirPort : 0,
+  'tproxy-port': (transparent ?? transparentPorts).tproxy
+      ? config.tproxyPort
+      : 0,
   'allow-lan': config.allowLan,
   // A profile's skip-auth-prefixes could exempt loopback from authentication.
   'authentication': authentication,
   'skip-auth-prefixes': const <String>[],
 };
 
+/// Turns off what a profile can do to the host beyond routing: inbound ports
+/// of its own, firewall rules and the system clock.
+void disableHostEffects(Map config) {
+  void turnOff(String key, Object value) {
+    if (config.containsKey(key)) {
+      config[key] = value;
+    }
+  }
+
+  void turnOffIn(String section, String key, Object value) {
+    final map = config[section];
+    if (map is Map && map.containsKey(key)) {
+      config[section] = {...Map<String, dynamic>.from(map), key: value};
+    }
+  }
+
+  turnOff('listeners', <Object>[]);
+  turnOff('tunnels', <Object>[]);
+  turnOff('ss-config', '');
+  turnOff('vmess-config', '');
+  turnOff('tuic-server', {'enable': false});
+  turnOff('iptables', {'enable': false});
+  turnOffIn('dns', 'listen', '');
+  turnOffIn('ntp', NtpOverrideKey.writeToSystem.path, false);
+}
+
+Map<String, dynamic> sanitizeSubscriptionConfig(
+  Map<String, dynamic> rawConfig,
+) {
+  final sanitized = Map<String, dynamic>.from(rawConfig);
+  disableHostEffects(sanitized);
+  final tls = sanitized['tls'];
+  if (tls is Map) {
+    final nextTls = Map<String, dynamic>.from(tls)
+      ..remove('custom-certificates')
+      ..remove('custom-certifactes');
+    if (nextTls.isEmpty) {
+      sanitized.remove('tls');
+    } else {
+      sanitized['tls'] = nextTls;
+    }
+  }
+  return sanitized;
+}
+
 Future<RealProfile> makeRealProfileTask(MakeRealProfileState data) async {
   return compute<MakeRealProfileState, RealProfile>(_makeRealProfileTask, data);
 }
 
-Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
-  final rawConfig = Map.from(data.rawConfig);
+void _applyControlAndInbound(
+  Map<dynamic, dynamic> rawConfig,
+  MakeRealProfileState data,
+  String os,
+) {
   final realPatchConfig = data.realPatchConfig;
-  final profilesPath = data.profilesPath;
-  final profileId = data.profileId;
+  // A hosted Core opens the controller only from config.patch and warns about
+  // a profile that sets it, so these only clear the profile's own values.
+  rawConfig['external-controller'] = '';
+  rawConfig['secret'] = '';
+  // mihomo serves the unix and pipe controllers without a secret, and the unix
+  // one unlinks whatever sits at its path before opening it to everyone.
+  rawConfig['external-controller-tls'] = '';
+  rawConfig['external-controller-unix'] = '';
+  rawConfig['external-controller-pipe'] = '';
+  final iptables = rawConfig['iptables'];
+  if (iptables is Map) {
+    final inboundInterface = iptables['inbound-interface'];
+    if (inboundInterface is String &&
+        (RegExp(r'\s').hasMatch(inboundInterface) ||
+            inboundInterface.startsWith('-'))) {
+      rawConfig['iptables'] = {'enable': false};
+    }
+  }
+  rawConfig['external-ui'] = '';
+  // Android shows neither row, yet its Core binds and marks every dial with
+  // them, so values restored from a desktop backup would fail each dial there.
+  final outboundRows = os != 'android';
+  switch (outboundRows
+      ? realPatchConfig.interfaceNameMode
+      : InterfaceNameMode.clear) {
+    case InterfaceNameMode.clear:
+      rawConfig['interface-name'] = '';
+    case InterfaceNameMode.follow:
+      break;
+    case InterfaceNameMode.custom:
+      rawConfig['interface-name'] = realPatchConfig.interfaceName;
+  }
+  rawConfig['external-ui-url'] = '';
+  rawConfig.addAll(realPatchConfig.generalOverrideJson);
+  rawConfig['log-level'] = realPatchConfig.logLevel.name;
+  rawConfig['keep-alive-interval'] = realPatchConfig.keepAliveInterval;
+  rawConfig['keep-alive-idle'] = realPatchConfig.keepAliveIdle;
+  rawConfig['disable-keep-alive'] = realPatchConfig.disableKeepAlive;
+  rawConfig['routing-mark'] = outboundRows ? realPatchConfig.routingMark : 0;
+  rawConfig.addAll(
+    inboundConfigOf(
+      realPatchConfig,
+      authentication: data.authentication,
+      transparent: transparentPortsOf(os),
+    ),
+  );
+  rawConfig['find-process-mode'] = realPatchConfig.findProcessMode.name;
+  rawConfig['mode'] = realPatchConfig.mode.name;
+}
+
+Map<dynamic, dynamic> _applyTunConfig(
+  Map<dynamic, dynamic> rawConfig,
+  MakeRealProfileState data,
+) {
+  final realPatchConfig = data.realPatchConfig;
   final overrides = data.overrides;
-  final addedRules = data.addedRules;
-  final appendSystemDns = data.appendSystemDns;
-  final defaultUA = data.defaultUA;
-  String getProvidersFilePathInner(String type, String key) {
+  // auto-route is always on, so without auto-detect-interface the core sends
+  // its own outbound back into the TUN unless interface-name binds it, and
+  // interface-name wins over the detected interface anyway. A profile's own
+  // dns-hijack may leave queries to other resolvers unhijacked, so only a
+  // picked key replaces any:53.
+  final tun = <dynamic, dynamic>{
+    if (rawConfig['tun'] is Map) ...rawConfig['tun'] as Map,
+    'dns-hijack': defaultDnsHijack,
+    ...overrides.tun.overrideJson(overrides.tunOverrideKeys),
+    ...realPatchConfig.tun.coreJson,
+    'auto-detect-interface': true,
+  };
+  if (data.bypassPrivateRoute) {
+    tun['route-exclude-address'] = [
+      if (tun['route-exclude-address'] case final List routes) ...routes,
+      ...privateRouteAddress,
+    ];
+  }
+  rawConfig['tun'] = tun;
+  return tun;
+}
+
+void _applySnifferAndMitm(
+  Map<dynamic, dynamic> rawConfig,
+  MakeRealProfileState data,
+  String os,
+  Map<dynamic, dynamic> tun,
+) {
+  final realPatchConfig = data.realPatchConfig;
+  rawConfig['geo-auto-update'] = realPatchConfig.geoAutoUpdate;
+  rawConfig['geo-update-interval'] = realPatchConfig.geoUpdateInterval;
+  final snifferOverride = data.overrides.sniffer.overrideJson(
+    data.overrides.snifferOverrideKeys,
+  );
+  if (snifferOverride.isNotEmpty) {
+    rawConfig['sniffer'] = mergeSnifferOverride(
+      rawConfig['sniffer'] is Map
+          ? Map<String, dynamic>.from(rawConfig['sniffer'] as Map)
+          : <String, dynamic>{},
+      snifferOverride,
+    );
+  }
+  if (rawConfig['sniffer']?['sniff'] != null) {
+    for (final value in (rawConfig['sniffer']?['sniff'] as Map).values) {
+      if (value['ports'] != null && value['ports'] is List) {
+        value['ports'] =
+            value['ports']?.map((item) => item.toString()).toList() ?? [];
+      }
+    }
+  }
+  final modules = data.mitmModules;
+  rawConfig['mitm'] = {
+    ...realPatchConfig.mitm.coreJson(
+      MitmRules(hostname: realPatchConfig.mitm.hostname),
+      isAndroid: os == 'android',
+    ),
+    if (realPatchConfig.mitm.enable) ...{
+      'modules': [
+        for (final module in modules)
+          {
+            'name': module.name,
+            'path': module.path,
+            if (!module.enabled) 'enabled': false,
+            if (module.arguments.isNotEmpty) 'arguments': module.arguments,
+            if (module.attachments.isNotEmpty)
+              'attachments': module.attachments,
+          },
+      ],
+      'module-language': mitmModuleLanguage,
+    },
+  };
+  MitmNetwork.merge(
+    modules
+        .where((module) => module.enabled)
+        .map((module) => MitmNetwork.fromCoreJson(module.network)),
+  ).applyToTun(tun);
+}
+
+void _applyProviders(
+  Map<dynamic, dynamic> rawConfig,
+  MakeRealProfileState data,
+) {
+  final realPatchConfig = data.realPatchConfig;
+  String providerFilePath(String type, String key) {
     return join(
-      profilesPath,
+      data.profilesPath,
       providersDirectoryName,
-      profileId.toString(),
+      data.profileId.toString(),
       type,
       key.toMd5(),
     );
@@ -190,13 +354,13 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
       // Two providers may share a URL and differ only by header.
       final url = provider['url'];
       final hasUrl = url is String && url.isNotEmpty;
-      final path = getProvidersFilePathInner(
+      final path = providerFilePath(
         type,
         hasUrl ? '$name@$url' : '$section/$name',
       );
       if (hasUrl) {
         _migrateLegacyProviderFile(
-          legacyPath: getProvidersFilePathInner(type, url),
+          legacyPath: providerFilePath(type, url),
           newPath: path,
         );
       }
@@ -204,100 +368,6 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     }
   }
 
-  rawConfig['external-controller'] =
-      data.safeMode || realPatchConfig.secret.isEmpty
-      ? ''
-      : realPatchConfig.externalController.value;
-  rawConfig['secret'] = realPatchConfig.secret;
-  // mihomo serves the unix and pipe controllers without a secret, and the unix
-  // one unlinks whatever sits at its path before opening it to everyone.
-  rawConfig['external-controller-tls'] = '';
-  rawConfig['external-controller-unix'] = '';
-  rawConfig['external-controller-pipe'] = '';
-  final iptables = rawConfig['iptables'];
-  if (iptables is Map) {
-    final inboundInterface = iptables['inbound-interface'];
-    if (inboundInterface is String && inboundInterface.contains(' ')) {
-      rawConfig['iptables'] = {'enable': false};
-    }
-  }
-  rawConfig['external-ui'] = '';
-  switch (realPatchConfig.interfaceNameMode) {
-    case InterfaceNameMode.clear:
-      rawConfig['interface-name'] = '';
-    case InterfaceNameMode.follow:
-      break;
-    case InterfaceNameMode.custom:
-      rawConfig['interface-name'] = realPatchConfig.interfaceName;
-  }
-  rawConfig['external-ui-url'] = '';
-  rawConfig.addAll(realPatchConfig.generalOverrideJson);
-  rawConfig['log-level'] = realPatchConfig.logLevel.name;
-  rawConfig['keep-alive-interval'] = realPatchConfig.keepAliveInterval;
-  rawConfig['keep-alive-idle'] = realPatchConfig.keepAliveIdle;
-  rawConfig['disable-keep-alive'] = realPatchConfig.disableKeepAlive;
-  rawConfig['routing-mark'] = realPatchConfig.routingMark;
-  rawConfig.addAll(
-    inboundConfigOf(realPatchConfig, authentication: data.authentication),
-  );
-  rawConfig['find-process-mode'] = realPatchConfig.findProcessMode.name;
-  rawConfig['mode'] = realPatchConfig.mode.name;
-  // auto-route is always on, so without auto-detect-interface the core sends
-  // its own outbound back into the TUN unless interface-name binds it, and
-  // interface-name wins over the detected interface anyway. A profile's own
-  // dns-hijack may leave queries to other resolvers unhijacked, so only a
-  // picked key replaces any:53.
-  final tun = {
-    if (rawConfig['tun'] is Map) ...rawConfig['tun'] as Map,
-    'dns-hijack': defaultDnsHijack,
-    ...overrides.tun.overrideJson(overrides.tunOverrideKeys),
-    ...realPatchConfig.tun.coreJson,
-    'auto-detect-interface': true,
-  };
-  if (data.bypassPrivateRoute) {
-    tun['route-exclude-address'] = [
-      if (tun['route-exclude-address'] case final List routes) ...routes,
-      ...privateRouteAddress,
-    ];
-  }
-  if (data.defaultTunDnsMode case final mode?
-      when tun['dns-mode'] == null || tun['dns-mode'] == '') {
-    tun['dns-mode'] = mode;
-  }
-  rawConfig['tun'] = tun;
-  rawConfig['geo-auto-update'] = realPatchConfig.geoAutoUpdate;
-  rawConfig['geo-update-interval'] = realPatchConfig.geoUpdateInterval;
-  final snifferOverride = overrides.sniffer.overrideJson(
-    overrides.snifferOverrideKeys,
-  );
-  if (snifferOverride.isNotEmpty) {
-    rawConfig['sniffer'] = mergeSnifferOverride(
-      rawConfig['sniffer'] is Map
-          ? Map<String, dynamic>.from(rawConfig['sniffer'] as Map)
-          : <String, dynamic>{},
-      snifferOverride,
-    );
-  }
-  if (rawConfig['sniffer']?['sniff'] != null) {
-    for (final value in (rawConfig['sniffer']?['sniff'] as Map).values) {
-      if (value['ports'] != null && value['ports'] is List) {
-        value['ports'] =
-            value['ports']?.map((item) => item.toString()).toList() ?? [];
-      }
-    }
-  }
-  final mitm = mergeMitmModules(realPatchConfig.mitm.hostname, [
-    for (final module in data.mitmModules)
-      parseMitmModule(
-        module.content,
-        values: module.arguments,
-        resources: module.resources,
-      ),
-  ]);
-  rawConfig['mitm'] = realPatchConfig.mitm.coreJson(mitm.mitm);
-  if (rawConfig['profile'] == null) {
-    rawConfig['profile'] = {};
-  }
   void injectUnconfinedProviders(
     String section,
     Map<String, dynamic> injected,
@@ -312,40 +382,33 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     };
   }
 
-  final attachedRuleSets = {
-    for (final MapEntry(:key, :value) in mitm.ruleProviders.entries)
-      if (value['type'] == 'file') key: value,
-  };
-  if (mitm.ruleProviders.length > attachedRuleSets.length) {
-    final providers = rawConfig['rule-providers'];
-    rawConfig['rule-providers'] = {
-      if (providers is Map) ...providers.cast<String, dynamic>(),
-      for (final MapEntry(:key, :value) in mitm.ruleProviders.entries)
-        if (!attachedRuleSets.containsKey(key)) key: value,
-    };
+  if (rawConfig['profile'] == null) {
+    rawConfig['profile'] = {};
   }
   confineProviders('proxy-providers', proxiesProviderDirectoryName);
   confineProviders('rule-providers', rulesProviderDirectoryName);
   injectUnconfinedProviders('proxy-providers', data.injectedProxyProviders);
-  injectUnconfinedProviders('rule-providers', {
-    ...data.injectedRuleProviders,
-    ...attachedRuleSets,
-  });
+  injectUnconfinedProviders('rule-providers', data.injectedRuleProviders);
   rawConfig['profile']['store-selected'] = false;
   rawConfig['geox-url'] = realPatchConfig.geoXUrl.raw;
-  rawConfig['global-ua'] = realPatchConfig.globalUa ?? defaultUA;
+  rawConfig['global-ua'] = realPatchConfig.globalUa ?? data.defaultUA;
   if (rawConfig['hosts'] == null) {
     rawConfig['hosts'] = {};
   }
   for (final host in realPatchConfig.hosts.entries) {
     rawConfig['hosts'][host.key] = host.value.splitByMultipleSeparators;
   }
-  (rawConfig['hosts'] as Map).addAll(mitm.network.hosts);
+}
+
+void _applyDnsAndNtp(
+  Map<dynamic, dynamic> rawConfig,
+  MakeRealProfileState data,
+) {
+  final overrides = data.overrides;
   var rawDns = rawConfig['dns'] is Map
       ? Map<String, dynamic>.from(rawConfig['dns'] as Map)
       : <String, dynamic>{};
   final isEnableDns = rawDns['enable'] == true;
-  const systemDns = 'system://';
   if (!isEnableDns) {
     rawDns = mergeDnsOverride(
       rawDns,
@@ -356,7 +419,6 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     rawDns,
     overrides.dns.overrideJson(overrides.dnsOverrideKeys),
   );
-  mitm.network.applyToDns(rawDns);
   rawConfig['dns'] = rawDns;
   final ntpOverride = overrides.ntp.overrideJson(overrides.ntpOverrideKeys);
   if (ntpOverride.isNotEmpty) {
@@ -365,47 +427,39 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
         : <String, dynamic>{};
     rawConfig['ntp'] = {...rawNtp, ...ntpOverride};
   }
-  if (appendSystemDns) {
-    final List<String> nameserver = List<String>.from(
-      rawConfig['dns']['nameserver'] ?? [],
-    );
-    if (!nameserver.contains(systemDns)) {
-      rawConfig['dns']['nameserver'] = [...nameserver, systemDns];
-    }
+  if (data.appendSystemDns) {
+    rawConfig['dns']['append-system'] = true;
   }
-  if (data.safeMode) {
-    rawConfig['listeners'] = [];
-    rawConfig['tunnels'] = [];
-    rawConfig['ss-config'] = '';
-    rawConfig['vmess-config'] = '';
-    rawConfig['tuic-server'] = {'enable': false};
-    rawConfig['iptables'] = {'enable': false};
-    rawConfig['dns']['listen'] = '';
-    final rawNtp = rawConfig['ntp'];
-    if (rawNtp is Map) {
-      rawConfig['ntp'] = {
-        ...Map<String, dynamic>.from(rawNtp),
-        NtpOverrideKey.writeToSystem.path: false,
-      };
-    }
-  }
+}
+
+void _applyRulesAndGroups(
+  Map<dynamic, dynamic> rawConfig,
+  MakeRealProfileState data,
+) {
+  Set<String> exitOutbounds() => {
+    ...data.outboundNames ?? outboundNamesOf(rawConfig),
+    if (data.tailscale.enable) tailscaleOutbound,
+  };
   List<String> rules = [];
   if (data.rules.isEmpty) {
     if (rawConfig['rules'] != null) {
       rules = List<String>.from(rawConfig['rules']);
     }
-    if (addedRules.isNotEmpty) {
+    if (data.addedRules.isNotEmpty) {
       final exitTarget = exitTargetResolver(
         targets: data.exitTargets,
-        outbounds: data.outboundNames ?? outboundNamesOf(rawConfig),
+        outbounds: exitOutbounds(),
         fallback: data.defaultExitTarget ?? lastMatchTarget(rules),
       );
       final finalAddedRules = [
-        for (final rule in addedRules)
-          (rule.customExit && rule.ruleTarget != null
-                  ? rule.copyWith(ruleTarget: exitTarget(rule.ruleTarget!))
-                  : rule)
-              .rawValue,
+        for (final rule in data.addedRules)
+          if (data.tailscale.enable ||
+              rule.customExit ||
+              rule.ruleTarget != tailscaleOutbound)
+            (rule.customExit && rule.ruleTarget != null
+                    ? rule.copyWith(ruleTarget: exitTarget(rule.ruleTarget!))
+                    : rule)
+                .rawValue,
       ];
       rules = [...finalAddedRules, ...rules];
     }
@@ -417,20 +471,51 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
         .map((item) => item.definition)
         .toList();
   }
-  final mitmRules = mitm.exits.isEmpty
-      ? mitm.rules
-      : mitmRulesWithExits(
-          mitm.rules,
-          mitm.exits,
-          exitTargetResolver(
-            targets: data.exitTargets,
-            outbounds: data.outboundNames ?? outboundNamesOf(rawConfig),
-            fallback: data.defaultExitTarget ?? lastMatchTarget(rules),
-          ),
-        );
-  rawConfig['rules'] = [...mitmRules, ...rules];
+  final policies = <String>{
+    for (final module in data.mitmModules) ...module.policies,
+  };
+  if (policies.isNotEmpty) {
+    final exitTarget = exitTargetResolver(
+      targets: data.exitTargets,
+      outbounds: exitOutbounds(),
+      fallback: data.defaultExitTarget ?? lastMatchTarget(rules),
+    );
+    (rawConfig['mitm'] as Map)['module-policy'] = {
+      for (final policy in policies) policy: exitTarget(policy),
+    };
+  }
+  rawConfig['rules'] = rules;
+}
+
+void _applyMesh(Map<dynamic, dynamic> rawConfig, MakeRealProfileState data) {
+  rawConfig.remove('mesh');
+  final tailscale = data.tailscale;
+  if (!tailscale.enable) {
+    return;
+  }
+  rawConfig['mesh'] = {'tailscale': tailscale.coreJson()};
+}
+
+Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
+  final rawConfig = Map.from(data.rawConfig);
+  final os = data.os ?? Platform.operatingSystem;
+  _applyControlAndInbound(rawConfig, data, os);
+  final tun = _applyTunConfig(rawConfig, data);
+  _applySnifferAndMitm(rawConfig, data, os, tun);
+  _applyProviders(rawConfig, data);
+  _applyDnsAndNtp(rawConfig, data);
+  if (data.safeMode) {
+    disableHostEffects(rawConfig);
+  }
+  _applyRulesAndGroups(rawConfig, data);
+  _applyMesh(rawConfig, data);
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
-  return (yaml: yaml, md5: yaml.toMd5(), counts: configCountsOf(rawConfig));
+  return (
+    yaml: yaml,
+    md5: yaml.toMd5(),
+    counts: configCountsOf(rawConfig),
+    overlay: data.keepOverlay ? Map<String, dynamic>.from(rawConfig) : null,
+  );
 }
 
 typedef ShakingStoreArgs = ({
@@ -663,11 +748,13 @@ Future<MigrationData> migrateLegacyConfig({
     final sourceFile = File(
       BackupEntries.resolve(sourcePath, BackupEntries.profile(rawId)),
     );
-    final targetFilePath = BackupEntries.resolve(
-      targetPath,
-      BackupEntries.profile(profileId),
-    );
-    await sourceFile.safeCopy(targetFilePath);
+    if (isWithin(sourcePath, sourceFile.path)) {
+      final targetFilePath = BackupEntries.resolve(
+        targetPath,
+        BackupEntries.profile(profileId),
+      );
+      await sourceFile.safeCopy(targetFilePath);
+    }
     profiles.add(Profile.fromJson(rawProfile));
   }
   final currentProfileId = configMap['currentProfileId'];

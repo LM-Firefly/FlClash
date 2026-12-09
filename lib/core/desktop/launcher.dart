@@ -20,7 +20,9 @@ abstract interface class CoreProcessLauncher {
 }
 
 abstract interface class DesktopCoreLauncherResolver {
-  Future<CoreProcessLauncher> resolve();
+  /// For a launch with a [helperDemand], a Helper that is still starting is
+  /// waited for.
+  Future<CoreProcessLauncher> resolve({required Object? helperDemand});
 }
 
 final class DirectCoreLauncher implements CoreProcessLauncher {
@@ -44,7 +46,19 @@ final class DirectCoreLauncher implements CoreProcessLauncher {
         commonPrint.log(error, logLevel: LogLevel.warning);
       }
     });
+    await _handSessionToken(process, sessionId);
     return DirectCoreLease(sessionId: sessionId, process: process);
+  }
+}
+
+Future<void> _handSessionToken(Process process, String sessionId) async {
+  final stdin = process.stdin;
+  unawaited(stdin.done.catchError((Object _) {}));
+  try {
+    stdin.writeln(sessionId);
+    await stdin.close();
+  } catch (_) {
+    // A Core that exited before reading it is reported by its exit.
   }
 }
 
@@ -95,12 +109,12 @@ final class DirectCoreLease implements CoreProcessLease {
   }
 
   Future<CoreProcessStopResult> _stop(Duration timeout) async {
-    final stopped = _process.kill();
+    _process.kill();
     try {
       await _process.exitCode.timeout(timeout);
-      return CoreProcessStopResult(stopped: stopped, exitConfirmed: true);
+      return const CoreProcessStopResult(exitConfirmed: true);
     } on TimeoutException {
-      return CoreProcessStopResult(stopped: stopped, exitConfirmed: false);
+      return const CoreProcessStopResult(exitConfirmed: false);
     }
   }
 }
@@ -180,18 +194,24 @@ final class HelperLauncherResolver implements DesktopCoreLauncherResolver {
   final CoreProcessLauncher helperLauncher;
   final HelperReadinessProbe helperReady;
 
+  /// Waits, within its own deadline, for a Helper that is still starting.
+  final Future<bool> Function() awaitHelper;
+
   const HelperLauncherResolver({
     required this.hasHelper,
     required this.directLauncher,
     required this.helperLauncher,
     required this.helperReady,
+    required this.awaitHelper,
   });
 
   @override
-  Future<CoreProcessLauncher> resolve() async {
+  Future<CoreProcessLauncher> resolve({required Object? helperDemand}) async {
     if (!hasHelper) return directLauncher;
-    final readiness = await helperReady();
-    if (readiness == HelperReadiness.ready) {
+    final ready = helperDemand != null
+        ? await awaitHelper()
+        : await helperReady() == HelperReadiness.ready;
+    if (ready) {
       return FallbackCoreLauncher(
         primary: helperLauncher,
         fallback: directLauncher,
@@ -242,9 +262,8 @@ final class HelperCoreLease implements CoreProcessLease {
 
   // A dead Helper takes its Core with it; the OS is then the only witness.
   Future<CoreProcessStopResult> _stop() async {
-    final HelperStopResponse response;
     try {
-      response = await _client.stop(sessionId);
+      await _client.stop(sessionId);
     } on HelperException catch (error) {
       if (error.code != 'transportError' || await _livenessProbe(pid)) {
         rethrow;
@@ -254,11 +273,7 @@ final class HelperCoreLease implements CoreProcessLease {
         'its session is released',
         logLevel: LogLevel.warning,
       );
-      return const CoreProcessStopResult(stopped: false, exitConfirmed: true);
     }
-    return CoreProcessStopResult(
-      stopped: response.stopped,
-      exitConfirmed: true,
-    );
+    return const CoreProcessStopResult(exitConfirmed: true);
   }
 }

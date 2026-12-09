@@ -6,38 +6,54 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import 'api/core_api.dart';
+import 'api/core_client.dart';
+import 'api/frame_channel.dart';
+import 'api/rpc_core_api.dart';
+import 'backend.dart';
 import 'desktop/model.dart';
-import 'interface.dart';
-import 'method.dart';
-import 'spill.dart';
 
-class CoreLib extends CoreHandlerInterface {
+class CoreLib extends CoreBackend {
   static CoreLib? _instance;
 
-  final Service? _service;
+  final Service _service;
 
-  Completer<bool> _connectedCompleter = Completer<bool>();
+  @override
+  final CoreApi api;
+
+  final StreamController<String> _crashController =
+      StreamController<String>.broadcast();
+  late final StreamSubscription<ChannelEvent> _sessionEvents;
+  bool _connected = false;
   Future<CoreLifecycleResult>? _closeOperation;
   Future<void> _lastOperation = Future<void>.value();
   int _lifecycleRevision = 0;
-  int _methodCallId = 0;
-  bool _wantsSession = false;
-  bool _closed = false;
+  Object? _sessionIntent;
 
-  CoreLib._internal() : _service = service;
+  bool get _closed => _closeOperation != null;
 
-  @visibleForTesting
-  CoreLib.scoped(Service this._service);
+  bool get _wantsSession => _sessionIntent != null;
 
   @visibleForTesting
-  static void resetInstance() {
-    _instance = null;
+  CoreLib.scoped(this._service, {CoreApi? api})
+    : api = api ?? RpcCoreApi(CoreClient(_service.frames)) {
+    _watchSession();
   }
 
-  factory CoreLib() {
-    _instance ??= CoreLib._internal();
-    return _instance!;
+  @override
+  Stream<String> get crashes => _crashController.stream;
+
+  void _watchSession() {
+    _sessionEvents = _service.frames.events.listen((event) {
+      if (event is ChannelDisconnected && _connected && !_closed) {
+        _crashController.add(
+          coreSessionLostMessage(event.error, currentAppLocalizations),
+        );
+      }
+    });
   }
+
+  factory CoreLib() => _instance ??= CoreLib.scoped(service!);
 
   /// Runs one transition at a time, so a stop or close waits for a start in
   /// flight to give back what it had already opened.
@@ -50,17 +66,22 @@ class CoreLib extends CoreHandlerInterface {
     return result;
   }
 
-  @override
-  Future<CoreLifecycleResult> start() {
+  Future<CoreLifecycleResult> _requestRun(
+    Future<CoreLifecycleResult> Function(int, Object) transition,
+  ) {
     if (_closed) {
       return Future.error(StateError('Core lifecycle is closed'));
     }
-    _wantsSession = true;
-    return _enqueue(_start);
+    final intent = _sessionIntent ??= Object();
+    return _enqueue((revision) => transition(revision, intent));
   }
 
+  @override
+  Future<CoreLifecycleResult> start() =>
+      _requestRun((revision, _) => _start(revision));
+
   Future<CoreLifecycleResult> _start(int revision) async {
-    if (_connectedCompleter.isCompleted) {
+    if (_connected) {
       return CoreLifecycleResult(
         revision: revision,
         outcome: CoreLifecycleOutcome.coalesced,
@@ -69,23 +90,27 @@ class CoreLib extends CoreHandlerInterface {
     if (!_wantsSession) {
       return _superseded(revision);
     }
-    final initializationError = await _service?.init() ?? '';
+    final initializationError = await _service.init();
     if (initializationError.isNotEmpty) {
       throw StateError(initializationError);
     }
-    await globalState.container.read(vpnOptionsProvider.future);
     if (!_wantsSession) {
-      await _service?.shutdown();
+      await _service.shutdown();
       return _superseded(revision);
     }
-    _connectedCompleter.complete(true);
+    try {
+      _service.frames.connect();
+    } catch (_) {
+      await _service.shutdown();
+      rethrow;
+    }
+    _connected = true;
     final String syncError;
     try {
-      syncError =
-          await _service?.syncState(
-            globalState.container.read(sharedStateProvider),
-          ) ??
-          '';
+      await globalState.container.read(vpnOptionsProvider.future);
+      syncError = await _service.syncState(
+        globalState.container.read(sharedStateProvider),
+      );
     } catch (_) {
       await _disconnect();
       rethrow;
@@ -104,8 +129,9 @@ class CoreLib extends CoreHandlerInterface {
   }
 
   Future<void> _disconnect() async {
-    _connectedCompleter = Completer<bool>();
-    await _service?.shutdown();
+    _connected = false;
+    _service.frames.disconnect();
+    await _service.shutdown();
   }
 
   CoreLifecycleResult _superseded(int revision) => CoreLifecycleResult(
@@ -114,29 +140,37 @@ class CoreLib extends CoreHandlerInterface {
   );
 
   @override
-  Future<CoreLifecycleResult> restart() async {
-    await stop();
-    return start();
-  }
+  int get lifecycleRevision => _lifecycleRevision;
+
+  @override
+  Future<CoreLifecycleResult> restart() =>
+      _requestRun((revision, intent) async {
+        await _stop(revision);
+        if (!identical(_sessionIntent, intent)) {
+          return _superseded(revision);
+        }
+        return _start(revision);
+      });
 
   @override
   Future<CoreLifecycleResult> stop() {
     if (_closed) {
       return Future.error(StateError('Core lifecycle is closed'));
     }
-    _wantsSession = false;
+    _sessionIntent = null;
     return _enqueue(_stop);
   }
 
   Future<CoreLifecycleResult> _stop(int revision) async {
-    if (!_connectedCompleter.isCompleted) {
+    if (!_connected) {
       return CoreLifecycleResult(
         revision: revision,
         outcome: CoreLifecycleOutcome.coalesced,
       );
     }
-    _connectedCompleter = Completer<bool>();
-    final stopped = await _service?.shutdown() ?? true;
+    _connected = false;
+    _service.frames.disconnect();
+    final stopped = await _service.shutdown();
     if (!stopped) {
       throw StateError('Android Core service shutdown failed');
     }
@@ -152,83 +186,22 @@ class CoreLib extends CoreHandlerInterface {
   }
 
   Future<CoreLifecycleResult> _close() async {
-    _closed = true;
-    _wantsSession = false;
-    return _enqueue(_stop);
+    _sessionIntent = null;
+    try {
+      return await _enqueue(_stop);
+    } finally {
+      await _sessionEvents.cancel();
+      await _crashController.close();
+    }
   }
 
   // The service opens and closes the Core's listeners itself and reports a run
-  // that ends, so once it takes the command the Core's own answer is moot.
-  @override
-  Future<void> startListener() async {
-    await _ignoreUnanswered(super.startListener);
-    if (!await _service!.start()) {
-      throw const CoreMethodException(
-        code: 'service_refused',
-        message: 'The Android service did not start',
-      );
-    }
-  }
+  // that ends, so the Core is not asked to.
+  Future<ServiceRun?> sendServiceCommand(ServiceCommand command) =>
+      _service.send(command);
 
-  @override
-  Future<void> stopListener() async {
-    final serviceStopped = await _service!.stop();
-    await _ignoreUnanswered(super.stopListener);
-    if (!serviceStopped) {
-      throw const CoreMethodException(
-        code: 'service_refused',
-        message: 'The Android service did not stop',
-      );
-    }
-  }
-
-  Future<void> _ignoreUnanswered(Future<void> Function() command) async {
-    try {
-      await command();
-    } catch (error) {
-      if (!isUnansweredCoreError(error)) {
-        rethrow;
-      }
-    }
-  }
-
-  @override
-  Future<Object?> invokeMethod({
-    required CoreMethod method,
-    Object? arguments,
-    Duration? timeout,
-    CoreResultModel? model,
-  }) {
-    final call = _send(method: method, arguments: arguments, model: model);
-    return call.withTimeout(
-      timeout: timeout,
-      onTimeout: () {
-        unawaited(call.then(discardSpilledFile, onError: (_) {}));
-        throw TimeoutException('Core method ${method.wireName} timed out');
-      },
-    );
-  }
-
-  Future<Object?> _send({
-    required CoreMethod method,
-    Object? arguments,
-    CoreResultModel? model,
-  }) async {
-    try {
-      await _connectedCompleter.future.timeout(coreConnectionWaitDuration);
-    } on TimeoutException {
-      throw CoreMethodException(
-        code: 'core_unavailable',
-        message: 'Core is not connected for ${method.wireName}',
-      );
-    }
-    final id = '${++_methodCallId}';
-    final response = await _service!.invokeMethod(
-      CoreMethodCall(id: id, method: method, arguments: arguments),
-      model: model,
-    );
-    return response.unwrap<Object?>();
-  }
+  /// The number of the newest service command, so its stop report can be told apart.
+  int get serviceCommandRevision => _service.commandRevision;
 }
 
 CoreLib? get coreLib => system.isAndroid ? CoreLib() : null;
