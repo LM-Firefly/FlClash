@@ -108,6 +108,7 @@ const defaultFilters = [
 
 const defaultAppSettingProps = AppSettingProps();
 const defaultVpnProps = VpnProps();
+const defaultTailscale = Tailscale();
 const defaultAuthenticationProps = AuthenticationProps();
 const defaultNetworkProps = NetworkProps();
 const defaultProxiesStyleProps = ProxiesStyleProps();
@@ -150,15 +151,18 @@ const List<DashboardWidget> defaultDashboardWidgets = [
 ];
 
 /// A phone starts without the VPN switch and the diagnostic cards, which stay
-/// addable. The field default keeps the shared list because it must be const.
+/// addable.
+const List<DashboardWidget> androidDefaultDashboardWidgets = [
+  DashboardWidget.currentOutbound,
+  DashboardWidget.networkSpeed,
+  DashboardWidget.outboundMode,
+  DashboardWidget.profiles,
+  DashboardWidget.proxyGroups,
+];
+
+/// The field default keeps the shared list because it must be const.
 final List<DashboardWidget> platformDefaultDashboardWidgets = system.isAndroid
-    ? const [
-        DashboardWidget.currentOutbound,
-        DashboardWidget.networkSpeed,
-        DashboardWidget.outboundMode,
-        DashboardWidget.profiles,
-        DashboardWidget.proxyGroups,
-      ]
+    ? androidDefaultDashboardWidgets
     : defaultDashboardWidgets;
 
 const _legacyDefaultDashboardWidgets = {
@@ -189,6 +193,34 @@ const _retiredDashboardWidgets = {
   'overrideDnsButton',
   'overrideNtpButton',
 };
+
+const List<DashboardWidget> dashboardSlotWidgets = [
+  DashboardWidget.intranetIp,
+  DashboardWidget.profiles,
+  DashboardWidget.serviceStatus,
+  DashboardWidget.memoryInfo,
+  DashboardWidget.usageToday,
+];
+
+const dashboardSlotCount = 4;
+
+const List<DashboardWidget> defaultDashboardSlots = [
+  DashboardWidget.intranetIp,
+  DashboardWidget.profiles,
+  DashboardWidget.serviceStatus,
+  DashboardWidget.memoryInfo,
+];
+
+/// The four column grid has no hole to leave, so [dashboardSlotWidgets] fill it.
+List<DashboardWidget> dashboardSlotsFromJson(List<dynamic>? dashboardSlots) {
+  final byName = DashboardWidget.values.asNameMap();
+  final slots = <DashboardWidget>{
+    for (final name in dashboardSlots ?? const [])
+      if (dashboardSlotWidgets.contains(byName[name])) byName[name]!,
+    ...dashboardSlotWidgets,
+  };
+  return slots.take(dashboardSlotCount).toList();
+}
 
 /// The current outbound card cannot be removed: a list without it predates it.
 List<DashboardWidget> dashboardWidgetsFromJson(
@@ -268,7 +300,13 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(defaultDashboardWidgets)
     @JsonKey(fromJson: dashboardWidgetsFromJson)
     List<DashboardWidget> dashboardWidgets,
+    @Default(defaultDashboardSlots)
+    @JsonKey(fromJson: dashboardSlotsFromJson)
+    List<DashboardWidget> dashboardSlots,
+    @Default(StatusCardStyle.classic) StatusCardStyle statusCardStyle,
+    @Default(true) bool statusCardExitAddress,
     @Default(false) bool onlyStatisticsProxy,
+    @Default(true) bool trafficStatistics,
     @Default(true) bool showNotificationStopAction,
     @Default(false) bool autoLaunch,
     @Default(false) bool silentLaunch,
@@ -528,6 +566,58 @@ abstract class ThemeProps with _$ThemeProps {
 }
 
 @freezed
+abstract class Tailscale with _$Tailscale {
+  const factory Tailscale({
+    @Default(false) bool enable,
+    @Default('') String hostname,
+    @Default('') String authKey,
+    @Default('') String controlUrl,
+    @Default(false) bool ephemeral,
+    @Default(false) bool acceptRoutes,
+    @Default('') String exitNode,
+    @Default(false) bool exitNodeAllowLanAccess,
+  }) = _Tailscale;
+
+  factory Tailscale.fromJson(Map<String, Object?> json) =>
+      _$TailscaleFromJson(json);
+}
+
+const tailscaleOutbound = 'TAILSCALE';
+
+extension TailscaleExt on Tailscale {
+  Future<Tailscale> withDefaultHostname(
+    Future<String> Function() defaultHostname,
+  ) async {
+    if (!enable || hostname.isNotEmpty) {
+      return this;
+    }
+    return copyWith(hostname: await defaultHostname());
+  }
+
+  Map<String, Object> coreJson() => {
+    'enable': true,
+    'accept-routes': acceptRoutes,
+    'ephemeral': ephemeral,
+    'exit-node-allow-lan-access': exitNodeAllowLanAccess,
+    if (hostname.isNotEmpty) 'hostname': hostname,
+    if (authKey.isNotEmpty) 'auth-key': authKey,
+    if (controlUrl.isNotEmpty) 'control-url': controlUrl,
+    if (exitNode.isNotEmpty) 'exit-node': exitNode,
+  };
+}
+
+String defaultTailscaleHostname(List<String> deviceNames) => deviceNames
+    .map(_dnsLabel)
+    .firstWhere((label) => label.contains(RegExp('[a-z]')), orElse: () => '');
+
+// `SanitizeLabel` of tailscale's util/dnsname/dnsname.go.
+String _dnsLabel(String name) => String.fromCharCodes(name.codeUnits.take(63))
+    .replaceAll(RegExp(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$'), '')
+    .replaceAll(RegExp('[ .@_]'), '-')
+    .replaceAll(RegExp('[^a-zA-Z0-9-]'), '')
+    .toLowerCase();
+
+@freezed
 abstract class Config with _$Config {
   const factory Config({
     int? currentProfileId,
@@ -546,6 +636,7 @@ abstract class Config with _$Config {
     WindowProps windowProps,
     @Default(defaultClashConfig) PatchClashConfig patchClashConfig,
     @Default([]) List<String> excludeSSIDs,
+    @Default(defaultTailscale) Tailscale tailscale,
   }) = _Config;
 
   factory Config.fromJson(Map<String, Object?> json) =>

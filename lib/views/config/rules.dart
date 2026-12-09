@@ -35,7 +35,11 @@ class _AddedRulesViewState extends ConsumerState<AddedRulesView> {
     final exits = customExitsOf(ref.read(globalRulesProvider).value ?? []);
     final res = await showFormSheet<Rule>(
       context: context,
-      builder: (_) => RuleForm(rule: rule, exits: exits),
+      builder: (_) => RuleForm(
+        rule: rule,
+        exits: exits,
+        meshOutbounds: ref.read(meshOutboundsProvider),
+      ),
     );
     if (res == null || !mounted) {
       return;
