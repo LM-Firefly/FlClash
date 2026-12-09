@@ -2,8 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
-import 'package:drift/drift.dart';
-import 'package:drift_flutter/drift_flutter.dart';
+import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/migration.dart';
 import 'package:fl_clash/common/mitm_module.dart';
@@ -59,7 +58,7 @@ abstract final class BackupEntries {
     ];
   }
 
-  static List<String> ofData(MigrationData data) {
+  static List<String> ofData(DatabaseSnapshot data) {
     return of(
       profileIds: data.profiles.map((item) => item.id),
       scriptIds: data.scripts.map((item) => item.id),
@@ -89,7 +88,11 @@ typedef BackupArchiveRequest = ({
   List<String> entries,
 });
 
-typedef RestoreArchiveRequest = ({String archivePath, String stagingDirPath});
+typedef RestoreArchiveRequest = ({
+  String archivePath,
+  String stagingDirPath,
+  bool includeIconSets,
+});
 
 Future<void> backupTask(BackupArchiveRequest request) {
   return compute(_backupTask, request);
@@ -113,6 +116,7 @@ Future<MigrationData> _restoreTask(RestoreArchiveRequest request) {
   return readBackupArchive(
     archivePath: request.archivePath,
     stagingDirPath: request.stagingDirPath,
+    includeIconSets: request.includeIconSets,
   );
 }
 
@@ -147,6 +151,7 @@ Future<void> writeBackupArchive({
 Future<MigrationData> readBackupArchive({
   required String archivePath,
   required String stagingDirPath,
+  bool includeIconSets = true,
 }) async {
   await _extract(archivePath, stagingDirPath);
   final configFile = File(join(stagingDirPath, configJsonName));
@@ -154,8 +159,8 @@ Future<MigrationData> readBackupArchive({
     throw const BackupException(BackupFailure.invalid);
   }
   final configMap = _decodeConfig(await configFile.readAsString());
-  final version = configMap['version'] ?? 0;
-  if (version is! int) {
+  final version = configMap.containsKey('version') ? configMap['version'] : 0;
+  if (version is! int || version < 0) {
     throw const BackupException(BackupFailure.invalid);
   }
   if (version > Migration.currentVersion) {
@@ -173,54 +178,34 @@ Future<MigrationData> readBackupArchive({
     return MigrationData(configMap: configMap);
   }
   final schemaVersion = await _readSchemaVersion(databaseFile);
+  if (schemaVersion < 1) {
+    throw const BackupException(BackupFailure.invalid);
+  }
+  late final bool readIcons;
   final database = Database(
-    driftDatabase(
-      name: basenameWithoutExtension(backupDatabaseName),
-      // Left unset, drift asks path_provider for a temp directory, and this
-      // isolate has no platform channel to answer it.
-      native: DriftNativeOptions(
-        databaseDirectory: () async => Directory(stagingDirPath),
-        tempDirectoryPath: () async => stagingDirPath,
-      ),
+    NativeDatabase(
+      databaseFile,
+      setup: (raw) {
+        // Drift may create an empty icon_sets while upgrading an older backup.
+        readIcons =
+            includeIconSets &&
+            raw
+                .select(
+                  "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'icon_sets'",
+                )
+                .isNotEmpty;
+      },
     ),
   );
   try {
     if (schemaVersion > database.schemaVersion) {
       throw const BackupException(BackupFailure.newerVersion);
     }
-    final results = await Future.wait([
-      database.profilesDao.query().get(),
-      database.scriptsDao.query().get(),
-      (database.select(database.rules)..orderBy([
-            (t) => OrderingTerm(expression: t.order, nulls: NullsOrder.last),
-          ]))
-          .map((item) => item.toRule())
-          .get(),
-      database
-          .select(database.disabledRules)
-          .map((item) => item.toDisabledRule())
-          .get(),
-      (database.select(database.proxyGroups)..orderBy([
-            (t) => OrderingTerm(expression: t.order, nulls: NullsOrder.last),
-          ]))
-          .map((item) => item.toProxyGroup())
-          .get(),
-      database.clashProvidersDao.query().get(),
-      database.customProxiesDao.query().get(),
-      database.proxyDialers.readable((row) => row.toProxyDialer()).get(),
-      database.mitmModulesDao.query().get(),
-    ]);
     return MigrationData(
       configMap: configMap,
-      profiles: results[0].cast<Profile>(),
-      scripts: results[1].cast<Script>(),
-      rules: results[2].cast<Rule>(),
-      disabledRules: results[3].cast<DisabledRule>(),
-      proxyGroups: results[4].cast<ProxyGroup>(),
-      clashProviders: results[5].cast<ClashProvider>(),
-      customProxies: results[6].cast<CustomProxy>(),
-      proxyDialers: results[7].cast<ProxyDialer>(),
-      mitmModules: results[8].cast<MitmModule>(),
+      snapshot: await database.transaction(
+        () => database.readSnapshot(includeIconSets: readIcons),
+      ),
     );
   } finally {
     await database.close();

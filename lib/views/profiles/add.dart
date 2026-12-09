@@ -64,7 +64,7 @@ class AddProfileMenu extends ConsumerWidget {
     switch (res) {
       case null:
         return;
-      case [final single]:
+      case final NamedUrl single:
         unawaited(
           profilesAction.addProfileFromLink(
             single.url,
@@ -72,12 +72,8 @@ class AddProfileMenu extends ConsumerWidget {
             ageSecretKey: single.ageSecretKey,
           ),
         );
-      default:
-        unawaited(
-          profilesAction.addProfilesFromLinks([
-            for (final item in res) item.url,
-          ]),
-        );
+      case UrlBatch(:final urls):
+        unawaited(profilesAction.addProfilesFromLinks(urls));
     }
   }
 

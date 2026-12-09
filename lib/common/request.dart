@@ -85,17 +85,8 @@ class Request {
         );
   }
 
-  Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
-    try {
-      return await _download<Uint8List>(url, ResponseType.bytes);
-    } catch (e) {
-      commonPrint.log(
-        'getFileResponseForUrl error ${compactError(e)}',
-        logLevel: LogLevel.warning,
-      );
-      rethrow;
-    }
-  }
+  Future<Response<Uint8List>> getFileResponseForUrl(String url) async =>
+      _download<Uint8List>(url, ResponseType.bytes);
 
   Future<Response<String>> getTextResponseForUrl(String url) async {
     try {
@@ -338,26 +329,38 @@ Uint8List decompressUnlabeled(Uint8List bytes) {
   );
 }
 
-String _decodeUserInfo(String value) {
+/// A stray `%` throws [ArgumentError]; a valid escape of bytes that are not
+/// UTF-8, such as `%FF`, throws [FormatException].
+String? _tryDecodeComponent(String value) {
   try {
     return Uri.decodeComponent(value);
   } on ArgumentError {
-    return value;
+    return null;
+  } on FormatException {
+    return null;
   }
 }
 
+String _decodeUserInfo(String value) => _tryDecodeComponent(value) ?? value;
+
 String? getFileNameForDisposition(String? disposition) {
   if (disposition == null) return null;
-  final parseValue = HeaderValue.parse(disposition);
-  final parameters = parseValue.parameters;
+  final Map<String, String?> parameters;
+  try {
+    parameters = HeaderValue.parse(disposition).parameters;
+  } on HttpException {
+    return null;
+  }
   final fileNamePointKey = parameters.keys.firstWhere(
     (key) => key == 'filename*',
     orElse: () => '',
   );
   if (fileNamePointKey.isNotEmpty) {
     final res = parameters[fileNamePointKey]?.split("''") ?? [];
-    if (res.length >= 2) {
-      return Uri.decodeComponent(res[1]);
+    // RFC 6266 §3: a field that does not decode is ignored.
+    final decoded = res.length >= 2 ? _tryDecodeComponent(res[1]) : null;
+    if (decoded != null) {
+      return decoded;
     }
   }
   final fileNameKey = parameters.keys.firstWhere(

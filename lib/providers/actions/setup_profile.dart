@@ -1,10 +1,12 @@
 part of '../action.dart';
 
 typedef BuiltProfile = ({
+  String? via,
   String yaml,
   String md5,
   ConfigCounts counts,
   SetupBase? base,
+  int ignoredInbounds,
 });
 
 class _SetupProfileBuilder {
@@ -34,8 +36,18 @@ class _SetupProfileBuilder {
     );
     final isCustom = setupState.profileType == ProfileType.custom;
     final scriptContent = isCustom ? null : await setupState.script?.content;
+    final full =
+        inputs.tailscale.enable &&
+        setupState.overrides.tailscaleDialerProxy != null;
+    if (full &&
+        !isCustom &&
+        (setupState.script != null && scriptContent == null ||
+            _ref.read(profileProvider(profileId))?.scriptId !=
+                setupState.script?.id)) {
+      throw StateError('Missing profile script');
+    }
     final hasScript = scriptContent?.isNotEmpty == true;
-    final profileBase = profileId != null && !isCustom && !hasScript
+    final profileBase = profileId != null && !isCustom && !hasScript && !full
         ? await core.getProfileBase(profileId)
         : null;
     Map<String, dynamic> rawConfig = isCustom
@@ -47,11 +59,17 @@ class _SetupProfileBuilder {
             ),
           }
         : profileBase?.base.config ??
-              (profileId == null ? {} : await core.readConfig(profileId));
+              (profileId == null
+                  ? {}
+                  : await core.readConfig(profileId, requiredContent: full));
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
     final rules = isCustom ? setupState.rules : <Rule>[];
+    var ignoredInbounds = 0;
     if (setupState.profileType == ProfileType.url) {
-      rawConfig = sanitizeSubscriptionConfig(rawConfig);
+      (config: rawConfig, :ignoredInbounds) = sanitizeSubscriptionConfig(
+        rawConfig,
+        trustInbounds: setupState.trustInbounds,
+      );
     }
     if (hasScript) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
@@ -103,19 +121,20 @@ class _SetupProfileBuilder {
         keepOverlay: profileBase != null,
       ),
     );
-    if (profileBase == null) {
-      return (yaml: res.yaml, md5: res.md5, counts: res.counts, base: null);
-    }
-    final (:base, :path) = profileBase;
+    final base = profileBase?.base;
     return (
       yaml: res.yaml,
-      md5: '${res.md5}${base.digest}'.toMd5(),
+      via: res.via,
+      md5: base == null ? res.md5 : '${res.md5}${base.digest}'.toMd5(),
       counts: (
-        groups: res.counts.groups + base.proxyGroups,
-        proxies: res.counts.proxies + base.proxies,
-        rules: res.counts.rules + base.rules,
+        groups: res.counts.groups + (base?.proxyGroups ?? 0),
+        proxies: res.counts.proxies + (base?.proxies ?? 0),
+        rules: res.counts.rules + (base?.rules ?? 0),
       ),
-      base: SetupBase(path: path, overlay: res.overlay ?? const {}),
+      base: profileBase == null
+          ? null
+          : SetupBase(path: profileBase.path, overlay: res.overlay ?? const {}),
+      ignoredInbounds: ignoredInbounds,
     );
   }
 

@@ -138,7 +138,15 @@ class _SetupConfigApplier {
         );
   }
 
-  Future<void> _loadConfigWarnings() async {
+  void _reportIgnoredInbounds(int? profileId, int count) {
+    _ref
+        .read(ignoredInboundsProvider.notifier)
+        .value = profileId == null || count == 0
+        ? null
+        : (profileId: profileId, count: count);
+  }
+
+  Future<void> loadConfigWarnings() async {
     try {
       final warnings = await _core().getConfigWarnings();
       _ref.read(configWarningsStateProvider.notifier).report(warnings);
@@ -180,18 +188,16 @@ class _SetupConfigApplier {
   }
 
   Future<Profile?> _refreshCurrentProfile() async {
-    var profile = _ref.read(currentProfileProvider) ?? _recoverMissing();
+    Profile? current() =>
+        _ref.read(currentProfileProvider) ?? _recoverMissing();
+    final profile = current();
+    if (profile == null) return null;
     // A refresh failure is surfaced by safeRun; setup keeps the old profile.
-    final nextProfile = await globalState.safeRun(
-      () => profile?.checkAndUpdateAndCopy(
-        validate: (path, key) => _core().validateProfile(path, key),
-      ),
+    await globalState.safeRun(
+      () => _ref.read(profilesActionProvider.notifier).restoreFile(profile),
     );
-    if (nextProfile != null) {
-      profile = nextProfile;
-      _ref.read(profilesProvider.notifier).put(nextProfile);
-    }
-    return profile;
+    // The profile may have been deleted or edited while its file downloaded.
+    return current();
   }
 
   Future<void> _pushToCore({
@@ -239,7 +245,7 @@ class _SetupConfigApplier {
         rethrow;
       }
       outcome = ApplyOutcome.rejected;
-      await _loadConfigWarnings();
+      await loadConfigWarnings();
       _ref.invalidate(activeRulesProvider);
       globalState.appliedConfig = const AppliedFallback();
       await globalState.safeRun(() => onUpdated?.call());
@@ -275,7 +281,7 @@ class _SetupConfigApplier {
     AppliedConfig applied, {
     required FutureOr Function()? onUpdated,
   }) async {
-    await _loadConfigWarnings();
+    await loadConfigWarnings();
     globalState.appliedConfig = applied;
     _ref.invalidate(activeRulesProvider);
     if (applied case AppliedRunning(:final md5)) {
@@ -320,7 +326,12 @@ class _SetupConfigApplier {
         final realProfile = await globalState.safeRun(() async {
           final state = await _ref.read(setupStateProvider(profile?.id).future);
           setupState = state;
-          return _buildProfile(setupState: state, patchConfig: realPatchConfig);
+          final built = await _buildProfile(
+            setupState: state,
+            patchConfig: realPatchConfig,
+          );
+          _reportIgnoredInbounds(state.profileId, built.ignoredInbounds);
+          return built;
         }, title: 'build profile');
         profileFailed = realProfile == null;
         final SetupParams setupParams;
@@ -372,7 +383,7 @@ class _SetupConfigApplier {
     if (unchanged != null) {
       globalState.appliedConfig = unchanged!;
       await preloadInvoke?.call();
-      await _loadConfigWarnings();
+      await loadConfigWarnings();
       await _patchHostSettings(realPatchConfig, session);
       await onUnchanged?.call();
       return SetupResult.applied;

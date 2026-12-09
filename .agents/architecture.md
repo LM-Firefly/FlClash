@@ -1037,9 +1037,15 @@ few keys of a `tun` section the network settings own, so its spec does not mix i
 
 ## Where A Route Opens
 
-On desktop each navigation destination has its own `Navigator` (`_NavigationPage` in `lib/pages/home.dart`); on mobile
-there is none, and everything goes on the root navigator, `rootNavigatorKey` in `prism_ui/lib/navigator.dart`. A route
-takes the navigator of the context it opens from: `BaseNavigator.push`, `showExtend`, `showSheet`, `showFormSheet` and
+On desktop each navigation destination has its own `Navigator` (`_NavigationPage` in `lib/pages/home.dart`). A mobile
+destination normally opens everything on the root navigator, `rootNavigatorKey` in `prism_ui/lib/navigator.dart`.
+When a desktop window narrows, a destination with a route above its first page keeps its navigator through the last
+route's exit transition. That preserves the page's state, including unsaved input. While that destination is shown,
+both kinds of bottom bar give way and the page gets the full safe area. A desktop-only destination with an open
+stack stays in `homePagesProvider` but gains no mobile bar item. Back goes through the shown navigator's `maybePop`
+so the page can still decline it. A search layer on the first page alone does not keep the navigator.
+
+A route takes the navigator of the context it opens from: `BaseNavigator.push`, `showExtend`, `showSheet`, `showFormSheet` and
 `showSnapSheet` all do, so a page or sheet opened from a destination stays beside the navigation rail, leaves the rail usable, and
 stays in that destination's stack when the user switches away and back. `sheetNavigatorOf` lifts a sheet out of a
 paged sheet's own `SheetPagesNavigator`, never past the destination.
@@ -1117,7 +1123,8 @@ every locale, and a key two contexts share is split into two.
 
 A form that edits more than one value opens with `showFormSheet` (`prism_ui/lib/sheet.dart`): a bottom sheet in the mobile
 layout, and elsewhere a card `FormSheetRoute` centers over the navigator, as iPad and macOS present a form sheet, moving
-as an alert does. Both give the page `SheetType.bottomSheet` or `SheetType.formSheet`, compact sheets that share
+as an alert does. An open desktop form keeps its card when the window narrows, even while a new form opens as a
+bottom sheet over it. Both give the page `SheetType.bottomSheet` or `SheetType.formSheet`, compact sheets that share
 `Scaffold`'s sheet bar, so one page serves both: `FormPage` for a plain form, or the page a `NestedPagedSheet`
 pushes for the custom profile editors. Its values sit in `FormRow`s inside `generateSection` groups, each field a
 `FormRowTextField`, bare and set against the end in both, so a focused field's only outline is its row's focus ring.

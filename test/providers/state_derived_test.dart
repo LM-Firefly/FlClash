@@ -399,6 +399,27 @@ void main() {
     expect(container.read(navigationStateProvider).currentIndex, 0);
   });
 
+  test('home pages keep desktop stacks only while the destination exists', () {
+    container.listen(homePagesProvider, (_, _) {});
+    final stacks = container.read(stackedDestinationsProvider.notifier);
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(openLogs: true));
+    stacks.setStacked(PageLabel.logs, true);
+    stacks.setStacked(PageLabel.tools, true);
+    container.read(viewSizeProvider.notifier).value = const Size(500, 800);
+    List<PageLabel> pages() => [
+      for (final item in container.read(homePagesProvider).value) item.label,
+    ];
+    expect(pages(), contains(PageLabel.logs));
+    expect(pages().where((label) => label == PageLabel.tools), hasLength(1));
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(openLogs: false));
+    expect(pages(), isNot(contains(PageLabel.logs)));
+    expect(container.read(stackedDestinationsProvider), {PageLabel.tools});
+  });
+
   test('requests joins the mobile bar only while HTTP is captured, and '
       'stays in the desktop sidebar either way', () {
     container

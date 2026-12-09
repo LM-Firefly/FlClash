@@ -51,15 +51,10 @@ class _AppMigrationStore implements MigrationStore {
       preferences.getClashConfigMap();
 
   @override
-  Future<void> restore(MigrationData data) {
-    return database.restore(
-      data.profiles,
-      data.scripts,
-      data.rules,
-      data.disabledRules,
-      data.proxyGroups,
-      clashProviders: data.clashProviders,
-    );
+  Future<void> restore(MigrationData data) async {
+    if (data.snapshot case final snapshot?) {
+      await database.restore(snapshot);
+    }
   }
 
   @override

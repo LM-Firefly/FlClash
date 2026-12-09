@@ -37,6 +37,9 @@ ConfigWarning warningOf(WarningInfo warning) => ConfigWarning(
       : ConfigWarningLevel.info,
   path: warning.path,
   message: warning.message,
+  code: warning.code,
+  key: warning.key,
+  subject: warning.subject,
 );
 
 CoreCapabilities capabilitiesOf(CapabilitiesInfo info) => CoreCapabilities(

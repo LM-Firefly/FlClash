@@ -406,6 +406,9 @@ class _ProxyProviderOptionsViewState
     required int maxLength,
     required ValueChanged<String?> onChanged,
   }) {
+    final partOfName =
+        option == _ProviderOption.additionalPrefix ||
+        option == _ProviderOption.additionalSuffix;
     return FormRow(
       title: option.label(context.appLocalizations),
       leading: leading,

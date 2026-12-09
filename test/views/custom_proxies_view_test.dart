@@ -338,6 +338,51 @@ void main() {
       },
     );
 
+    testWidgets('removing WebSocket headers keeps the separate Host', (
+      tester,
+    ) async {
+      final proxies = await _pumpView(
+        tester,
+        initial: const [
+          CustomProxy(
+            id: 1,
+            definition: {
+              'name': 'WS-Node',
+              'type': 'vless',
+              'server': 'ws.example.com',
+              'port': 443,
+              'uuid': '00000000-0000-0000-0000-000000000000',
+              'network': 'ws',
+              'ws-opts': {
+                'headers': {'Host': 'h.test', 'X': 'v'},
+              },
+            },
+          ),
+        ],
+        size: const Size(600, 1200),
+      );
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('WS-Node'));
+      await tester.pumpAndSettle();
+      final headers = find.widgetWithText(
+        FormRow,
+        l10n.transportHeaders('WebSocket'),
+      );
+      await tester.ensureVisible(headers);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: headers, matching: find.byType(EntryButton)),
+      );
+      await tester.pumpAndSettle();
+      expect(headers, findsNothing);
+      await tester.tap(find.byTooltip(l10n.save));
+      await tester.pumpAndSettle();
+
+      expect(proxies.saved.single.definition['ws-opts'], {
+        'headers': {'Host': 'h.test'},
+      });
+    });
+
     testWidgets('list field sub-editor adds and deletes values', (
       tester,
     ) async {

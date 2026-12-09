@@ -48,6 +48,7 @@ class _TestSystemAction extends SystemAction {
   bool grantOnRequest = true;
   int requestCount = 0;
   int loadCount = 0;
+  int openAppSettingsCount = 0;
   List<Package> grantedPackages = const [];
   Error? chinaPackagesError;
   List<String> chinaPackages = const [];
@@ -78,6 +79,12 @@ class _TestSystemAction extends SystemAction {
     requestCount++;
     installedAppsPermissionGranted = grantOnRequest;
     return grantOnRequest;
+  }
+
+  @override
+  Future<bool?> openAppSettings() async {
+    openAppSettingsCount++;
+    return true;
   }
 }
 
@@ -638,8 +645,10 @@ void main() {
 
       expect(find.widgetWithText(TextButton, 'Settings'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.tap(find.widgetWithText(TextButton, 'Settings'));
       await tester.pumpAndSettle();
+
+      expect(systemAction.openAppSettingsCount, 1);
 
       await teardownView(tester);
     });

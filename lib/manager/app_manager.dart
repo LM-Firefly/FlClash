@@ -62,6 +62,11 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         ref.read(setupActionProvider.notifier).syncSuspend();
       }
     });
+    ref.listenManual(ignoredInboundsProvider, (_, next) {
+      if (next != null) {
+        _showIgnoredInbounds(next);
+      }
+    });
     if (system.isMacOS && !safeModeBuild) {
       unawaited(restoreLegacySystemDns());
     }
@@ -71,6 +76,23 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _showIgnoredInbounds(IgnoredInboundsNotice notice) {
+    dialogs.showBanner(
+      currentAppLocalizations.ignoredInbounds(notice.count),
+      level: BannerLevel.warning,
+      onTap: () => _editProfile(notice.profileId),
+    );
+  }
+
+  void _editProfile(int profileId) {
+    final context = rootNavigatorKey.currentContext;
+    final profile = ref.read(profilesProvider).getProfile(profileId);
+    if (context == null || profile == null) {
+      return;
+    }
+    unawaited(navigationPort?.editProfile(context, profile));
   }
 
   void _updateVisible(AppLifecycleState? state) {

@@ -73,10 +73,12 @@ clear of the button on either side.
 On Android, Flutter maps `enableSuggestions: false` to the visible-password input type, not only to "no suggestions"
 (`TextInputPlugin.inputTypeFromTextInputType` in the engine). Input methods then treat the field as a password: no
 clipboard panel, no Chinese layouts, and on some systems a secure keyboard. With the app's clipboard permission denied,
-that leaves no way to paste a link at all. Only the secret fields, `SecretTextFormField` and `FormRowSecretTextField`,
-ask for a password keyboard; a link, key, rule or regex field that should not be corrected sets `autocorrect: false`
-alone. `test/lint/text_field_suggestions_test.dart` fails on `enableSuggestions: false` or
-`TextInputType.visiblePassword` anywhere else in `lib/`.
+that leaves no way to paste a link at all. Only the secret fields ask for a password keyboard: `SecretTextFormField`,
+`FormRowSecretTextField`, and the private key editor (`ProxyPemView`), where no input method may suggest or learn key
+material. On Android that editor gets the visible-password keyboard, so its bar has a paste button of its own. A link,
+public key, rule or regex field that should not be corrected sets `autocorrect: false` alone.
+`test/lint/text_field_suggestions_test.dart` fails on `TextInputType.visiblePassword`, or on `enableSuggestions:` given
+anything but a literal `true`, anywhere else in `lib/`.
 
 ### Text Selection Menu
 

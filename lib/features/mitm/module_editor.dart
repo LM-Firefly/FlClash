@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -150,7 +148,7 @@ Future<void> openMitmModuleEditor(
   final path = module == null
       ? null
       : join(await appPath.mitmModulesDirPath, module.fileName);
-  Future<void> save(BuildContext context, EditorContent content) async {
+  Future<EditorSaved?> save(String _, EditorContent content) async {
     final text = await content.readText();
     final saved = await globalState.loadingRun(() async {
       final saved = module == null
@@ -162,21 +160,13 @@ Future<void> openMitmModuleEditor(
       }
       return saved;
     }, tag: LoadingTag.mitm);
-    if (saved == null) {
-      return;
-    }
-    if (context.mounted) {
-      Navigator.of(context).pop();
-    }
-    if (ref.context.mounted) {
-      await offerMitmModule(ref, saved);
-    }
+    return saved == null ? null : EditorSaved(saved);
   }
 
   if (!context.mounted) {
     return;
   }
-  await BaseNavigator.push(
+  final saved = await BaseNavigator.push<MitmModule>(
     context,
     EditorPage(
       title: module?.name ?? appLocalizations.mitmNewModule,
@@ -187,14 +177,10 @@ Future<void> openMitmModuleEditor(
             )
           : openEditorFile(path),
       edit: edit,
-      onSave: (context, _, content) => save(context, content),
-      onPop: (context, _, content) async {
-        final res = await dialogs.showSaveChanges();
-        if (res == true && context.mounted) {
-          unawaited(save(context, content));
-        }
-        return res == false;
-      },
+      onSave: save,
     ),
   );
+  if (saved != null && ref.context.mounted) {
+    await offerMitmModule(ref, saved);
+  }
 }

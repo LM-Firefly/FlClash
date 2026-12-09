@@ -3050,6 +3050,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get caCertificate => 'CA 証明書';
+
+  @override
+  String get valueSet => '設定済み';
+
+  @override
+  String get clearText => '消去';
+
+  @override
+  String get clientCertificate => 'クライアント証明書';
+
+  @override
+  String get clientPrivateKey => 'クライアント秘密鍵';
+
+  @override
   String get additionalPrefix => '名前のプレフィックス';
 
   @override
@@ -3184,7 +3199,178 @@ class AppLocalizationsJa extends AppLocalizations {
   String get udpRelayMode => 'UDP リレーモード';
 
   @override
-  String get allowedIps => '許可する IP';
+  String get certFingerprint => '証明書フィンガープリント';
+
+  @override
+  String get certVerifyName => '検証する証明書名';
+
+  @override
+  String get disableSni => 'SNI を無効化';
+
+  @override
+  String get serverIp => 'サーバー IP';
+
+  @override
+  String get token => 'トークン';
+
+  @override
+  String get heartbeatInterval => 'ハートビート間隔（ミリ秒）';
+
+  @override
+  String get requestTimeout => 'リクエストタイムアウト（ミリ秒）';
+
+  @override
+  String get handshakeTimeout => 'ハンドシェイクタイムアウト（秒）';
+
+  @override
+  String get keepAliveInterval => 'キープアライブ間隔（ミリ秒）';
+
+  @override
+  String get persistentKeepalive => '持続キープアライブ（秒）';
+
+  @override
+  String get packetEncoding => 'パケットエンコード';
+
+  @override
+  String get maxUdpPacketSize => 'UDP リレーの最大パケットサイズ';
+
+  @override
+  String get encryption => '暗号化';
+
+  @override
+  String get portRange => 'ポート範囲';
+
+  @override
+  String get multiplexing => '多重化';
+
+  @override
+  String get hostKey => 'ホスト鍵';
+
+  @override
+  String get hostKeyAlgorithms => 'ホスト鍵アルゴリズム';
+
+  @override
+  String get serverIpRefreshInterval => 'サーバー IP の更新間隔（秒）';
+
+  @override
+  String get pingInterval => 'Ping 間隔（秒）';
+
+  @override
+  String get pingRestartTimeout => 'Ping 再起動タイムアウト（秒）';
+
+  @override
+  String get transitionWindow => '鍵の移行期間（秒）';
+
+  @override
+  String get idleSessionCheckInterval => 'アイドルセッションの確認間隔（秒）';
+
+  @override
+  String get idleSessionTimeout => 'アイドルセッションのタイムアウト（秒）';
+
+  @override
+  String get minIdleSessions => '最小アイドルセッション数';
+
+  @override
+  String get maxConnections => '最大接続数';
+
+  @override
+  String get minStreams => '最小ストリーム数';
+
+  @override
+  String get maxStreams => '最大ストリーム数';
+
+  @override
+  String get maxOpenStreams => '同時ストリーム数の上限';
+
+  @override
+  String get insecureConcurrency => '安全でない同時接続数';
+
+  @override
+  String get maxBytesPerPost => 'POST あたりの最大バイト数';
+
+  @override
+  String get minPostInterval => 'POST の最小間隔（ミリ秒）';
+
+  @override
+  String get maxDatagramFrameSize => 'データグラムフレームの最大サイズ';
+
+  @override
+  String get streamReceiveWindow => 'ストリーム受信ウィンドウ';
+
+  @override
+  String get connectionReceiveWindow => '接続の受信ウィンドウ';
+
+  @override
+  String get initialStreamReceiveWindow => 'ストリームの初期受信ウィンドウ';
+
+  @override
+  String get maxStreamReceiveWindow => 'ストリームの最大受信ウィンドウ';
+
+  @override
+  String get initialConnectionReceiveWindow => '接続の初期受信ウィンドウ';
+
+  @override
+  String get maxConnectionReceiveWindow => '接続の最大受信ウィンドウ';
+
+  @override
+  String get disableMtuDiscovery => 'MTU 探索を無効化';
+
+  @override
+  String get connectionReuse => '接続の再利用';
+
+  @override
+  String get disableReuse => '接続の再利用を無効化';
+
+  @override
+  String get clientMetadata => 'クライアントのメタデータ';
+
+  @override
+  String get minPacketSize => '最小パケットサイズ';
+
+  @override
+  String get maxPacketSize => '最大パケットサイズ';
+
+  @override
+  String get handshakeMode => 'ハンドシェイクモード';
+
+  @override
+  String get trafficPattern => 'トラフィックパターン';
+
+  @override
+  String get padding => 'パディング';
+
+  @override
+  String get tcpOnly => 'TCP のみ';
+
+  @override
+  String get statistics => '統計';
+
+  @override
+  String get quicVersions => 'QUIC バージョン';
+
+  @override
+  String get forwarding => '転送';
+
+  @override
+  String get rematchName => '再マッチ名';
+
+  @override
+  String get subRule => 'サブルール';
+
+  @override
+  String get keyDirection => '鍵の方向';
+
+  @override
+  String get dataCiphers => 'データ暗号方式';
+
+  @override
+  String get fallbackDataCipher => '予備のデータ暗号方式';
+
+  @override
+  String get peerInfo => 'ピア情報';
+
+  @override
+  String get userKey => 'ユーザーキー';
 
   @override
   String get remoteDnsResolve => 'リモート DNS 解決';
@@ -3343,11 +3529,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dashboardAddableSection => '追加できるカード';
 
   @override
-  String customImportDroppedSubRules(num count, Object label) {
+  String customImportSkipped(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'カスタム設定はサブルールに対応していないため、SUB-RULE ルール $label 件を破棄しました',
+      other: '編集画面で対応していない設定を $count 件スキップしました',
     );
     return '$_temp0';
   }

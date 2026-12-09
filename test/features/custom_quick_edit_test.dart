@@ -11,12 +11,16 @@ import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/profiles/custom/custom_proxies.dart';
+import 'package:fl_clash/views/profiles/custom/custom_proxy_fields.dart';
+import 'package:fl_clash/views/profiles/custom/custom_proxy_pem_field.dart';
 import 'package:fl_clash/views/profiles/custom/rules.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:yaml/yaml.dart';
 
 import '../helpers/core_mocks.dart';
 import '../helpers/test_app.dart';
@@ -752,6 +756,461 @@ void main() {
           isNot(contains('ws-opts')),
         ),
       );
+    });
+
+    Finder formRow(String title) =>
+        find.ancestor(of: find.text(title), matching: find.byType(FormRow));
+
+    Future<void> tapFormRow(WidgetTester tester, String title) async {
+      await tester.ensureVisible(formRow(title).first);
+      await tester.pumpAndSettle();
+      await tester.tap(formRow(title).first);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> addOption(WidgetTester tester, String title) async {
+      await tapFormRow(tester, currentAppLocalizations.addSettingEntry);
+      final sheet = find.byWidgetPredicate(
+        (widget) => widget is SelectionSheet,
+      );
+      final offered = find.descendant(of: sheet, matching: find.text(title));
+      await tester.scrollUntilVisible(
+        offered,
+        200,
+        scrollable: find
+            .descendant(of: sheet, matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(offered);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> fill(WidgetTester tester, String title, String value) async {
+      await addOption(tester, title);
+      await tester.enterText(
+        find.descendant(
+          of: formRow(title),
+          matching: find.byType(EditableText),
+        ),
+        value,
+      );
+      await tester.pump();
+    }
+
+    Future<Map<String, dynamic>> saveAndReopen(
+      WidgetTester tester,
+      _RecordingCustomProxies proxies,
+    ) async {
+      await tester.tap(find.byTooltip(currentAppLocalizations.save));
+      await tester.pumpAndSettle();
+      final saved = proxies.saved.single;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpProxies(tester, [
+        saved.copyWith(
+          definition: {
+            ...loadYaml(yaml.encode(saved.definition)) as YamlMap,
+          }.cast<String, dynamic>(),
+        ),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      await tester.tap(find.text(saved.name));
+      await tester.pumpAndSettle();
+      return saved.definition;
+    }
+
+    testWidgets('added switches, choices, texts, secrets and numbers save as '
+        'the keys the core reads', (tester) async {
+      const definition = {
+        'name': 'Vl',
+        'type': 'vless',
+        'server': 'a.example',
+        'port': 443,
+        'uuid': 'u',
+      };
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: definition),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vl'));
+      await tester.pumpAndSettle();
+
+      await fill(tester, 'Reality Public Key', 'k');
+      await addOption(tester, 'Reality X25519MLKEM768');
+      await addOption(tester, l10n.packetEncoding);
+      await tapFormRow(tester, l10n.packetEncoding);
+      await tester.tap(find.text('packetaddr'));
+      await tester.pumpAndSettle();
+      await fill(tester, l10n.encryption, 'none');
+      await fill(tester, 'JLS: ${l10n.username}', 'me');
+      await fill(tester, 'JLS: ${l10n.password}', 'pw');
+      await addOption(tester, 'smux');
+      expect(formRow('smux: ${l10n.protocol}'), findsNothing);
+      await fill(tester, 'smux: ${l10n.maxStreams}', '8');
+
+      expect(await saveAndReopen(tester, proxies), {
+        ...definition,
+        'reality-opts': {'public-key': 'k', 'support-x25519mlkem768': true},
+        'packet-encoding': 'packetaddr',
+        'encryption': 'none',
+        'jls-opts': {'username': 'me', 'password': 'pw'},
+        'smux': {'enabled': true, 'max-streams': 8},
+      });
+      Finder valueIn(String title, String value) =>
+          find.descendant(of: formRow(title), matching: find.text(value));
+      expect(
+        tester
+            .widget<Switch>(
+              find.descendant(
+                of: formRow('Reality X25519MLKEM768'),
+                matching: find.byType(Switch),
+              ),
+            )
+            .value,
+        isTrue,
+      );
+      expect(valueIn(l10n.packetEncoding, 'packetaddr'), findsOneWidget);
+      expect(valueIn(l10n.encryption, 'none'), findsOneWidget);
+      expect(valueIn('JLS: ${l10n.username}', 'me'), findsOneWidget);
+      expect(valueIn('smux: ${l10n.maxStreams}', '8'), findsOneWidget);
+    });
+
+    Future<void> startEntry(WidgetTester tester, Type page) async {
+      final add = currentAppLocalizations.add;
+      await tester.tap(
+        find.descendant(of: find.byType(page), matching: find.byTooltip(add)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(PopupMenu), matching: find.text(add)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    void expectItemCount(String title, int count) => expect(
+      find.descendant(
+        of: formRow(title),
+        matching: find.text(currentAppLocalizations.itemsCount(count)),
+      ),
+      findsOneWidget,
+      reason: title,
+    );
+
+    testWidgets('an added list saves as the key the core reads', (
+      tester,
+    ) async {
+      const definition = {
+        'name': 'Shell',
+        'type': 'ssh',
+        'server': 'a.example',
+        'port': 22,
+        'username': 'me',
+        'password': 'pw',
+      };
+      const hostKeys = ['ssh-ed25519 AAAAC3Nz', 'ssh-rsa AAAAB3Nz'];
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: definition),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Shell'));
+      await tester.pumpAndSettle();
+
+      await addOption(tester, l10n.hostKey);
+      await tapFormRow(tester, l10n.hostKey);
+      for (final hostKey in hostKeys) {
+        await startEntry(tester, ListEditorPage<String, String>);
+        await tester.enterText(find.byType(EditableText).last, hostKey);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(await saveAndReopen(tester, proxies), {
+        ...definition,
+        'host-key': hostKeys,
+      });
+      expectItemCount(l10n.hostKey, 2);
+    });
+
+    testWidgets('an added map saves as the key the core reads', (tester) async {
+      const definition = {
+        'name': 'Wg',
+        'type': 'wireguard',
+        'server': 'a.example',
+        'port': 51820,
+        'private-key': 'k',
+      };
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: definition),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      Finder dialogField(String label) => find.descendant(
+        of: find.widgetWithText(FormRow, label),
+        matching: find.byType(TextFormField),
+      );
+      await tester.tap(find.text('Wg'));
+      await tester.pumpAndSettle();
+
+      await addOption(tester, 'AmneziaWG');
+      await tapFormRow(tester, 'AmneziaWG');
+      await startEntry(
+        tester,
+        ListEditorPage<MapEntry<String, String>, String>,
+      );
+      await tester.enterText(dialogField(l10n.key), 'jc');
+      await tester.enterText(dialogField(l10n.value), '4');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(await saveAndReopen(tester, proxies), {
+        ...definition,
+        'amnezia-wg-option': {'jc': '4'},
+      });
+      expectItemCount('AmneziaWG', 1);
+    });
+
+    final pemEditor = find.descendant(
+      of: find.byType(ProxyPemView),
+      matching: find.byType(EditableText),
+    );
+
+    Future<void> leavePem(WidgetTester tester) async {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> typeInto(
+      WidgetTester tester,
+      String title,
+      String text,
+    ) async {
+      await tapFormRow(tester, title);
+      await tester.enterText(pemEditor, text);
+      await leavePem(tester);
+    }
+
+    void expectRow(String title, String summary) => expect(
+      find.descendant(of: formRow(title), matching: find.text(summary)),
+      findsOneWidget,
+    );
+
+    testWidgets('an SSH key takes a pasted block or a one-line path', (
+      tester,
+    ) async {
+      const definition = {
+        'name': 'Shell',
+        'type': 'ssh',
+        'server': 'a.example',
+        'port': 22,
+        'username': 'me',
+        'password': 'pw',
+      };
+      const block =
+          '-----BEGIN OPENSSH PRIVATE KEY-----\nb3Bl\n'
+          '-----END OPENSSH PRIVATE KEY-----\n';
+      for (final (typed, saved) in [
+        (block, block),
+        ('/home/me/.ssh/id_ed25519\n', '/home/me/.ssh/id_ed25519'),
+      ]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        final proxies = await pumpProxies(tester, const [
+          CustomProxy(id: 1, definition: definition),
+        ]);
+        tester.view.physicalSize = const Size(1400, 2600);
+        final title = currentAppLocalizations.privateKey;
+        await tester.tap(find.text('Shell'));
+        await tester.pumpAndSettle();
+
+        await addOption(tester, title);
+        await typeInto(tester, title, typed);
+
+        expect(await saveAndReopen(tester, proxies), {
+          ...definition,
+          'private-key': saved,
+        });
+      }
+    });
+
+    testWidgets('PEM blocks typed over several lines save as they are', (
+      tester,
+    ) async {
+      const definition = {
+        'name': 'Vpn',
+        'type': 'openvpn',
+        'server': 'a.example',
+        'port': 1194,
+        'username': 'me',
+        'password': 'pw',
+      };
+      const ca =
+          '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+      const tlsCrypt = '# static key\n-----BEGIN OpenVPN Static key V1-----';
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: definition),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vpn'));
+      await tester.pumpAndSettle();
+
+      await typeInto(tester, l10n.caCertificate, ca);
+      await addOption(tester, 'TLS Crypt');
+      await typeInto(tester, 'TLS Crypt', tlsCrypt);
+      await addOption(tester, 'TLS Auth');
+      await typeInto(tester, 'TLS Auth', tlsCrypt);
+      await typeInto(tester, 'TLS Auth', '  \n');
+
+      final saved = await saveAndReopen(tester, proxies);
+      expect(saved, {...definition, 'ca': ca, 'tls-crypt': tlsCrypt});
+      expect(loadPlainYaml(yaml.encode(saved)), saved);
+      expectRow(l10n.caCertificate, l10n.valueSet);
+    });
+
+    testWidgets('an imported blank PEM reads as unset', (tester) async {
+      await pumpProxies(tester, const [
+        CustomProxy(
+          id: 1,
+          definition: {
+            'name': 'Vpn',
+            'type': 'openvpn',
+            'server': 'a.example',
+            'port': 1194,
+            'ca': '',
+            'tls-auth': '  \n',
+          },
+        ),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vpn'));
+      await tester.pumpAndSettle();
+
+      expectRow(l10n.caCertificate, l10n.required);
+      expectRow('TLS Auth', l10n.optional);
+
+      await tapFormRow(tester, 'TLS Auth');
+      expect(tester.widget<EditableText>(pemEditor).controller.text, isEmpty);
+    });
+
+    testWidgets('the keyboard learns and suggests nothing for a private key', (
+      tester,
+    ) async {
+      await pumpProxies(tester, const [
+        CustomProxy(
+          id: 1,
+          definition: {
+            'name': 'Vpn',
+            'type': 'openvpn',
+            'server': 'a.example',
+            'port': 1194,
+            'ca': 'certificate',
+            'key': 'key',
+          },
+        ),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vpn'));
+      await tester.pumpAndSettle();
+
+      for (final (title, helped) in [
+        (l10n.clientPrivateKey, false),
+        (l10n.caCertificate, true),
+      ]) {
+        await tapFormRow(tester, title);
+        await tester.tap(pemEditor);
+        await tester.pumpAndSettle();
+        final client = tester.testTextInput.setClientArgs!;
+        expect(client['autocorrect'], helped);
+        expect(client['enableSuggestions'], helped);
+        expect(client['enableIMEPersonalizedLearning'], helped);
+        await leavePem(tester);
+      }
+    });
+
+    testWidgets('paste replaces a PEM and clear empties it', (tester) async {
+      const definition = {
+        'name': 'Vpn',
+        'type': 'openvpn',
+        'server': 'a.example',
+        'port': 1194,
+        'username': 'me',
+        'password': 'pw',
+        'ca': 'old',
+      };
+      const withKey = {...definition, 'tls-auth': 'secret'};
+      const pasted =
+          '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+      var clipboard = 'x' * (TextInputLimits.pem + 1);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => call.method == 'Clipboard.getData'
+            ? <String, Object?>{'text': clipboard}
+            : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: withKey),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vpn'));
+      await tester.pumpAndSettle();
+      Future<void> press(String tooltip) async {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+      }
+
+      await tapFormRow(tester, l10n.caCertificate);
+      await press(l10n.paste);
+      expect(
+        tester.widget<EditableText>(pemEditor).controller.text,
+        hasLength(TextInputLimits.pem),
+      );
+      clipboard = pasted;
+      await press(l10n.paste);
+      expect(tester.widget<EditableText>(pemEditor).controller.text, pasted);
+      await leavePem(tester);
+      await tapFormRow(tester, 'TLS Auth');
+      await press(l10n.clearText);
+      await leavePem(tester);
+
+      expectRow('TLS Auth', l10n.optional);
+      expect(await saveAndReopen(tester, proxies), {
+        ...definition,
+        'ca': pasted,
+      });
+    });
+
+    test('every multi-line field is a certificate or a private key', () {
+      Set<String> keys({required bool private}) => {
+        for (final field in ProxyField.values)
+          if (field.kind == ProxyFieldKind.multiline &&
+              field.isPrivateKey == private)
+            field.path.last,
+      };
+
+      expect(keys(private: false), {'ca', 'cert', 'certificate'});
+      expect(keys(private: true), {
+        'key',
+        'private-key',
+        'tls-auth',
+        'tls-crypt',
+        'tls-crypt-v2',
+      });
     });
 
     testWidgets('an option emptied after holding a value is dropped on save', (

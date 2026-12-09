@@ -195,7 +195,7 @@ void main() {
           targetPath: target.path,
         );
 
-        final script = data.scripts.single;
+        final script = data.snapshot!.scripts.single;
         expect(script.label, 'A');
         expect(
           File(
@@ -218,7 +218,7 @@ void main() {
         targetPath: target.path,
       );
 
-      expect(data.scripts.map((item) => item.label), ['B']);
+      expect(data.snapshot!.scripts.map((item) => item.label), ['B']);
     });
 
     test('falls back to scriptProps when the scripts list is empty', () async {
@@ -236,7 +236,7 @@ void main() {
         targetPath: target.path,
       );
 
-      expect(data.scripts.map((item) => item.label), ['Nested']);
+      expect(data.snapshot!.scripts.map((item) => item.label), ['Nested']);
     });
 
     test('copies the profile file under its new id', () async {
@@ -252,7 +252,7 @@ void main() {
         targetPath: target.path,
       );
 
-      final profile = data.profiles.single;
+      final profile = data.snapshot!.profiles.single;
       expect(profile.label, 'Legacy');
       expect(
         File(
@@ -286,12 +286,12 @@ void main() {
         targetPath: target.path,
       );
 
-      final profile = data.profiles.single;
-      final rule = data.rules.single;
+      final profile = data.snapshot!.profiles.single;
+      final rule = data.snapshot!.rules.single;
       expect(rule.content, 'example.com');
       expect(rule.profileId, profile.id);
       expect(profile.type, ProfileType.file);
-      expect(data.disabledRules, isEmpty);
+      expect(data.snapshot!.disabledRules, isEmpty);
     });
 
     test(
@@ -321,10 +321,10 @@ void main() {
           targetPath: target.path,
         );
 
-        expect(data.disabledRules, [
+        expect(data.snapshot!.disabledRules, [
           DisabledRule(
-            profileId: data.profiles.single.id,
-            ruleId: data.rules.single.id,
+            profileId: data.snapshot!.profiles.single.id,
+            ruleId: data.snapshot!.rules.single.id,
           ),
         ]);
       },
@@ -347,7 +347,7 @@ void main() {
         targetPath: target.path,
       );
 
-      expect(data.profiles.single.type, ProfileType.url);
+      expect(data.snapshot!.profiles.single.type, ProfileType.url);
     });
 
     test('points the profile at its remapped script id', () async {
@@ -373,7 +373,10 @@ void main() {
         targetPath: target.path,
       );
 
-      expect(data.profiles.single.scriptId, data.scripts.single.id);
+      expect(
+        data.snapshot!.profiles.single.scriptId,
+        data.snapshot!.scripts.single.id,
+      );
     });
 
     test('keeps the global rules out of a script overwrite', () async {
@@ -404,9 +407,14 @@ void main() {
         targetPath: target.path,
       );
 
-      final global = data.rules.singleWhere((rule) => rule.profileId == null);
-      expect(data.disabledRules, [
-        DisabledRule(profileId: data.profiles.single.id, ruleId: global.id),
+      final global = data.snapshot!.rules.singleWhere(
+        (rule) => rule.profileId == null,
+      );
+      expect(data.snapshot!.disabledRules, [
+        DisabledRule(
+          profileId: data.snapshot!.profiles.single.id,
+          ruleId: global.id,
+        ),
       ]);
     });
 
@@ -433,7 +441,7 @@ void main() {
         targetPath: target.path,
       );
 
-      expect(data.profiles.single.scriptId, isNull);
+      expect(data.snapshot!.profiles.single.scriptId, isNull);
     });
 
     test('remaps currentProfileId and nulls it when there is none', () async {
@@ -451,7 +459,10 @@ void main() {
         targetPath: target.path,
       );
 
-      expect(data.configMap?['currentProfileId'], data.profiles.single.id);
+      expect(
+        data.configMap?['currentProfileId'],
+        data.snapshot!.profiles.single.id,
+      );
 
       final without = await migrateLegacyConfig(
         configMap: legacyConfig(),
@@ -500,7 +511,7 @@ void main() {
         targetPath: target.path,
       );
 
-      expect(data.profiles, isEmpty);
+      expect(data.snapshot, isNull);
     });
   });
 
@@ -620,14 +631,14 @@ void main() {
 
       final data = await restore(archivePath);
 
-      expect(data.profiles.single.label, 'Backed up');
-      expect(data.scripts.single.label, 'Script');
-      expect(data.rules.single.content, 'example.com');
-      expect(data.rules.single.profileId, 1);
-      expect(data.clashProviders.single.label, 'Local rules');
+      expect(data.snapshot!.profiles.single.label, 'Backed up');
+      expect(data.snapshot!.scripts.single.label, 'Script');
+      expect(data.snapshot!.rules.single.content, 'example.com');
+      expect(data.snapshot!.rules.single.profileId, 1);
+      expect(data.snapshot!.clashProviders.single.label, 'Local rules');
       expect(data.configMap?['version'], 1);
       expect(
-        BackupEntries.ofData(data).map(
+        BackupEntries.ofData(data.snapshot!).map(
           (entry) => File(
             BackupEntries.resolve(staging.path, entry),
           ).readAsStringSync(),
@@ -673,13 +684,13 @@ void main() {
       );
       final data = await restore(archivePath);
 
-      expect(data.mitmModules.map((module) => module.id), [4, 5]);
-      expect(BackupEntries.ofData(data), [
+      expect(data.snapshot!.mitmModules.map((module) => module.id), [4, 5]);
+      expect(BackupEntries.ofData(data.snapshot!), [
         'mitm/modules/4.txt',
         'mitm/resources/own.json',
       ]);
       expect(
-        BackupEntries.ofData(data).map(
+        BackupEntries.ofData(data.snapshot!).map(
           (entry) => File(
             BackupEntries.resolve(staging.path, entry),
           ).readAsStringSync(),
@@ -703,7 +714,7 @@ void main() {
 
       final data = await restore(archivePath);
 
-      final profile = data.profiles.single;
+      final profile = data.snapshot!.profiles.single;
       expect(profile.label, 'Old');
       expect(
         profile.id,
@@ -789,8 +800,7 @@ void main() {
       final data = await restore(archivePath);
 
       expect(data.configMap?['version'], 1);
-      expect(data.profiles, isEmpty);
-      expect(data.scripts, isEmpty);
+      expect(data.snapshot, isNull);
     });
   });
 }

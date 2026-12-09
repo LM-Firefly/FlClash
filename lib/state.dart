@@ -118,7 +118,6 @@ class GlobalState {
   Future<void> batchRun<T>(
     List<T> items,
     Future<void> Function(T item) task, {
-    required String Function(T item) label,
     required int concurrency,
     required LoadingTag? tag,
   }) async {
@@ -130,15 +129,17 @@ class GlobalState {
           pool.run(() async {
             try {
               await task(item);
-            } catch (e, s) {
+            } catch (e) {
+              final label = '#${index + 1}';
+              final message = userFacingErrorMessage(
+                e,
+                currentAppLocalizations,
+              );
               commonPrint.log(
-                '${label(item)} ===> ${compactError(e)}, $s',
+                '$label ===> $message',
                 logLevel: LogLevel.warning,
               );
-              failures[index] = UpdatingMessage(
-                label: label(item),
-                message: userFacingErrorMessage(e, currentAppLocalizations),
-              );
+              failures[index] = UpdatingMessage(label: label, message: message);
             }
           }),
       ]),

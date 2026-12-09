@@ -43,7 +43,7 @@ void main() {
       );
 
       await expectLater(
-        container.read(profilesActionProvider.notifier).updateProfile(edited),
+        container.read(profilesActionProvider.notifier).saveProfile(edited),
         throwsA(anything),
       );
 

@@ -197,6 +197,7 @@ Future<SetupState> setupState(Ref ref, int? profileId) async {
     profileId: profileId,
     profileLastUpdateDate: profileLastUpdateDate,
     profileType: profileType,
+    trustInbounds: profile?.trustInbounds ?? false,
     addedRules: addedRules,
     script: script,
     overrides: overrides,

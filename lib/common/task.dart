@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/mitm_module_file.dart';
 import 'package:fl_clash/common/mitm_network.dart';
+import 'package:fl_clash/common/path.dart';
+import 'package:fl_clash/common/string.dart';
+import 'package:fl_clash/common/yaml.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
@@ -141,36 +144,54 @@ Map<String, dynamic> inboundConfigOf(
 };
 
 /// Turns off what a profile can do to the host beyond routing: inbound ports
-/// of its own, firewall rules and the system clock.
+/// of its own, firewall rules and the system clock. `dns.listen` is left to
+/// safe mode: a subscription's `proxy-server-nameserver` may point at it.
 void disableHostEffects(Map config) {
-  void turnOff(String key, Object value) {
-    if (config.containsKey(key)) {
-      config[key] = value;
-    }
-  }
-
-  void turnOffIn(String section, String key, Object value) {
-    final map = config[section];
-    if (map is Map && map.containsKey(key)) {
-      config[section] = {...Map<String, dynamic>.from(map), key: value};
-    }
-  }
-
-  turnOff('listeners', <Object>[]);
-  turnOff('tunnels', <Object>[]);
-  turnOff('ss-config', '');
-  turnOff('vmess-config', '');
-  turnOff('tuic-server', {'enable': false});
-  turnOff('iptables', {'enable': false});
-  turnOffIn('dns', 'listen', '');
-  turnOffIn('ntp', NtpOverrideKey.writeToSystem.path, false);
+  _disableInbounds(config);
+  _disableSystemEffects(config);
 }
 
-Map<String, dynamic> sanitizeSubscriptionConfig(
-  Map<String, dynamic> rawConfig,
-) {
+void _turnOff(Map config, String key, Object value) {
+  if (config.containsKey(key)) {
+    config[key] = value;
+  }
+}
+
+int _disableInbounds(Map config) {
+  int entries(Object? value) => value is List ? value.length : 0;
+  int url(Object? value) => value is String && value.isNotEmpty ? 1 : 0;
+
+  final tuic = config['tuic-server'];
+  final count =
+      entries(config['listeners']) +
+      entries(config['tunnels']) +
+      url(config['ss-config']) +
+      url(config['vmess-config']) +
+      (tuic is Map && tuic['enable'] == true ? 1 : 0);
+  _turnOff(config, 'listeners', <Object>[]);
+  _turnOff(config, 'tunnels', <Object>[]);
+  _turnOff(config, 'ss-config', '');
+  _turnOff(config, 'vmess-config', '');
+  _turnOff(config, 'tuic-server', {'enable': false});
+  return count;
+}
+
+void _disableSystemEffects(Map config) {
+  _turnOff(config, 'iptables', {'enable': false});
+  final ntp = config['ntp'];
+  final writeToSystem = NtpOverrideKey.writeToSystem.path;
+  if (ntp is Map && ntp.containsKey(writeToSystem)) {
+    config['ntp'] = {...Map<String, dynamic>.from(ntp), writeToSystem: false};
+  }
+}
+
+({Map<String, dynamic> config, int ignoredInbounds}) sanitizeSubscriptionConfig(
+  Map<String, dynamic> rawConfig, {
+  required bool trustInbounds,
+}) {
   final sanitized = Map<String, dynamic>.from(rawConfig);
-  disableHostEffects(sanitized);
+  final ignoredInbounds = trustInbounds ? 0 : _disableInbounds(sanitized);
+  _disableSystemEffects(sanitized);
   final tls = sanitized['tls'];
   if (tls is Map) {
     final nextTls = Map<String, dynamic>.from(tls)
@@ -182,7 +203,7 @@ Map<String, dynamic> sanitizeSubscriptionConfig(
       sanitized['tls'] = nextTls;
     }
   }
-  return sanitized;
+  return (config: sanitized, ignoredInbounds: ignoredInbounds);
 }
 
 Future<RealProfile> makeRealProfileTask(MakeRealProfileState data) async {
@@ -498,6 +519,10 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   _applyDnsAndNtp(rawConfig, data);
   if (data.safeMode) {
     disableHostEffects(rawConfig);
+    final dns = rawConfig['dns'];
+    if (dns is Map && dns.containsKey('listen')) {
+      rawConfig['dns'] = {...Map<String, dynamic>.from(dns), 'listen': ''};
+    }
   }
   _applyRulesAndGroups(rawConfig, data);
   final via = _applyMesh(rawConfig, data);
@@ -613,152 +638,4 @@ Future<String> _encodeLogsTask(List<Log> data) async {
   final logsRaw = data.map((item) => item.toString());
   final logsRawString = logsRaw.join('\n');
   return logsRawString;
-}
-
-Future<MigrationData> oldToNowTask(Map<String, Object?> data) async {
-  final homeDir = await appPath.homeDirPath;
-  return compute<
-    ({Map<String, Object?> configMap, String sourcePath, String targetPath}),
-    MigrationData
-  >(_oldToNowTask, (configMap: data, sourcePath: homeDir, targetPath: homeDir));
-}
-
-Future<MigrationData> _oldToNowTask(
-  ({Map<String, Object?> configMap, String sourcePath, String targetPath}) data,
-) {
-  return migrateLegacyConfig(
-    configMap: data.configMap,
-    sourcePath: data.sourcePath,
-    targetPath: data.targetPath,
-  );
-}
-
-Future<MigrationData> migrateLegacyConfig({
-  required Map<String, Object?> configMap,
-  required String sourcePath,
-  required String targetPath,
-}) async {
-  final accessControlMap = configMap['accessControl'];
-  final isAccessControl = configMap['isAccessControl'];
-  if (accessControlMap != null) {
-    (accessControlMap as Map)['enable'] = isAccessControl;
-    if (configMap['vpnProps'] != null) {
-      final vpnPropsRaw = configMap['vpnProps'] as Map;
-      vpnPropsRaw['accessControl'] = accessControlMap;
-    }
-  }
-  if (configMap['vpnProps'] != null) {
-    final vpnPropsRaw = configMap['vpnProps'] as Map;
-    vpnPropsRaw['accessControlProps'] = vpnPropsRaw['accessControl'];
-  }
-  configMap['davProps'] = configMap['dav'];
-  final appSettingProps =
-      configMap['appSetting'] as Map<String, dynamic>? ?? {};
-  appSettingProps['restoreStrategy'] = appSettingProps['recoveryStrategy'];
-  configMap['appSettingProps'] = appSettingProps;
-  configMap['proxiesStyleProps'] = configMap['proxiesStyle'];
-  List rawScripts = configMap['scripts'] as List<dynamic>? ?? [];
-  if (rawScripts.isEmpty) {
-    final scriptPropsJson = configMap['scriptProps'] as Map<String, dynamic>?;
-    if (scriptPropsJson != null) {
-      rawScripts = scriptPropsJson['scripts'] as List<dynamic>? ?? [];
-    }
-  }
-  final Map<String, int> idMap = {};
-  final List<Script> scripts = [];
-  for (final rawScript in rawScripts) {
-    final id = rawScript['id'] as String?;
-    final content = rawScript['content'] as String?;
-    final label = rawScript['label'] as String?;
-    if (id == null || content == null || label == null) {
-      continue;
-    }
-    final newId = idMap.updateCacheValue(rawScript['id'], () => snowflake.id);
-    final path = BackupEntries.resolve(targetPath, BackupEntries.script(newId));
-    final file = File(path);
-    await file.safeWriteAsString(content);
-    scripts.add(
-      Script(id: newId, label: label, lastUpdateTime: DateTime.now()),
-    );
-  }
-  final List rawRules = configMap['rules'] as List<dynamic>? ?? [];
-  final List<Rule> rules = [];
-  final List<DisabledRule> disabledRules = [];
-  for (final rawRule in rawRules) {
-    final id = idMap.updateCacheValue(rawRule['id'], () => snowflake.id);
-    rawRule['id'] = id;
-    final value = rawRule['value'] ?? '';
-    rules.add(Rule.parse(value, id: id));
-  }
-  final globalRuleIds = [for (final rule in rules) rule.id];
-  final List rawProfiles = configMap['profiles'] as List<dynamic>? ?? [];
-  final List<Profile> profiles = [];
-  for (final rawProfile in rawProfiles) {
-    final rawId = rawProfile['id'] as String?;
-    if (rawId == null) {
-      continue;
-    }
-    final profileId = idMap.updateCacheValue(rawId, () => snowflake.id);
-    rawProfile['id'] = profileId;
-    final overwrite = rawProfile['overwrite'] as Map?;
-    if (overwrite != null) {
-      final isScript = overwrite['type'] == 'script';
-      final standardOverwrite = overwrite['standardOverwrite'] as Map?;
-      if (standardOverwrite != null) {
-        final addedRules = standardOverwrite['addedRules'] as List? ?? [];
-        for (final addRule in addedRules) {
-          final id = idMap.updateCacheValue(addRule['id'], () => snowflake.id);
-          final value = addRule['value'] ?? '';
-          rules.add(Rule.parse(value, id: id).copyWith(profileId: profileId));
-        }
-        final disabledRuleIds = standardOverwrite['disabledRuleIds'] as List?;
-        if (disabledRuleIds != null && !isScript) {
-          for (final disabledRuleId in disabledRuleIds) {
-            final newDisabledRuleId = idMap[disabledRuleId];
-            if (newDisabledRuleId != null) {
-              disabledRules.add(
-                DisabledRule(profileId: profileId, ruleId: newDisabledRuleId),
-              );
-            }
-          }
-        }
-      }
-      // A script profile used to skip the global rules it now runs with.
-      if (isScript) {
-        for (final ruleId in globalRuleIds) {
-          disabledRules.add(DisabledRule(profileId: profileId, ruleId: ruleId));
-        }
-        final scriptId =
-            (overwrite['scriptOverwrite'] as Map?)?['scriptId'] as String?;
-        if (scriptId != null) {
-          rawProfile['scriptId'] = idMap[scriptId];
-        }
-      }
-    }
-    final rawUrl = rawProfile['url'];
-    rawProfile['type'] = rawUrl is String && rawUrl.isNotEmpty ? 'url' : 'file';
-
-    final sourceFile = File(
-      BackupEntries.resolve(sourcePath, BackupEntries.profile(rawId)),
-    );
-    if (isWithin(sourcePath, sourceFile.path)) {
-      final targetFilePath = BackupEntries.resolve(
-        targetPath,
-        BackupEntries.profile(profileId),
-      );
-      await sourceFile.safeCopy(targetFilePath);
-    }
-    profiles.add(Profile.fromJson(rawProfile));
-  }
-  final currentProfileId = configMap['currentProfileId'];
-  configMap['currentProfileId'] = currentProfileId != null
-      ? idMap[currentProfileId]
-      : null;
-  return MigrationData(
-    configMap: configMap,
-    profiles: profiles,
-    rules: rules,
-    scripts: scripts,
-    disabledRules: disabledRules,
-  );
 }

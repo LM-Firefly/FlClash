@@ -432,39 +432,18 @@ class _EditProviderView extends ConsumerStatefulWidget {
 }
 
 class _EditProviderViewState extends ConsumerState<_EditProviderView> {
-  Future<void> _handleSave(BuildContext context, EditorContent content) async {
-    final saved = await globalState.safeRun<bool>(() async {
-      await _sideLoadProvider(ref, widget.provider, await content.readBytes());
-      return true;
-    }, silence: false);
-    if (saved != true) {
-      return;
-    }
-    if (context.mounted) {
-      Navigator.of(context).pop();
-    }
-  }
-
-  Future<bool> _handlePop(BuildContext context, EditorContent content) async {
-    final res = await dialogs.showSaveChanges(title: widget.provider.name);
-    if (res == null) {
-      return false;
-    }
-    if (!res || !context.mounted) {
-      return true;
-    }
-    unawaited(_handleSave(context, content));
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     return EditorPage(
       title: widget.provider.name,
       load: () => _openProviderText(widget.path),
       schema: EditorSchema.provider,
-      onSave: (context, _, content) => _handleSave(context, content),
-      onPop: (context, _, content) => _handlePop(context, content),
+      confirmSave: () => dialogs.showSaveChanges(title: widget.provider.name),
+      onSave: (_, content) => globalState.safeRun(() async {
+        final bytes = await content.readBytes();
+        await _sideLoadProvider(ref, widget.provider, bytes);
+        return const EditorSaved();
+      }, silence: false),
     );
   }
 }

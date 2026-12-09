@@ -69,6 +69,14 @@ class _TestScripts extends Scripts {
 
 class _RecordingScriptsAction extends ScriptsAction {
   final updated = <Script>[];
+  final attempts = <String>[];
+  bool accept = false;
+
+  @override
+  Future<bool> save(String label, String text, {int? id, String? url}) async {
+    attempts.add(label);
+    return accept;
+  }
 
   @override
   Future<void> updateScript(Script script) async {
@@ -423,13 +431,17 @@ void main() {
     expect(find.text('Import from file'), findsOneWidget);
   });
 
-  testWidgets('a new script asks before a name alone is discarded', (
+  testWidgets('a name-only script asks on back and allows retry', (
     tester,
   ) async {
     await tester.runAsync(initEditorNative);
+    final action = _RecordingScriptsAction();
     final container = _containerFor(
       tester,
-      overrides: [scriptsProvider.overrideWith(() => _TestScripts(const []))],
+      overrides: [
+        scriptsProvider.overrideWith(() => _TestScripts(const [])),
+        scriptsActionProvider.overrideWith(() => action),
+      ],
     );
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -455,6 +467,16 @@ void main() {
     await settle(tester, 12);
 
     expect(find.text('Save the changes?'), findsOneWidget);
+    await tester.tap(find.text(currentAppLocalizations.confirm));
+    await settle(tester, 12);
+    expect(action.attempts, ['Named']);
+    expect(find.byType(EditorPage), findsOneWidget);
+
+    action.accept = true;
+    await tester.tap(find.byTooltip(currentAppLocalizations.save));
+    await settle(tester, 12);
+    expect(action.attempts, ['Named', 'Named']);
+    expect(find.byType(EditorPage), findsNothing);
   });
 
   testWidgets('scripts view offers sync only for scripts with a source URL', (

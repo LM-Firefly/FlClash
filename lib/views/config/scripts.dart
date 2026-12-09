@@ -188,8 +188,7 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     return res?.trim().value;
   }
 
-  Future<void> _handleEditorSave(
-    BuildContext _,
+  Future<EditorSaved?> _handleEditorSave(
     String title,
     EditorContent content, {
     Script? script,
@@ -198,35 +197,20 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     if (label.isEmpty) {
       final res = await _showNameDialog(script: script);
       if (res == null) {
-        return;
+        return null;
       }
       label = res;
     }
-    if (!mounted) return;
+    if (!mounted) return null;
     if (_validateName(label, script: script) case final error?) {
       unawaited(dialogs.showAlert(message: TextSpan(text: error)));
-      return;
+      return null;
     }
     final saved = await globalState.safeRun(
       () async =>
           _scriptsAction.save(label, await content.readText(), id: script?.id),
     );
-    if (saved == true && mounted) {
-      Navigator.of(context).pop();
-    }
-  }
-
-  Future<bool> _handleEditorPop(
-    BuildContext _,
-    String title,
-    EditorContent content, {
-    Script? script,
-  }) async {
-    final res = await dialogs.showSaveChanges();
-    if (res == true && mounted) {
-      await _handleEditorSave(context, title, content, script: script);
-    }
-    return res == false;
+    return saved == true ? const EditorSaved() : null;
   }
 
   void _handleToEditor([Script? script]) {
@@ -236,11 +220,8 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
         EditorPage(
           titleEditable: true,
           title: script?.label ?? '',
-          onSave: (context, title, content) =>
-              _handleEditorSave(context, title, content, script: script),
-          onPop: (context, title, content) {
-            return _handleEditorPop(context, title, content, script: script);
-          },
+          onSave: (title, content) =>
+              _handleEditorSave(title, content, script: script),
           language: Language.javaScript,
           load: () async => script == null
               ? CodeForgeDocument.fromText(scriptTemplate)

@@ -248,18 +248,32 @@ class WarningInfo {
   final String level;
   final String path;
   final String message;
+  final String? code;
+  final String? key;
+  final ({String kind, String name})? subject;
 
   const WarningInfo({
     required this.level,
     required this.path,
     required this.message,
+    this.code,
+    this.key,
+    this.subject,
   });
 
-  factory WarningInfo.fromJson(JsonMap json) => WarningInfo(
-    level: json['level'] as String,
-    path: json['path'] as String,
-    message: json['message'] as String,
-  );
+  factory WarningInfo.fromJson(JsonMap json) {
+    final subject = _optionalMap(json['subject']);
+    return WarningInfo(
+      level: json['level'] as String,
+      path: json['path'] as String,
+      message: json['message'] as String,
+      code: json['code'] as String?,
+      key: json['key'] as String?,
+      subject: subject == null
+          ? null
+          : (kind: subject['kind'] as String, name: subject['name'] as String),
+    );
+  }
 }
 
 List<WarningInfo> warningsOf(JsonMap json) =>

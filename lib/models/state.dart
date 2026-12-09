@@ -237,6 +237,14 @@ abstract class MitmModuleSource with _$MitmModuleSource {
 abstract class MigrationData with _$MigrationData {
   const factory MigrationData({
     Map<String, Object?>? configMap,
+    DatabaseSnapshot? snapshot,
+  }) = _MigrationData;
+}
+
+@freezed
+abstract class DatabaseSnapshot with _$DatabaseSnapshot {
+  const factory DatabaseSnapshot({
+    required bool complete,
     @Default([]) List<Rule> rules,
     @Default([]) List<Script> scripts,
     @Default([]) List<Profile> profiles,
@@ -246,7 +254,8 @@ abstract class MigrationData with _$MigrationData {
     @Default([]) List<CustomProxy> customProxies,
     @Default([]) List<ProxyDialer> proxyDialers,
     @Default([]) List<MitmModule> mitmModules,
-  }) = _MigrationData;
+    List<IconSet>? iconSets,
+  }) = _DatabaseSnapshot;
 }
 
 @freezed
@@ -260,6 +269,7 @@ abstract class SetupState with _$SetupState {
     required List<Rule> addedRules,
     required Script? script,
     required ProfileOverrides overrides,
+    @Default(false) bool trustInbounds,
     @Default([]) List<ClashProvider> clashProviders,
     @Default({}) Map<String, int> profileProviders,
     @Default([]) List<CustomProxy> appProxies,

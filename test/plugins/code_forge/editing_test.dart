@@ -143,6 +143,8 @@ void main() {
     controller.selection = TextSelection.collapsed(offset: controller.length);
     controller.insertAtCurrentCursor('x\ny');
     controller.backspace();
+    controller.replaceRange(0, 1, 'x');
+    controller.replaceText('replacement');
     await settle(tester, 2);
 
     expect(controller.text, _document);

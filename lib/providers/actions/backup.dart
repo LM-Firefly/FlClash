@@ -29,6 +29,7 @@ class BackupAction extends _$BackupAction {
         data = await restoreTask((
           archivePath: archivePath,
           stagingDirPath: stagingDirPath,
+          includeIconSets: option == RestoreOption.all,
         ));
       } on BackupException catch (e) {
         throw MessageException(switch (e.failure) {
@@ -98,35 +99,36 @@ class BackupAction extends _$BackupAction {
     final config = option == RestoreOption.onlyProfiles || configMap == null
         ? null
         : Config.fromJson(configMap);
-    final isOverride =
-        ref.read(appSettingProvider).restoreStrategy ==
-        RestoreStrategy.override;
-    final previousProviders = await database.clashProvidersDao.query().get();
-    final putBack = stagingDirPath == null
-        ? null
-        : await _copyStagedFiles(data, stagingDirPath);
-    try {
-      await database.restore(
-        data.profiles,
-        data.scripts,
-        data.rules,
-        data.disabledRules,
-        data.proxyGroups,
-        clashProviders: data.clashProviders,
-        customProxies: data.customProxies,
-        proxyDialers: data.proxyDialers,
-        mitmModules: data.mitmModules,
-        isOverride: isOverride,
-      );
-    } catch (_) {
-      await putBack?.call();
-      rethrow;
+    if (data.snapshot case final snapshot?) {
+      final strategy = ref.read(appSettingProvider).restoreStrategy;
+      final previousProviders = await database.clashProvidersDao.query().get();
+      final putBack = stagingDirPath == null
+          ? null
+          : await _copyStagedFiles(snapshot, stagingDirPath);
+      try {
+        await database.restore(
+          snapshot,
+          isOverride: strategy == RestoreStrategy.override,
+        );
+      } catch (_) {
+        await putBack?.call();
+        rethrow;
+      }
+      await _clearReplacedProviderCaches(previousProviders);
     }
-    await _clearReplacedProviderCaches(previousProviders);
-    if (config == null) {
-      await _restoreMitmModules();
-      return;
+    if (config != null) {
+      _restoreSettings(config, configMap?['patchClashConfig']);
     }
+    if (data.snapshot == null) return;
+    final action = ref.read(mitmModulesActionProvider.notifier);
+    await action.recheckConsent();
+    await action.clean();
+    if (ref.mounted) {
+      unawaited(ref.read(resourcesActionProvider.notifier).autoUpdateModules());
+    }
+  }
+
+  void _restoreSettings(Config config, Object? patchJson) {
     // A desktop backup carries no package lists; the apps picked here stay.
     final accessControlProps = config.vpnProps.accessControlProps.hasPackages
         ? config.vpnProps.accessControlProps
@@ -140,56 +142,61 @@ class BackupAction extends _$BackupAction {
         ),
       ),
     );
-    if (unusableMixedPort(configMap?['patchClashConfig']) case final value?) {
+    if (unusableMixedPort(patchJson) case final value?) {
       dialogs.showMixedPortReset(value, config.patchClashConfig.mixedPort);
-    }
-    await _restoreMitmModules();
-  }
-
-  Future<void> _restoreMitmModules() async {
-    final action = ref.read(mitmModulesActionProvider.notifier);
-    await action.recheckConsent();
-    await action.clean();
-    if (ref.mounted) {
-      unawaited(action.autoUpdate());
     }
   }
 
   /// The files go in before the rows that name them, so the returned callback
   /// is how a restore whose rows fail takes them back out.
   Future<Future<void> Function()> _copyStagedFiles(
-    MigrationData data,
+    DatabaseSnapshot snapshot,
     String stagingDirPath,
   ) async {
     final homeDirPath = await appPath.homeDirPath;
     final replacedDirPath = join(stagingDirPath, 'replaced');
-    final copied = <String, bool>{};
+    final changes = <String, File?>{};
+    for (final entry in BackupEntries.ofData(snapshot)) {
+      final staged = File(BackupEntries.resolve(stagingDirPath, entry));
+      if (await staged.exists()) changes[entry] = staged;
+    }
+    final sources = {
+      if (snapshot.mitmModules.any((module) => module.isRemote))
+        for (final row in await database.mitmModulesDao.query().get())
+          row.id: row.url,
+    };
+    for (final module in snapshot.mitmModules) {
+      if (module.isRemote && sources[module.id] == module.url) continue;
+      // A module's filename identifies its id, not the source granted consent.
+      changes.putIfAbsent(BackupEntries.mitmModule(module), () => null);
+    }
+
+    Future<void> replace(File target, File? source) async {
+      if (source == null) {
+        await target.safeDelete();
+      } else {
+        await source.safeCopy(target.path);
+      }
+    }
+
+    final originals = <File, File?>{};
     Future<void> putBack() async {
-      for (final MapEntry(key: entry, value: replaced) in copied.entries) {
-        final target = BackupEntries.resolve(homeDirPath, entry);
-        if (replaced) {
-          await File(
-            BackupEntries.resolve(replacedDirPath, entry),
-          ).safeCopy(target);
-        } else {
-          await File(target).safeDelete();
-        }
+      for (final MapEntry(key: target, value: original) in originals.entries) {
+        await replace(target, original);
       }
     }
 
     try {
-      for (final entry in BackupEntries.ofData(data)) {
-        final staged = File(BackupEntries.resolve(stagingDirPath, entry));
-        if (!await staged.exists()) {
-          continue;
-        }
+      for (final MapEntry(key: entry, value: staged) in changes.entries) {
         final target = File(BackupEntries.resolve(homeDirPath, entry));
-        final replaced = await target.exists();
-        if (replaced) {
-          await target.safeCopy(BackupEntries.resolve(replacedDirPath, entry));
+        if (await target.exists()) {
+          final original = File(BackupEntries.resolve(replacedDirPath, entry));
+          await target.safeCopy(original.path);
+          originals[target] = original;
+        } else if (staged != null) {
+          originals[target] = null;
         }
-        copied[entry] = replaced;
-        await staged.safeCopy(target.path);
+        await replace(target, staged);
       }
     } catch (_) {
       await putBack();
