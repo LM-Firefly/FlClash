@@ -98,6 +98,9 @@ _AppSettingProps _$AppSettingPropsFromJson(
         ),
       ) ??
       const {},
+  usagePeriod:
+      $enumDecodeNullable(_$UsagePeriodEnumMap, json['usagePeriod']) ??
+      UsagePeriod.day,
 );
 
 Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
@@ -141,6 +144,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
       'serviceOrder': instance.serviceOrder,
       'disabledServices': instance.disabledServices,
       'tableColumnWidths': instance.tableColumnWidths,
+      'usagePeriod': _$UsagePeriodEnumMap[instance.usagePeriod]!,
     };
 
 const _$StatusCardStyleEnumMap = {
@@ -167,6 +171,12 @@ const _$EditorFontSizeEnumMap = {
   EditorFontSize.standard: 'standard',
   EditorFontSize.large: 'large',
   EditorFontSize.extraLarge: 'extraLarge',
+};
+
+const _$UsagePeriodEnumMap = {
+  UsagePeriod.day: 'day',
+  UsagePeriod.week: 'week',
+  UsagePeriod.month: 'month',
 };
 
 const _$DashboardWidgetEnumMap = {

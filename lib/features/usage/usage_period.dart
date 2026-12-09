@@ -1,6 +1,5 @@
 import 'package:fl_clash/database/usage.dart';
-
-enum UsagePeriod { day, week, month }
+import 'package:fl_clash/enum/enum.dart';
 
 class UsageRange {
   factory UsageRange(UsagePeriod period, int offset, DateTime today) {

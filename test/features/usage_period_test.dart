@@ -1,3 +1,4 @@
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/usage/usage_period.dart';
 import 'package:flutter_test/flutter_test.dart';
 

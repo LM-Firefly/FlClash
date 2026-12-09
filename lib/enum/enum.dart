@@ -478,6 +478,8 @@ enum DashboardWidget {
 /// How [DashboardWidget.currentOutbound] looks: its backdrop and start button.
 enum StatusCardStyle { classic, bloom }
 
+enum UsagePeriod { day, week, month }
+
 enum DnsQueryInitiator { app, rule, direct, proxy, other }
 
 enum ConnectionEndReason {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/usage/usage_period.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -55,7 +56,7 @@ class _UsageViewState extends ConsumerState<UsageView>
   static const _periodsWidth = 300.0;
 
   late final ScrollController _controller;
-  var _period = UsagePeriod.day;
+  late var _period = ref.read(appSettingProvider).usagePeriod;
   var _offset = 0;
   var _today = _currentDay();
   int? _selected;
@@ -153,7 +154,12 @@ class _UsageViewState extends ConsumerState<UsageView>
         (UsagePeriod.month, l.usageMonth),
       ],
       value: _period,
-      onChanged: (period) => _show(period, 0),
+      onChanged: (period) {
+        _show(period, 0);
+        ref
+            .read(appSettingProvider.notifier)
+            .update((state) => state.copyWith(usagePeriod: period));
+      },
     );
     final sections = [
       for (final (index, dimension) in _dimensions.indexed)

@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/usage.dart';
@@ -470,6 +471,46 @@ void main() {
     expect(find.text('browser'), findsOneWidget);
     expect(find.text('browser.example'), findsOneWidget);
     await _until(tester, () => _shows(find.text('This week')));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(usageDatabase.close);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a page reopened shows the period last picked at its newest', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [packageIconSourceProvider.overrideWithValue(null)],
+    );
+    addTearDown(container.dispose);
+    container.listen(appSettingProvider, (_, _) {}, fireImmediately: true);
+
+    Future<void> open() async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: UsageView()),
+        ),
+      );
+      await _settle(tester);
+    }
+
+    await open();
+    await tester.tap(find.text('Month'));
+    await _until(tester, () => _shows(find.text('This month')));
+    await tester.tap(find.byTooltip('Previous'));
+    await _settle(tester);
+    expect(find.text('This month'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open();
+
+    expect(container.read(appSettingProvider).usagePeriod, UsagePeriod.month);
+    expect(find.text('This month'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(usageDatabase.close);
