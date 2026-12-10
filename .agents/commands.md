@@ -608,8 +608,8 @@ plugin package needs no workflow edit.
 
 A run restores only cache entries saved on its own branch or tag, or on the default branch (`main`), and the
 repository holds 10 GB before evicting the least recently used entries. Every release is a new tag that no later run
-reads from, so `BRANCH_CACHE` turns caching off in tag runs, whose entries would evict what `pre` saved. Release
-builds therefore start cold; branch runs, chiefly `pre`, keep the caches.
+reads from, so `BRANCH_CACHE` turns caching off in tag runs, whose entries would evict what `main` saved. Release
+builds therefore start cold; branch runs, chiefly `main`, keep the caches.
 
 - `Swatinem/rust-cache` keys each entry on its `workspaces` and `key`, and the branch jobs save only when
   `BRANCH_CACHE` is on; `desktop` adds a per-platform `key` to get an entry of its own.

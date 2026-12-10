@@ -6,10 +6,10 @@ Clash configuration. It supports Android, Windows, macOS, and Linux, drawing its
 ## Branches
 
 `dev` is the development line, built around the Concord core: every branch starts from it and lands on it, and it stays
-off the public repository. `pre` is the published line: once `dev` passes the full gate, its tree is squashed onto `pre`
-as one commit per module, so `pre` carries the same tree with a short history, and every prerelease is tagged on `pre`
-after `pre` is pushed. `main` holds stable releases only: a stable release commits on `pre`, `main` fast-forwards to it,
-and the same release commit lands on `dev`.
+off the public repository. `main` is the published line, as in Concord: once `dev` passes the full gate, its tree is
+squashed onto `main` as one commit per module, so `main` carries the same tree with a short history. `pre` publishes
+prereleases: it fast-forwards to `main`, is pushed, and the prerelease is tagged on it. A stable release commits on
+`main`, and the same release commit lands on `dev`.
 
 ## Version Notes
 
