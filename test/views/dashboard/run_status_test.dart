@@ -12,6 +12,7 @@ import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/status_settings.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
+import 'package:fl_clash/views/dashboard/widgets/card.dart';
 import 'package:fl_clash/views/dashboard/widgets/current_outbound.dart';
 import 'package:fl_clash/views/dashboard/widgets/current_outbound_toggle.dart';
 import 'package:fl_clash/views/dashboard/widgets/run_status.dart';
@@ -198,6 +199,8 @@ void main() {
       expect(find.text('Rule'), findsOneWidget);
       expect(find.text('Not running'), findsOneWidget);
       expect(find.text('00:00:00'), findsOneWidget);
+      expect(find.text('Organization'), findsNothing);
+      expect(find.byType(DashboardChip), findsOneWidget);
       expect(ips, isNull);
     });
 

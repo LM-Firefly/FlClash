@@ -3549,6 +3549,30 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get ipQuality => '품질';
+
+  @override
+  String get ipTypeResidentialShort => '가정용';
+
+  @override
+  String get ipTypeMobileShort => '모바일';
+
+  @override
+  String get ipTypeBusinessShort => '기업용';
+
+  @override
+  String get ipTypeHostingShort => '서버';
+
+  @override
+  String get ipQualityGoodShort => '양호';
+
+  @override
+  String get ipQualityNormalShort => '보통';
+
+  @override
+  String get ipQualityRiskyShort => '위험';
+
+  @override
   String get ipTypeUnknown => '알 수 없는 유형';
 
   @override

@@ -3456,6 +3456,30 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get ipQuality => '质量';
+
+  @override
+  String get ipTypeResidentialShort => '住宅';
+
+  @override
+  String get ipTypeMobileShort => '移动网络';
+
+  @override
+  String get ipTypeBusinessShort => '商业';
+
+  @override
+  String get ipTypeHostingShort => '机房';
+
+  @override
+  String get ipQualityGoodShort => '优';
+
+  @override
+  String get ipQualityNormalShort => '普通';
+
+  @override
+  String get ipQualityRiskyShort => '风险';
+
+  @override
   String get ipTypeUnknown => '类型未知';
 
   @override

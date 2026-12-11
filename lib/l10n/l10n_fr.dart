@@ -3675,6 +3675,30 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get ipQuality => 'Qualité';
+
+  @override
+  String get ipTypeResidentialShort => 'Foyer';
+
+  @override
+  String get ipTypeMobileShort => 'Mob.';
+
+  @override
+  String get ipTypeBusinessShort => 'Pro';
+
+  @override
+  String get ipTypeHostingShort => 'Serveur';
+
+  @override
+  String get ipQualityGoodShort => 'Bonne';
+
+  @override
+  String get ipQualityNormalShort => 'Normale';
+
+  @override
+  String get ipQualityRiskyShort => 'À risque';
+
+  @override
   String get ipTypeUnknown => 'Type inconnu';
 
   @override

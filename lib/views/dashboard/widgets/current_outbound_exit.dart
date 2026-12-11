@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/features/ip_quality/labels.dart';
 import 'package:fl_clash/models/models.dart';
@@ -173,17 +174,60 @@ class _IpChips extends StatelessWidget {
     final height = _chipHeight(large);
     return SizedBox(
       height: height,
-      child: Align(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
         alignment: AlignmentDirectional.centerStart,
-        child: switch (quality) {
-          null when loading => SkeletonPill(width: 48, height: height),
-          final quality => DashboardChip(
-            label:
-                quality?.type.label(context) ??
-                context.appLocalizations.ipTypeUnknown,
-            large: large,
-          ),
+        child: Row(
+          spacing: 6,
+          children: switch (quality) {
+            final quality? => [
+              Semantics(
+                label: quality.type.label(context),
+                excludeSemantics: true,
+                child: DashboardChip(
+                  label: quality.type.shortLabel(context),
+                  large: large,
+                ),
+              ),
+              if (quality.level case final level?)
+                _QualityChip(level: level, large: large),
+            ],
+            null when loading => [
+              for (var i = 0; i < 2; i++)
+                SkeletonPill(width: 48, height: height),
+            ],
+            null => [
+              DashboardChip(
+                label: context.appLocalizations.ipTypeUnknown,
+                large: large,
+              ),
+            ],
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _QualityChip extends StatelessWidget {
+  const _QualityChip({required this.level, required this.large});
+
+  final IpQualityLevel level;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '${context.appLocalizations.ipQuality} ${level.label(context)}',
+      excludeSemantics: true,
+      child: DashboardChip(
+        label: level.shortLabel(context),
+        tone: switch (level) {
+          IpQualityLevel.good => DashboardChipTone.ok,
+          IpQualityLevel.normal => DashboardChipTone.warn,
+          IpQualityLevel.risky => DashboardChipTone.error,
         },
+        large: large,
       ),
     );
   }

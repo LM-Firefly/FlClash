@@ -6549,6 +6549,54 @@ abstract class AppLocalizations {
   /// **'Total {value}'**
   String trafficTotal(Object value);
 
+  /// No description provided for @ipQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get ipQuality;
+
+  /// No description provided for @ipTypeResidentialShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get ipTypeResidentialShort;
+
+  /// No description provided for @ipTypeMobileShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile'**
+  String get ipTypeMobileShort;
+
+  /// No description provided for @ipTypeBusinessShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Office'**
+  String get ipTypeBusinessShort;
+
+  /// No description provided for @ipTypeHostingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get ipTypeHostingShort;
+
+  /// No description provided for @ipQualityGoodShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get ipQualityGoodShort;
+
+  /// No description provided for @ipQualityNormalShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get ipQualityNormalShort;
+
+  /// No description provided for @ipQualityRiskyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Risky'**
+  String get ipQualityRiskyShort;
+
   /// No description provided for @ipTypeUnknown.
   ///
   /// In en, this message translates to:

@@ -1,7 +1,5 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/ip_quality/labels.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
@@ -195,6 +193,11 @@ class _Cells extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
+    final organization = switch (quality) {
+      IpQuality(organization: final name?) when name.isNotEmpty => name,
+      IpQuality(asn: final asn?) => 'AS$asn',
+      _ => null,
+    };
     return Row(
       spacing: gap,
       children: [
@@ -204,62 +207,15 @@ class _Cells extends StatelessWidget {
         ),
         Flexible(
           child: _Cell(
-            label: appLocalizations.ipScore,
-            value: switch ((quality?.score, quality?.level)) {
-              (final score?, final level?) => _ScoreValue(
-                score: score,
-                level: level,
-              ),
-              _ when loading => SkeletonText(
-                width: 72,
-                style: _cellStyle(context),
-              ),
-              _ => const _Placeholder(),
-            },
+            label: appLocalizations.ipOrganization,
+            value: organization != null
+                ? _CellText(organization)
+                : loading
+                ? SkeletonText(width: 96, style: _cellStyle(context))
+                : const _Placeholder(),
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ScoreValue extends StatelessWidget {
-  const _ScoreValue({required this.score, required this.level});
-
-  final int score;
-  final IpQualityLevel level;
-
-  @override
-  Widget build(BuildContext context) {
-    final fill = level.fill(context);
-    final lit = IpQualityLevel.values.length - level.index;
-    return Semantics(
-      label: '$score ${level.label(context)}',
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 8,
-        children: [
-          Text('$score', maxLines: 1, style: _cellStyle(context)),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 3,
-            children: [
-              for (var bar = 0; bar < IpQualityLevel.values.length; bar++)
-                SizedBox(
-                  width: 14,
-                  height: 6,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: bar < lit ? fill : fill.withValues(alpha: 0.22),
-                      shape: AppShape.full,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

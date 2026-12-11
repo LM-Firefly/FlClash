@@ -13,6 +13,16 @@ extension IpTypeLabel on IpType {
       IpType.hosting => localizations.ipTypeHosting,
     };
   }
+
+  String shortLabel(BuildContext context) {
+    final localizations = context.appLocalizations;
+    return switch (this) {
+      IpType.residential => localizations.ipTypeResidentialShort,
+      IpType.mobile => localizations.ipTypeMobileShort,
+      IpType.business => localizations.ipTypeBusinessShort,
+      IpType.hosting => localizations.ipTypeHostingShort,
+    };
+  }
 }
 
 extension IpQualityLevelView on IpQualityLevel {
@@ -22,6 +32,15 @@ extension IpQualityLevelView on IpQualityLevel {
       IpQualityLevel.good => localizations.ipQualityGood,
       IpQualityLevel.normal => localizations.ipQualityNormal,
       IpQualityLevel.risky => localizations.ipQualityRisky,
+    };
+  }
+
+  String shortLabel(BuildContext context) {
+    final localizations = context.appLocalizations;
+    return switch (this) {
+      IpQualityLevel.good => localizations.ipQualityGoodShort,
+      IpQualityLevel.normal => localizations.ipQualityNormalShort,
+      IpQualityLevel.risky => localizations.ipQualityRiskyShort,
     };
   }
 
