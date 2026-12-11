@@ -35,6 +35,38 @@ void main() {
     expect(told, 2);
   });
 
+  test('restoring reads a status the list lacks as all, drops a condition on '
+      'a field it lacks and tells of the change once', () {
+    final controller = connectionFilters();
+    addTearDown(controller.dispose);
+    var told = 0;
+    controller.addListener(() => told++);
+
+    controller.restore(
+      const RecordFilterProps(
+        status: 'gone',
+        conditions: [
+          ConditionProps(field: 'domain', value: 'a'),
+          ConditionProps(field: 'host', value: 'b'),
+        ],
+        facets: [
+          FacetProps(kind: RecordFacetKind.app, value: 'curl'),
+          FacetProps(kind: RecordFacetKind.network, value: 'tcp'),
+        ],
+      ),
+    );
+
+    expect(told, 1);
+    expect(controller.status, ConnectionStatus.all);
+    expect(controller.conditions, [
+      ConnectionCondition(ConnectionField.host, 'b'),
+    ]);
+    expect(controller.filters, const [
+      RecordFilter(RecordFacetKind.app, 'curl'),
+      RecordFilter(RecordFacetKind.network, 'tcp'),
+    ]);
+  });
+
   test('a status alone filters without narrowing past the status', () {
     final controller = connectionFilters();
     addTearDown(controller.dispose);

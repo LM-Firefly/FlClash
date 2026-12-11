@@ -112,6 +112,19 @@ void main() {
     container.listen(patchClashConfigProvider, (_, _) {});
   }
 
+  void openOnHttp() {
+    container.listen(appSettingProvider, (_, _) {});
+    container
+        .read(appSettingProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            requestsView: const RequestsViewProps(
+              segment: RequestsSegment.http,
+            ),
+          ),
+        );
+  }
+
   void capture({bool on = true}) => container
       .read(patchClashConfigProvider.notifier)
       .update(
@@ -204,12 +217,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    openOnHttp();
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
           child: RequestsView(
-            segment: RequestsSegment.http,
             httpQuery: ({before, since, required limit}) async {
               asked.add(since);
               return page;
@@ -255,12 +268,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      openOnHttp();
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
           child: TestApp(
             child: RequestsView(
-              segment: RequestsSegment.http,
               httpQuery: ({before, since, required limit}) async => page,
             ),
           ),
@@ -319,12 +332,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    openOnHttp();
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(
-          child: RequestsView(segment: RequestsSegment.http, httpQuery: _query),
-        ),
+        child: const TestApp(child: RequestsView(httpQuery: _query)),
       ),
     );
     await tester.pumpAndSettle();
@@ -376,12 +388,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     container.read(viewSizeProvider.notifier).update((_) => _paneSize);
     tester.view.physicalSize = _paneSize;
+    openOnHttp();
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(
-          child: RequestsView(segment: RequestsSegment.http, httpQuery: _query),
-        ),
+        child: const TestApp(child: RequestsView(httpQuery: _query)),
       ),
     );
     await tester.pumpAndSettle();
@@ -427,12 +438,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    openOnHttp();
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(
-          child: RequestsView(segment: RequestsSegment.http, httpQuery: _query),
-        ),
+        child: const TestApp(child: RequestsView(httpQuery: _query)),
       ),
     );
     await tester.pumpAndSettle();
@@ -774,12 +784,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    openOnHttp();
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(
-          child: RequestsView(segment: RequestsSegment.http, httpQuery: _query),
-        ),
+        child: const TestApp(child: RequestsView(httpQuery: _query)),
       ),
     );
     await tester.pumpAndSettle();

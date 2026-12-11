@@ -13,8 +13,7 @@ import 'http_capture.dart';
 import 'requests_connections.dart';
 import 'requests_detail_pane.dart';
 import 'requests_dns.dart';
-
-export 'requests_detail_pane.dart' show RequestsSegment;
+import 'requests_memory.dart';
 
 /// Every connection of this run, open or closed, newest first, and in a
 /// segment of their own the DNS queries. The log the Core's events keep is
@@ -22,15 +21,15 @@ export 'requests_detail_pane.dart' show RequestsSegment;
 /// settles what the events missed.
 class RequestsView extends ConsumerStatefulWidget {
   final ScrollController? scrollController;
-  final RequestsSegment segment;
-  final ConnectionStatus status;
+
+  /// What the page opens on, in place of what was last picked on it.
+  final RequestsEntry? entry;
   final MitmQuery? httpQuery;
 
   const RequestsView({
     super.key,
     this.scrollController,
-    this.segment = RequestsSegment.connections,
-    this.status = ConnectionStatus.all,
+    this.entry,
     @visibleForTesting this.httpQuery,
   });
 
@@ -50,7 +49,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   ProviderSubscription<bool>? _httpVisibilitySubscription;
 
   var _query = '';
-  late var _segment = widget.segment;
+  late var _segment =
+      widget.entry?.segment ??
+      ref.read(appSettingProvider).requestsView.segment;
 
   /// Each segment shown so far, kept as it was left while another shows.
   final _bodies = <RequestsSegment, Widget>{};
@@ -71,7 +72,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     }
     _connections = ConnectionsSegmentController(
       ref: ref,
-      initialStatus: widget.status,
+      entry: widget.entry,
       isMounted: () => mounted,
       isShowing: () => isPageActive && _segment == RequestsSegment.connections,
       updateWhenRouteSettled: (update) =>
@@ -80,6 +81,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     );
     _dns = DnsSegmentController(
       ref: ref,
+      entry: widget.entry,
       isMounted: () => mounted,
       isShowing: () => isPageActive && _segment == RequestsSegment.dns,
       updateWhenRouteSettled: (update) =>
@@ -142,6 +144,11 @@ class _RequestsViewState extends ConsumerState<RequestsView>
         _catchUpShown();
     }
     _searchShown();
+  }
+
+  void _pickSegment(RequestsSegment segment) {
+    _setSegment(segment);
+    rememberRequestsView(ref, (view) => view.copyWith(segment: segment));
   }
 
   @override
@@ -371,8 +378,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   }
 
   Widget _buildSegment(RequestsSegment segment) {
+    // The segment the page opens on is built first.
     final scrollController = _scrollControllers[segment] =
-        segment == widget.segment
+        _scrollControllers.isEmpty
         ? widget.scrollController ?? sheetScrollController(context)
         : sheetScrollController(context);
     return switch (segment) {
@@ -430,7 +438,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     final header = _RequestsHeader(
       segment: _segment,
       showsHttp: showsHttp,
-      onChanged: _setSegment,
+      onChanged: _pickSegment,
       connectionsFilters: _connections.filters,
       httpFilters: _http.filters,
       dnsFilters: _dns.filters,

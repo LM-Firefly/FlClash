@@ -480,6 +480,14 @@ enum StatusCardStyle { classic, bloom }
 
 enum UsagePeriod { day, week, month }
 
+enum RequestsSegment { connections, http, dns }
+
+/// A dashboard card's list, which the requests page can be opened on.
+enum RequestsEntry { activeConnections, recentConnections, dns }
+
+/// Each largest first: the newest, the most traffic, the fastest.
+enum ConnectionOrder { time, total, speed }
+
 enum DnsQueryInitiator { app, rule, direct, proxy, other }
 
 enum ConnectionEndReason {

@@ -1502,6 +1502,23 @@ than the frames a load costs. What a transition must not carry is work that repe
   first moved its missed vsyncs a frame later without fewer of them, and drawing the leaving page live dropped more.
   `FadePageRoute` fades in place through a plain 200 ms `FadeTransition`.
 
+## Requests Page View State
+
+- `AppSettingProps.requestsView` holds what the requests page shows and how: its segment and, per segment, the status,
+  the connection order, the filter conditions and the values picked from a row. It is read as the page is built and
+  written as the user changes it (`views/connection/requests_memory.dart`). The search, the scroll position and the
+  selection are not kept.
+- A dashboard card opens the page on its own list (`RequestsEntry`): that status, newest first and unfiltered, whatever
+  was last picked. Opening writes nothing; a change made there writes only what it changed, the status, the order or the
+  filter (conditions and picked values together), so changing the filter on a card's list replaces the remembered
+  conditions and picked values.
+- The page in the navigation and a sheet over the dashboard each read the setting only as they are built, so where both
+  change the same part of a segment, the later change is the one remembered.
+- A condition on the text shown for a connection without a rule (global, or no rule) or on a DNS query's initiator holds
+  the translated text, so it matches nothing after a language change. The condition block still shows and removes it.
+- Conditions hold host names, app names and paths the user picked or typed, and go into backups with the other settings,
+  as rules and bypass domains do.
+
 ## State Management
 
 Provider files in `lib/providers/`:

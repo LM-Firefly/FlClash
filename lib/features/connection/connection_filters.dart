@@ -81,6 +81,41 @@ class ConditionFilterController<T extends Object, S extends Enum>
   Iterable<String> suggestedValuesOf(RecordField<T> field, T item) =>
       _suggestedValuesOf?.call(field, item) ?? field.valuesOf(item);
 
+  RecordFilterProps get props => RecordFilterProps(
+    status: _status.name,
+    conditions: [
+      for (final condition in _conditions)
+        ConditionProps(
+          field: condition.field.name,
+          value: condition.value,
+          excludes: condition.excludes,
+          match: condition.match,
+        ),
+    ],
+    facets: [
+      for (final filter in filters)
+        FacetProps(kind: filter.kind, value: filter.value),
+    ],
+  );
+
+  void restore(RecordFilterProps props) {
+    _status = statuses.asNameMap()[props.status] ?? statuses.first;
+    final fieldNamed = fields.asNameMap();
+    _conditions = [
+      for (final saved in props.conditions)
+        if (fieldNamed[saved.field] case final field?)
+          RecordCondition(
+            field,
+            saved.value,
+            excludes: saved.excludes,
+            match: saved.match,
+          ),
+    ];
+    replaceAll([
+      for (final saved in props.facets) RecordFilter(saved.kind, saved.value),
+    ]);
+  }
+
   S get status => _status;
 
   set status(S status) {
@@ -296,9 +331,6 @@ class ConditionFilterController<T extends Object, S extends Enum>
   }
 }
 
-/// Each largest first: the newest, the most traffic, the fastest.
-enum ConnectionOrder { time, total, speed }
-
 extension ConnectionOrderExt on ConnectionOrder {
   String label(AppLocalizations appLocalizations) => switch (this) {
     ConnectionOrder.time => appLocalizations.time,
@@ -338,6 +370,15 @@ class ConnectionFilterController
           _ => field.valuesOf(item),
         },
       );
+
+  @override
+  RecordFilterProps get props => super.props.copyWith(order: _order);
+
+  @override
+  void restore(RecordFilterProps props) {
+    _order = props.order;
+    super.restore(props);
+  }
 
   bool get mergesRepeats => status == ConnectionStatus.failed;
 

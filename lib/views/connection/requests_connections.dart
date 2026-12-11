@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection_poller.dart';
+import 'requests_memory.dart';
 
 String connectionDetailTitle(BuildContext context) {
   final appLocalizations = context.appLocalizations;
@@ -45,7 +46,7 @@ class ConnectionsSegmentController {
 
   ConnectionsSegmentController({
     required WidgetRef ref,
-    required ConnectionStatus initialStatus,
+    required RequestsEntry? entry,
     required bool Function() isMounted,
     required bool Function() isShowing,
     required void Function(VoidCallback) updateWhenRouteSettled,
@@ -58,9 +59,8 @@ class ConnectionsSegmentController {
     rows
       ..addListener(_offerCounts)
       ..addListener(_dropGone);
-    filters
-      ..addListener(_showWhere)
-      ..status = initialStatus;
+    filters.addListener(_showWhere);
+    rememberFilters(ref, RequestsSegment.connections, filters, entry: entry);
     follow();
     _requestsSubscription = _ref.listenManual(
       requestsProvider.select((state) => state.revision),

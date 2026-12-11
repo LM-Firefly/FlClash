@@ -99,11 +99,8 @@ void main() {
         container: container,
         child: TestApp(
           child: active == null
-              ? const RequestsView(segment: RequestsSegment.dns)
-              : keptPage(
-                  active,
-                  const RequestsView(segment: RequestsSegment.dns),
-                ),
+              ? const RequestsView(entry: RequestsEntry.dns)
+              : keptPage(active, const RequestsView(entry: RequestsEntry.dns)),
         ),
       ),
     );

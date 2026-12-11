@@ -317,6 +317,43 @@ void main() {
       expect(salvaged.hideIp, isTrue);
     });
 
+    test('the requests page keeps what was picked on it, and an older config '
+        'opens it as before', () {
+      expect(
+        AppSettingProps.fromJson({}).requestsView,
+        const RequestsViewProps(),
+      );
+      const view = RequestsViewProps(
+        segment: RequestsSegment.dns,
+        filters: {
+          RequestsSegment.connections: RecordFilterProps(
+            status: 'active',
+            order: ConnectionOrder.speed,
+            conditions: [
+              ConditionProps(
+                field: 'host',
+                value: 'ads',
+                excludes: true,
+                match: ConditionMatch.equals,
+              ),
+            ],
+            facets: [FacetProps(kind: RecordFacetKind.app, value: 'curl')],
+          ),
+        },
+      );
+      final restored = roundTrip(
+        const AppSettingProps(requestsView: view).toJson,
+        AppSettingProps.fromJson,
+      );
+      expect(restored.requestsView, view);
+      final salvaged = AppSettingProps.safeFromJson({
+        'requestsView': {'segment': 'nonsense'},
+        'hideIp': true,
+      });
+      expect(salvaged.requestsView.segment, RequestsSegment.connections);
+      expect(salvaged.hideIp, isTrue);
+    });
+
     test('an old dashboard emptied of cards keeps only the current '
         'outbound', () {
       for (final saved in [

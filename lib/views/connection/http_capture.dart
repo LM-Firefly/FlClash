@@ -9,6 +9,8 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'requests_memory.dart';
+
 bool httpCapturing(PatchClashConfig state) => state.mitm.capturesHttp;
 
 /// No listed host and no module to list one: capture records nothing.
@@ -82,6 +84,7 @@ class HttpSegmentController {
   }) : _ref = ref,
        _httpQuery = httpQuery,
        _isMounted = isMounted {
+    rememberFilters(ref, RequestsSegment.http, filters);
     feed.addListener(_offer);
     _capturingSubscription = _ref.listenManual(
       patchClashConfigProvider.select(httpCapturing),

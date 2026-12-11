@@ -9,6 +9,8 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'requests_memory.dart';
+
 class DnsSegmentController {
   final WidgetRef _ref;
   final bool Function() _isMounted;
@@ -26,6 +28,7 @@ class DnsSegmentController {
 
   DnsSegmentController({
     required WidgetRef ref,
+    required RequestsEntry? entry,
     required bool Function() isMounted,
     required bool Function() isShowing,
     required void Function(VoidCallback) updateWhenRouteSettled,
@@ -33,6 +36,7 @@ class DnsSegmentController {
        _isMounted = isMounted,
        _isShowing = isShowing,
        _updateWhenRouteSettled = updateWhenRouteSettled {
+    rememberFilters(ref, RequestsSegment.dns, filters, entry: entry);
     feed.addListener(_offer);
     _setQueries(_ref.read(dnsQueriesProvider).list);
     _queriesSubscription = _ref.listenManual(

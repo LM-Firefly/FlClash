@@ -111,10 +111,27 @@ void main() {
     container.read(requestsProvider.notifier).addRequests([request]);
   }
 
+  void rememberStatus(ConnectionStatus status) {
+    container.listen(appSettingProvider, (_, _) {});
+    container
+        .read(appSettingProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            requestsView: RequestsViewProps(
+              filters: {
+                RequestsSegment.connections: RecordFilterProps(
+                  status: status.name,
+                ),
+              },
+            ),
+          ),
+        );
+  }
+
   Future<void> pumpRequests(
     WidgetTester tester, {
     Size size = _tableSize,
-    ConnectionStatus status = ConnectionStatus.all,
+    ConnectionStatus? status,
     List<TrackerInfo> Function()? openConnections,
     bool hotKeys = false,
     ValueListenable<bool>? active,
@@ -129,7 +146,10 @@ void main() {
       book.feed = openConnections;
       container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     }
-    final view = RequestsView(status: status);
+    if (status != null) {
+      rememberStatus(status);
+    }
+    const view = RequestsView();
     final app = TestApp(child: active == null ? view : keptPage(active, view));
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -288,7 +308,7 @@ void main() {
     await teardownView(tester);
   });
 
-  testWidgets('opening on an initial status filters the stored connections '
+  testWidgets('opening on a remembered status filters the stored connections '
       'from the first frame', (tester) async {
     final active = _tracker(id: 1, host: 'alpha.test');
     final closed = _tracker(id: 2, host: 'beta.test');
@@ -2280,6 +2300,51 @@ void main() {
 
     await teardownView(tester);
   });
+
+  for (final (layout, size) in [
+    ('phone', _listSize),
+    ('desktop', _sheetSize),
+  ]) {
+    testWidgets('a $layout list by total traffic starts where its first '
+        'minute header starts by time', (tester) async {
+      seedRequests([_tracker(id: 1, host: 'alpha.test', download: 10)]);
+      await pumpRequests(tester, size: size);
+      await tester.pumpAndSettle();
+      final headerTop = tester
+          .getTopLeft(
+            find.descendant(
+              of: find.byType(RecordMinuteHeader),
+              matching: find.byType(RichText),
+            ),
+          )
+          .dy;
+
+      await tester.tap(
+        find
+            .ancestor(
+              of: find.text('Time'),
+              matching: find.ancestor(
+                of: find.byGlyph(AppGlyphs.picker),
+                matching: find.byType(Card),
+              ),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PopupMenu),
+          matching: find.text('Total traffic'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RecordMinuteHeader), findsNothing);
+      expect(tester.getTopLeft(rowOf(1)).dy, headerTop);
+
+      await teardownView(tester);
+    });
+  }
 
   testWidgets('a ranked list coming back with a search typed elsewhere shows '
       'the ranking it missed in its first frame', (tester) async {
