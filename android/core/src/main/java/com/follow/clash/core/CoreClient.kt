@@ -196,12 +196,13 @@ class CoreClient(
         call.result.whenComplete { _, error ->
             reportFailure(method, error)
             if (error != null) {
-                // Closed first: an answer registering the watch now either sees it or has set sub before it is read.
-                lose()
+                // The flag goes first so a late answer cannot keep the watch; onLost runs once nothing can reach the consumer.
+                val owed = !closed.getAndSet(true)
                 call.session?.let {
                     it.endings.remove(call.id)
                     it.watches.remove(sub.get())
                 }
+                if (owed) onLost()
             }
         }
         expire(call, method, asyncTimeoutMillis)
