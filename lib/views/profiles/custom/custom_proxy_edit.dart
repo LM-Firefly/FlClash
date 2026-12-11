@@ -294,7 +294,7 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
       next,
       unlocked: [
         for (final option in next.options)
-          if (!offered.contains(option)) option,
+          if (!offered.contains(option) && !option.onDemand) option,
       ],
     );
   }

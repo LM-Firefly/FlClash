@@ -6081,11 +6081,347 @@ abstract class AppLocalizations {
   /// **'UDP relay mode'**
   String get udpRelayMode;
 
-  /// No description provided for @allowedIps.
+  /// No description provided for @certFingerprint.
   ///
   /// In en, this message translates to:
-  /// **'Allowed IPs'**
-  String get allowedIps;
+  /// **'Certificate fingerprint'**
+  String get certFingerprint;
+
+  /// No description provided for @certVerifyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate name to verify'**
+  String get certVerifyName;
+
+  /// No description provided for @disableSni.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable SNI'**
+  String get disableSni;
+
+  /// No description provided for @serverIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Server IP'**
+  String get serverIp;
+
+  /// No description provided for @token.
+  ///
+  /// In en, this message translates to:
+  /// **'Token'**
+  String get token;
+
+  /// No description provided for @heartbeatInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Heartbeat interval (ms)'**
+  String get heartbeatInterval;
+
+  /// No description provided for @requestTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Request timeout (ms)'**
+  String get requestTimeout;
+
+  /// No description provided for @handshakeTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Handshake timeout (s)'**
+  String get handshakeTimeout;
+
+  /// No description provided for @keepAliveInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep-alive interval (ms)'**
+  String get keepAliveInterval;
+
+  /// No description provided for @persistentKeepalive.
+  ///
+  /// In en, this message translates to:
+  /// **'Persistent keepalive (s)'**
+  String get persistentKeepalive;
+
+  /// No description provided for @packetEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'Packet encoding'**
+  String get packetEncoding;
+
+  /// No description provided for @maxUdpPacketSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Max UDP relay packet size'**
+  String get maxUdpPacketSize;
+
+  /// No description provided for @encryption.
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption'**
+  String get encryption;
+
+  /// No description provided for @portRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Port range'**
+  String get portRange;
+
+  /// No description provided for @multiplexing.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplexing'**
+  String get multiplexing;
+
+  /// No description provided for @hostKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Host keys'**
+  String get hostKey;
+
+  /// No description provided for @hostKeyAlgorithms.
+  ///
+  /// In en, this message translates to:
+  /// **'Host key algorithms'**
+  String get hostKeyAlgorithms;
+
+  /// No description provided for @serverIpRefreshInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Server IP refresh interval (s)'**
+  String get serverIpRefreshInterval;
+
+  /// No description provided for @pingInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping interval (s)'**
+  String get pingInterval;
+
+  /// No description provided for @pingRestartTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping restart timeout (s)'**
+  String get pingRestartTimeout;
+
+  /// No description provided for @transitionWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Transition window (s)'**
+  String get transitionWindow;
+
+  /// No description provided for @idleSessionCheckInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle session check interval (s)'**
+  String get idleSessionCheckInterval;
+
+  /// No description provided for @idleSessionTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle session timeout (s)'**
+  String get idleSessionTimeout;
+
+  /// No description provided for @minIdleSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Min idle sessions'**
+  String get minIdleSessions;
+
+  /// No description provided for @maxConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'Max connections'**
+  String get maxConnections;
+
+  /// No description provided for @minStreams.
+  ///
+  /// In en, this message translates to:
+  /// **'Min streams'**
+  String get minStreams;
+
+  /// No description provided for @maxStreams.
+  ///
+  /// In en, this message translates to:
+  /// **'Max streams'**
+  String get maxStreams;
+
+  /// No description provided for @maxOpenStreams.
+  ///
+  /// In en, this message translates to:
+  /// **'Max open streams'**
+  String get maxOpenStreams;
+
+  /// No description provided for @maxBytesPerPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Max bytes per POST'**
+  String get maxBytesPerPost;
+
+  /// No description provided for @minPostInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Min POST interval (ms)'**
+  String get minPostInterval;
+
+  /// No description provided for @maxDatagramFrameSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Max datagram frame size'**
+  String get maxDatagramFrameSize;
+
+  /// No description provided for @streamReceiveWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream receive window'**
+  String get streamReceiveWindow;
+
+  /// No description provided for @connectionReceiveWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection receive window'**
+  String get connectionReceiveWindow;
+
+  /// No description provided for @initialStreamReceiveWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial stream receive window'**
+  String get initialStreamReceiveWindow;
+
+  /// No description provided for @maxStreamReceiveWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Max stream receive window'**
+  String get maxStreamReceiveWindow;
+
+  /// No description provided for @initialConnectionReceiveWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial connection receive window'**
+  String get initialConnectionReceiveWindow;
+
+  /// No description provided for @maxConnectionReceiveWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Max connection receive window'**
+  String get maxConnectionReceiveWindow;
+
+  /// No description provided for @disableMtuDiscovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable MTU discovery'**
+  String get disableMtuDiscovery;
+
+  /// No description provided for @connectionReuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection reuse'**
+  String get connectionReuse;
+
+  /// No description provided for @disableReuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable connection reuse'**
+  String get disableReuse;
+
+  /// No description provided for @clientMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Client metadata'**
+  String get clientMetadata;
+
+  /// No description provided for @minPacketSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Min packet size'**
+  String get minPacketSize;
+
+  /// No description provided for @maxPacketSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Max packet size'**
+  String get maxPacketSize;
+
+  /// No description provided for @handshakeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Handshake mode'**
+  String get handshakeMode;
+
+  /// No description provided for @trafficPattern.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic pattern'**
+  String get trafficPattern;
+
+  /// No description provided for @padding.
+  ///
+  /// In en, this message translates to:
+  /// **'Padding'**
+  String get padding;
+
+  /// No description provided for @tcpOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP only'**
+  String get tcpOnly;
+
+  /// No description provided for @statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statistics;
+
+  /// No description provided for @quicVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'QUIC versions'**
+  String get quicVersions;
+
+  /// No description provided for @forwarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarding'**
+  String get forwarding;
+
+  /// No description provided for @rematchName.
+  ///
+  /// In en, this message translates to:
+  /// **'Rematch name'**
+  String get rematchName;
+
+  /// No description provided for @subRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Sub-rule'**
+  String get subRule;
+
+  /// No description provided for @keyDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Key direction'**
+  String get keyDirection;
+
+  /// No description provided for @dataCiphers.
+  ///
+  /// In en, this message translates to:
+  /// **'Data ciphers'**
+  String get dataCiphers;
+
+  /// No description provided for @fallbackDataCipher.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback data cipher'**
+  String get fallbackDataCipher;
+
+  /// No description provided for @peerInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Peer info'**
+  String get peerInfo;
+
+  /// No description provided for @userKey.
+  ///
+  /// In en, this message translates to:
+  /// **'User key'**
+  String get userKey;
 
   /// No description provided for @remoteDnsResolve.
   ///

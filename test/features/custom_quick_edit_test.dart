@@ -17,6 +17,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:yaml/yaml.dart';
 
 import '../helpers/core_mocks.dart';
 import '../helpers/test_app.dart';
@@ -752,6 +753,225 @@ void main() {
           isNot(contains('ws-opts')),
         ),
       );
+    });
+
+    Finder formRow(String title) =>
+        find.ancestor(of: find.text(title), matching: find.byType(FormRow));
+
+    Future<void> tapFormRow(WidgetTester tester, String title) async {
+      await tester.ensureVisible(formRow(title).first);
+      await tester.pumpAndSettle();
+      await tester.tap(formRow(title).first);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> addOption(WidgetTester tester, String title) async {
+      await tapFormRow(tester, currentAppLocalizations.addSettingEntry);
+      final sheet = find.byWidgetPredicate(
+        (widget) => widget is SelectionSheet,
+      );
+      final offered = find.descendant(of: sheet, matching: find.text(title));
+      await tester.scrollUntilVisible(
+        offered,
+        200,
+        scrollable: find
+            .descendant(of: sheet, matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(offered);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> fill(WidgetTester tester, String title, String value) async {
+      await addOption(tester, title);
+      await tester.enterText(
+        find.descendant(
+          of: formRow(title),
+          matching: find.byType(EditableText),
+        ),
+        value,
+      );
+      await tester.pump();
+    }
+
+    Future<Map<String, dynamic>> saveAndReopen(
+      WidgetTester tester,
+      _RecordingCustomProxies proxies,
+    ) async {
+      await tester.tap(find.byTooltip(currentAppLocalizations.save));
+      await tester.pumpAndSettle();
+      final saved = proxies.saved.single;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpProxies(tester, [
+        saved.copyWith(
+          definition: {
+            ...loadYaml(yaml.encode(saved.definition)) as YamlMap,
+          }.cast<String, dynamic>(),
+        ),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      await tester.tap(find.text(saved.name));
+      await tester.pumpAndSettle();
+      return saved.definition;
+    }
+
+    testWidgets('added switches, choices, texts, secrets and numbers save as '
+        'the keys the core reads', (tester) async {
+      const definition = {
+        'name': 'Vl',
+        'type': 'vless',
+        'server': 'a.example',
+        'port': 443,
+        'uuid': 'u',
+      };
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: definition),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vl'));
+      await tester.pumpAndSettle();
+
+      await fill(tester, 'Reality Public Key', 'k');
+      await addOption(tester, 'Reality X25519MLKEM768');
+      await addOption(tester, l10n.packetEncoding);
+      await tapFormRow(tester, l10n.packetEncoding);
+      await tester.tap(find.text('packetaddr'));
+      await tester.pumpAndSettle();
+      await fill(tester, l10n.encryption, 'none');
+      await fill(tester, 'JLS: ${l10n.username}', 'me');
+      await fill(tester, 'JLS: ${l10n.password}', 'pw');
+      await addOption(tester, 'smux');
+      expect(formRow('smux: ${l10n.protocol}'), findsNothing);
+      await fill(tester, 'smux: ${l10n.maxStreams}', '8');
+
+      expect(await saveAndReopen(tester, proxies), {
+        ...definition,
+        'reality-opts': {'public-key': 'k', 'support-x25519mlkem768': true},
+        'packet-encoding': 'packetaddr',
+        'encryption': 'none',
+        'jls-opts': {'username': 'me', 'password': 'pw'},
+        'smux': {'enabled': true, 'max-streams': 8},
+      });
+      Finder valueIn(String title, String value) =>
+          find.descendant(of: formRow(title), matching: find.text(value));
+      expect(
+        tester
+            .widget<Switch>(
+              find.descendant(
+                of: formRow('Reality X25519MLKEM768'),
+                matching: find.byType(Switch),
+              ),
+            )
+            .value,
+        isTrue,
+      );
+      expect(valueIn(l10n.packetEncoding, 'packetaddr'), findsOneWidget);
+      expect(valueIn(l10n.encryption, 'none'), findsOneWidget);
+      expect(valueIn('JLS: ${l10n.username}', 'me'), findsOneWidget);
+      expect(valueIn('smux: ${l10n.maxStreams}', '8'), findsOneWidget);
+    });
+
+    Future<void> startEntry(WidgetTester tester, Type page) async {
+      final add = currentAppLocalizations.add;
+      await tester.tap(
+        find.descendant(of: find.byType(page), matching: find.byTooltip(add)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(PopupMenu), matching: find.text(add)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    void expectItemCount(String title, int count) => expect(
+      find.descendant(
+        of: formRow(title),
+        matching: find.text(currentAppLocalizations.itemsCount(count)),
+      ),
+      findsOneWidget,
+      reason: title,
+    );
+
+    testWidgets('an added list saves as the key the core reads', (
+      tester,
+    ) async {
+      const definition = {
+        'name': 'Shell',
+        'type': 'ssh',
+        'server': 'a.example',
+        'port': 22,
+        'username': 'me',
+        'password': 'pw',
+      };
+      const hostKeys = ['ssh-ed25519 AAAAC3Nz', 'ssh-rsa AAAAB3Nz'];
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: definition),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Shell'));
+      await tester.pumpAndSettle();
+
+      await addOption(tester, l10n.hostKey);
+      await tapFormRow(tester, l10n.hostKey);
+      for (final hostKey in hostKeys) {
+        await startEntry(tester, ListEditorPage<String, String>);
+        await tester.enterText(find.byType(EditableText).last, hostKey);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(await saveAndReopen(tester, proxies), {
+        ...definition,
+        'host-key': hostKeys,
+      });
+      expectItemCount(l10n.hostKey, 2);
+    });
+
+    testWidgets('an added map saves as the key the core reads', (tester) async {
+      const definition = {
+        'name': 'Wg',
+        'type': 'wireguard',
+        'server': 'a.example',
+        'port': 51820,
+        'private-key': 'k',
+      };
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: definition),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      Finder dialogField(String label) => find.descendant(
+        of: find.widgetWithText(FormRow, label),
+        matching: find.byType(TextFormField),
+      );
+      await tester.tap(find.text('Wg'));
+      await tester.pumpAndSettle();
+
+      await addOption(tester, 'AmneziaWG');
+      await tapFormRow(tester, 'AmneziaWG');
+      await startEntry(
+        tester,
+        ListEditorPage<MapEntry<String, String>, String>,
+      );
+      await tester.enterText(dialogField(l10n.key), 'jc');
+      await tester.enterText(dialogField(l10n.value), '4');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(await saveAndReopen(tester, proxies), {
+        ...definition,
+        'amnezia-wg-option': {'jc': '4'},
+      });
+      expectItemCount('AmneziaWG', 1);
     });
 
     testWidgets('an option emptied after holding a value is dropped on save', (

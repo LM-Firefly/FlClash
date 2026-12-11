@@ -17,7 +17,6 @@ fn-lines lib/common/task.dart::migrateLegacyConfig 129
 fn-lines lib/database/database.dart::Database._migrateToCustomProfiles 133
 fn-lines lib/features/connection/mitm_exchange_detail.dart::_MitmExchangeDetail._buildOverview 127
 fn-lines lib/features/connection/tracker_timeline.dart::trackerTimelineEvents 158
-fn-lines lib/models/clash_config.dart::CustomProxyExt._offers 156
 fn-lines lib/pages/error.dart::_InitErrorScreenState.build 128
 fn-lines lib/ui/list_item.dart::ListItem.build 127
 fn-lines lib/views/config/dns.dart::_DnsOverrideSpec.fieldOf 158

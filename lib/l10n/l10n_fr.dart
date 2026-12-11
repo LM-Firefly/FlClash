@@ -3423,7 +3423,177 @@ class AppLocalizationsFr extends AppLocalizations {
   String get udpRelayMode => 'Mode de relais UDP';
 
   @override
-  String get allowedIps => 'IP autorisées';
+  String get certFingerprint => 'Empreinte du certificat';
+
+  @override
+  String get certVerifyName => 'Nom de certificat à vérifier';
+
+  @override
+  String get disableSni => 'Désactiver SNI';
+
+  @override
+  String get serverIp => 'IP du serveur';
+
+  @override
+  String get token => 'Jeton';
+
+  @override
+  String get heartbeatInterval => 'Intervalle de battement (ms)';
+
+  @override
+  String get requestTimeout => 'Délai de requête (ms)';
+
+  @override
+  String get handshakeTimeout => 'Délai de négociation (s)';
+
+  @override
+  String get keepAliveInterval => 'Intervalle keep-alive (ms)';
+
+  @override
+  String get persistentKeepalive => 'Keepalive persistant (s)';
+
+  @override
+  String get packetEncoding => 'Encodage des paquets';
+
+  @override
+  String get maxUdpPacketSize => 'Taille max. des paquets UDP relayés';
+
+  @override
+  String get encryption => 'Chiffrement';
+
+  @override
+  String get portRange => 'Plage de ports';
+
+  @override
+  String get multiplexing => 'Multiplexage';
+
+  @override
+  String get hostKey => 'Clés d’hôte';
+
+  @override
+  String get hostKeyAlgorithms => 'Algorithmes de clé d’hôte';
+
+  @override
+  String get serverIpRefreshInterval =>
+      'Intervalle d’actualisation de l’IP du serveur (s)';
+
+  @override
+  String get pingInterval => 'Intervalle de ping (s)';
+
+  @override
+  String get pingRestartTimeout => 'Délai de redémarrage sans ping (s)';
+
+  @override
+  String get transitionWindow => 'Fenêtre de transition (s)';
+
+  @override
+  String get idleSessionCheckInterval =>
+      'Intervalle de vérification des sessions inactives (s)';
+
+  @override
+  String get idleSessionTimeout => 'Expiration des sessions inactives (s)';
+
+  @override
+  String get minIdleSessions => 'Sessions inactives min.';
+
+  @override
+  String get maxConnections => 'Connexions max.';
+
+  @override
+  String get minStreams => 'Flux min.';
+
+  @override
+  String get maxStreams => 'Flux max.';
+
+  @override
+  String get maxOpenStreams => 'Flux ouverts max.';
+
+  @override
+  String get maxBytesPerPost => 'Octets max. par POST';
+
+  @override
+  String get minPostInterval => 'Intervalle min. entre POST (ms)';
+
+  @override
+  String get maxDatagramFrameSize => 'Taille max. des trames datagramme';
+
+  @override
+  String get streamReceiveWindow => 'Fenêtre de réception par flux';
+
+  @override
+  String get connectionReceiveWindow => 'Fenêtre de réception par connexion';
+
+  @override
+  String get initialStreamReceiveWindow => 'Fenêtre initiale par flux';
+
+  @override
+  String get maxStreamReceiveWindow => 'Fenêtre max. par flux';
+
+  @override
+  String get initialConnectionReceiveWindow => 'Fenêtre initiale par connexion';
+
+  @override
+  String get maxConnectionReceiveWindow => 'Fenêtre max. par connexion';
+
+  @override
+  String get disableMtuDiscovery => 'Désactiver la découverte du MTU';
+
+  @override
+  String get connectionReuse => 'Réutilisation des connexions';
+
+  @override
+  String get disableReuse => 'Désactiver la réutilisation des connexions';
+
+  @override
+  String get clientMetadata => 'Métadonnées du client';
+
+  @override
+  String get minPacketSize => 'Taille de paquet min.';
+
+  @override
+  String get maxPacketSize => 'Taille de paquet max.';
+
+  @override
+  String get handshakeMode => 'Mode de négociation';
+
+  @override
+  String get trafficPattern => 'Profil de trafic';
+
+  @override
+  String get padding => 'Remplissage';
+
+  @override
+  String get tcpOnly => 'TCP uniquement';
+
+  @override
+  String get statistics => 'Statistiques';
+
+  @override
+  String get quicVersions => 'Versions de QUIC';
+
+  @override
+  String get forwarding => 'Redirection';
+
+  @override
+  String get rematchName => 'Nom de réévaluation';
+
+  @override
+  String get subRule => 'Sous-règle';
+
+  @override
+  String get keyDirection => 'Sens de la clé';
+
+  @override
+  String get dataCiphers => 'Chiffrements des données';
+
+  @override
+  String get fallbackDataCipher => 'Chiffrement de repli';
+
+  @override
+  String get peerInfo => 'Informations du pair';
+
+  @override
+  String get userKey => 'Clé utilisateur';
 
   @override
   String get remoteDnsResolve => 'Résolution DNS distante';

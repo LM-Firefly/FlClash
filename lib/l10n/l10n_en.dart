@@ -3386,7 +3386,176 @@ class AppLocalizationsEn extends AppLocalizations {
   String get udpRelayMode => 'UDP relay mode';
 
   @override
-  String get allowedIps => 'Allowed IPs';
+  String get certFingerprint => 'Certificate fingerprint';
+
+  @override
+  String get certVerifyName => 'Certificate name to verify';
+
+  @override
+  String get disableSni => 'Disable SNI';
+
+  @override
+  String get serverIp => 'Server IP';
+
+  @override
+  String get token => 'Token';
+
+  @override
+  String get heartbeatInterval => 'Heartbeat interval (ms)';
+
+  @override
+  String get requestTimeout => 'Request timeout (ms)';
+
+  @override
+  String get handshakeTimeout => 'Handshake timeout (s)';
+
+  @override
+  String get keepAliveInterval => 'Keep-alive interval (ms)';
+
+  @override
+  String get persistentKeepalive => 'Persistent keepalive (s)';
+
+  @override
+  String get packetEncoding => 'Packet encoding';
+
+  @override
+  String get maxUdpPacketSize => 'Max UDP relay packet size';
+
+  @override
+  String get encryption => 'Encryption';
+
+  @override
+  String get portRange => 'Port range';
+
+  @override
+  String get multiplexing => 'Multiplexing';
+
+  @override
+  String get hostKey => 'Host keys';
+
+  @override
+  String get hostKeyAlgorithms => 'Host key algorithms';
+
+  @override
+  String get serverIpRefreshInterval => 'Server IP refresh interval (s)';
+
+  @override
+  String get pingInterval => 'Ping interval (s)';
+
+  @override
+  String get pingRestartTimeout => 'Ping restart timeout (s)';
+
+  @override
+  String get transitionWindow => 'Transition window (s)';
+
+  @override
+  String get idleSessionCheckInterval => 'Idle session check interval (s)';
+
+  @override
+  String get idleSessionTimeout => 'Idle session timeout (s)';
+
+  @override
+  String get minIdleSessions => 'Min idle sessions';
+
+  @override
+  String get maxConnections => 'Max connections';
+
+  @override
+  String get minStreams => 'Min streams';
+
+  @override
+  String get maxStreams => 'Max streams';
+
+  @override
+  String get maxOpenStreams => 'Max open streams';
+
+  @override
+  String get maxBytesPerPost => 'Max bytes per POST';
+
+  @override
+  String get minPostInterval => 'Min POST interval (ms)';
+
+  @override
+  String get maxDatagramFrameSize => 'Max datagram frame size';
+
+  @override
+  String get streamReceiveWindow => 'Stream receive window';
+
+  @override
+  String get connectionReceiveWindow => 'Connection receive window';
+
+  @override
+  String get initialStreamReceiveWindow => 'Initial stream receive window';
+
+  @override
+  String get maxStreamReceiveWindow => 'Max stream receive window';
+
+  @override
+  String get initialConnectionReceiveWindow =>
+      'Initial connection receive window';
+
+  @override
+  String get maxConnectionReceiveWindow => 'Max connection receive window';
+
+  @override
+  String get disableMtuDiscovery => 'Disable MTU discovery';
+
+  @override
+  String get connectionReuse => 'Connection reuse';
+
+  @override
+  String get disableReuse => 'Disable connection reuse';
+
+  @override
+  String get clientMetadata => 'Client metadata';
+
+  @override
+  String get minPacketSize => 'Min packet size';
+
+  @override
+  String get maxPacketSize => 'Max packet size';
+
+  @override
+  String get handshakeMode => 'Handshake mode';
+
+  @override
+  String get trafficPattern => 'Traffic pattern';
+
+  @override
+  String get padding => 'Padding';
+
+  @override
+  String get tcpOnly => 'TCP only';
+
+  @override
+  String get statistics => 'Statistics';
+
+  @override
+  String get quicVersions => 'QUIC versions';
+
+  @override
+  String get forwarding => 'Forwarding';
+
+  @override
+  String get rematchName => 'Rematch name';
+
+  @override
+  String get subRule => 'Sub-rule';
+
+  @override
+  String get keyDirection => 'Key direction';
+
+  @override
+  String get dataCiphers => 'Data ciphers';
+
+  @override
+  String get fallbackDataCipher => 'Fallback data cipher';
+
+  @override
+  String get peerInfo => 'Peer info';
+
+  @override
+  String get userKey => 'User key';
 
   @override
   String get remoteDnsResolve => 'Remote DNS resolution';

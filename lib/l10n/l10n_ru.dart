@@ -3403,7 +3403,177 @@ class AppLocalizationsRu extends AppLocalizations {
   String get udpRelayMode => 'Режим ретрансляции UDP';
 
   @override
-  String get allowedIps => 'Разрешённые IP';
+  String get certFingerprint => 'Отпечаток сертификата';
+
+  @override
+  String get certVerifyName => 'Проверяемое имя сертификата';
+
+  @override
+  String get disableSni => 'Отключить SNI';
+
+  @override
+  String get serverIp => 'IP сервера';
+
+  @override
+  String get token => 'Токен';
+
+  @override
+  String get heartbeatInterval => 'Интервал пульса (мс)';
+
+  @override
+  String get requestTimeout => 'Тайм-аут запроса (мс)';
+
+  @override
+  String get handshakeTimeout => 'Тайм-аут рукопожатия (с)';
+
+  @override
+  String get keepAliveInterval => 'Интервал keep-alive (мс)';
+
+  @override
+  String get persistentKeepalive => 'Постоянный keepalive (с)';
+
+  @override
+  String get packetEncoding => 'Кодирование пакетов';
+
+  @override
+  String get maxUdpPacketSize => 'Макс. размер UDP-пакета ретрансляции';
+
+  @override
+  String get encryption => 'Шифрование';
+
+  @override
+  String get portRange => 'Диапазон портов';
+
+  @override
+  String get multiplexing => 'Мультиплексирование';
+
+  @override
+  String get hostKey => 'Ключи хоста';
+
+  @override
+  String get hostKeyAlgorithms => 'Алгоритмы ключей хоста';
+
+  @override
+  String get serverIpRefreshInterval => 'Интервал обновления IP сервера (с)';
+
+  @override
+  String get pingInterval => 'Интервал ping (с)';
+
+  @override
+  String get pingRestartTimeout => 'Тайм-аут перезапуска по ping (с)';
+
+  @override
+  String get transitionWindow => 'Окно смены ключей (с)';
+
+  @override
+  String get idleSessionCheckInterval =>
+      'Интервал проверки простаивающих сессий (с)';
+
+  @override
+  String get idleSessionTimeout => 'Тайм-аут простаивающей сессии (с)';
+
+  @override
+  String get minIdleSessions => 'Мин. число простаивающих сессий';
+
+  @override
+  String get maxConnections => 'Макс. число соединений';
+
+  @override
+  String get minStreams => 'Мин. число потоков';
+
+  @override
+  String get maxStreams => 'Макс. число потоков';
+
+  @override
+  String get maxOpenStreams => 'Макс. число открытых потоков';
+
+  @override
+  String get maxBytesPerPost => 'Макс. байт на один POST';
+
+  @override
+  String get minPostInterval => 'Мин. интервал между POST (мс)';
+
+  @override
+  String get maxDatagramFrameSize => 'Макс. размер кадра датаграммы';
+
+  @override
+  String get streamReceiveWindow => 'Окно приёма потока';
+
+  @override
+  String get connectionReceiveWindow => 'Окно приёма соединения';
+
+  @override
+  String get initialStreamReceiveWindow => 'Начальное окно приёма потока';
+
+  @override
+  String get maxStreamReceiveWindow => 'Макс. окно приёма потока';
+
+  @override
+  String get initialConnectionReceiveWindow =>
+      'Начальное окно приёма соединения';
+
+  @override
+  String get maxConnectionReceiveWindow => 'Макс. окно приёма соединения';
+
+  @override
+  String get disableMtuDiscovery => 'Отключить определение MTU';
+
+  @override
+  String get connectionReuse => 'Повторное использование соединений';
+
+  @override
+  String get disableReuse => 'Не использовать соединения повторно';
+
+  @override
+  String get clientMetadata => 'Метаданные клиента';
+
+  @override
+  String get minPacketSize => 'Мин. размер пакета';
+
+  @override
+  String get maxPacketSize => 'Макс. размер пакета';
+
+  @override
+  String get handshakeMode => 'Режим рукопожатия';
+
+  @override
+  String get trafficPattern => 'Шаблон трафика';
+
+  @override
+  String get padding => 'Заполнение';
+
+  @override
+  String get tcpOnly => 'Только TCP';
+
+  @override
+  String get statistics => 'Статистика';
+
+  @override
+  String get quicVersions => 'Версии QUIC';
+
+  @override
+  String get forwarding => 'Переадресация';
+
+  @override
+  String get rematchName => 'Имя повторного сопоставления';
+
+  @override
+  String get subRule => 'Подправило';
+
+  @override
+  String get keyDirection => 'Направление ключа';
+
+  @override
+  String get dataCiphers => 'Шифры данных';
+
+  @override
+  String get fallbackDataCipher => 'Резервный шифр данных';
+
+  @override
+  String get peerInfo => 'Сведения об узле';
+
+  @override
+  String get userKey => 'Ключ пользователя';
 
   @override
   String get remoteDnsResolve => 'Удалённое разрешение DNS';

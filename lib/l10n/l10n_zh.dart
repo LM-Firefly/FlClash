@@ -3214,7 +3214,175 @@ class AppLocalizationsZh extends AppLocalizations {
   String get udpRelayMode => 'UDP 中继模式';
 
   @override
-  String get allowedIps => '允许的 IP';
+  String get certFingerprint => '证书指纹';
+
+  @override
+  String get certVerifyName => '证书校验名称';
+
+  @override
+  String get disableSni => '禁用 SNI';
+
+  @override
+  String get serverIp => '服务器 IP';
+
+  @override
+  String get token => '令牌';
+
+  @override
+  String get heartbeatInterval => '心跳间隔（毫秒）';
+
+  @override
+  String get requestTimeout => '请求超时（毫秒）';
+
+  @override
+  String get handshakeTimeout => '握手超时（秒）';
+
+  @override
+  String get keepAliveInterval => '保活间隔（毫秒）';
+
+  @override
+  String get persistentKeepalive => '持久保活（秒）';
+
+  @override
+  String get packetEncoding => '数据包编码';
+
+  @override
+  String get maxUdpPacketSize => 'UDP 中继数据包上限';
+
+  @override
+  String get encryption => '加密';
+
+  @override
+  String get portRange => '端口范围';
+
+  @override
+  String get multiplexing => '多路复用';
+
+  @override
+  String get hostKey => '主机密钥';
+
+  @override
+  String get hostKeyAlgorithms => '主机密钥算法';
+
+  @override
+  String get serverIpRefreshInterval => '服务器 IP 刷新间隔（秒）';
+
+  @override
+  String get pingInterval => 'Ping 间隔（秒）';
+
+  @override
+  String get pingRestartTimeout => 'Ping 超时重启（秒）';
+
+  @override
+  String get transitionWindow => '密钥过渡时间（秒）';
+
+  @override
+  String get idleSessionCheckInterval => '空闲会话检查间隔（秒）';
+
+  @override
+  String get idleSessionTimeout => '空闲会话超时（秒）';
+
+  @override
+  String get minIdleSessions => '最少空闲会话数';
+
+  @override
+  String get maxConnections => '最大连接数';
+
+  @override
+  String get minStreams => '最少流数';
+
+  @override
+  String get maxStreams => '最大流数';
+
+  @override
+  String get maxOpenStreams => '最大并发流数';
+
+  @override
+  String get maxBytesPerPost => '单次 POST 最大字节数';
+
+  @override
+  String get minPostInterval => 'POST 最小间隔（毫秒）';
+
+  @override
+  String get maxDatagramFrameSize => '数据报帧大小上限';
+
+  @override
+  String get streamReceiveWindow => '流接收窗口';
+
+  @override
+  String get connectionReceiveWindow => '连接接收窗口';
+
+  @override
+  String get initialStreamReceiveWindow => '流初始接收窗口';
+
+  @override
+  String get maxStreamReceiveWindow => '流最大接收窗口';
+
+  @override
+  String get initialConnectionReceiveWindow => '连接初始接收窗口';
+
+  @override
+  String get maxConnectionReceiveWindow => '连接最大接收窗口';
+
+  @override
+  String get disableMtuDiscovery => '禁用 MTU 探测';
+
+  @override
+  String get connectionReuse => '连接复用';
+
+  @override
+  String get disableReuse => '禁用连接复用';
+
+  @override
+  String get clientMetadata => '客户端元数据';
+
+  @override
+  String get minPacketSize => '最小数据包大小';
+
+  @override
+  String get maxPacketSize => '最大数据包大小';
+
+  @override
+  String get handshakeMode => '握手模式';
+
+  @override
+  String get trafficPattern => '流量模式';
+
+  @override
+  String get padding => '填充';
+
+  @override
+  String get tcpOnly => '仅 TCP';
+
+  @override
+  String get statistics => '统计';
+
+  @override
+  String get quicVersions => 'QUIC 版本';
+
+  @override
+  String get forwarding => '转发';
+
+  @override
+  String get rematchName => '重匹配名称';
+
+  @override
+  String get subRule => '子规则';
+
+  @override
+  String get keyDirection => '密钥方向';
+
+  @override
+  String get dataCiphers => '数据加密算法';
+
+  @override
+  String get fallbackDataCipher => '备用数据加密算法';
+
+  @override
+  String get peerInfo => '对端信息';
+
+  @override
+  String get userKey => '用户密钥';
 
   @override
   String get remoteDnsResolve => '远程 DNS 解析';

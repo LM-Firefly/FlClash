@@ -6,11 +6,149 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
+/// Names a protocol gives its own settings, the same in every language.
+const _protocolTerms = {
+  ProxyField.uuid: 'UUID',
+  ProxyField.alterId: 'Alter ID',
+  ProxyField.flow: 'Flow',
+  ProxyField.wsPath: 'WebSocket Path',
+  ProxyField.wsHost: 'WebSocket Host',
+  ProxyField.wsMaxEarlyData: 'Max Early Data',
+  ProxyField.wsEarlyDataHeaderName: 'Early Data Header',
+  ProxyField.wsHttpUpgrade: 'HTTPUpgrade',
+  ProxyField.wsHttpUpgradeFastOpen: 'HTTPUpgrade Fast Open',
+  ProxyField.httpMethod: 'HTTP Method',
+  ProxyField.httpPath: 'HTTP Path',
+  ProxyField.httpHost: 'HTTP Host',
+  ProxyField.h2Host: 'HTTP/2 Host',
+  ProxyField.h2Path: 'HTTP/2 Path',
+  ProxyField.grpcServiceName: 'gRPC Service Name',
+  ProxyField.xhttpPath: 'XHTTP Path',
+  ProxyField.xhttpHost: 'XHTTP Host',
+  ProxyField.mkcpSeed: 'mKCP Seed',
+  ProxyField.mkcpHeader: 'mKCP Header',
+  ProxyField.mekyaUrl: 'Mekya URL',
+  ProxyField.tls: 'TLS',
+  ProxyField.sni: 'SNI',
+  ProxyField.servername: 'SNI',
+  ProxyField.alpn: 'ALPN',
+  ProxyField.realityPublicKey: 'Reality Public Key',
+  ProxyField.realityShortId: 'Reality Short ID',
+  ProxyField.pluginVersionHint: 'TLS Version',
+  ProxyField.pluginRestlsScript: 'Restls Script',
+  ProxyField.pluginTls: 'TLS',
+  ProxyField.pluginMux: 'Mux',
+  ProxyField.udpOverTcp: 'UDP over TCP',
+  ProxyField.ip: 'IPv4',
+  ProxyField.ipv6: 'IPv6',
+  ProxyField.dns: 'DNS',
+  ProxyField.mtu: 'MTU',
+  ProxyField.tfo: 'TCP Fast Open',
+  ProxyField.mptcp: 'MPTCP',
+  ProxyField.hysteriaAuth: 'Auth (Base64)',
+  ProxyField.openVpnAuth: 'HMAC Auth',
+  ProxyField.xudp: 'XUDP',
+  ProxyField.packetAddr: 'PacketAddr',
+  ProxyField.globalPadding: 'Global Padding',
+  ProxyField.authenticatedLength: 'Authenticated Length',
+  ProxyField.xhttpMode: 'XHTTP Mode',
+  ProxyField.xhttpNoGrpcHeader: 'XHTTP No gRPC Header',
+  ProxyField.xhttpPaddingBytes: 'X-Padding Bytes',
+  ProxyField.xhttpPaddingObfsMode: 'X-Padding Obfs Mode',
+  ProxyField.xhttpPaddingKey: 'X-Padding Key',
+  ProxyField.xhttpPaddingHeader: 'X-Padding Header',
+  ProxyField.xhttpPaddingPlacement: 'X-Padding Placement',
+  ProxyField.xhttpPaddingMethod: 'X-Padding Method',
+  ProxyField.xhttpUplinkMethod: 'Uplink HTTP Method',
+  ProxyField.xhttpSessionPlacement: 'Session Placement',
+  ProxyField.xhttpSessionKey: 'Session Key',
+  ProxyField.xhttpSessionTable: 'Session Table',
+  ProxyField.xhttpSessionLength: 'Session Length',
+  ProxyField.xhttpSeqPlacement: 'Seq Placement',
+  ProxyField.xhttpSeqKey: 'Seq Key',
+  ProxyField.xhttpUplinkDataPlacement: 'Uplink Data Placement',
+  ProxyField.xhttpUplinkDataKey: 'Uplink Data Key',
+  ProxyField.xhttpUplinkChunkSize: 'Uplink Chunk Size',
+  ProxyField.xhttpReuse: 'XHTTP Reuse Settings',
+  ProxyField.masqueUri: 'URI',
+  ProxyField.realityMlkem: 'Reality X25519MLKEM768',
+  ProxyField.ech: 'ECH',
+  ProxyField.pluginEch: 'ECH',
+  ProxyField.echConfig: 'ECH Config',
+  ProxyField.pluginEchConfig: 'ECH Config',
+  ProxyField.echQueryServerName: 'ECH Query Server Name',
+  ProxyField.pluginEchQueryServerName: 'ECH Query Server Name',
+  ProxyField.pluginAlpn: 'ALPN',
+  ProxyField.obfsOptsAlpn: 'ALPN',
+  ProxyField.pluginHttpUpgrade: 'HTTPUpgrade',
+  ProxyField.pluginHttpUpgradeFastOpen: 'HTTPUpgrade Fast Open',
+  ProxyField.trojanSs: 'Shadowsocks AEAD',
+  ProxyField.cwnd: 'CWND',
+  ProxyField.bbrProfile: 'BBR Profile',
+  ProxyField.udpOverStream: 'UDP over Stream',
+  ProxyField.fastOpen: 'Fast Open',
+  ProxyField.udpMtu: 'UDP MTU',
+  ProxyField.realm: 'Realm',
+  ProxyField.realmServerUrl: 'Realm Server URL',
+  ProxyField.realmId: 'Realm ID',
+  ProxyField.realmStunServers: 'Realm STUN Servers',
+  ProxyField.realmSni: 'Realm SNI',
+  ProxyField.realmAlpn: 'Realm ALPN',
+  ProxyField.gostMux: 'Mux',
+  ProxyField.amneziaWg: 'AmneziaWG',
+  ProxyField.compLzo: 'Comp-LZO',
+  ProxyField.smux: 'smux',
+  ProxyField.smuxBrutal: 'Brutal',
+};
+
 extension CustomProxyFieldPresentation on ProxyField {
-  String label(AppLocalizations l) => switch (this) {
+  String label(AppLocalizations l) =>
+      _protocolTerms[this] ?? _connectionLabel(l) ?? _translatedLabel(l);
+
+  String? _connectionLabel(AppLocalizations l) => switch (this) {
+    ProxyField.xhttpMaxPostBytes => l.maxBytesPerPost,
+    ProxyField.xhttpMinPostsInterval => l.minPostInterval,
+    ProxyField.upSpeed => '${l.uploadBandwidth} (Mbps)',
+    ProxyField.downSpeed => '${l.downloadBandwidth} (Mbps)',
+    ProxyField.grpcUserAgent => 'gRPC: ${l.userAgent}',
+    ProxyField.grpcPingInterval => 'gRPC: ${l.pingInterval}',
+    ProxyField.grpcMaxConnections => 'gRPC: ${l.maxConnections}',
+    ProxyField.grpcMinStreams => 'gRPC: ${l.minStreams}',
+    ProxyField.grpcMaxStreams => 'gRPC: ${l.maxStreams}',
+    ProxyField.smuxMaxConnections => 'smux: ${l.maxConnections}',
+    ProxyField.smuxMinStreams => 'smux: ${l.minStreams}',
+    ProxyField.smuxMaxStreams => 'smux: ${l.maxStreams}',
+    ProxyField.obfsMinPacketSize => '${l.obfs}: ${l.minPacketSize}',
+    ProxyField.obfsMaxPacketSize => '${l.obfs}: ${l.maxPacketSize}',
+    ProxyField.quicVersions => l.quicVersions,
+    ProxyField.maxOpenStreams => l.maxOpenStreams,
+    ProxyField.maxDatagramFrameSize => l.maxDatagramFrameSize,
+    ProxyField.recvWindowConn => l.streamReceiveWindow,
+    ProxyField.recvWindow => l.connectionReceiveWindow,
+    ProxyField.initialStreamWindow => l.initialStreamReceiveWindow,
+    ProxyField.maxStreamWindow => l.maxStreamReceiveWindow,
+    ProxyField.initialConnectionWindow => l.initialConnectionReceiveWindow,
+    ProxyField.maxConnectionWindow => l.maxConnectionReceiveWindow,
+    ProxyField.disableMtuDiscovery => l.disableMtuDiscovery,
+    ProxyField.idleSessionCheckInterval => l.idleSessionCheckInterval,
+    ProxyField.idleSessionTimeout => l.idleSessionTimeout,
+    ProxyField.minIdleSession => l.minIdleSessions,
+    ProxyField.ping => l.pingInterval,
+    ProxyField.pingRestart => l.pingRestartTimeout,
+    ProxyField.tranWindow => l.transitionWindow,
+    ProxyField.heartbeatInterval => l.heartbeatInterval,
+    ProxyField.requestTimeout => l.requestTimeout,
+    ProxyField.handshakeTimeout => l.handshakeTimeout,
+    ProxyField.keepAliveInterval => l.keepAliveInterval,
+    ProxyField.maxUdpRelayPacketSize => l.maxUdpPacketSize,
+    ProxyField.persistentKeepalive => l.persistentKeepalive,
+    ProxyField.refreshServerIpInterval => l.serverIpRefreshInterval,
+    _ => null,
+  };
+
+  String _translatedLabel(AppLocalizations l) => switch (this) {
     ProxyField.username => l.username,
     ProxyField.password => l.password,
-    ProxyField.uuid => 'UUID',
     ProxyField.psk || ProxyField.preSharedKey => l.preSharedKey,
     ProxyField.authStr => l.password,
     ProxyField.key => l.secretKey,
@@ -18,41 +156,17 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.publicKey => l.publicKey,
     ProxyField.privateKeyPassphrase => l.privateKeyPassphrase,
     ProxyField.cipher => l.cipher,
-    ProxyField.alterId => 'Alter ID',
     ProxyField.protocol => l.protocol,
     ProxyField.obfs => l.obfs,
     ProxyField.transport => l.transport,
     ProxyField.network => l.network,
     ProxyField.up => l.uploadBandwidth,
     ProxyField.down => l.downloadBandwidth,
-    ProxyField.flow => 'Flow',
-    ProxyField.wsPath => 'WebSocket Path',
-    ProxyField.wsHost => 'WebSocket Host',
     ProxyField.wsHeaders => l.transportHeaders('WebSocket'),
-    ProxyField.wsMaxEarlyData => 'Max Early Data',
-    ProxyField.wsEarlyDataHeaderName => 'Early Data Header',
-    ProxyField.wsHttpUpgrade => 'HTTPUpgrade',
-    ProxyField.wsHttpUpgradeFastOpen => 'HTTPUpgrade Fast Open',
-    ProxyField.httpMethod => 'HTTP Method',
-    ProxyField.httpPath => 'HTTP Path',
-    ProxyField.httpHost => 'HTTP Host',
     ProxyField.httpHeaders => l.transportHeaders('HTTP'),
-    ProxyField.h2Host => 'HTTP/2 Host',
-    ProxyField.h2Path => 'HTTP/2 Path',
-    ProxyField.grpcServiceName => 'gRPC Service Name',
-    ProxyField.xhttpPath => 'XHTTP Path',
-    ProxyField.xhttpHost => 'XHTTP Host',
-    ProxyField.mkcpSeed => 'mKCP Seed',
-    ProxyField.mkcpHeader => 'mKCP Header',
-    ProxyField.mekyaUrl => 'Mekya URL',
     ProxyField.headers => l.requestHeaders,
-    ProxyField.tls => 'TLS',
-    ProxyField.sni || ProxyField.servername => 'SNI',
-    ProxyField.alpn => 'ALPN',
     ProxyField.skipCertVerify => l.skipCertVerify,
     ProxyField.clientFingerprint => l.clientFingerprint,
-    ProxyField.realityPublicKey => 'Reality Public Key',
-    ProxyField.realityShortId => 'Reality Short ID',
     ProxyField.plugin => l.plugin,
     ProxyField.pluginMode => l.pluginMode,
     ProxyField.pluginHost => l.pluginHost,
@@ -60,14 +174,9 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.pluginUsername => l.pluginUsername,
     ProxyField.pluginPassword => l.pluginPassword,
     ProxyField.pluginVersion => l.protocolVersion,
-    ProxyField.pluginVersionHint => 'TLS Version',
-    ProxyField.pluginRestlsScript => 'Restls Script',
     ProxyField.pluginKey => l.secretKey,
     ProxyField.pluginCrypt => l.pluginCipher,
-    ProxyField.pluginTls => 'TLS',
-    ProxyField.pluginMux => 'Mux',
     ProxyField.pluginSkipCertVerify => l.skipCertVerify,
-    ProxyField.udpOverTcp => 'UDP over TCP',
     ProxyField.protocolParam => l.protocolParam,
     ProxyField.obfsParam => l.obfsParam,
     ProxyField.obfsPassword || ProxyField.obfsSecret => l.obfsPassword,
@@ -78,18 +187,68 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.hopInterval => l.hopInterval,
     ProxyField.congestionController => l.congestionControl,
     ProxyField.udpRelayMode => l.udpRelayMode,
-    ProxyField.reduceRtt => '0-RTT',
-    ProxyField.ip => 'IPv4',
-    ProxyField.ipv6 => 'IPv6',
-    ProxyField.allowedIps => l.allowedIps,
-    ProxyField.dns => 'DNS',
     ProxyField.remoteDnsResolve => l.remoteDnsResolve,
-    ProxyField.mtu => 'MTU',
-    ProxyField.tfo => 'TCP Fast Open',
-    ProxyField.mptcp => 'MPTCP',
     ProxyField.interfaceName => l.interfaceName,
     ProxyField.routingMark => l.routingMark,
     ProxyField.ipVersion => l.ipVersion,
+    ProxyField.token => l.token,
+    ProxyField.openVpnProto => l.protocol,
+    ProxyField.encryption => l.encryption,
+    ProxyField.packetEncoding => l.packetEncoding,
+    ProxyField.xhttpHeaders => l.transportHeaders('XHTTP'),
+    ProxyField.masqueNetwork => l.network,
+    ProxyField.disableSni => l.disableSni,
+    ProxyField.fingerprint ||
+    ProxyField.pluginFingerprint ||
+    ProxyField.obfsOptsFingerprint => l.certFingerprint,
+    ProxyField.nameCertVerify ||
+    ProxyField.pluginNameCertVerify ||
+    ProxyField.obfsOptsNameCertVerify => l.certVerifyName,
+    ProxyField.shadowTlsPassword => 'ShadowTLS: ${l.password}',
+    ProxyField.shadowTlsVersion => 'ShadowTLS: ${l.protocolVersion}',
+    ProxyField.jlsUsername => 'JLS: ${l.username}',
+    ProxyField.jlsPassword => 'JLS: ${l.password}',
+    ProxyField.pluginHeaders => l.requestHeaders,
+    ProxyField.udpOverTcpVersion => 'UDP over TCP: ${l.protocolVersion}',
+    ProxyField.trojanSsMethod => 'Shadowsocks: ${l.cipher}',
+    ProxyField.trojanSsPassword => 'Shadowsocks: ${l.password}',
+    ProxyField.obfsOptsUsername => '${l.obfs}: ${l.username}',
+    ProxyField.obfsOptsPassword => l.obfsPassword,
+    ProxyField.obfsOptsVersion => '${l.obfs}: ${l.protocolVersion}',
+    ProxyField.obfsOptsSkipCertVerify => l.skipCertVerify,
+    ProxyField.snellMode => l.mode,
+    ProxyField.udpOverStreamVersion => 'UDP over Stream: ${l.protocolVersion}',
+    ProxyField.serverIp => l.serverIp,
+    ProxyField.realmToken => 'Realm: ${l.token}',
+    ProxyField.realmSkipCertVerify => 'Realm: ${l.skipCertVerify}',
+    ProxyField.realmFingerprint => 'Realm: ${l.certFingerprint}',
+    ProxyField.realmNameCertVerify => 'Realm: ${l.certVerifyName}',
+    ProxyField.portRange => l.portRange,
+    ProxyField.multiplexing => l.multiplexing,
+    ProxyField.hostKey => l.hostKey,
+    ProxyField.hostKeyAlgorithms => l.hostKeyAlgorithms,
+    ProxyField.ipStackCongestion => 'IP Stack: ${l.congestionControl}',
+    ProxyField.smuxProtocol => 'smux: ${l.protocol}',
+    ProxyField.smuxBrutalUp => 'Brutal: ${l.uploadBandwidth}',
+    ProxyField.smuxBrutalDown => 'Brutal: ${l.downloadBandwidth}',
+    ProxyField.userkey => l.userKey,
+    ProxyField.reuse => l.connectionReuse,
+    ProxyField.disableReuse => l.disableReuse,
+    ProxyField.clientMetadata => l.clientMetadata,
+    ProxyField.handshakeMode => l.handshakeMode,
+    ProxyField.trafficPattern => l.trafficPattern,
+    ProxyField.gostForward => l.forwarding,
+    ProxyField.targetRematchName => l.rematchName,
+    ProxyField.targetSubRule => l.subRule,
+    ProxyField.keyDirection => l.keyDirection,
+    ProxyField.dataCiphers => l.dataCiphers,
+    ProxyField.dataCiphersFallback => l.fallbackDataCipher,
+    ProxyField.peerInfo => l.peerInfo,
+    ProxyField.obfsProtocol => '${l.obfs}: ${l.protocol}',
+    ProxyField.smuxPadding => 'smux: ${l.padding}',
+    ProxyField.smuxOnlyTcp => 'smux: ${l.tcpOnly}',
+    ProxyField.smuxStatistic => 'smux: ${l.statistics}',
+    _ => throw StateError('$name has no label'),
   };
 
   bool get isCredential => switch (this) {
@@ -102,12 +261,25 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.publicKey ||
     ProxyField.privateKeyPassphrase ||
     ProxyField.preSharedKey ||
-    ProxyField.authStr => true,
+    ProxyField.authStr ||
+    ProxyField.token ||
+    ProxyField.hysteriaAuth ||
+    ProxyField.userkey => true,
     _ => false,
   };
 
   ProxyOptionSection get section => switch (this) {
     _ when isCredential => ProxyOptionSection.authentication,
+    _ when const {'grpc-opts', 'xhttp-opts'}.contains(path.first) =>
+      ProxyOptionSection.transport,
+    _
+        when const {
+          'ech-opts',
+          'shadow-tls-opts',
+          'jls-opts',
+        }.contains(path.first) =>
+      ProxyOptionSection.tls,
+    _ when path.first == 'smux' => ProxyOptionSection.connection,
     ProxyField.network ||
     ProxyField.flow ||
     ProxyField.wsPath ||
@@ -123,9 +295,8 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.httpHeaders ||
     ProxyField.h2Host ||
     ProxyField.h2Path ||
-    ProxyField.grpcServiceName ||
-    ProxyField.xhttpPath ||
-    ProxyField.xhttpHost ||
+    ProxyField.masqueNetwork ||
+    ProxyField.masqueUri ||
     ProxyField.mkcpSeed ||
     ProxyField.mkcpHeader ||
     ProxyField.mekyaUrl => ProxyOptionSection.transport,
@@ -134,9 +305,13 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.servername ||
     ProxyField.alpn ||
     ProxyField.skipCertVerify ||
+    ProxyField.disableSni ||
+    ProxyField.fingerprint ||
+    ProxyField.nameCertVerify ||
     ProxyField.clientFingerprint ||
     ProxyField.realityPublicKey ||
-    ProxyField.realityShortId => ProxyOptionSection.tls,
+    ProxyField.realityShortId ||
+    ProxyField.realityMlkem => ProxyOptionSection.tls,
     ProxyField.tfo ||
     ProxyField.mptcp ||
     ProxyField.interfaceName ||
@@ -148,9 +323,15 @@ extension CustomProxyFieldPresentation on ProxyField {
   int get maxLength => switch (this) {
     ProxyField.username => TextInputLimits.userName,
     ProxyField.interfaceName || ProxyField.alpn => TextInputLimits.name,
-    ProxyField.ip ||
-    ProxyField.ipv6 ||
-    ProxyField.allowedIps => TextInputLimits.cidr,
+    ProxyField.encryption ||
+    ProxyField.echConfig ||
+    ProxyField.pluginEchConfig ||
+    ProxyField.trafficPattern ||
+    ProxyField.hostKey ||
+    ProxyField.amneziaWg ||
+    ProxyField.masqueUri ||
+    ProxyField.realmServerUrl => TextInputLimits.url,
+    ProxyField.ip || ProxyField.ipv6 => TextInputLimits.cidr,
     ProxyField.dns => TextInputLimits.dnsServer,
     ProxyField.wsPath ||
     ProxyField.httpPath ||

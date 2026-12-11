@@ -3301,7 +3301,175 @@ class AppLocalizationsKo extends AppLocalizations {
   String get udpRelayMode => 'UDP 릴레이 모드';
 
   @override
-  String get allowedIps => '허용 IP';
+  String get certFingerprint => '인증서 지문';
+
+  @override
+  String get certVerifyName => '검증할 인증서 이름';
+
+  @override
+  String get disableSni => 'SNI 비활성화';
+
+  @override
+  String get serverIp => '서버 IP';
+
+  @override
+  String get token => '토큰';
+
+  @override
+  String get heartbeatInterval => '하트비트 간격(ms)';
+
+  @override
+  String get requestTimeout => '요청 시간 초과(ms)';
+
+  @override
+  String get handshakeTimeout => '핸드셰이크 시간 초과(초)';
+
+  @override
+  String get keepAliveInterval => '킵얼라이브 간격(ms)';
+
+  @override
+  String get persistentKeepalive => '지속 킵얼라이브(초)';
+
+  @override
+  String get packetEncoding => '패킷 인코딩';
+
+  @override
+  String get maxUdpPacketSize => 'UDP 릴레이 최대 패킷 크기';
+
+  @override
+  String get encryption => '암호화';
+
+  @override
+  String get portRange => '포트 범위';
+
+  @override
+  String get multiplexing => '다중화';
+
+  @override
+  String get hostKey => '호스트 키';
+
+  @override
+  String get hostKeyAlgorithms => '호스트 키 알고리즘';
+
+  @override
+  String get serverIpRefreshInterval => '서버 IP 새로 고침 간격(초)';
+
+  @override
+  String get pingInterval => 'Ping 간격(초)';
+
+  @override
+  String get pingRestartTimeout => 'Ping 재시작 시간 초과(초)';
+
+  @override
+  String get transitionWindow => '키 전환 시간(초)';
+
+  @override
+  String get idleSessionCheckInterval => '유휴 세션 확인 간격(초)';
+
+  @override
+  String get idleSessionTimeout => '유휴 세션 시간 초과(초)';
+
+  @override
+  String get minIdleSessions => '최소 유휴 세션 수';
+
+  @override
+  String get maxConnections => '최대 연결 수';
+
+  @override
+  String get minStreams => '최소 스트림 수';
+
+  @override
+  String get maxStreams => '최대 스트림 수';
+
+  @override
+  String get maxOpenStreams => '최대 열린 스트림 수';
+
+  @override
+  String get maxBytesPerPost => 'POST당 최대 바이트';
+
+  @override
+  String get minPostInterval => 'POST 최소 간격(ms)';
+
+  @override
+  String get maxDatagramFrameSize => '데이터그램 프레임 최대 크기';
+
+  @override
+  String get streamReceiveWindow => '스트림 수신 윈도우';
+
+  @override
+  String get connectionReceiveWindow => '연결 수신 윈도우';
+
+  @override
+  String get initialStreamReceiveWindow => '스트림 초기 수신 윈도우';
+
+  @override
+  String get maxStreamReceiveWindow => '스트림 최대 수신 윈도우';
+
+  @override
+  String get initialConnectionReceiveWindow => '연결 초기 수신 윈도우';
+
+  @override
+  String get maxConnectionReceiveWindow => '연결 최대 수신 윈도우';
+
+  @override
+  String get disableMtuDiscovery => 'MTU 탐색 비활성화';
+
+  @override
+  String get connectionReuse => '연결 재사용';
+
+  @override
+  String get disableReuse => '연결 재사용 비활성화';
+
+  @override
+  String get clientMetadata => '클라이언트 메타데이터';
+
+  @override
+  String get minPacketSize => '최소 패킷 크기';
+
+  @override
+  String get maxPacketSize => '최대 패킷 크기';
+
+  @override
+  String get handshakeMode => '핸드셰이크 모드';
+
+  @override
+  String get trafficPattern => '트래픽 패턴';
+
+  @override
+  String get padding => '패딩';
+
+  @override
+  String get tcpOnly => 'TCP 전용';
+
+  @override
+  String get statistics => '통계';
+
+  @override
+  String get quicVersions => 'QUIC 버전';
+
+  @override
+  String get forwarding => '포워딩';
+
+  @override
+  String get rematchName => '재매칭 이름';
+
+  @override
+  String get subRule => '하위 규칙';
+
+  @override
+  String get keyDirection => '키 방향';
+
+  @override
+  String get dataCiphers => '데이터 암호화 방식';
+
+  @override
+  String get fallbackDataCipher => '대체 데이터 암호화 방식';
+
+  @override
+  String get peerInfo => '피어 정보';
+
+  @override
+  String get userKey => '사용자 키';
 
   @override
   String get remoteDnsResolve => '원격 DNS 확인';
