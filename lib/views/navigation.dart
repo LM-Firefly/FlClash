@@ -12,13 +12,23 @@ class Navigation implements NavigationPort {
     bool openLogs = false,
     bool hasProxies = false,
     bool capturing = false,
+    bool trafficStatistics = false,
   }) {
+    final requests = NavigationItem(
+      glyph: AppGlyphs.requests,
+      label: PageLabel.requests,
+      builder: (_) => const RequestsView(),
+      modes: capturing
+          ? [NavigationItemMode.desktop, NavigationItemMode.mobile]
+          : [NavigationItemMode.desktop, NavigationItemMode.moreFull],
+    );
     return [
       NavigationItem(
         glyph: AppGlyphs.dashboard,
         label: PageLabel.dashboard,
         builder: (_) => const DashboardView(),
       ),
+      if (capturing) requests,
       NavigationItem(
         glyph: AppGlyphs.proxies,
         label: PageLabel.proxies,
@@ -28,18 +38,11 @@ class Navigation implements NavigationPort {
             : [],
       ),
       NavigationItem(
-        glyph: AppGlyphs.requests,
-        label: PageLabel.requests,
-        builder: (_) => const RequestsView(),
-        modes: capturing
-            ? [NavigationItemMode.desktop, NavigationItemMode.mobile]
-            : [NavigationItemMode.desktop, NavigationItemMode.moreFull],
-      ),
-      NavigationItem(
         glyph: AppGlyphs.profiles,
         label: PageLabel.profiles,
         builder: (_) => const ProfilesView(),
       ),
+      if (!capturing) requests,
       NavigationItem(
         glyph: AppGlyphs.resources,
         label: PageLabel.resources,
@@ -58,7 +61,9 @@ class Navigation implements NavigationPort {
         glyph: AppGlyphs.dataUsage,
         label: PageLabel.usage,
         builder: (_) => const UsageView(),
-        modes: [NavigationItemMode.desktop, NavigationItemMode.more],
+        modes: trafficStatistics
+            ? [NavigationItemMode.desktop, NavigationItemMode.more]
+            : [NavigationItemMode.more],
       ),
       NavigationItem(
         glyph: AppGlyphs.tools,

@@ -686,6 +686,48 @@ void main() {
     }
   });
 
+  test('usage leaves the desktop sidebar for the tools list while traffic '
+      'statistics are off', () {
+    final subscription = container.listen(
+      currentNavigationItemsStateProvider,
+      (_, _) {},
+    );
+    addTearDown(subscription.close);
+    List<PageLabel> bar() => [
+      for (final item in subscription.read().value) item.label,
+    ];
+    List<PageLabel> tools() => [
+      for (final item
+          in container.read(moreToolsSelectorStateProvider).navigationItems)
+        item.label,
+    ];
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.usage);
+
+    for (final recording in [true, false, true]) {
+      container
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(trafficStatistics: recording));
+      final reason = 'recording: $recording';
+
+      container
+          .read(viewSizeProvider.notifier)
+          .update((_) => const Size(1200, 800));
+      expect(bar().contains(PageLabel.usage), recording, reason: reason);
+      expect(tools().contains(PageLabel.usage), !recording, reason: reason);
+      expect(
+        container.read(shownPageLabelProvider),
+        recording ? PageLabel.usage : PageLabel.dashboard,
+        reason: reason,
+      );
+
+      container
+          .read(viewSizeProvider.notifier)
+          .update((_) => Size(maxMobileWidth.toDouble(), 800));
+      expect(bar(), isNot(contains(PageLabel.usage)), reason: reason);
+      expect(tools(), contains(PageLabel.usage), reason: reason);
+    }
+  });
+
   test('layout and page state providers compose their dependencies', () {
     final profile = Profile.normal(label: 'Primary');
     _profiles(container).replace([profile]);

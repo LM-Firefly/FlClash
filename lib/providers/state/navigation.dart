@@ -2,7 +2,12 @@ part of '../state.dart';
 
 @riverpod
 NavigationItemsState navigationItemsState(Ref ref) {
-  final openLogs = ref.watch(appSettingProvider).openLogs;
+  final openLogs = ref.watch(
+    appSettingProvider.select((state) => state.openLogs),
+  );
+  final trafficStatistics = ref.watch(
+    appSettingProvider.select((state) => state.trafficStatistics),
+  );
   final isInit = ref.watch(initProvider);
   final hasProfiles = ref.watch(
     profilesProvider.select((state) => state.isNotEmpty),
@@ -22,6 +27,7 @@ NavigationItemsState navigationItemsState(Ref ref) {
           openLogs: openLogs,
           hasProxies: isInit ? hasGroups : mode != Mode.direct && hasProfiles,
           capturing: capturing,
+          trafficStatistics: trafficStatistics,
         ) ??
         const [],
   );

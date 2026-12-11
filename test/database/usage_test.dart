@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' show basename;
 
 UsageSample _sample(
   DateTime slot, {
@@ -301,4 +304,55 @@ void main() {
       samples.length,
     );
   });
+
+  test("the Core's own traffic counts as this app's in every read", () async {
+    final flClash = basename(Platform.resolvedExecutable);
+    await database.ingest(1, [
+      _sample(first, app: 'concord', domain: 'dns.example', up: 10, down: 20),
+      _sample(first, app: flClash, up: 1, down: 2),
+      _sample(first, up: 4, down: 8),
+    ]);
+    final own = (dimension: UsageDimension.app, name: flClash);
+
+    expect(await database.ranking(UsageDimension.app, 20260301, 20260301), [
+      (name: flClash, up: 11, down: 22),
+      (name: 'browser', up: 4, down: 8),
+    ]);
+    expect(await database.nameCount(UsageDimension.app, 20260301, 20260301), 2);
+    expect(await database.daysOf(own, 20260301, 20260301), {
+      20260301: const UsageSum(proxyUp: 11, proxyDown: 22),
+    });
+    expect(
+      await database.ranking(
+        UsageDimension.domain,
+        20260301,
+        20260301,
+        within: own,
+      ),
+      [
+        (name: 'dns.example', up: 10, down: 20),
+        (name: 'example.com', up: 1, down: 2),
+      ],
+    );
+    expect(
+      await database.ranking(
+        UsageDimension.app,
+        20260301,
+        20260301,
+        within: (dimension: UsageDimension.node, name: 'HK'),
+      ),
+      [(name: flClash, up: 11, down: 22), (name: 'browser', up: 4, down: 8)],
+    );
+  });
+
+  test(
+    "the Core's traffic alone shows as this app under its executable",
+    () async {
+      await database.ingest(1, [_sample(first, app: 'concord')]);
+
+      expect(await database.ranking(UsageDimension.app, 20260301, 20260301), [
+        (name: basename(Platform.resolvedExecutable), up: 1, down: 2),
+      ]);
+    },
+  );
 }

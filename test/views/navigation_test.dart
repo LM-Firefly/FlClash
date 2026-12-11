@@ -27,27 +27,37 @@ void main() {
   List<PageLabel> labelsFor(
     NavigationItemMode mode, {
     bool capturing = false,
+    bool trafficStatistics = true,
   }) => [
     for (final item in navigation.getItems(
       openLogs: true,
       hasProxies: true,
       capturing: capturing,
+      trafficStatistics: trafficStatistics,
     ))
       if (item.modes.contains(mode)) item.label,
   ];
 
-  test('the desktop sidebar keeps connections right after proxies', () {
-    for (final capturing in [false, true]) {
-      expect(labelsFor(NavigationItemMode.desktop, capturing: capturing), [
-        PageLabel.dashboard,
-        PageLabel.proxies,
-        PageLabel.requests,
-        PageLabel.profiles,
-        PageLabel.logs,
-        PageLabel.usage,
-        PageLabel.tools,
-      ]);
-    }
+  test('the desktop sidebar lists requests before proxies while HTTP is '
+      'captured, and after profiles otherwise', () {
+    expect(labelsFor(NavigationItemMode.desktop), [
+      PageLabel.dashboard,
+      PageLabel.proxies,
+      PageLabel.profiles,
+      PageLabel.requests,
+      PageLabel.logs,
+      PageLabel.usage,
+      PageLabel.tools,
+    ]);
+    expect(labelsFor(NavigationItemMode.desktop, capturing: true), [
+      PageLabel.dashboard,
+      PageLabel.requests,
+      PageLabel.proxies,
+      PageLabel.profiles,
+      PageLabel.logs,
+      PageLabel.usage,
+      PageLabel.tools,
+    ]);
   });
 
   test('logs sit in the desktop sidebar and the mobile tools list', () {
@@ -56,6 +66,21 @@ void main() {
         labelsFor(mode).contains(PageLabel.logs),
         mode == NavigationItemMode.desktop || mode == NavigationItemMode.more,
         reason: '$mode',
+      );
+    }
+  });
+
+  test('usage leaves the desktop sidebar while traffic statistics are off', () {
+    for (final mode in NavigationItemMode.values) {
+      expect(
+        labelsFor(mode).contains(PageLabel.usage),
+        mode == NavigationItemMode.desktop || mode == NavigationItemMode.more,
+        reason: 'recording, $mode',
+      );
+      expect(
+        labelsFor(mode, trafficStatistics: false).contains(PageLabel.usage),
+        mode == NavigationItemMode.more,
+        reason: 'not recording, $mode',
       );
     }
   });
@@ -75,8 +100,8 @@ void main() {
 
     expect(labelsFor(NavigationItemMode.mobile, capturing: true), [
       PageLabel.dashboard,
-      PageLabel.proxies,
       PageLabel.requests,
+      PageLabel.proxies,
       PageLabel.profiles,
       PageLabel.tools,
     ]);
