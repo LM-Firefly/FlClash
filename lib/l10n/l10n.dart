@@ -8607,6 +8607,12 @@ abstract class AppLocalizations {
   /// **'It connects once you finish signing in in the browser.'**
   String get tailnetSignInDesc;
 
+  /// No description provided for @tailnetSignInPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting sign-in link…'**
+  String get tailnetSignInPending;
+
   /// No description provided for @tailnetApprovalTitle.
   ///
   /// In en, this message translates to:

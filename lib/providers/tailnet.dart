@@ -1,9 +1,13 @@
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/banner.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'app.dart';
 import 'config.dart';
@@ -43,6 +47,63 @@ Stream<MeshStatus?> tailnetStatus(Ref ref) {
     return Stream.value(null);
   }
   return ref.read(coreHandlerProvider).api.watchTailnet();
+}
+
+@visibleForTesting
+Future<bool> Function(Uri url) openSignInPage = launchUrl;
+
+/// Whether the user asked to sign in and the link has not arrived yet.
+@Riverpod(keepAlive: true)
+class TailnetSignIn extends _$TailnetSignIn {
+  @override
+  bool build() => false;
+
+  Future<void> signIn() async {
+    if (state) {
+      return;
+    }
+    state = true;
+    final String url;
+    try {
+      url = await _requestLink();
+    } catch (error) {
+      if (!_loginIsOver(error)) {
+        dialogs.showBanner(
+          userFacingErrorMessage(error, currentAppLocalizations),
+          level: BannerLevel.error,
+        );
+      }
+      return;
+    } finally {
+      state = false;
+    }
+    // The control server chooses the link, so only a web page opens unasked.
+    if (url.startsWith(RegExp('https?://'))) {
+      await openSignInPage(Uri.parse(url));
+    } else if (url.isNotEmpty) {
+      await dialogs.openUrl(url);
+    }
+  }
+
+  // The status can still ask for a login the Core has just finished, and the
+  // Core then refuses a request for another.
+  bool _loginIsOver(Object error) =>
+      error is CoreMethodException &&
+      error.kind == 'unavailable' &&
+      ref.read(tailnetStatusProvider).value?.login is MeshLoginIdle;
+
+  Future<String> _requestLink() async {
+    final api = ref.read(coreHandlerProvider).api;
+    await api.loginTailnet();
+    final settled = await api.watchTailnet().firstWhere(
+      (status) =>
+          status.state != MeshState.needsLogin ||
+          status.login is MeshLoginReady ||
+          status.login is MeshLoginFailed,
+      orElse: () => const MeshStatus(state: MeshState.stopped),
+    );
+    return settled.loginUrl;
+  }
 }
 
 @riverpod

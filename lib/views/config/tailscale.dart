@@ -100,6 +100,7 @@ class TailscaleView extends ConsumerWidget {
 
   List<Widget> _statusItems(
     BuildContext context,
+    WidgetRef ref,
     TailnetPhase phase,
     MeshStatus? status,
   ) {
@@ -108,6 +109,8 @@ class TailscaleView extends ConsumerWidget {
     final name = status?.name ?? '';
     final address = status?.own?.addrs.firstOrNull;
     final loginUrl = status?.loginUrl ?? '';
+    final loginError = status?.loginError ?? '';
+    final signingIn = ref.watch(tailnetSignInProvider);
     return [
       ListItem(
         title: Text(appLocalizations.status),
@@ -126,17 +129,29 @@ class TailscaleView extends ConsumerWidget {
           trailing: const GlyphIcon(AppGlyphs.copy),
           onTap: () => unawaited(dialogs.copy(address)),
         ),
-      if (phase == TailnetPhase.needsLogin && loginUrl.isNotEmpty) ...[
+      if (phase == TailnetPhase.needsLogin) ...[
         ListItem(
           title: Text(appLocalizations.signIn),
-          trailing: const GlyphIcon(AppGlyphs.openExternal),
-          onTap: () => unawaited(dialogs.openUrl(loginUrl)),
+          subtitle: signingIn
+              ? Text(appLocalizations.tailnetSignInPending)
+              : loginError.isEmpty
+              ? null
+              : Text(loginError),
+          trailing: signingIn
+              ? const ActivityIndicator(size: 20)
+              : const GlyphIcon(AppGlyphs.openExternal),
+          onTap: signingIn
+              ? null
+              : () => unawaited(
+                  ref.read(tailnetSignInProvider.notifier).signIn(),
+                ),
         ),
-        ListItem(
-          title: Text(appLocalizations.copyLink),
-          trailing: const GlyphIcon(AppGlyphs.copy),
-          onTap: () => unawaited(dialogs.copy(loginUrl)),
-        ),
+        if (loginUrl.isNotEmpty)
+          ListItem(
+            title: Text(appLocalizations.copyLink),
+            trailing: const GlyphIcon(AppGlyphs.copy),
+            onTap: () => unawaited(dialogs.copy(loginUrl)),
+          ),
       ],
     ];
   }
@@ -197,7 +212,7 @@ class TailscaleView extends ConsumerWidget {
                 select: (state) => state.enable,
                 update: (state, value) => state.copyWith(enable: value),
               ),
-              if (enabled) ..._statusItems(context, phase, status),
+              if (enabled) ..._statusItems(context, ref, phase, status),
             ],
           ),
           generateSection(

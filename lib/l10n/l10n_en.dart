@@ -4923,6 +4923,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'It connects once you finish signing in in the browser.';
 
   @override
+  String get tailnetSignInPending => 'Getting sign-in link…';
+
+  @override
   String get tailnetApprovalTitle => 'Waiting for admin approval';
 
   @override

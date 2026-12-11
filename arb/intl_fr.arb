@@ -1416,6 +1416,7 @@
   "tailnetConnectingDesc": "Récupération des informations auprès du serveur de contrôle.",
   "tailnetSignInTitle": "Connectez-vous à Tailscale",
   "tailnetSignInDesc": "La connexion se fait après l’identification dans le navigateur.",
+  "tailnetSignInPending": "Obtention du lien de connexion…",
   "tailnetApprovalTitle": "En attente de l’administrateur",
   "tailnetApprovalDesc": "Identifié. La connexion se fera après l’approbation de cet appareil.",
   "tailnetFailedTitle": "Échec de la connexion à Tailscale",

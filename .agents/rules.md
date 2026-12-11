@@ -458,6 +458,11 @@ Android Core tests construct an independent instance with `CoreLib.scoped(fakeSe
 mock left behind makes the next `initEditorNative` throw that the bridge is initialized twice, and hands every later
 `EditorView` the mock's null `RopeBridge`.
 
+The test binding installs the `flutter/assets` handler once per isolate. `setMockMessageHandler` on that channel, with a
+handler or with null, takes the assets from every later file, and a widget waiting for one animates until
+`pumpAndSettle` times out. Intercept it with the messenger's `allMessagesHandler` and set that back to null in
+`addTearDown`.
+
 Three globals in `lib/common` reach real host state and carry a `@visibleForTesting` seam to stand in front of it:
 `AutoLaunch.entry`, `listNetworkInterfaces` and `LinkManager.uriLinkStream`. Replace the entry in particular — every
 `setEnabled`/`isEnabled` reaches the actual autostart entry (the macOS login item, a `.desktop` file or a registry

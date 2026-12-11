@@ -45,6 +45,7 @@ final Map<String, _Call> _calls = {
   'mesh.watch': (api) => _first(api.watchTailnet()),
   'mesh.setExitNode': (api) => api.setExitNode('router'),
   'mesh.logout': (api) => api.logoutTailnet(),
+  'mesh.login': (api) => api.loginTailnet(),
   'mesh.ping': (api) =>
       api.pingPeer('100.64.0.1', timeout: const Duration(seconds: 5)),
   'engine.stop': (api) => api.stopEngine(),

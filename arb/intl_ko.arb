@@ -1416,6 +1416,7 @@
   "tailnetConnectingDesc": "제어 서버에서 네트워크 정보를 가져오는 중입니다.",
   "tailnetSignInTitle": "Tailscale 로그인이 필요합니다",
   "tailnetSignInDesc": "브라우저에서 로그인을 마치면 자동으로 연결됩니다.",
+  "tailnetSignInPending": "로그인 링크를 가져오는 중…",
   "tailnetApprovalTitle": "관리자 승인을 기다리는 중",
   "tailnetApprovalDesc": "로그인되었습니다. 관리자가 이 기기를 승인하면 연결됩니다.",
   "tailnetFailedTitle": "Tailscale 연결 실패",

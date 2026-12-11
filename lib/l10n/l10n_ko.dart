@@ -4776,6 +4776,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tailnetSignInDesc => '브라우저에서 로그인을 마치면 자동으로 연결됩니다.';
 
   @override
+  String get tailnetSignInPending => '로그인 링크를 가져오는 중…';
+
+  @override
   String get tailnetApprovalTitle => '관리자 승인을 기다리는 중';
 
   @override

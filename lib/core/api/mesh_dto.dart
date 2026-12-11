@@ -70,10 +70,41 @@ class MeshPeer {
   );
 }
 
+sealed class MeshLogin {
+  const MeshLogin();
+
+  factory MeshLogin.fromJson(JsonMap json) => switch (json['state']) {
+    'fetching' => const MeshLoginFetching(),
+    'ready' => MeshLoginReady(json['url'] as String),
+    'failed' => MeshLoginFailed(json['error'] as String),
+    _ => const MeshLoginIdle(),
+  };
+}
+
+final class MeshLoginIdle extends MeshLogin {
+  const MeshLoginIdle();
+}
+
+final class MeshLoginFetching extends MeshLogin {
+  const MeshLoginFetching();
+}
+
+final class MeshLoginReady extends MeshLogin {
+  const MeshLoginReady(this.url);
+
+  final String url;
+}
+
+final class MeshLoginFailed extends MeshLogin {
+  const MeshLoginFailed(this.error);
+
+  final String error;
+}
+
 @immutable
 class MeshStatus {
   final MeshState state;
-  final String loginUrl;
+  final MeshLogin login;
   final String error;
 
   /// The tailnet's name.
@@ -86,7 +117,7 @@ class MeshStatus {
 
   const MeshStatus({
     required this.state,
-    this.loginUrl = '',
+    this.login = const MeshLoginIdle(),
     this.error = '',
     this.name = '',
     this.own,
@@ -96,7 +127,7 @@ class MeshStatus {
 
   factory MeshStatus.fromJson(JsonMap json) => MeshStatus(
     state: MeshState.parse(json['state']),
-    loginUrl: json['loginUrl'] as String? ?? '',
+    login: MeshLogin.fromJson(_map(json['login'])),
     error: json['error'] as String? ?? '',
     name: json['name'] as String,
     own: switch (_optionalMap(json['own'])) {
@@ -106,6 +137,16 @@ class MeshStatus {
     exitNode: json['exitNode'] as String,
     peers: _list(json['peers'], MeshPeer.fromJson),
   );
+
+  String get loginUrl => switch (login) {
+    MeshLoginReady(:final url) => url,
+    _ => '',
+  };
+
+  String get loginError => switch (login) {
+    MeshLoginFailed(:final error) => error,
+    _ => '',
+  };
 
   int get onlineCount => peers.where((peer) => peer.online).length;
 

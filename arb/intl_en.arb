@@ -1621,6 +1621,7 @@
   "tailnetConnectingDesc": "Getting network details from the control server.",
   "tailnetSignInTitle": "Sign in to Tailscale",
   "tailnetSignInDesc": "It connects once you finish signing in in the browser.",
+  "tailnetSignInPending": "Getting sign-in link…",
   "tailnetApprovalTitle": "Waiting for admin approval",
   "tailnetApprovalDesc": "You are signed in. It connects once an admin approves this device.",
   "tailnetFailedTitle": "Tailscale could not connect",

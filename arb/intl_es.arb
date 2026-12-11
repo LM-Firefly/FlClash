@@ -1416,6 +1416,7 @@
   "tailnetConnectingDesc": "Obteniendo la información de la red del servidor de control.",
   "tailnetSignInTitle": "Inicia sesión en Tailscale",
   "tailnetSignInDesc": "Se conecta al terminar de iniciar sesión en el navegador.",
+  "tailnetSignInPending": "Obteniendo el enlace de acceso…",
   "tailnetApprovalTitle": "Esperando la aprobación del administrador",
   "tailnetApprovalDesc": "Sesión iniciada. Se conecta cuando un administrador apruebe el dispositivo.",
   "tailnetFailedTitle": "Tailscale no pudo conectarse",

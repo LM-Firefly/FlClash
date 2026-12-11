@@ -4693,6 +4693,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tailnetSignInDesc => 'ブラウザでログインすると自動的に接続します。';
 
   @override
+  String get tailnetSignInPending => 'ログインリンクを取得中…';
+
+  @override
   String get tailnetApprovalTitle => '管理者の承認を待っています';
 
   @override

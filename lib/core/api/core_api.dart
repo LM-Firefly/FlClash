@@ -221,6 +221,9 @@ abstract interface class CoreApi {
 
   Future<void> logoutTailnet();
 
+  /// Asks for a new login link, which arrives through [watchTailnet].
+  Future<void> loginTailnet();
+
   Future<MeshPingResult> pingPeer(String addr, {required Duration timeout});
 
   Future<void> startEngine();

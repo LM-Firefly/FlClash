@@ -4925,6 +4925,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Подключение начнётся после входа в браузере.';
 
   @override
+  String get tailnetSignInPending => 'Получение ссылки для входа…';
+
+  @override
   String get tailnetApprovalTitle => 'Ожидается одобрение администратора';
 
   @override

@@ -106,6 +106,15 @@ final Map<String, bool Function(Json branch)> _unions = {
   'MitmModulePolicy': (branch) =>
       MitmModulePolicy.fromJson(branch) ==
       MitmModulePolicy('x', builtin: branch.containsKey('builtin')),
+  'MeshLogin': (branch) =>
+      branch['state'] ==
+      switch (MeshLogin.fromJson(branch)) {
+        MeshLoginIdle() => 'idle',
+        MeshLoginFetching() => 'fetching',
+        MeshLoginReady(:final url) when url == branch['url'] => 'ready',
+        MeshLoginFailed(:final error) when error == branch['error'] => 'failed',
+        _ => null,
+      },
 };
 
 const _argumentTypes = {

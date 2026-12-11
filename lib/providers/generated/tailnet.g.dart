@@ -209,6 +209,64 @@ final class TailnetStatusProvider
 
 String _$tailnetStatusHash() => r'46cabfd047f3f0c793287f78324edb991277d62c';
 
+/// Whether the user asked to sign in and the link has not arrived yet.
+
+@ProviderFor(TailnetSignIn)
+final tailnetSignInProvider = TailnetSignInProvider._();
+
+/// Whether the user asked to sign in and the link has not arrived yet.
+final class TailnetSignInProvider
+    extends $NotifierProvider<TailnetSignIn, bool> {
+  /// Whether the user asked to sign in and the link has not arrived yet.
+  TailnetSignInProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'tailnetSignInProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$tailnetSignInHash();
+
+  @$internal
+  @override
+  TailnetSignIn create() => TailnetSignIn();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$tailnetSignInHash() => r'b9b7eee21212c1160a29a335c3573d5145094c5f';
+
+/// Whether the user asked to sign in and the link has not arrived yet.
+
+abstract class _$TailnetSignIn extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(tailnetPhase)
 final tailnetPhaseProvider = TailnetPhaseProvider._();
 

@@ -56,7 +56,10 @@ final class TailnetLiveStatus extends LiveStatus {
   String _body(AppLocalizations appLocalizations) {
     final status = this.status;
     return switch (phase) {
-      TailnetPhase.needsLogin => appLocalizations.tailnetSignInDesc,
+      TailnetPhase.needsLogin => switch (status?.loginError) {
+        final error? when error.isNotEmpty => error,
+        _ => appLocalizations.tailnetSignInDesc,
+      },
       TailnetPhase.needsApproval => appLocalizations.tailnetApprovalDesc,
       TailnetPhase.connected => [
         if (status != null && status.name.isNotEmpty) status.name,
@@ -75,17 +78,20 @@ final class TailnetLiveStatus extends LiveStatus {
     unawaited(BaseNavigator.push<void>(context, const TailscaleView()));
   }
 
-  LiveStatusAction? _action(BuildContext context, LiveStatusCardScope scope) {
+  LiveStatusAction? _action(
+    BuildContext context,
+    WidgetRef ref,
+    LiveStatusCardScope scope,
+  ) {
     final colorScheme = context.colorScheme;
     final appLocalizations = context.appLocalizations;
-    final loginUrl = status?.loginUrl ?? '';
     return switch (phase) {
       TailnetPhase.needsLogin => (
-        label: appLocalizations.signIn,
+        label: ref.watch(tailnetSignInProvider)
+            ? appLocalizations.tailnetSignInPending
+            : appLocalizations.signIn,
         onPressed: scope.effect(
-          () => loginUrl.isEmpty
-              ? _openPage(context)
-              : unawaited(dialogs.openUrl(loginUrl)),
+          () => unawaited(ref.read(tailnetSignInProvider.notifier).signIn()),
         ),
         background: colorScheme.warningFill,
         foreground: colorScheme.onWarningFill,
@@ -125,7 +131,7 @@ final class TailnetLiveStatus extends LiveStatus {
       ),
       title: _title(context.appLocalizations),
       body: _body(context.appLocalizations),
-      action: _action(context, scope),
+      action: _action(context, ref, scope),
       ask: null,
     );
   }

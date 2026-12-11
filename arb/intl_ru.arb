@@ -1416,6 +1416,7 @@
   "tailnetConnectingDesc": "Получение сведений о сети от сервера управления.",
   "tailnetSignInTitle": "Нужен вход в Tailscale",
   "tailnetSignInDesc": "Подключение начнётся после входа в браузере.",
+  "tailnetSignInPending": "Получение ссылки для входа…",
   "tailnetApprovalTitle": "Ожидается одобрение администратора",
   "tailnetApprovalDesc": "Вход выполнен. Подключение после одобрения устройства.",
   "tailnetFailedTitle": "Не удалось подключить Tailscale",

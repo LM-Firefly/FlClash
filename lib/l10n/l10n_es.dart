@@ -4973,6 +4973,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Se conecta al terminar de iniciar sesión en el navegador.';
 
   @override
+  String get tailnetSignInPending => 'Obteniendo el enlace de acceso…';
+
+  @override
   String get tailnetApprovalTitle =>
       'Esperando la aprobación del administrador';
 

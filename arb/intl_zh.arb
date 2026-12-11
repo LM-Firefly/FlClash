@@ -1416,6 +1416,7 @@
   "tailnetConnectingDesc": "正在向控制服务器获取网络信息。",
   "tailnetSignInTitle": "需要登录 Tailscale",
   "tailnetSignInDesc": "在浏览器中完成登录后自动连接。",
+  "tailnetSignInPending": "正在获取登录链接…",
   "tailnetApprovalTitle": "等待管理员批准",
   "tailnetApprovalDesc": "已登录，管理员批准此设备后自动连接。",
   "tailnetFailedTitle": "Tailscale 连接失败",

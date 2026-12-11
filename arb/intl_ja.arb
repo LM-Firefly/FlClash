@@ -1416,6 +1416,7 @@
   "tailnetConnectingDesc": "コントロールサーバーからネットワーク情報を取得しています。",
   "tailnetSignInTitle": "Tailscale へのログインが必要です",
   "tailnetSignInDesc": "ブラウザでログインすると自動的に接続します。",
+  "tailnetSignInPending": "ログインリンクを取得中…",
   "tailnetApprovalTitle": "管理者の承認を待っています",
   "tailnetApprovalDesc": "ログイン済みです。管理者がこのデバイスを承認すると接続します。",
   "tailnetFailedTitle": "Tailscale に接続できませんでした",

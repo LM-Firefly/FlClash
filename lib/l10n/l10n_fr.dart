@@ -4975,6 +4975,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'La connexion se fait après l’identification dans le navigateur.';
 
   @override
+  String get tailnetSignInPending => 'Obtention du lien de connexion…';
+
+  @override
   String get tailnetApprovalTitle => 'En attente de l’administrateur';
 
   @override

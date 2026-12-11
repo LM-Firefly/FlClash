@@ -132,6 +132,9 @@ final class RpcCoreApi implements CoreApi {
   Future<void> logoutTailnet() => _command('mesh.logout', params: _tailnet);
 
   @override
+  Future<void> loginTailnet() => _command('mesh.login', params: _tailnet);
+
+  @override
   Future<MeshPingResult> pingPeer(String addr, {required Duration timeout}) =>
       _call(
         'mesh.ping',

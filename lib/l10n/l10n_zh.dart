@@ -4647,6 +4647,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tailnetSignInDesc => '在浏览器中完成登录后自动连接。';
 
   @override
+  String get tailnetSignInPending => '正在获取登录链接…';
+
+  @override
   String get tailnetApprovalTitle => '等待管理员批准';
 
   @override
