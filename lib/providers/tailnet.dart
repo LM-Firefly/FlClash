@@ -52,6 +52,10 @@ Stream<MeshStatus?> tailnetStatus(Ref ref) {
 @visibleForTesting
 Future<bool> Function(Uri url) openSignInPage = launchUrl;
 
+// The Core's own limit on a login request, `loginTimeout` in Concord's
+// crates/tsnet/go/login.go.
+const _linkTimeout = Duration(seconds: 30);
+
 /// Whether the user asked to sign in and the link has not arrived yet.
 @Riverpod(keepAlive: true)
 class TailnetSignIn extends _$TailnetSignIn {
@@ -92,17 +96,22 @@ class TailnetSignIn extends _$TailnetSignIn {
       error.kind == 'unavailable' &&
       ref.read(tailnetStatusProvider).value?.login is MeshLoginIdle;
 
+  // A refused auth key can report the request as failed and the link still
+  // follows, so a failure alone does not end the wait.
   Future<String> _requestLink() async {
     final api = ref.read(coreHandlerProvider).api;
     await api.loginTailnet();
-    final settled = await api.watchTailnet().firstWhere(
-      (status) =>
-          status.state != MeshState.needsLogin ||
-          status.login is MeshLoginReady ||
-          status.login is MeshLoginFailed,
-      orElse: () => const MeshStatus(state: MeshState.stopped),
-    );
-    return settled.loginUrl;
+    final settled = await api
+        .watchTailnet()
+        .where(
+          (status) =>
+              status.state != MeshState.needsLogin ||
+              status.login is MeshLoginReady,
+        )
+        .timeout(_linkTimeout, onTimeout: (sink) => sink.close())
+        .take(1)
+        .toList();
+    return settled.firstOrNull?.loginUrl ?? '';
   }
 }
 

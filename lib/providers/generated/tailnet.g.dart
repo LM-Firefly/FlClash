@@ -245,7 +245,7 @@ final class TailnetSignInProvider
   }
 }
 
-String _$tailnetSignInHash() => r'b9b7eee21212c1160a29a335c3573d5145094c5f';
+String _$tailnetSignInHash() => r'7064d38391193c1917fceccf8c49874cad370572';
 
 /// Whether the user asked to sign in and the link has not arrived yet.
 

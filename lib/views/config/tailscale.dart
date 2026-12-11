@@ -132,11 +132,11 @@ class TailscaleView extends ConsumerWidget {
       if (phase == TailnetPhase.needsLogin) ...[
         ListItem(
           title: Text(appLocalizations.signIn),
-          subtitle: signingIn
+          subtitle: loginError.isNotEmpty
+              ? Text(loginError)
+              : signingIn
               ? Text(appLocalizations.tailnetSignInPending)
-              : loginError.isEmpty
-              ? null
-              : Text(loginError),
+              : null,
           trailing: signingIn
               ? const ActivityIndicator(size: 20)
               : const GlyphIcon(AppGlyphs.openExternal),

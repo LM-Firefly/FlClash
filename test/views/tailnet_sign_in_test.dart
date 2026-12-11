@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:prism_ui/banner.dart';
+import 'package:prism_ui/loading.dart';
 
 import '../helpers/core_mocks.dart';
 import '../helpers/host_scaffold.dart';
@@ -128,24 +129,81 @@ void main() {
     expect(find.text('Copy link'), findsOneWidget);
   });
 
-  testWidgets('a failed request shows why, and tapping again retries', (
-    tester,
-  ) async {
+  testWidgets('a link that follows a refusal still opens', (tester) async {
     await pump(tester, const TailscaleView(isAndroid: true));
     await tester.tap(find.text('Sign in'));
     await settle(tester);
 
-    await report(tester, _needsLogin(const MeshLoginFailed('no route')));
+    await report(tester, _needsLogin(const MeshLoginFetching()));
+    await report(tester, _needsLogin(const MeshLoginFailed('invalid key')));
 
-    expect(find.text('no route'), findsOneWidget);
-    expect(find.text(_pending), findsNothing);
+    expect(find.text('invalid key'), findsOneWidget);
+    expect(find.byType(ActivityIndicator), findsOneWidget);
     expect(opened, isEmpty);
 
+    await report(tester, _needsLogin(const MeshLoginReady(_link)));
+
+    expect(opened, [Uri.parse(_link)]);
+    expect(find.byType(ActivityIndicator), findsNothing);
+    expect(find.text('invalid key'), findsNothing);
+  });
+
+  testWidgets('a request that gets no link gives up, and tapping retries', (
+    tester,
+  ) async {
+    final watch = StreamController<MeshStatus>();
+    addTearDown(watch.close);
+    when(() => core.api.watchTailnet()).thenAnswer((_) => watch.stream);
+    await pump(tester, const TailscaleView(isAndroid: true));
+    await tester.tap(find.text('Sign in'));
+    await settle(tester);
+
+    const failed = MeshLoginFailed('no route');
+    watch.add(_needsLogin(failed));
+    await report(tester, _needsLogin(failed));
+    await tester.pump(const Duration(seconds: 20));
+    // Another report without a link does not start the time over.
+    watch.add(_needsLogin(failed));
+    await tester.pump(const Duration(seconds: 8));
+
+    expect(find.byType(ActivityIndicator), findsOneWidget);
+    expect(watch.hasListener, isTrue);
+
+    await tester.pump(const Duration(seconds: 2));
+    // Cancelling the watch finishes on the real event loop.
+    await tester.runAsync(() async {});
+    await settle(tester);
+
+    expect(find.byType(ActivityIndicator), findsNothing);
+    expect(find.text('no route'), findsOneWidget);
+    expect(watch.hasListener, isFalse);
+    expect(opened, isEmpty);
+
+    when(() => core.api.watchTailnet()).thenAnswer((_) => statuses.stream);
     await tester.tap(find.text('Sign in'));
     await settle(tester);
     verify(() => core.api.loginTailnet()).called(2);
     await report(tester, _needsLogin(const MeshLoginReady(_link)));
     expect(opened, [Uri.parse(_link)]);
+  });
+
+  testWidgets('a login that is no longer needed ends the wait', (tester) async {
+    final watch = StreamController<MeshStatus>();
+    addTearDown(watch.close);
+    when(() => core.api.watchTailnet()).thenAnswer((_) => watch.stream);
+    await pump(tester, const TailscaleView(isAndroid: true));
+    await tester.tap(find.text('Sign in'));
+    await settle(tester);
+    expect(find.byType(ActivityIndicator), findsOneWidget);
+
+    watch.add(const MeshStatus(state: MeshState.running));
+    await tester.pump();
+    await tester.runAsync(() async {});
+    await settle(tester);
+
+    expect(find.byType(ActivityIndicator), findsNothing);
+    expect(watch.hasListener, isFalse);
+    expect(opened, isEmpty);
   });
 
   testWidgets('a tap asks for a new link even when one is already there', (
