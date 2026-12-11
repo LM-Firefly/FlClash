@@ -152,6 +152,11 @@ _Harness _harness() {
   return (mocks: mocks, feeds: feeds);
 }
 
+/// An apply waits for the watch to list the groups or to end.
+void _endProxyWatch(_Harness harness) => when(
+  () => harness.mocks.api.watchProxies(),
+).thenAnswer((_) => const Stream.empty());
+
 ConnectionInfo _connection(
   int id, {
   int upload = 0,
@@ -2145,6 +2150,7 @@ void main() {
           buildNumber: '1',
         );
         final harness = _harness();
+        _endProxyWatch(harness);
         var rejecting = true;
         var generalCalls = 0;
         var initialSync = true;
@@ -2403,6 +2409,7 @@ void main() {
 
         final broken = Profile.normal(label: 'broken');
         final firstHarness = _harness();
+        _endProxyWatch(firstHarness);
         when(
           () => firstHarness.mocks.api.inspectProfile(any()),
         ).thenThrow(Exception('script threw'));
@@ -2444,6 +2451,7 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
 
         final secondHarness = _harness();
+        _endProxyWatch(secondHarness);
         var generalCalls = 0;
         when(() => secondHarness.mocks.api.general()).thenAnswer((_) async {
           generalCalls++;

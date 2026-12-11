@@ -252,14 +252,14 @@ final class RpcCoreApi implements CoreApi {
   @override
   Stream<ProxyUpdate> watchProxies() {
     return client
-        .watch<ProxyGroupsDto, ProxyDelta>(
+        .watchEncoded<ProxyDelta>(
           'proxy.watch',
-          decodeSnapshot: (r) => ProxyGroupsDto.fromJson(_object(r)),
           decodeEvent: ProxyDelta.fromJson,
         )
         .expand(
           (frame) => [
-            if (frame.snapshot case final snapshot?) ProxiesReset(snapshot),
+            if (frame.snapshot case final snapshot?)
+              _EncodedProxiesReset(snapshot),
             for (final delta in frame.events) ProxiesChanged(delta),
           ],
         );
@@ -678,3 +678,14 @@ final class RpcCoreApi implements CoreApi {
 }
 
 Object? _resultOrNull(Object? result) => _object(result)['result'];
+
+final class _EncodedProxiesReset extends ProxiesReset {
+  final EncodedSnapshot _snapshot;
+
+  _EncodedProxiesReset(this._snapshot) : super.base();
+
+  @override
+  late final ProxyGroupsDto groups = ProxyGroupsDto.fromJson(
+    _object(_snapshot.decode()),
+  );
+}

@@ -930,6 +930,75 @@ void main() {
       },
     );
 
+    group('encoded', () {
+      Future<(List<WatchFrame<EncodedSnapshot, int>>, List<Object>, int)>
+      listen() async {
+        await connect();
+        final frames = <WatchFrame<EncodedSnapshot, int>>[];
+        final errors = <Object>[];
+        final subscription = client
+            .watchEncoded<int>(
+              'traffic.watch',
+              decodeEvent: (event) => event['n'] as int,
+            )
+            .listen(frames.add, onError: errors.add);
+        addTearDown(subscription.cancel);
+        await settle();
+        channel.answerHello();
+        await settle();
+        final id = channel.lastCall('traffic.watch')['id'] as int;
+        return (frames, errors, id);
+      }
+
+      for (final (size, text) in [
+        ('small', 'x'),
+        ('large', 'x' * coreOffloadBytes),
+      ]) {
+        test('takes the sub off a $size answer and leaves the snapshot to '
+            'its reader', () async {
+          final (frames, _, id) = await listen();
+
+          channel.answer(id, {
+            'sub': 7,
+            'snapshot': {'text': text},
+          });
+          await settle();
+          channel.event(7, [
+            {'n': 1},
+          ]);
+
+          expect(channel.lastCall(r'$/credit')['params'], {'sub': 7, 'n': 4});
+          expect(frames.first.snapshot!.decode(), {'text': text});
+          expect(frames.last.events, [1]);
+        });
+      }
+
+      test('reports the error the Core answers with', () async {
+        final (frames, errors, id) = await listen();
+
+        channel.fail(id, {
+          'code': -32000,
+          'message': 'no',
+          'data': {'kind': 'unsupported'},
+        });
+        await settle();
+
+        expect((errors.single as CoreMethodException).code, 'unsupported');
+        expect(frames, isEmpty);
+      });
+
+      test('fails on an answer with no snapshot after its sub', () async {
+        final (frames, errors, id) = await listen();
+
+        channel.answer(id, {'sub': 7});
+        await settle();
+
+        expect((errors.single as CoreMethodException).code, 'invalid_response');
+        expect(frames, isEmpty);
+        expect(client.watchCount, 0);
+      });
+    });
+
     test('opens again after a resync and says so', () async {
       final (stream, _) = await open();
       final frames = <WatchFrame<JsonMap, int>>[];

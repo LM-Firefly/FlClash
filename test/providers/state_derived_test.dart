@@ -504,15 +504,15 @@ void main() {
       return (container: started, dock: dock);
     }
 
-    test('keeps the proxies item from the saved profile to the first groups, '
-        'although init ends before the core reports any', () async {
+    test('keeps the proxies item from the saved profile until init ends, by '
+        'which time the groups are in', () async {
       final run = startUp();
       expect(run.dock.single, contains(PageLabel.proxies));
 
       await pumpEventQueue();
-      run.container.read(initProvider.notifier).value = true;
-      await pumpEventQueue();
       run.container.read(groupsProvider.notifier).value = [group('Proxy')];
+      await pumpEventQueue();
+      run.container.read(initProvider.notifier).value = true;
       await pumpEventQueue();
 
       expect(
@@ -520,6 +520,19 @@ void main() {
         isTrue,
       );
       expect(run.dock.last, run.dock.first);
+    });
+
+    test('drops the proxies item when init ends without any group', () async {
+      final run = startUp();
+
+      await pumpEventQueue();
+      run.container.read(initProvider.notifier).value = true;
+      await pumpEventQueue();
+
+      expect(run.dock.map((items) => items.contains(PageLabel.proxies)), [
+        true,
+        false,
+      ]);
     });
 
     test('never shows the proxies item in direct mode', () async {
@@ -538,15 +551,16 @@ void main() {
     });
 
     test('a rejected config, for which the core reports only the hidden '
-        'GLOBAL, hides the proxies item in rule mode', () async {
+        'GLOBAL, hides the proxies item in rule mode once init ends', () async {
       final run = startUp();
 
-      await pumpEventQueue();
-      run.container.read(initProvider.notifier).value = true;
       await pumpEventQueue();
       run.container.read(groupsProvider.notifier).value = [
         group('GLOBAL', hidden: true),
       ];
+      await pumpEventQueue();
+      expect(run.dock.last, contains(PageLabel.proxies));
+      run.container.read(initProvider.notifier).value = true;
       await pumpEventQueue();
 
       expect(run.dock.map((items) => items.contains(PageLabel.proxies)), [

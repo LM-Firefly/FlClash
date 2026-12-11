@@ -33,9 +33,15 @@ class ProxiesAction extends _$ProxiesAction {
 
   Future<void>? _nextGroupBuild;
 
+  /// Outlives a failed watch, so that the next reload reopens it.
+  StreamSubscription<ProxyUpdate>? _groupsFeed;
+
+  Completer<void> _groupsSnapshot = Completer<void>()..complete();
+
   @override
   void build() {
     ref.onDispose(() => _delayWindow?.cancelled.complete());
+    ref.onDispose(closeGroupsFeed);
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
         cancelDelayTests();
@@ -48,6 +54,92 @@ class ProxiesAction extends _$ProxiesAction {
     _delayWindow = null;
     window?.cancelled.complete();
     ref.read(pendingDelayTestsProvider.notifier).clear();
+  }
+
+  void openGroupsFeed() {
+    ref.read(proxyWorkerProvider).onFailed = _recoverGroupsFeed;
+    _watchGroups();
+  }
+
+  void closeGroupsFeed() {
+    unawaited(_groupsFeed?.cancel());
+    _groupsFeed = null;
+    // A cancelled watch reports nothing more.
+    _releaseGroupsWaiters();
+  }
+
+  /// A new watch lists at once what the open one reports only after a debounce.
+  Future<void> reloadGroups() {
+    if (_groupsFeed != null) {
+      _watchGroups();
+    }
+    return groupsListed();
+  }
+
+  Future<void> groupsListed() async {
+    await _groupsSnapshot.future;
+    if (ref.mounted) {
+      await updateGroups();
+    }
+  }
+
+  void _watchGroups() {
+    final updates = _core.api.watchProxies();
+    unawaited(_groupsFeed?.cancel());
+    if (_groupsSnapshot.isCompleted) {
+      _groupsSnapshot = Completer<void>();
+    }
+    final worker = ref.read(proxyWorkerProvider);
+    _groupsFeed = updates.listen(
+      (update) {
+        worker.apply(update);
+        if (update is ProxiesReset) {
+          _releaseGroupsWaiters();
+        }
+        unawaited(updateGroups());
+      },
+      onError: (Object error) {
+        commonPrint.log(
+          'proxies feed: ${compactError(error)}',
+          logLevel: coreFailureLogLevel(error),
+        );
+        _releaseGroupsWaiters();
+      },
+      onDone: _releaseGroupsWaiters,
+    );
+  }
+
+  void _releaseGroupsWaiters() {
+    if (!_groupsSnapshot.isCompleted) {
+      _groupsSnapshot.complete();
+    }
+  }
+
+  void _recoverGroupsFeed(Object error) {
+    if (_groupsFeed == null) {
+      return;
+    }
+    commonPrint.log(
+      'proxy worker failed, reopening proxies feed: ${compactError(error)}',
+      logLevel: coreFailureLogLevel(error),
+    );
+    final worker = ref.read(proxyWorkerProvider);
+    // Rearmed only by a good build: a snapshot that always fails would loop.
+    worker
+      ..onFailed = null
+      ..onBuilt = () {
+        worker
+          ..onBuilt = null
+          ..onFailed = _recoverGroupsFeed;
+      };
+    try {
+      _watchGroups();
+    } catch (reopenError) {
+      commonPrint.log(
+        'proxies feed reopen failed: ${compactError(reopenError)}',
+        logLevel: coreFailureLogLevel(reopenError),
+      );
+    }
   }
 
   void updateGroupsDebounce([Duration? duration]) {

@@ -149,10 +149,21 @@ sealed class ProxyUpdate {
   const ProxyUpdate();
 }
 
-final class ProxiesReset extends ProxyUpdate {
+/// The whole listing, on subscribing and after a resync. One from the Core
+/// decodes when [groups] is first read, which is left to the proxy worker.
+abstract base class ProxiesReset extends ProxyUpdate {
+  const factory ProxiesReset(ProxyGroupsDto groups) = _DecodedProxiesReset;
+
+  const ProxiesReset.base();
+
+  ProxyGroupsDto get groups;
+}
+
+final class _DecodedProxiesReset extends ProxiesReset {
+  @override
   final ProxyGroupsDto groups;
 
-  const ProxiesReset(this.groups);
+  const _DecodedProxiesReset(this.groups) : super.base();
 }
 
 final class ProxiesChanged extends ProxyUpdate {

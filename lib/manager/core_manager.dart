@@ -118,6 +118,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
         }
       } else if (next != CoreStatus.connected) {
         _closeFeeds();
+        ref.read(proxiesActionProvider.notifier).closeGroupsFeed();
       }
       if (prev == CoreStatus.connected && next != CoreStatus.connected) {
         ref.read(requestsProvider.notifier).closeAll();
@@ -185,49 +186,8 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     unawaited(_resyncState());
     _feed('engine', api.watchEngineStatus(), _onEngineStatus);
     _openConnections();
-    _openProxies();
+    ref.read(proxiesActionProvider.notifier).openGroupsFeed();
     _syncLogFeed();
-  }
-
-  void _openProxies() {
-    final worker = ref.read(proxyWorkerProvider);
-    worker.onFailed = _recoverProxies;
-    _watchProxies(worker);
-  }
-
-  void _watchProxies(ProxyWorker worker) {
-    _feed('proxies', _core.api.watchProxies(), (update) {
-      worker.apply(update);
-      unawaited(ref.read(proxiesActionProvider.notifier).updateGroups());
-    });
-  }
-
-  void _recoverProxies(Object error) {
-    if (!mounted || !_feeds.containsKey('proxies')) {
-      return;
-    }
-    commonPrint.log(
-      'proxy worker failed, reopening proxies feed: ${compactError(error)}',
-      logLevel: coreFailureLogLevel(error),
-    );
-    final worker = ref.read(proxyWorkerProvider);
-    // A snapshot that fails every time must not reopen the feed in a loop, so
-    // the handler returns only once the reopened worker has built groups.
-    worker
-      ..onFailed = null
-      ..onBuilt = () {
-        worker
-          ..onBuilt = null
-          ..onFailed = _recoverProxies;
-      };
-    try {
-      _watchProxies(worker);
-    } catch (reopenError) {
-      commonPrint.log(
-        'proxies feed reopen failed: ${compactError(reopenError)}',
-        logLevel: coreFailureLogLevel(reopenError),
-      );
-    }
   }
 
   /// Kept for the session: a new watch's snapshot misses what closed meanwhile.

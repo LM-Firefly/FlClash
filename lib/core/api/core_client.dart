@@ -76,12 +76,29 @@ final class WatchFrame<S, E> {
   });
 }
 
+/// A watch's opening answer, still encoded. [decode] works only once.
+final class EncodedSnapshot {
+  final TransferableTypedData _answer;
+
+  EncodedSnapshot._(Uint8List answer)
+    : _answer = TransferableTypedData.fromList([answer]);
+
+  Object? decode() {
+    final answer = _decoder.convert(_answer.materialize().asUint8List()) as Map;
+    return (answer['result'] as Map)['snapshot'];
+  }
+}
+
+/// Reads a result off the frame as it came, or null to have it decoded.
+typedef _FrameReader = Object? Function(Uint8List frame);
+
 class _Pending {
   final Completer<Object?> completer = Completer<Object?>();
   final Decoder<Object?> decode;
+  final _FrameReader? read;
   Timer? timer;
 
-  _Pending(this.decode);
+  _Pending(this.decode, this.read);
 }
 
 typedef _FrameWriter = void Function(List<int>);
@@ -313,12 +330,25 @@ final class CoreClient {
         'maxBatchMs': ?maxBatchMs,
         'maxBatchBytes': ?maxBatchBytes,
       },
-      decodeSnapshot,
+      _Watch._openedDecoder(decodeSnapshot),
       decodeEvent,
       isLast,
     );
     return watch.stream;
   }
+
+  Stream<WatchFrame<EncodedSnapshot, E>> watchEncoded<E>(
+    String method, {
+    required E Function(JsonMap event) decodeEvent,
+  }) => _Watch<EncodedSnapshot, E>(
+    this,
+    method,
+    {'credit': 0},
+    _refuseUnreadOpen,
+    decodeEvent,
+    null,
+    readOpened: _readEncodedOpen,
+  ).stream;
 
   ({int id, Future<T> result}) _begin<T>(
     String method,
@@ -326,6 +356,7 @@ final class CoreClient {
     Decoder<T> decode,
     Duration timeout, {
     _FrameWriter? write,
+    _FrameReader? read,
   }) {
     if (_closed) {
       return (
@@ -336,7 +367,7 @@ final class CoreClient {
       );
     }
     final id = ++_nextId;
-    final pending = _Pending(decode);
+    final pending = _Pending(decode, read);
     _pending[id] = pending;
     pending.timer = Timer(timeout, () {
       _abandon(id, TimeoutException('Core method $method timed out', timeout));
@@ -468,11 +499,18 @@ final class CoreClient {
       );
       return;
     }
-    if (id != null && frame.length >= coreOffloadBytes) {
-      final pending = _pending[id];
-      if (pending != null) {
-        unawaited(_decodeAway(id, frame, pending));
-        return;
+    if (id != null) {
+      if (_pending[id] case final pending?) {
+        if (pending.read?.call(frame) case final result?) {
+          _pending.remove(id);
+          pending.timer?.cancel();
+          pending.completer.complete(result);
+          return;
+        }
+        if (frame.length >= coreOffloadBytes) {
+          unawaited(_decodeAway(id, frame, pending));
+          return;
+        }
       }
     }
     final Object? decoded;

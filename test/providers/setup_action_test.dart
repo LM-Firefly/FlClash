@@ -327,6 +327,15 @@ ProfileInspect _inspected({
   rules: rules,
 );
 
+ProxyGroupsDto _listing(String group) => ProxyGroupsDto(
+  order: [group, 'GLOBAL'],
+  groups: [
+    _groupInfo(group, all: const ['HK-01']),
+    _groupInfo('GLOBAL', hidden: true, all: [group]),
+  ],
+  nodes: const [NodeInfo(name: 'HK-01', type: 'ss')],
+);
+
 GroupInfo _groupInfo(
   String name, {
   String type = 'Selector',
@@ -5126,6 +5135,198 @@ void main() {
         await Future.wait([apply, patch]);
 
         expect(sent, ['apply', 'patch allowLan=true']);
+      });
+    });
+
+    group('the groups an apply returns with', () {
+      final first = Profile.normal(label: 'first');
+      final second = Profile.normal(label: 'second');
+      late MockCoreApi api;
+      late List<StreamController<ProxyUpdate>> watches;
+      late ProviderContainer scoped;
+      late SetupAction setup;
+      late ProxiesAction proxies;
+
+      setUp(() {
+        final mocks = coreMocks();
+        api = mocks.api;
+        watches = [];
+        when(
+          () => api.inspectProfile(any()),
+        ).thenAnswer((_) async => _inspected());
+        when(() => api.providers()).thenAnswer((_) async => []);
+        when(() => _applied(api)).thenAnswer((_) async => const []);
+        registerFallbackValue(const ConfigPatch());
+        when(
+          () => api.patchConfig(any(), generation: any(named: 'generation')),
+        ).thenAnswer((_) async => 1);
+        when(() => api.watchProxies()).thenAnswer((_) {
+          final watch = StreamController<ProxyUpdate>.broadcast();
+          addTearDown(watch.close);
+          watches.add(watch);
+          return watch.stream;
+        });
+        final worker = ProxyWorker();
+        addTearDown(worker.close);
+        scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([first, second])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => first.id),
+            setupStateProvider.overrideWith(
+              (_, profileId) =>
+                  nullProfileSetupState.copyWith(profileId: profileId),
+            ),
+            proxyWorkerProvider.overrideWithValue(worker),
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.listen(currentProfileIdProvider, (_, _) {});
+        setup = scoped.read(setupActionProvider.notifier);
+        proxies = scoped.read(proxiesActionProvider.notifier);
+      });
+
+      List<String> shownGroups() => [
+        for (final group in scoped.read(currentGroupsStateProvider).value)
+          group.name,
+      ];
+
+      Future<void> until(bool Function() reached) async {
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (!reached()) {
+          if (DateTime.now().isAfter(deadline)) {
+            fail('never reached');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      }
+
+      // Long enough for an apply that waits on nothing to have ended.
+      Future<void> settle() =>
+          Future<void>.delayed(const Duration(milliseconds: 100));
+
+      Future<void> expectApplied(Future<bool> result) async =>
+          expect(await result.timeout(const Duration(seconds: 5)), isTrue);
+
+      Future<void> connect(String group) async {
+        proxies.openGroupsFeed();
+        watches.single.add(ProxiesReset(_listing(group)));
+        await proxies.groupsListed().timeout(const Duration(seconds: 5));
+        expect(shownGroups(), [group]);
+      }
+
+      Future<({Future<bool> result, bool Function() ended})>
+      applyUpToTheListing() async {
+        var ended = false;
+        final result = setup
+            .applyProfile(force: true)
+            .whenComplete(() => ended = true);
+        await until(() => ended || watches.length == 2);
+        await settle();
+        expect(ended, isFalse);
+        return (result: result, ended: () => ended);
+      }
+
+      test('an apply ends with the groups of the config it pushed, never '
+          'passing through none', () async {
+        await connect('Old');
+        final seen = <List<Group>>[];
+        scoped.listen(groupsProvider, (_, next) => seen.add(next));
+
+        final apply = await applyUpToTheListing();
+        expect(watches.first.hasListener, isFalse);
+        watches.last.add(ProxiesReset(_listing('New')));
+
+        await expectApplied(apply.result);
+        expect(shownGroups(), ['New']);
+        expect(seen, everyElement(isNotEmpty));
+      });
+
+      test('an apply that pushes nothing still ends only once the Core has '
+          'listed its groups', () async {
+        await expectApplied(setup.applyProfile(force: true));
+        globalState.appliedConfig = AppliedRunning(globalState.lastConfigMd5!);
+        proxies.openGroupsFeed();
+        var listenersOpened = false;
+        var ended = false;
+        final result = setup
+            .applyProfile(
+              preloadInvoke: () async {
+                listenersOpened = true;
+              },
+            )
+            .whenComplete(() => ended = true);
+        await until(() => ended || listenersOpened);
+        await settle();
+        expect(listenersOpened, isTrue);
+        expect(ended, isFalse);
+        verify(
+          () => api.patchConfig(any(), generation: any(named: 'generation')),
+        ).called(1);
+
+        watches.single.add(ProxiesReset(_listing('Running')));
+
+        await expectApplied(result);
+        expect(shownGroups(), ['Running']);
+        verify(() => _applied(api)).called(1);
+      });
+
+      test('a watch that fails does not hold the apply', () async {
+        await connect('Old');
+        final apply = await applyUpToTheListing();
+
+        watches.last.addError(StateError('refused'));
+
+        await expectApplied(apply.result);
+        expect(shownGroups(), ['Old']);
+      });
+
+      test(
+        'losing the Core releases an apply waiting for the listing',
+        () async {
+          await connect('Old');
+          final apply = await applyUpToTheListing();
+
+          proxies.closeGroupsFeed();
+
+          await expectApplied(apply.result);
+        },
+      );
+
+      test('a watch reopened while an apply waits hands it the new '
+          'listing', () async {
+        await connect('Old');
+        final apply = await applyUpToTheListing();
+
+        scoped.read(proxyWorkerProvider).onFailed!(StateError('worker died'));
+        await settle();
+        expect(watches, hasLength(3));
+        expect(apply.ended(), isFalse);
+        watches.last.add(ProxiesReset(_listing('New')));
+
+        await expectApplied(apply.result);
+        expect(shownGroups(), ['New']);
+      });
+
+      test('a profile picked while the app is still starting is applied after '
+          'the start\'s own apply', () async {
+        final held = Completer<List<WarningInfo>>();
+        var pushes = 0;
+        when(() => _applied(api)).thenAnswer(
+          (_) => ++pushes == 1 ? held.future : Future.value(const []),
+        );
+        final starting = setup.initStatus();
+        await until(() => pushes == 1);
+
+        scoped.read(currentProfileIdProvider.notifier).value = second.id;
+        final switching = setup.fullSetup();
+        held.complete(const []);
+
+        await starting.timeout(const Duration(seconds: 5));
+        await expectApplied(switching);
+        await until(() => pushes == 2);
+        expect(scoped.read(coreStateSyncProvider).profileId, second.id);
       });
     });
   });

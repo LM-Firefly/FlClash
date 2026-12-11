@@ -188,10 +188,14 @@ class Bootstrap {
       );
     }
     await _container.read(coreActionProvider.notifier).startCore();
-    if (!_bootDecision.isDegraded) {
-      await _container.read(setupActionProvider.notifier).initStatus();
+    try {
+      if (!_bootDecision.isDegraded) {
+        await _container.read(setupActionProvider.notifier).initStatus();
+      }
+    } finally {
+      // The screens hold their loading state until this, failed start or not.
+      _container.read(initProvider.notifier).value = true;
     }
-    _container.read(initProvider.notifier).value = true;
     if (!_bootDecision.isDegraded) {
       unawaited(_container.read(resourcesActionProvider.notifier).autoUpdate());
       unawaited(

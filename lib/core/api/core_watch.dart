@@ -4,7 +4,8 @@ final class _Watch<S, E> {
   final CoreClient _client;
   final String _method;
   final Map<String, Object?> _params;
-  final Decoder<S>? _decodeSnapshot;
+  final Decoder<_Opened<S>> _decodeOpened;
+  final _Opened<S>? Function(Uint8List frame)? _readOpened;
   final E Function(JsonMap event) _decodeEvent;
   final bool Function(E event)? _isLast;
   late final StreamController<WatchFrame<S, E>> _controller;
@@ -20,10 +21,11 @@ final class _Watch<S, E> {
     this._client,
     this._method,
     this._params,
-    this._decodeSnapshot,
+    this._decodeOpened,
     this._decodeEvent,
-    this._isLast,
-  ) {
+    this._isLast, {
+    _Opened<S>? Function(Uint8List frame)? readOpened,
+  }) : _readOpened = readOpened {
     _controller = StreamController<WatchFrame<S, E>>(
       sync: true,
       onListen: _start,
@@ -52,8 +54,9 @@ final class _Watch<S, E> {
       final call = _client._begin<_Opened<S>>(
         _method,
         _params,
-        _openedDecoder(_decodeSnapshot),
+        _decodeOpened,
         _defaultTimeout,
+        read: _readOpened,
       );
       _requestId = call.id;
       final opened = await call.result;
@@ -225,6 +228,50 @@ final class _Watch<S, E> {
     }
   }
 }
+
+final _openedSubBytes = utf8.encode(',"result":{"sub":');
+final _openedSnapshotBytes = utf8.encode(',"snapshot":');
+
+/// The head `envelope.rs` and `session.rs` in `concord/crates/rpc/src` write:
+/// `{"jsonrpc":"2.0","id":1,"result":{"sub":2,"snapshot":…}}`.
+_Opened<EncodedSnapshot>? _readEncodedOpen(Uint8List frame) {
+  var cursor = _responsePrefix.length;
+  int? number() {
+    final start = cursor;
+    var value = 0;
+    for (; cursor < frame.length; cursor++) {
+      final digit = frame[cursor] - 0x30;
+      if (digit < 0 || digit > 9) {
+        break;
+      }
+      value = value * 10 + digit;
+    }
+    return cursor == start ? null : value;
+  }
+
+  bool skip(List<int> bytes) {
+    final end = cursor + bytes.length;
+    if (end > frame.length ||
+        _indexOfBytes(frame, bytes, cursor, end) != cursor) {
+      return false;
+    }
+    cursor = end;
+    return true;
+  }
+
+  number();
+  if (!skip(_openedSubBytes)) {
+    return null;
+  }
+  final sub = number();
+  if (sub == null || !skip(_openedSnapshotBytes)) {
+    return null;
+  }
+  return (sub: sub, snapshot: EncodedSnapshot._(frame));
+}
+
+Never _refuseUnreadOpen(Object? result) =>
+    throw const FormatException('Expected the sub, then the snapshot');
 
 final _eventMethodBytes = utf8.encode(r'"$/event"');
 final _subKeyBytes = utf8.encode('"sub"');

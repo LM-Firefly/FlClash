@@ -509,11 +509,17 @@ the error's `kind`, or its `reason` when the Core gives one (`rule_set_*` arrive
 reach is `core_unavailable` or `transport_*`, and `isUnansweredCoreError` tells a Core that never answered from one that
 refused. A response over 50 KB is decoded in an isolate, as is an event over 1 MiB, with the frame subscription paused
 so what follows is taken in the order sent. A batch closes at 50 KB, so only one large event gets that big.
+The answer that opens `proxy.watch` is not decoded there at all: the UI isolate reads its subscription id off the
+head and hands the bytes to the proxy worker, ahead of the deltas on the same port. A listing the worker cannot
+decode fails the worker, which reopens the watch.
 Streams (`traffic`, `connection`, `log`, `dns`, `route`, `events`, `proxy`) replace polling;
 `CoreManager` opens them when the Core is connected, `ConnectionBook` folds `connection.watch` into the open set and
-`ProxyBook` folds `proxy.watch` into the proxy listing. The groups shown are built from that listing alone, so after an
-apply they follow it by the Core's 250 ms of batching. A Core with no config lists nothing, which leaves the groups
-already shown.
+`ProxyBook` folds `proxy.watch` into the proxy listing. `ProxiesAction` owns that last watch, and the groups shown are
+built from its listing alone. The watch reports a change only after the Core's 250 ms of batching, so an apply reopens
+it once `config.apply` has answered and ends when the new snapshot is in; an apply that pushed nothing waits for the
+open watch's first one. `initProvider` turns true after that, and until it does the screens treat the groups as not yet
+known rather than absent: the dock goes by the saved profiles, the group cards draw skeletons and the proxies page
+loads. A Core with no config lists nothing, which leaves the groups already shown.
 Keep arguments, results and event data as structured JSON values rather than pre-encoded JSON strings; plain domain
 strings, such as country codes or provider contents, remain strings.
 
