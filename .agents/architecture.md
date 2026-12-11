@@ -1118,8 +1118,8 @@ Three controls switch a page between a few views, and each has one place.
   as the dock's lens bends its destinations, but shallower and without magnifying them, as iOS magnifies nothing
   here. The lens casts its shadow through `LiquidGlass.shadows`, which keeps it outside the pane: drawn as a
   decoration under the clear pane it showed through, a grey smudge 15 levels darker than the track on a light page.
-  It casts it over its own layer (`shadowsOver`): a lens reads outward at its rim, and reading its own shadow drew
-  speckles there.
+  A pane whose style refracts outward, as `lens` does, casts its shadow over its own layer, the dock's and the
+  switch's lenses with it: it reads past its edge, and reading its own shadow drew speckles and pale arcs there.
 - `ConnectedButton` and `ConnectedButtonGroup` also carry the home page's dashboard cards (outbound mode, the live
   connections feed), where the switch is the card's content and may carry a glyph or a count. Do not add a fourth
   look.

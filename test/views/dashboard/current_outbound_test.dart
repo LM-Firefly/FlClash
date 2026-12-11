@@ -20,6 +20,7 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +67,16 @@ class _RecordingSetupAction extends SetupAction {
   }
 }
 
+class _HeldFlags extends CachingAssetBundle {
+  final release = Completer<void>();
+
+  @override
+  Future<ByteData> load(String key) async {
+    if (key.startsWith('packages/circle_flags/')) await release.future;
+    return rootBundle.load(key);
+  }
+}
+
 class _Ips extends OutboundIpProbe {
   @override
   RoutedProbeState<String, IpInfo> build() => const RoutedProbeState({
@@ -83,6 +94,13 @@ class _Ips extends OutboundIpProbe {
 
   void search() => state = const RoutedProbeState({
     routedOutbound: ProbeEntry(phase: ProbePhase.probing),
+  });
+
+  void recheck() => state = const RoutedProbeState({
+    routedOutbound: ProbeEntry(
+      phase: ProbePhase.probing,
+      value: IpInfo(ip: _ip, countryCode: 'GB'),
+    ),
   });
 
   void moveTo(String countryCode) => state = RoutedProbeState({
@@ -218,6 +236,19 @@ Finder _flag(String code) => find.byWidgetPredicate(
 Finder _checkingRing() =>
     find.descendant(of: _badge(), matching: find.byType(ActivityIndicator));
 
+Finder _badgeSkeleton() =>
+    find.descendant(of: _badge(), matching: find.byType(SkeletonPill));
+
+Finder _markShadow() => find.descendant(
+  of: _badge(),
+  matching: find.byWidgetPredicate(
+    (widget) => switch (widget) {
+      DecoratedBox(decoration: ShapeDecoration(shadows: _?)) => true,
+      _ => false,
+    },
+  ),
+);
+
 double _rootGlow(WidgetTester tester) {
   final paint = tester.widget<CustomPaint>(
     find
@@ -229,6 +260,15 @@ double _rootGlow(WidgetTester tester) {
   );
   return (paint.painter! as dynamic).opacity as double;
 }
+
+double _ringOpacity(WidgetTester tester) => tester
+    .widget<FadeTransition>(
+      find
+          .ancestor(of: _checkingRing(), matching: find.byType(FadeTransition))
+          .first,
+    )
+    .opacity
+    .value;
 
 DashboardChip _chip(WidgetTester tester, String label) =>
     tester.widget<DashboardChip>(
@@ -412,6 +452,28 @@ void main() {
       _verifyProbed(mocks.api, times: 2);
     });
 
+    testWidgets('keeps the skeleton until its flag is drawn', (tester) async {
+      final flags = _HeldFlags();
+      await tester.pumpWidget(
+        DefaultAssetBundle(
+          bundle: flags,
+          child: _app((_, _) async => _residential),
+        ),
+      );
+      await tester.pump();
+
+      expect(_badgeSkeleton(), findsOneWidget);
+      final held = tester.getSize(_badgeSkeleton());
+      expect(_markShadow(), findsNothing);
+
+      flags.release.complete();
+      await tester.runAsync(() => Future<void>.delayed(commonDuration));
+      await tester.pump();
+
+      expect(_badgeSkeleton(), findsNothing);
+      expect(tester.getSize(_markShadow()), held);
+    });
+
     testWidgets('has a flag asset for the country, or a globe', (tester) async {
       Future<ByteData> flag(String code) =>
           rootBundle.load('packages/circle_flags/assets/svg/$code.svg');
@@ -453,6 +515,67 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(commonDuration));
       await tester.pump();
     }
+
+    testWidgets('fades the ring of a check in and out around a still flag', (
+      tester,
+    ) async {
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+      expect(_checkingRing(), findsNothing);
+
+      var flagPaints = 0;
+      debugProfilePaintsEnabled = true;
+      debugOnProfilePaint = (object) {
+        if ('${object.runtimeType}' == 'RenderVectorGraphic') {
+          flagPaints++;
+        }
+      };
+      try {
+        ipsOf(tester).recheck();
+        await tester.pump();
+        expect(flagPaints, isPositive);
+        await tester.pump(const Duration(milliseconds: 50));
+        flagPaints = 0;
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(_ringOpacity(tester), inExclusiveRange(0, 1));
+        expect(flagPaints, 0);
+      } finally {
+        debugProfilePaintsEnabled = false;
+        debugOnProfilePaint = null;
+      }
+      await tester.pump(commonDuration);
+      expect(_ringOpacity(tester), 1);
+
+      ipsOf(tester).moveTo('GB');
+      await tester.pump();
+      await tester.pump(commonDuration ~/ 2);
+      expect(_ringOpacity(tester), inExclusiveRange(0, 1));
+
+      await tester.pumpAndSettle();
+      expect(_checkingRing(), findsNothing);
+    });
+
+    testWidgets('takes a ring back from where it got to', (tester) async {
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      ipsOf(tester).recheck();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final reached = _ringOpacity(tester);
+      expect(reached, inExclusiveRange(0, 0.6));
+
+      ipsOf(tester).moveTo('GB');
+      await tester.pump();
+      expect(_ringOpacity(tester), closeTo(reached, 0.01));
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(_ringOpacity(tester), lessThan(reached));
+
+      await tester.pumpAndSettle();
+      expect(_checkingRing(), findsNothing);
+    });
 
     testWidgets('holds the place of its flag until a country is known', (
       tester,

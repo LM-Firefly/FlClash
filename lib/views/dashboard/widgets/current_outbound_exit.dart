@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/features/ip_quality/labels.dart';
@@ -16,6 +18,13 @@ import 'package:vector_graphics/vector_graphics_compat.dart'
 import 'card.dart';
 
 const _ipChipGap = 4.0;
+
+const _flagMask =
+    '<mask id="a"><circle cx="256" cy="256" r="256" fill="#fff"/></mask>'
+    '<g mask="url(#a)">';
+const _flagClip =
+    '<clipPath id="a"><circle cx="256" cy="256" r="256"/></clipPath>'
+    '<g clip-path="url(#a)">';
 
 double outboundExitHeight(
   BuildContext context, {
@@ -217,6 +226,7 @@ class _CountryBadgeState extends State<_CountryBadge> {
     final tooltip = context.appLocalizations.retry;
     final unknown = _UnknownCountry(size: size, color: foreground);
     final hasCode = code != null && code.isNotEmpty;
+    final placeholder = !hasCode && widget.loading;
     // ActivityIndicator's 4 wide ring fills 20/24 of it; the 2 clears the flag.
     final ringSize = (size / 2 + 2 + 4) * 2 * 24 / 20;
     return Tooltip(
@@ -241,35 +251,33 @@ class _CountryBadgeState extends State<_CountryBadge> {
                   side: _focused ? focusRingSide(colorScheme) : BorderSide.none,
                 ),
               ),
-              child: !hasCode && widget.loading
-                  ? SkeletonPill(width: size, height: size)
-                  : Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        DecoratedBox(
-                          decoration: ShapeDecoration(
-                            shape: AppShape.circle,
-                            shadows: DashboardShadows.mark(context),
-                          ),
-                          child: hasCode
-                              ? _CircleFlag(
-                                  key: ValueKey(code),
-                                  code: code,
-                                  size: size,
-                                  fallback: unknown,
-                                )
-                              : unknown,
-                        ),
-                        if (widget.checking)
-                          Positioned.fill(
-                            child: OverflowBox(
-                              maxWidth: ringSize,
-                              maxHeight: ringSize,
-                              child: ActivityIndicator(size: ringSize),
-                            ),
-                          ),
-                      ],
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  if (placeholder)
+                    SkeletonPill(width: size, height: size)
+                  else if (hasCode)
+                    _CircleFlag(
+                      key: ValueKey(code),
+                      code: code,
+                      size: size,
+                      fallback: unknown,
+                    )
+                  else
+                    _MarkShadow(child: unknown),
+                  Positioned.fill(
+                    child: OverflowBox(
+                      maxWidth: ringSize,
+                      maxHeight: ringSize,
+                      child: FadeBox(
+                        child: widget.checking && !placeholder
+                            ? ActivityIndicator(size: ringSize)
+                            : const SizedBox.shrink(),
+                      ),
                     ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -294,17 +302,47 @@ class _CircleFlag extends StatelessWidget {
   Widget build(BuildContext context) {
     // Only the package's assets are used: its widget cannot rasterize, so the
     // SVG mask would cost two offscreen layers on every frame.
-    return SvgPicture.asset(
-      'assets/svg/${code.toLowerCase()}.svg',
-      package: 'circle_flags',
+    return SvgPicture(
+      _CircleFlagLoader(code),
       width: size,
       height: size,
       renderingStrategy: RenderingStrategy.raster,
       semanticsLabel: code.toUpperCase(),
-      placeholderBuilder: (_) => SizedBox.square(dimension: size),
-      errorBuilder: (_, _, _) => fallback,
+      placeholderBuilder: (_) => SkeletonPill(width: size, height: size),
+      imageBuilder: (_, flag) => _MarkShadow(child: flag),
+      errorBuilder: (_, _, _) => _MarkShadow(child: fallback),
     );
   }
+}
+
+class _MarkShadow extends StatelessWidget {
+  const _MarkShadow({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: AppShape.circle,
+        shadows: DashboardShadows.mark(context),
+      ),
+      child: child,
+    );
+  }
+}
+
+// vector_graphics drops a mask's alpha, which leaves the round flag's rim jagged.
+class _CircleFlagLoader extends SvgAssetLoader {
+  _CircleFlagLoader(String code)
+    : super(
+        'assets/svg/${code.toLowerCase()}.svg',
+        packageName: 'circle_flags',
+      );
+
+  @override
+  String provideSvg(ByteData? message) =>
+      super.provideSvg(message).replaceFirst(_flagMask, _flagClip);
 }
 
 class _UnknownCountry extends StatelessWidget {
