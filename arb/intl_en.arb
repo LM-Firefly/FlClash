@@ -1525,6 +1525,8 @@
   "forceRestartCore": "Force restart",
   "configWarnings": "Config warnings",
   "configWarningsCount": "{count, plural, =1{1 warning from loading the config} other{{count} warnings from loading the config}}",
+  "configWarningNodes": "{count, plural, =1{1 node} other{{count} nodes}}",
+  "configWarningPlaces": "{count, plural, =1{1 place} other{{count} places}}",
   "httpPort": "HTTP port",
   "dnsServer": "DNS server",
   "serviceFaults": "Services not started",
@@ -1617,5 +1619,8 @@
       "online": {},
       "total": {}
     }
-  }
+  },
+  "trustSubscription": "Trust this subscription",
+  "trustSubscriptionDesc": "A trusted subscription keeps its inbounds, which may be open to your local network without authentication. Trust only your own config or a source you trust.",
+  "ignoredInbounds": "{count, plural, =1{1 inbound of this subscription was ignored. You can trust the subscription in its settings.} other{{count} inbounds of this subscription were ignored. You can trust the subscription in its settings.}}"
 }

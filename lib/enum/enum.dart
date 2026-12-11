@@ -454,6 +454,7 @@ enum FunctionTag {
   dialerLoopNotifier,
   reloadPackages,
   networkChange,
+  configWarnings,
 }
 
 enum DashboardWidget {

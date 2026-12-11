@@ -4405,6 +4405,26 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String configWarningNodes(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個のノード',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String configWarningPlaces(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 箇所',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get httpPort => 'HTTPポート';
 
   @override
@@ -4653,5 +4673,22 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String exitNodeNamed(Object name) {
     return '出口ノード：$name';
+  }
+
+  @override
+  String get trustSubscription => 'このサブスクリプションを信頼';
+
+  @override
+  String get trustSubscriptionDesc =>
+      '信頼するとサブスクリプションのインバウンドが保持されます。認証なしで LAN に公開される場合があります。自分の設定か信頼できる配布元のみ信頼してください。';
+
+  @override
+  String ignoredInbounds(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'このサブスクリプションのインバウンド $count 件を無視しました。サブスクリプションの設定で信頼できます',
+    );
+    return '$_temp0';
   }
 }

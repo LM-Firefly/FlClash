@@ -1334,6 +1334,8 @@
   "forceRestartCore": "Forcer le redémarrage",
   "configWarnings": "Avertissements de configuration",
   "configWarningsCount": "{count, plural, =1{1 avertissement au chargement de la configuration} other{{count} avertissements au chargement de la configuration}}",
+  "configWarningNodes": "{count, plural, =1{1 nœud} other{{count} nœuds}}",
+  "configWarningPlaces": "{count, plural, =1{1 endroit} other{{count} endroits}}",
   "httpPort": "Port HTTP",
   "dnsServer": "Serveur DNS",
   "serviceFaults": "Services non démarrés",
@@ -1406,5 +1408,8 @@
   "manage": "Gérer",
   "notSignedIn": "Non connecté",
   "thisDeviceAddress": "Cet appareil {address}",
-  "exitNodeNamed": "Nœud de sortie : {name}"
+  "exitNodeNamed": "Nœud de sortie : {name}",
+  "trustSubscription": "Faire confiance à cet abonnement",
+  "trustSubscriptionDesc": "Un abonnement approuvé conserve ses entrées, qui peuvent être ouvertes sur le réseau local sans authentification. N’approuvez que votre propre configuration ou une source fiable.",
+  "ignoredInbounds": "{count, plural, =1{1 entrée de cet abonnement a été ignorée. Vous pouvez l’approuver dans ses réglages.} other{{count} entrées de cet abonnement ont été ignorées. Vous pouvez l’approuver dans ses réglages.}}"
 }

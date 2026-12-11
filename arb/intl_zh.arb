@@ -1334,6 +1334,8 @@
   "forceRestartCore": "强制重启",
   "configWarnings": "配置警告",
   "configWarningsCount": "{count, plural, other{加载配置时有 {count} 条警告}}",
+  "configWarningNodes": "{count, plural, other{{count} 个节点}}",
+  "configWarningPlaces": "{count, plural, other{{count} 处}}",
   "httpPort": "HTTP端口",
   "dnsServer": "DNS 服务器",
   "serviceFaults": "未能启动的服务",
@@ -1406,5 +1408,8 @@
   "manage": "管理",
   "notSignedIn": "尚未登录",
   "thisDeviceAddress": "本机 {address}",
-  "exitNodeNamed": "出口节点：{name}"
+  "exitNodeNamed": "出口节点：{name}",
+  "trustSubscription": "信任此订阅",
+  "trustSubscriptionDesc": "信任后保留订阅里的入站，它们可能对局域网开放且没有认证。仅建议信任自己的配置或可信的订阅。",
+  "ignoredInbounds": "{count, plural, other{已忽略此订阅的 {count} 个入站，可在订阅设置中信任}}"
 }

@@ -132,15 +132,22 @@ generated profile. With `allow-lan` off, mihomo's `genAddr` binds each listener 
 `ExternalControllerStatus.close` by default and never binds anywhere but loopback. The task also clears
 `external-controller-tls`, `-unix` and `-pipe` in every mode: the unix and pipe controllers answer without a secret, and
 the unix one unlinks whatever file sits at its path before opening it to everyone, so a profile may not choose them.
-Outside safe mode, profiles retain `listeners`, `tunnels`, `ss-config`, `vmess-config`, `tuic-server`, `iptables`,
+A URL subscription is sanitized before anything else (`sanitizeSubscriptionConfig`): it loses the extra inbounds
+`listeners`, `tunnels`, `ss-config`, `vmess-config` and `tuic-server`, and also `iptables`, its NTP system time write
+and `tls.custom-certificates`, but keeps `dns.listen`, which a `proxy-server-nameserver` of the same profile may point
+at. The user can trust one subscription (`Profile.trustInbounds`, off for new and existing profiles), which keeps its
+five inbound keys and nothing else of that list. When an apply drops inbounds, `ignoredInboundsProvider` carries their
+count to a banner that opens the profile's settings.
+
+A local file or custom profile is not sanitized: outside safe mode it keeps those inbound keys, `iptables`,
 `dns.listen` and `ntp.write-to-system`. Extra inbounds can bypass the app's LAN and authentication settings, and a TUN
 listener can change routing independently of the app's TUN toggle. These network and clock effects are an accepted
-boundary; they are not treated as arbitrary filesystem modification. The task disables `iptables` when its
-`inbound-interface` contains a space, because mihomo interpolates it into commands and splits their arguments on spaces.
-Safe mode clears these extra inbounds and iptables, closes DNS listening and disables NTP system time writes even after
-local overrides. A remote subscription is sanitized first (`sanitizeSubscriptionConfig`): it loses `listeners`, `tunnels`,
-`ss-config`, `vmess-config`, `tuic-server`, `iptables`, its NTP system time write and `tls.custom-certificates`, but
-keeps `dns.listen`, which a `proxy-server-nameserver` of the same profile may point at. The editor completes a key, proxy type, group type or rule type only where Concord applies it (T0 or
+boundary for a config the user wrote or trusted; they are not treated as arbitrary filesystem modification. The task
+disables `iptables` when its `inbound-interface` contains a space, because mihomo interpolates it into commands and
+splits their arguments on spaces. Safe mode clears the extra inbounds and iptables of every profile, trusted or not,
+closes DNS listening and disables NTP system time writes even after local overrides.
+
+The editor completes a key, proxy type, group type or rule type only where Concord applies it (T0 or
 T1): `lib/features/editor/generated/concord_tiers.dart` carries the tiers of `concord/schema/config-schema.json`, and
 after a Concord bump `dart run tool/generate_concord_tiers.dart` rewrites it, which `test/features/clash_schema_test.dart`
 checks. Fields the schema has no tiers for, inside proxies and listeners, are listed by hand.

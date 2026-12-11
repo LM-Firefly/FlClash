@@ -1334,6 +1334,8 @@
   "forceRestartCore": "강제 다시 시작",
   "configWarnings": "구성 경고",
   "configWarningsCount": "{count, plural, other{구성을 불러올 때 경고 {count}개}}",
+  "configWarningNodes": "{count, plural, other{노드 {count}개}}",
+  "configWarningPlaces": "{count, plural, other{{count}곳}}",
   "httpPort": "HTTP 포트",
   "dnsServer": "DNS 서버",
   "serviceFaults": "시작하지 못한 서비스",
@@ -1406,5 +1408,8 @@
   "manage": "관리",
   "notSignedIn": "로그인하지 않음",
   "thisDeviceAddress": "이 기기 {address}",
-  "exitNodeNamed": "출구 노드: {name}"
+  "exitNodeNamed": "출구 노드: {name}",
+  "trustSubscription": "이 구독 신뢰",
+  "trustSubscriptionDesc": "신뢰한 구독의 인바운드는 유지되며, 인증 없이 로컬 네트워크에 열릴 수 있습니다. 직접 만든 구성이나 믿을 수 있는 구독만 신뢰하세요.",
+  "ignoredInbounds": "{count, plural, other{이 구독의 인바운드 {count}개를 무시했습니다. 구독 설정에서 신뢰할 수 있습니다}}"
 }

@@ -1334,6 +1334,8 @@
   "forceRestartCore": "Forzar reinicio",
   "configWarnings": "Advertencias de configuración",
   "configWarningsCount": "{count, plural, =1{1 advertencia al cargar la configuración} other{{count} advertencias al cargar la configuración}}",
+  "configWarningNodes": "{count, plural, =1{1 nodo} other{{count} nodos}}",
+  "configWarningPlaces": "{count, plural, =1{1 lugar} other{{count} lugares}}",
   "httpPort": "Puerto HTTP",
   "dnsServer": "Servidor DNS",
   "serviceFaults": "Servicios no iniciados",
@@ -1406,5 +1408,8 @@
   "manage": "Administrar",
   "notSignedIn": "Sin sesión",
   "thisDeviceAddress": "Este dispositivo {address}",
-  "exitNodeNamed": "Nodo de salida: {name}"
+  "exitNodeNamed": "Nodo de salida: {name}",
+  "trustSubscription": "Confiar en esta suscripción",
+  "trustSubscriptionDesc": "Una suscripción de confianza conserva sus entradas, que pueden quedar abiertas a la red local sin autenticación. Confía solo en tu propia configuración o en una fuente fiable.",
+  "ignoredInbounds": "{count, plural, =1{Se ignoró 1 entrada de esta suscripción. Puedes confiar en ella en sus ajustes.} other{Se ignoraron {count} entradas de esta suscripción. Puedes confiar en ella en sus ajustes.}}"
 }

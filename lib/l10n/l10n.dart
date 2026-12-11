@@ -8115,6 +8115,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 warning from loading the config} other{{count} warnings from loading the config}}'**
   String configWarningsCount(num count);
 
+  /// No description provided for @configWarningNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 node} other{{count} nodes}}'**
+  String configWarningNodes(num count);
+
+  /// No description provided for @configWarningPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 place} other{{count} places}}'**
+  String configWarningPlaces(num count);
+
   /// No description provided for @httpPort.
   ///
   /// In en, this message translates to:
@@ -8552,6 +8564,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exit node: {name}'**
   String exitNodeNamed(Object name);
+
+  /// No description provided for @trustSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust this subscription'**
+  String get trustSubscription;
+
+  /// No description provided for @trustSubscriptionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A trusted subscription keeps its inbounds, which may be open to your local network without authentication. Trust only your own config or a source you trust.'**
+  String get trustSubscriptionDesc;
+
+  /// No description provided for @ignoredInbounds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 inbound of this subscription was ignored. You can trust the subscription in its settings.} other{{count} inbounds of this subscription were ignored. You can trust the subscription in its settings.}}'**
+  String ignoredInbounds(num count);
 }
 
 class _AppLocalizationsDelegate

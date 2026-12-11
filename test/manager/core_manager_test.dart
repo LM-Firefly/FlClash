@@ -1606,6 +1606,91 @@ void main() {
     },
   );
 
+  group('config warnings', () {
+    ResourceUpdateEvent event(
+      String name, {
+      ResourceKind kind = ResourceKind.proxyProvider,
+      ResourcePhase phase = ResourcePhase.updated,
+    }) => ResourceUpdateEvent(kind: kind, name: name, phase: phase);
+
+    Future<(_Harness, ProviderContainer)> connected(WidgetTester tester) async {
+      final harness = _harness();
+      final container = await _pumpConnected(tester, harness);
+      when(() => harness.mocks.api.provider(any())).thenAnswer(
+        (_) async => const ProviderInfo(
+          name: 'sub',
+          type: ProviderKindDto.proxy,
+          vehicleType: 'HTTP',
+          count: 1,
+          path: '',
+          updatedAt: 0,
+        ),
+      );
+      when(() => harness.mocks.api.lastWarnings()).thenAnswer(
+        (_) async => const [
+          WarningInfo(
+            level: 'warning',
+            path: 'proxy-providers.sub[0]',
+            message: 'x',
+          ),
+        ],
+      );
+      clearInteractions(harness.mocks.api);
+      return (harness, container);
+    }
+
+    testWidgets('are read again once after the proxy providers that loaded '
+        'together', (tester) async {
+      final (harness, container) = await connected(tester);
+
+      for (final name in ['sub', 'other']) {
+        harness.feeds.events.add([event(name)]);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(seconds: 1));
+
+      verify(() => harness.mocks.api.lastWarnings()).called(1);
+      expect(
+        container.read(configWarningsStateProvider).single.path,
+        'proxy-providers.sub[0]',
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('are not read for an event that changed no proxy node', (
+      tester,
+    ) async {
+      final (harness, _) = await connected(tester);
+
+      harness.feeds.events.add([
+        event('sub', phase: ResourcePhase.updating),
+        event('sub', phase: ResourcePhase.unchanged),
+        event('sub', phase: ResourcePhase.failed),
+        event('rules', kind: ResourceKind.ruleProvider),
+      ]);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      verifyNever(() => harness.mocks.api.lastWarnings());
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('are read again when events were lost', (tester) async {
+      final (harness, container) = await connected(tester);
+
+      harness.feeds.events.add(const [EventsResynced()]);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      verify(() => harness.mocks.api.lastWarnings()).called(1);
+      expect(container.read(configWarningsStateProvider), isNotEmpty);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
   testWidgets('a loaded provider event refreshes that provider', (
     tester,
   ) async {

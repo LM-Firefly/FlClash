@@ -2302,6 +2302,154 @@ void main() {
       overrides: ProfileOverrides(),
     );
 
+    group('subscription inbounds', () {
+      const profileId = 7;
+      const inbounds = <String, dynamic>{
+        'listeners': [
+          {'type': 'mixed', 'name': 'extra', 'port': 1234},
+        ],
+        'tunnels': ['tcp,127.0.0.1:1235,example.com:443,DIRECT'],
+        'ss-config': 'ss://cipher:password@:1236',
+        'vmess-config': 'vmess://uuid@:1237',
+        'tuic-server': {'enable': true, 'listen': '127.0.0.1:1238'},
+      };
+      const systemEffects = <String, dynamic>{
+        'iptables': {'enable': true},
+        'ntp': {'enable': true, 'write-to-system': true},
+        'tls': {
+          'custom-certificates': ['cert'],
+        },
+      };
+      const closed = <String, dynamic>{
+        'listeners': <Object>[],
+        'tunnels': <Object>[],
+        'ss-config': '',
+        'vmess-config': '',
+        'tuic-server': {'enable': false},
+      };
+
+      SetupState stateOf(ProfileType type, {required bool trusted}) =>
+          nullProfileSetupState.copyWith(
+            profileId: profileId,
+            profileType: type,
+            trustInbounds: trusted,
+          );
+
+      CoreMocks mocksReading() {
+        final mocks = coreMocks();
+        when(() => mocks.api.inspectProfile(any())).thenAnswer(
+          (_) async =>
+              _inspected(config: const {...inbounds, ...systemEffects}),
+        );
+        return mocks;
+      }
+
+      Future<BuiltProfile> build(
+        ProfileType type, {
+        bool trusted = false,
+        bool safeMode = false,
+      }) {
+        final scoped = ProviderContainer(
+          overrides: [
+            coreHandlerProvider.overrideWithValue(mocksReading().controller),
+            setupActionProvider.overrideWith(SetupAction.new),
+            safeModeProvider.overrideWithValue(safeMode),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        return scoped
+            .read(setupActionProvider.notifier)
+            .getProfile(
+              setupState: stateOf(type, trusted: trusted),
+              patchConfig: const PatchClashConfig(),
+            );
+      }
+
+      Map<String, dynamic> inboundsOf(BuiltProfile built) => {
+        for (final key in inbounds.keys) key: built.base!.overlay[key],
+      };
+
+      void expectSystemEffectsOff(BuiltProfile built) {
+        final overlay = built.base!.overlay;
+        expect(overlay['iptables'], {'enable': false});
+        expect(overlay['ntp'], {'enable': true, 'write-to-system': false});
+        expect(overlay, isNot(contains('tls')));
+      }
+
+      test('of a subscription are closed and counted by default', () async {
+        final built = await build(ProfileType.url);
+
+        expect(inboundsOf(built), closed);
+        expect(built.ignoredInbounds, 5);
+        expectSystemEffectsOff(built);
+      });
+
+      test('of a trusted subscription stay, and nothing else does', () async {
+        final built = await build(ProfileType.url, trusted: true);
+
+        expect(inboundsOf(built), inbounds);
+        expect(built.ignoredInbounds, 0);
+        expectSystemEffectsOff(built);
+      });
+
+      test('of a trusted subscription are closed in safe mode', () async {
+        final built = await build(
+          ProfileType.url,
+          trusted: true,
+          safeMode: true,
+        );
+
+        expect(inboundsOf(built), closed);
+      });
+
+      test('of a local profile are left as written', () async {
+        final built = await build(ProfileType.file);
+
+        expect(inboundsOf(built), inbounds);
+        expect(built.ignoredInbounds, 0);
+        for (final entry in systemEffects.entries) {
+          expect(built.base!.overlay[entry.key], entry.value);
+        }
+      });
+
+      test('that an apply drops are reported until it keeps them', () async {
+        await mockPreferences();
+        addTearDown(() => mockPreferences());
+        var trusted = false;
+        final mocks = mocksReading();
+        when(() => _applied(mocks.api)).thenAnswer((_) async => const []);
+        when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(
+              () => TestProfiles([
+                const Profile(id: profileId, autoUpdateDuration: Duration.zero),
+              ]),
+            ),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profileId),
+            setupStateProvider.overrideWith(
+              (_, _) => stateOf(ProfileType.url, trusted: trusted),
+            ),
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        final reported = <IgnoredInboundsNotice?>[];
+        scoped.listen(ignoredInboundsProvider, (_, next) => reported.add(next));
+        final setup = scoped.read(setupActionProvider.notifier);
+
+        await setup.applyProfile(force: true);
+        await setup.applyProfile(force: true);
+        expect(reported, [(profileId: profileId, count: 5)]);
+
+        trusted = true;
+        scoped.invalidate(setupStateProvider(profileId));
+        await setup.applyProfile(force: true);
+        expect(reported.last, isNull);
+      });
+    });
+
     test(
       'a refresh failure still runs core.setupConfig and preloadInvoke',
       () async {

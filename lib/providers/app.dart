@@ -97,6 +97,20 @@ List<ConfigWarning> liveConfigWarnings(Ref ref) {
   );
 }
 
+@riverpod
+List<List<ConfigWarning>> liveConfigWarningGroups(Ref ref) {
+  return ref.watch(liveConfigWarningsProvider).grouped;
+}
+
+typedef IgnoredInboundsNotice = ({int profileId, int count});
+
+/// What the last config built to be applied left out of its subscription.
+@Riverpod(keepAlive: true)
+class IgnoredInbounds extends _$IgnoredInbounds with AutoDisposeNotifierMixin {
+  @override
+  IgnoredInboundsNotice? build() => null;
+}
+
 @Riverpod(keepAlive: true)
 class CoreStopReason extends _$CoreStopReason with AutoDisposeNotifierMixin {
   @override

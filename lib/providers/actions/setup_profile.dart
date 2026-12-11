@@ -5,6 +5,7 @@ typedef BuiltProfile = ({
   String md5,
   ConfigCounts counts,
   SetupBase? base,
+  int ignoredInbounds,
 });
 
 class _SetupProfileBuilder {
@@ -50,8 +51,12 @@ class _SetupProfileBuilder {
               (profileId == null ? {} : await core.readConfig(profileId));
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
     final rules = isCustom ? setupState.rules : <Rule>[];
+    var ignoredInbounds = 0;
     if (setupState.profileType == ProfileType.url) {
-      rawConfig = sanitizeSubscriptionConfig(rawConfig);
+      (config: rawConfig, :ignoredInbounds) = sanitizeSubscriptionConfig(
+        rawConfig,
+        trustInbounds: setupState.trustInbounds,
+      );
     }
     if (hasScript) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
@@ -104,7 +109,13 @@ class _SetupProfileBuilder {
       ),
     );
     if (profileBase == null) {
-      return (yaml: res.yaml, md5: res.md5, counts: res.counts, base: null);
+      return (
+        yaml: res.yaml,
+        md5: res.md5,
+        counts: res.counts,
+        base: null,
+        ignoredInbounds: ignoredInbounds,
+      );
     }
     final (:base, :path) = profileBase;
     return (
@@ -116,6 +127,7 @@ class _SetupProfileBuilder {
         rules: res.counts.rules + base.rules,
       ),
       base: SetupBase(path: path, overlay: res.overlay ?? const {}),
+      ignoredInbounds: ignoredInbounds,
     );
   }
 

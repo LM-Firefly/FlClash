@@ -671,6 +671,8 @@ class SetupAction extends _$SetupAction
   /// Whether the Core runs what the current profile and settings make now.
   Future<bool> inputsApplied() => _applier.inputsApplied();
 
+  Future<void> loadConfigWarnings() => _applier.loadConfigWarnings();
+
   // False means building the profile, the config write, or the Core setup
   // step failed; a profile that fails to build is still pushed to the Core
   // as the empty config so it never keeps serving the previous one.

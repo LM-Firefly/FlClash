@@ -4487,6 +4487,26 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String configWarningNodes(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '노드 $count개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String configWarningPlaces(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count곳',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get httpPort => 'HTTP 포트';
 
   @override
@@ -4736,5 +4756,22 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String exitNodeNamed(Object name) {
     return '출구 노드: $name';
+  }
+
+  @override
+  String get trustSubscription => '이 구독 신뢰';
+
+  @override
+  String get trustSubscriptionDesc =>
+      '신뢰한 구독의 인바운드는 유지되며, 인증 없이 로컬 네트워크에 열릴 수 있습니다. 직접 만든 구성이나 믿을 수 있는 구독만 신뢰하세요.';
+
+  @override
+  String ignoredInbounds(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '이 구독의 인바운드 $count개를 무시했습니다. 구독 설정에서 신뢰할 수 있습니다',
+    );
+    return '$_temp0';
   }
 }

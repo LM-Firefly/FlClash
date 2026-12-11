@@ -3840,7 +3840,7 @@ final class SetupStateProvider
   }
 }
 
-String _$setupStateHash() => r'b07d474cde7488ad1f80bc1a58b222902bd8822d';
+String _$setupStateHash() => r'4f887ff9c932c2e94cc612ba0c47d1187c8df6a2';
 
 final class SetupStateFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SetupState>, int?> {

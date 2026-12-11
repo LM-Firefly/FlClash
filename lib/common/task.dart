@@ -141,33 +141,51 @@ Map<String, dynamic> inboundConfigOf(
 /// of its own, firewall rules and the system clock. `dns.listen` is left to
 /// safe mode: a subscription's `proxy-server-nameserver` may point at it.
 void disableHostEffects(Map config) {
-  void turnOff(String key, Object value) {
-    if (config.containsKey(key)) {
-      config[key] = value;
-    }
-  }
-
-  void turnOffIn(String section, String key, Object value) {
-    final map = config[section];
-    if (map is Map && map.containsKey(key)) {
-      config[section] = {...Map<String, dynamic>.from(map), key: value};
-    }
-  }
-
-  turnOff('listeners', <Object>[]);
-  turnOff('tunnels', <Object>[]);
-  turnOff('ss-config', '');
-  turnOff('vmess-config', '');
-  turnOff('tuic-server', {'enable': false});
-  turnOff('iptables', {'enable': false});
-  turnOffIn('ntp', NtpOverrideKey.writeToSystem.path, false);
+  _disableInbounds(config);
+  _disableSystemEffects(config);
 }
 
-Map<String, dynamic> sanitizeSubscriptionConfig(
-  Map<String, dynamic> rawConfig,
-) {
+void _turnOff(Map config, String key, Object value) {
+  if (config.containsKey(key)) {
+    config[key] = value;
+  }
+}
+
+int _disableInbounds(Map config) {
+  int entries(Object? value) => value is List ? value.length : 0;
+  int url(Object? value) => value is String && value.isNotEmpty ? 1 : 0;
+
+  final tuic = config['tuic-server'];
+  final count =
+      entries(config['listeners']) +
+      entries(config['tunnels']) +
+      url(config['ss-config']) +
+      url(config['vmess-config']) +
+      (tuic is Map && tuic['enable'] == true ? 1 : 0);
+  _turnOff(config, 'listeners', <Object>[]);
+  _turnOff(config, 'tunnels', <Object>[]);
+  _turnOff(config, 'ss-config', '');
+  _turnOff(config, 'vmess-config', '');
+  _turnOff(config, 'tuic-server', {'enable': false});
+  return count;
+}
+
+void _disableSystemEffects(Map config) {
+  _turnOff(config, 'iptables', {'enable': false});
+  final ntp = config['ntp'];
+  final writeToSystem = NtpOverrideKey.writeToSystem.path;
+  if (ntp is Map && ntp.containsKey(writeToSystem)) {
+    config['ntp'] = {...Map<String, dynamic>.from(ntp), writeToSystem: false};
+  }
+}
+
+({Map<String, dynamic> config, int ignoredInbounds}) sanitizeSubscriptionConfig(
+  Map<String, dynamic> rawConfig, {
+  required bool trustInbounds,
+}) {
   final sanitized = Map<String, dynamic>.from(rawConfig);
-  disableHostEffects(sanitized);
+  final ignoredInbounds = trustInbounds ? 0 : _disableInbounds(sanitized);
+  _disableSystemEffects(sanitized);
   final tls = sanitized['tls'];
   if (tls is Map) {
     final nextTls = Map<String, dynamic>.from(tls)
@@ -179,7 +197,7 @@ Map<String, dynamic> sanitizeSubscriptionConfig(
       sanitized['tls'] = nextTls;
     }
   }
-  return sanitized;
+  return (config: sanitized, ignoredInbounds: ignoredInbounds);
 }
 
 Future<RealProfile> makeRealProfileTask(MakeRealProfileState data) async {

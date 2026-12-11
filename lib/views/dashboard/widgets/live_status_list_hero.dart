@@ -18,6 +18,7 @@ class LiveStatusListHero extends StatelessWidget {
     required this.glyph,
     required this.glyphColor,
     required this.scope,
+    this.listLinesOf,
   });
 
   static const _shown = 3;
@@ -25,12 +26,16 @@ class LiveStatusListHero extends StatelessWidget {
   static const _inset = 8.0;
   static const _gap = 6.0;
   static const _detailWidth = 96.0;
+  static const _glyphSize = 18.0;
+  static const _lineHeight = 16.0;
   static const _outerCorner = liveStatusHeroCorner - _inset;
   static const _innerCorner = 11.0;
 
   final int count;
 
   final LiveStatusListRow Function(int index) rowOf;
+
+  final List<String> Function(int index)? listLinesOf;
 
   final Glyph glyph;
 
@@ -43,7 +48,8 @@ class LiveStatusListHero extends StatelessWidget {
     bottom: index == last ? _outerCorner : _innerCorner,
   );
 
-  Widget _glyph() => GlyphIcon(glyph, size: 18, fill: 1, color: glyphColor);
+  Widget _glyph() =>
+      GlyphIcon(glyph, size: _glyphSize, fill: 1, color: glyphColor);
 
   Widget _summary(BuildContext context, Color fill, TextStyle detailStyle) {
     final shown = [for (var i = 0; i < math.min(count, _shown); i++) rowOf(i)];
@@ -104,50 +110,94 @@ class LiveStatusListHero extends StatelessWidget {
     Color fill,
     TextStyle detailStyle,
   ) {
-    final last = count - 1;
-    Widget row(int i) {
+    final lines = [
+      for (var i = 0; i < count; i++) listLinesOf?.call(i) ?? const <String>[],
+    ];
+    final items = [
+      for (var i = 0; i < count; i++)
+        for (var line = -1; line < lines[i].length; line++) (i, line),
+    ];
+
+    Widget head(int i) {
       final item = rowOf(i);
-      return DecoratedBox(
-        decoration: ShapeDecoration(color: fill, shape: _rowShape(i, last)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: _rowHeight),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 10,
-              children: [
-                _glyph(),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      Text(
-                        item.text,
-                        style: AppTextStyle.subheadline.of(context),
-                      ),
-                      if (item.detail.isNotEmpty)
-                        Text(item.detail, style: detailStyle),
-                    ],
-                  ),
+      final alone = lines[i].isEmpty;
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _rowHeight),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, 9, 12, alone ? 9 : 2),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: [
+              _glyph(),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      item.text,
+                      style: AppTextStyle.subheadline.of(context),
+                    ),
+                    if (alone && item.detail.isNotEmpty)
+                      Text(item.detail, style: detailStyle),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       );
     }
 
-    final shortest = _inset * 2 + count * (_rowHeight + _gap) - _gap;
+    Widget row(int at) {
+      final (i, line) = items[at];
+      final ends = line == lines[i].length - 1;
+      return Padding(
+        padding: EdgeInsets.only(bottom: ends && i < count - 1 ? _gap : 0),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: fill,
+            shape: AppShape.vertical(
+              top: line >= 0
+                  ? 0
+                  : i == 0
+                  ? _outerCorner
+                  : _innerCorner,
+              bottom: !ends
+                  ? 0
+                  : i == count - 1
+                  ? _outerCorner
+                  : _innerCorner,
+            ),
+          ),
+          child: line < 0
+              ? head(i)
+              : Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    12 + _glyphSize + 10,
+                    1,
+                    12,
+                    ends ? 9 : 1,
+                  ),
+                  child: Text(lines[i][line], style: detailStyle),
+                ),
+        ),
+      );
+    }
+
+    final shortest =
+        _inset * 2 +
+        count * (_rowHeight + _gap) -
+        _gap +
+        (items.length - count) * _lineHeight;
     if (shortest < liveStatusMaxCardHeight) {
       return SingleChildScrollView(
         controller: scroll,
         padding: const EdgeInsets.all(_inset),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: _gap,
-          children: [for (var i = 0; i < count; i++) row(i)],
+          children: [for (var at = 0; at < items.length; at++) row(at)],
         ),
       );
     }
@@ -156,10 +206,11 @@ class LiveStatusListHero extends StatelessWidget {
       child: PrismListView(
         controller: scroll,
         padding: const EdgeInsets.all(_inset),
-        itemCount: count,
-        gap: _gap,
-        estimatedItemExtent: _rowHeight,
-        itemBuilder: (_, i) => row(i),
+        itemCount: items.length,
+        estimatedItemExtent: items.length > count * 2
+            ? _lineHeight
+            : _rowHeight,
+        itemBuilder: (_, at) => row(at),
       ),
     );
   }

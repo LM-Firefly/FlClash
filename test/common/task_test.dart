@@ -765,44 +765,95 @@ void main() {
     }
   });
 
-  test(
-    'a remote subscription loses its CAs and the inbounds, but keeps dns.listen',
-    () {
-      final sanitized = sanitizeSubscriptionConfig({
-        'tls': {
-          'custom-certificates': ['cert-a'],
-          'custom-certifactes': ['cert-b'],
-        },
-        'listeners': [
-          {'type': 'mixed', 'name': 'extra', 'port': 1234},
-        ],
-        'tunnels': ['tcp,0.0.0.0:1234,example.test:443,DIRECT'],
-        'ss-config': 'ss://cipher:password@:1234',
-        'vmess-config': 'vmess://uuid@:1234',
-        'tuic-server': {'enable': true, 'listen': '0.0.0.0:1234'},
-        'dns': {'enable': true, 'listen': '0.0.0.0:53'},
-        'ntp': {'enable': true, 'write-to-system': true},
-        'iptables': {'enable': true, 'inbound-interface': 'br-lan.10'},
-        'proxies': [
-          {'name': 'kept', 'type': 'direct'},
-        ],
-      });
+  group('sanitizeSubscriptionConfig', () {
+    const inbounds = <String, dynamic>{
+      'listeners': [
+        {'type': 'mixed', 'name': 'extra', 'port': 1234},
+      ],
+      'tunnels': ['tcp,0.0.0.0:1234,example.test:443,DIRECT'],
+      'ss-config': 'ss://cipher:password@:1234',
+      'vmess-config': 'vmess://uuid@:1234',
+      'tuic-server': {'enable': true, 'listen': '0.0.0.0:1234'},
+    };
+    const subscription = <String, dynamic>{
+      ...inbounds,
+      'tls': {
+        'custom-certificates': ['cert-a'],
+        'custom-certifactes': ['cert-b'],
+      },
+      'dns': {'enable': true, 'listen': '0.0.0.0:53'},
+      'ntp': {'enable': true, 'write-to-system': true},
+      'iptables': {'enable': true, 'inbound-interface': 'br-lan.10'},
+      'proxies': [
+        {'name': 'kept', 'type': 'direct'},
+      ],
+    };
+    const keptEitherWay = <String, dynamic>{
+      'dns': {'enable': true, 'listen': '0.0.0.0:53'},
+      'ntp': {'enable': true, 'write-to-system': false},
+      'iptables': {'enable': false},
+      'proxies': [
+        {'name': 'kept', 'type': 'direct'},
+      ],
+    };
 
-      expect(sanitized, {
+    test('takes the CAs and the inbounds, but keeps dns.listen', () {
+      final sanitized = sanitizeSubscriptionConfig(
+        subscription,
+        trustInbounds: false,
+      );
+
+      expect(sanitized.config, {
         'listeners': <Object>[],
         'tunnels': <Object>[],
         'ss-config': '',
         'vmess-config': '',
         'tuic-server': {'enable': false},
-        'dns': {'enable': true, 'listen': '0.0.0.0:53'},
-        'ntp': {'enable': true, 'write-to-system': false},
-        'iptables': {'enable': false},
-        'proxies': [
-          {'name': 'kept', 'type': 'direct'},
-        ],
+        ...keptEitherWay,
       });
-    },
-  );
+      expect(sanitized.ignoredInbounds, 5);
+    });
+
+    test('leaves a trusted subscription its inbounds and nothing else', () {
+      final sanitized = sanitizeSubscriptionConfig(
+        subscription,
+        trustInbounds: true,
+      );
+
+      expect(sanitized.config, {...inbounds, ...keptEitherWay});
+      expect(sanitized.ignoredInbounds, 0);
+    });
+
+    test('counts every inbound that would have opened', () {
+      int ignored(Map<String, dynamic> config) => sanitizeSubscriptionConfig(
+        config,
+        trustInbounds: false,
+      ).ignoredInbounds;
+
+      expect(
+        ignored({
+          'listeners': [
+            {'name': 'a'},
+            {'name': 'b'},
+          ],
+          'tunnels': ['one', 'two', 'three'],
+        }),
+        5,
+      );
+      expect(
+        ignored({
+          'listeners': <Object>[],
+          'tunnels': null,
+          'ss-config': '',
+          'vmess-config': '',
+          'tuic-server': {'enable': false, 'listen': '0.0.0.0:1234'},
+          'iptables': {'enable': true},
+        }),
+        0,
+      );
+      expect(ignored({}), 0);
+    });
+  });
 
   group('makeRealProfileTask interface-name mode', () {
     Future<YamlMap> runWith(PatchClashConfig realPatchConfig) async {

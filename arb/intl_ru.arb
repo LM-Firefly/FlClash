@@ -1334,6 +1334,8 @@
   "forceRestartCore": "Принудительный перезапуск",
   "configWarnings": "Предупреждения конфигурации",
   "configWarningsCount": "{count, plural, one{{count} предупреждение при загрузке конфигурации} few{{count} предупреждения при загрузке конфигурации} other{{count} предупреждений при загрузке конфигурации}}",
+  "configWarningNodes": "{count, plural, one{{count} узел} few{{count} узла} other{{count} узлов}}",
+  "configWarningPlaces": "{count, plural, one{{count} место} few{{count} места} other{{count} мест}}",
   "httpPort": "HTTP-порт",
   "dnsServer": "DNS-сервер",
   "serviceFaults": "Службы не запущены",
@@ -1406,5 +1408,8 @@
   "manage": "Управление",
   "notSignedIn": "Вход не выполнен",
   "thisDeviceAddress": "Это устройство {address}",
-  "exitNodeNamed": "Выходной узел: {name}"
+  "exitNodeNamed": "Выходной узел: {name}",
+  "trustSubscription": "Доверять этой подписке",
+  "trustSubscriptionDesc": "У доверенной подписки сохраняются входящие подключения, которые могут быть открыты в локальной сети без аутентификации. Доверяйте только своей конфигурации или надёжному источнику.",
+  "ignoredInbounds": "{count, plural, one{Пропущено {count} входящее подключение из этой подписки. Её можно сделать доверенной в настройках подписки.} few{Пропущено {count} входящих подключения из этой подписки. Её можно сделать доверенной в настройках подписки.} other{Пропущено {count} входящих подключений из этой подписки. Её можно сделать доверенной в настройках подписки.}}"
 }

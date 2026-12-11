@@ -261,6 +261,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     unawaited(_crashes?.cancel());
     _closeFeeds();
     _usageTimer?.cancel();
+    debouncer.cancel(FunctionTag.configWarnings);
     super.dispose();
   }
 
@@ -289,6 +290,13 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
       case ResourceUpdateEvent(kind: ResourceKind.mitmModule):
         ref.invalidate(mitmModuleStatusProvider);
       case ResourceUpdateEvent(
+        kind: ResourceKind.proxyProvider,
+        :final name,
+        phase: ResourcePhase.updated,
+      ):
+        _reloadConfigWarnings();
+        unawaited(_onLoaded(name));
+      case ResourceUpdateEvent(
         :final name,
         phase: ResourcePhase.updated || ResourcePhase.unchanged,
       ):
@@ -311,7 +319,17 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
 
   Future<void> _onResynced() async {
     ref.read(geoResourceActionProvider.notifier).forgetUpdates();
+    _reloadConfigWarnings();
     await ref.read(providersProvider.notifier).syncProviders();
+  }
+
+  // Providers load one by one after an apply, and the Core answers with the
+  // whole list.
+  void _reloadConfigWarnings() {
+    debouncer.call(
+      FunctionTag.configWarnings,
+      ref.read(setupActionProvider.notifier).loadConfigWarnings,
+    );
   }
 
   CoreStateSync get _sync => ref.read(coreStateSyncProvider);

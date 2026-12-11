@@ -4360,6 +4360,26 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String configWarningNodes(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个节点',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String configWarningPlaces(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 处',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get httpPort => 'HTTP端口';
 
   @override
@@ -4607,5 +4627,22 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String exitNodeNamed(Object name) {
     return '出口节点：$name';
+  }
+
+  @override
+  String get trustSubscription => '信任此订阅';
+
+  @override
+  String get trustSubscriptionDesc =>
+      '信任后保留订阅里的入站，它们可能对局域网开放且没有认证。仅建议信任自己的配置或可信的订阅。';
+
+  @override
+  String ignoredInbounds(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已忽略此订阅的 $count 个入站，可在订阅设置中信任',
+    );
+    return '$_temp0';
   }
 }

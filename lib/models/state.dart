@@ -273,6 +273,7 @@ abstract class SetupState with _$SetupState {
     required List<Rule> addedRules,
     required Script? script,
     required ProfileOverrides overrides,
+    @Default(false) bool trustInbounds,
     @Default([]) List<ClashProvider> clashProviders,
     @Default({}) Map<String, int> profileProviders,
     @Default([]) List<CustomProxy> appProxies,

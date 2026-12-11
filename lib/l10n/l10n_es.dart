@@ -4673,6 +4673,28 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String configWarningNodes(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nodos',
+      one: '1 nodo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String configWarningPlaces(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lugares',
+      one: '1 lugar',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get httpPort => 'Puerto HTTP';
 
   @override
@@ -4933,5 +4955,25 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String exitNodeNamed(Object name) {
     return 'Nodo de salida: $name';
+  }
+
+  @override
+  String get trustSubscription => 'Confiar en esta suscripción';
+
+  @override
+  String get trustSubscriptionDesc =>
+      'Una suscripción de confianza conserva sus entradas, que pueden quedar abiertas a la red local sin autenticación. Confía solo en tu propia configuración o en una fuente fiable.';
+
+  @override
+  String ignoredInbounds(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Se ignoraron $count entradas de esta suscripción. Puedes confiar en ella en sus ajustes.',
+      one:
+          'Se ignoró 1 entrada de esta suscripción. Puedes confiar en ella en sus ajustes.',
+    );
+    return '$_temp0';
   }
 }

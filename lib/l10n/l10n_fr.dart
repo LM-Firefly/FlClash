@@ -4675,6 +4675,28 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String configWarningNodes(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nœuds',
+      one: '1 nœud',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String configWarningPlaces(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count endroits',
+      one: '1 endroit',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get httpPort => 'Port HTTP';
 
   @override
@@ -4934,5 +4956,25 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String exitNodeNamed(Object name) {
     return 'Nœud de sortie : $name';
+  }
+
+  @override
+  String get trustSubscription => 'Faire confiance à cet abonnement';
+
+  @override
+  String get trustSubscriptionDesc =>
+      'Un abonnement approuvé conserve ses entrées, qui peuvent être ouvertes sur le réseau local sans authentification. N’approuvez que votre propre configuration ou une source fiable.';
+
+  @override
+  String ignoredInbounds(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count entrées de cet abonnement ont été ignorées. Vous pouvez l’approuver dans ses réglages.',
+      one:
+          '1 entrée de cet abonnement a été ignorée. Vous pouvez l’approuver dans ses réglages.',
+    );
+    return '$_temp0';
   }
 }

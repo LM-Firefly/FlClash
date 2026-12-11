@@ -4623,6 +4623,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String configWarningNodes(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nodes',
+      one: '1 node',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String configWarningPlaces(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count places',
+      one: '1 place',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get httpPort => 'HTTP port';
 
   @override
@@ -4882,5 +4904,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String exitNodeNamed(Object name) {
     return 'Exit node: $name';
+  }
+
+  @override
+  String get trustSubscription => 'Trust this subscription';
+
+  @override
+  String get trustSubscriptionDesc =>
+      'A trusted subscription keeps its inbounds, which may be open to your local network without authentication. Trust only your own config or a source you trust.';
+
+  @override
+  String ignoredInbounds(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count inbounds of this subscription were ignored. You can trust the subscription in its settings.',
+      one:
+          '1 inbound of this subscription was ignored. You can trust the subscription in its settings.',
+    );
+    return '$_temp0';
   }
 }

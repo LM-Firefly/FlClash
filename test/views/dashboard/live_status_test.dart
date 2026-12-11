@@ -1092,6 +1092,106 @@ void main() {
       expect(find.text('rule 3 was dropped'), findsNothing);
     });
 
+    testWidgets('take one row for what they say about many nodes or places', (
+      tester,
+    ) async {
+      ConfigWarning about(String kind, String name, String statement) =>
+          ConfigWarning(
+            level: ConfigWarningLevel.warning,
+            path: 'at.$name',
+            message: '$name: $statement',
+            code: 'proxy_option',
+            key: statement,
+            subject: (kind: kind, name: name),
+          );
+      report([
+        about('node', 'Tokyo', 'ws-path is ignored'),
+        about('node', 'Osaka', 'ws-path is ignored'),
+        about('node', 'Kyoto', 'ws-path is ignored'),
+        about('listener', 'lan', 'not started'),
+        about('listener', 'wan', 'not started'),
+      ]);
+      await pumpButton(tester);
+
+      expect(badge('Config warnings, 2'), findsOneWidget);
+
+      container.read(updateDownloadStateProvider.notifier).value =
+          const UpdateDownloading('v0.9.4', received: 25, total: 100);
+      await settle(tester);
+      await open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+
+      expect(find.text('ws-path is ignored'), findsOneWidget);
+      expect(find.text('3 nodes'), findsOneWidget);
+      expect(find.text('2 places'), findsOneWidget);
+      expect(find.text('2 warnings from loading the config'), findsOneWidget);
+
+      await tester.tap(front('View all'));
+      await settle(tester);
+
+      for (final name in ['Tokyo', 'Osaka', 'Kyoto', 'lan', 'wan']) {
+        expect(find.text(name).hitTestable(), findsOneWidget);
+      }
+    });
+
+    testWidgets('take one row for a key reported at several places', (
+      tester,
+    ) async {
+      ConfigWarning at(String group) => ConfigWarning(
+        level: ConfigWarningLevel.warning,
+        path: 'proxy-groups.$group.routing-mark',
+        message: 'routing-mark is ignored',
+        code: 'unsupported_key',
+        key: 'routing-mark',
+      );
+      report([at('a'), at('b')]);
+      await pumpButton(tester);
+
+      expect(badge('Config warnings, 1'), findsOneWidget);
+
+      container.read(updateDownloadStateProvider.notifier).value =
+          const UpdateDownloading('v0.9.4', received: 25, total: 100);
+      await settle(tester);
+      await open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+
+      expect(find.text('routing-mark is ignored'), findsOneWidget);
+      expect(find.text('2 places'), findsOneWidget);
+
+      await tester.tap(front('View all'));
+      await settle(tester);
+
+      expect(front('proxy-groups.a.routing-mark'), findsOneWidget);
+      expect(front('proxy-groups.b.routing-mark'), findsOneWidget);
+    });
+
+    testWidgets(
+      'opened to all lay out only the names in view of a large group',
+      (tester) async {
+        report([
+          for (var i = 1; i <= 500; i++)
+            ConfigWarning(
+              level: ConfigWarningLevel.warning,
+              path: 'proxies[$i]',
+              message: 'node $i: ws-path is ignored',
+              code: 'proxy_option',
+              key: 'ws-path',
+              subject: (kind: 'node', name: 'node $i'),
+            ),
+        ]);
+        await pumpButton(tester);
+        await open(tester);
+
+        await tester.tap(front('View all'));
+        await settle(tester);
+
+        expect(front('node 3'), findsOneWidget);
+        expect(find.text('node 500', skipOffstage: false), findsNothing);
+      },
+    );
+
     testWidgets('opened to all lay out only the rows in view', (tester) async {
       report([
         for (var i = 1; i <= 500; i++)

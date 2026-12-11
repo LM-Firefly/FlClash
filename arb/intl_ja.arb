@@ -1334,6 +1334,8 @@
   "forceRestartCore": "強制再起動",
   "configWarnings": "設定の警告",
   "configWarningsCount": "{count, plural, other{設定の読み込みで {count} 件の警告}}",
+  "configWarningNodes": "{count, plural, other{{count} 個のノード}}",
+  "configWarningPlaces": "{count, plural, other{{count} 箇所}}",
   "httpPort": "HTTPポート",
   "dnsServer": "DNS サーバー",
   "serviceFaults": "起動できなかったサービス",
@@ -1406,5 +1408,8 @@
   "manage": "管理",
   "notSignedIn": "未ログイン",
   "thisDeviceAddress": "このデバイス {address}",
-  "exitNodeNamed": "出口ノード：{name}"
+  "exitNodeNamed": "出口ノード：{name}",
+  "trustSubscription": "このサブスクリプションを信頼",
+  "trustSubscriptionDesc": "信頼するとサブスクリプションのインバウンドが保持されます。認証なしで LAN に公開される場合があります。自分の設定か信頼できる配布元のみ信頼してください。",
+  "ignoredInbounds": "{count, plural, other{このサブスクリプションのインバウンド {count} 件を無視しました。サブスクリプションの設定で信頼できます}}"
 }
