@@ -140,7 +140,6 @@ class BackupAction extends _$BackupAction {
       rethrow;
     }
     await _clearReplacedProviderCaches(previousProviders);
-    await _clearOutdatedCompiledRuleSets(data.clashProviders);
     if (config == null) {
       await _restoreMitmModules();
       return;
@@ -229,18 +228,7 @@ class BackupAction extends _$BackupAction {
         continue;
       }
       await File(await provider.path).safeDelete();
-      await File(await provider.compiledPath).safeDelete();
-    }
-  }
-
-  /// A restored source outdates the mrs compiled from the one it replaced.
-  Future<void> _clearOutdatedCompiledRuleSets(
-    List<ClashProvider> restored,
-  ) async {
-    for (final provider in restored) {
-      if (!provider.isRemote) {
-        await File(await provider.compiledPath).safeDelete();
-      }
+      await File(await provider.legacyCompiledPath).safeDelete();
     }
   }
 }

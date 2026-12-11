@@ -765,7 +765,7 @@ tun:
     late Directory home;
     late db.Database testDatabase;
     late ProviderContainer container;
-    late List<String> compiledUrls;
+    late List<String> inspectedUrls;
 
     setUp(() async {
       loadAppLocalizations(const Locale('en'));
@@ -795,15 +795,15 @@ tun:
           target: 'Old',
         ).toCompanion(),
       );
-      compiledUrls = [];
+      inspectedUrls = [];
       final mocks = coreMocks();
       when(
         () => mocks.api.validateConfig(any()),
       ).thenAnswer((_) async => const []);
       when(
-        () => mocks.api.compileRuleSet(any(), url: any(named: 'url')),
+        () => mocks.api.inspectRuleSet(any(), url: any(named: 'url')),
       ).thenAnswer((invocation) async {
-        compiledUrls.add(invocation.namedArguments[#url] as String? ?? '');
+        inspectedUrls.add(invocation.namedArguments[#url] as String? ?? '');
         return const RuleSetInfoDto(behavior: 'classical', format: 'text');
       });
       container = ProviderContainer(
@@ -861,7 +861,7 @@ dns:
         ],
         [('ads', 'https://example.com/ads.txt')],
       );
-      expect(compiledUrls, ['https://example.com/ads.txt']);
+      expect(inspectedUrls, ['https://example.com/ads.txt']);
       final proxies = await testDatabase.customProxiesDao.query().get();
       expect([for (final proxy in proxies) proxy.name], ['HK', 'SG']);
       final groups = await testDatabase.proxyGroupsDao.query(profileId).get();

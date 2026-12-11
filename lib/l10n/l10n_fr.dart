@@ -1125,11 +1125,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le jeu de règles ne contient aucune entrée exploitable';
 
   @override
-  String get ruleSetMixedTip =>
-      'Le jeu de règles mélange des domaines et des plages d’IP : son type est indéterminable';
-
-  @override
-  String get ruleSetInvalidTip => 'Ce fichier mrs est illisible';
+  String get ruleSetInvalidTip =>
+      'Ce fichier est illisible comme jeu de règles';
 
   @override
   String get subscriptionInfo => 'Infos d’abonnement';

@@ -305,7 +305,7 @@ abstract interface class CoreApi {
 
   Future<Object?> ruleList();
 
-  Future<RuleSetInfoDto> compileRuleSet(String name, {String? url});
+  Future<RuleSetInfoDto> inspectRuleSet(String name, {String? url});
 
   Future<void> updateGeo(String kind);
 

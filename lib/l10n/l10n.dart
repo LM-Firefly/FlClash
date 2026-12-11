@@ -2181,16 +2181,10 @@ abstract class AppLocalizations {
   /// **'The rule set has no usable entries'**
   String get ruleSetEmptyTip;
 
-  /// No description provided for @ruleSetMixedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'The rule set mixes domains and IP ranges, so its type cannot be told'**
-  String get ruleSetMixedTip;
-
   /// No description provided for @ruleSetInvalidTip.
   ///
   /// In en, this message translates to:
-  /// **'This mrs file cannot be read'**
+  /// **'This file cannot be read as a rule set'**
   String get ruleSetInvalidTip;
 
   /// No description provided for @subscriptionInfo.

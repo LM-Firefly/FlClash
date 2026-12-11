@@ -1812,12 +1812,12 @@ group, as both live in mihomo's one namespace; where older data has both, the na
 and a proxy rename leaves it alone. `Profiles` writes rows one at a time from the state as it then stands, so a rename
 rewriting custom profiles is never written over by a put issued before it landed.
 
-An app-level rule set's behavior and format are what the Core's `compileRuleSet` found in its source, never a user
-choice. The source stays at `getProviderCachePath(fileName)`; a domain or ipcidr set also gets an `.mrs` beside it, and
-that is what the config loads, while classical rules have no mrs form and load from the source. The Core downloads a
-remote set too and mihomo sees it as a `file` provider, so a sync goes through `ClashProvidersAction`, not mihomo's
-HTTP vehicle. `ClashProvidersAction.prepare` rebuilds a missing cache while the config is built, since backups carry
-only local sources and sets saved before compiling existed have no `.mrs`.
+An app-level rule set's behavior and format are what the Core's `inspectRuleSet` found in its source, never a user
+choice, and are stored only to show them. The config names the source at `getProviderCachePath(fileName)` and neither
+type, so the Core reads both from the content at every load. The Core downloads a remote set too and mihomo sees it as a
+`file` provider, so a sync goes through `ClashProvidersAction`, not mihomo's HTTP vehicle.
+`ClashProvidersAction.prepare` downloads a missing remote source while the config is built, since backups carry only
+local sources, and removes the `.mrs` older builds compiled beside a source.
 
 `IconSets` and `IconRecords` only feed the proxy-group icon picker. A set is an icon gallery in the format Quantumult X
 and Loon subscribe to, kept whole as one JSON column; a record is an icon the user saved on a group, written on save and

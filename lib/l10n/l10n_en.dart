@@ -1112,11 +1112,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleSetEmptyTip => 'The rule set has no usable entries';
 
   @override
-  String get ruleSetMixedTip =>
-      'The rule set mixes domains and IP ranges, so its type cannot be told';
-
-  @override
-  String get ruleSetInvalidTip => 'This mrs file cannot be read';
+  String get ruleSetInvalidTip => 'This file cannot be read as a rule set';
 
   @override
   String get subscriptionInfo => 'Subscription info';

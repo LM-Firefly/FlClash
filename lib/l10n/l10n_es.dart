@@ -1125,11 +1125,8 @@ class AppLocalizationsEs extends AppLocalizations {
       'El conjunto de reglas no tiene entradas utilizables';
 
   @override
-  String get ruleSetMixedTip =>
-      'El conjunto de reglas mezcla dominios y rangos de IP, por lo que no se puede determinar su tipo';
-
-  @override
-  String get ruleSetInvalidTip => 'No se puede leer este archivo mrs';
+  String get ruleSetInvalidTip =>
+      'Este archivo no se puede leer como conjunto de reglas';
 
   @override
   String get subscriptionInfo => 'Información de la suscripción';

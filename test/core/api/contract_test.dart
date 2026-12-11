@@ -10,8 +10,8 @@ import 'schema_core.dart';
 
 /// Methods of the schema this app never calls: the Kotlin service owns the
 /// first three, the next four serve the views of a dashboard on the external
-/// controller, and the app follows `proxy.watch` rather than ask for
-/// `proxy.groups`.
+/// controller, the app follows `proxy.watch` rather than ask for
+/// `proxy.groups`, and rule sets load from their source, so none is compiled.
 const _notCalledByDart = {
   'core.setPressure',
   'tun.start',
@@ -22,6 +22,7 @@ const _notCalledByDart = {
   'provider.healthCheck',
   'proxy.states',
   'proxy.groups',
+  'ruleSet.compile',
 };
 
 typedef _Call = Future<Object?> Function(CoreApi api);
@@ -126,7 +127,7 @@ final Map<String, _Call> _calls = {
   'provider.sideLoad': (api) => api.sideLoadProvider('p', 'data'),
   'ruleSet.dump': (api) => api.dumpRuleSet('/p.yaml', outputFile: '/out'),
   'rule.list': (api) => api.ruleList(),
-  'ruleSet.compile': (api) => api.compileRuleSet('r', url: 'http://u'),
+  'ruleSet.inspect': (api) => api.inspectRuleSet('r', url: 'http://u'),
   'geo.update': (api) => api.updateGeo('geoip'),
   'traffic.watch': (api) => _first(
     api.watchTraffic(intervalMs: 1000, onlyProxy: true, changesOnly: true),

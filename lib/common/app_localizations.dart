@@ -153,8 +153,6 @@ String userFacingErrorMessage(Object error, AppLocalizations appLocalizations) {
         SystemDownloadException() => appLocalizations.updateDownloadFailed,
         CoreMethodException(code: 'rule_set_empty') =>
           appLocalizations.ruleSetEmptyTip,
-        CoreMethodException(code: 'rule_set_mixed') =>
-          appLocalizations.ruleSetMixedTip,
         CoreMethodException(code: 'rule_set_invalid') =>
           appLocalizations.ruleSetInvalidTip,
         CoreMethodException(isCoreUnavailable: true) =>

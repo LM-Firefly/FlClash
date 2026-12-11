@@ -178,9 +178,7 @@ class _SetupProfileBuilder {
         continue;
       }
       final prepared = await clashProvidersAction.prepare(provider);
-      ruleProviders[prepared.label] = prepared.definition(
-        await prepared.corePath,
-      );
+      ruleProviders[prepared.label] = prepared.definition(await prepared.path);
     }
     return (proxies: proxies, rules: ruleProviders);
   }

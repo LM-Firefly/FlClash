@@ -1082,10 +1082,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ruleSetEmptyTip => '규칙 세트에 사용할 수 있는 항목이 없습니다';
 
   @override
-  String get ruleSetMixedTip => '규칙 세트에 도메인과 IP 범위가 섞여 있어 유형을 판별할 수 없습니다';
-
-  @override
-  String get ruleSetInvalidTip => '이 mrs 파일을 읽을 수 없습니다';
+  String get ruleSetInvalidTip => '이 파일은 규칙 세트로 읽을 수 없습니다';
 
   @override
   String get subscriptionInfo => '구독 정보';

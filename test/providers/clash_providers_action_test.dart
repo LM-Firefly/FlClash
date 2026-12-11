@@ -49,10 +49,10 @@ void main() {
   late db.Database testDatabase;
   late ProviderContainer container;
   late _RecordingSetupAction setup;
-  late RuleSetInfo compiled;
-  late Exception? compileError;
-  late Completer<void>? compileGate;
-  late List<({String name, String url})> compiles;
+  late RuleSetInfo inspected;
+  late Exception? inspectError;
+  late Completer<void>? inspectGate;
+  late List<({String name, String url})> inspects;
   late List<String> reloads;
   late Exception? reloadError;
 
@@ -88,13 +88,13 @@ void main() {
     for (final item in [profile, standardProfile, otherCustom]) {
       await testDatabase.profiles.put(item.toCompanion());
     }
-    compiled = (
+    inspected = (
       behavior: RuleProviderBehavior.domain,
       format: RuleProviderFormat.text,
     );
-    compileError = null;
-    compileGate = null;
-    compiles = [];
+    inspectError = null;
+    inspectGate = null;
+    inspects = [];
     reloads = [];
     reloadError = null;
     final cacheRoot = Directory(await appPath.providerCacheRootPath);
@@ -105,28 +105,21 @@ void main() {
       if (reloadError case final error?) throw error;
     });
     when(
-      () => mocks.api.compileRuleSet(any(), url: any(named: 'url')),
+      () => mocks.api.inspectRuleSet(any(), url: any(named: 'url')),
     ).thenAnswer((invocation) async {
       final name = invocation.positionalArguments.single as String;
       final url = invocation.namedArguments[#url] as String? ?? '';
-      await compileGate?.future;
-      compiles.add((name: name, url: url));
-      if (compileError case final error?) throw error;
-      final source = File(await appPath.getProviderCachePath(name));
+      await inspectGate?.future;
+      inspects.add((name: name, url: url));
+      if (inspectError case final error?) throw error;
       if (url.isNotEmpty) {
-        source
+        File(await appPath.getProviderCachePath(name))
           ..createSync(recursive: true)
           ..writeAsStringSync('downloaded');
       }
-      if (compiled.behavior != RuleProviderBehavior.classical &&
-          compiled.format != RuleProviderFormat.mrs) {
-        File(
-          '${source.path}.mrs',
-        ).writeAsStringSync('mrs of ${source.readAsStringSync()}');
-      }
       return RuleSetInfoDto(
-        behavior: compiled.behavior.name,
-        format: compiled.format.name,
+        behavior: inspected.behavior.name,
+        format: inspected.format.name,
       );
     });
     container = ProviderContainer(
@@ -390,7 +383,7 @@ void main() {
   }
 
   test('saved content takes the behavior and format the Core reads', () async {
-    compiled = (
+    inspected = (
       behavior: RuleProviderBehavior.ipcidr,
       format: RuleProviderFormat.yaml,
     );
@@ -399,15 +392,13 @@ void main() {
     await action().putProvider(local, content: 'IP-CIDR,10.0.0.0/8'.codeUnits);
     await pumpEventQueue();
 
-    expect(compiles.single, (name: '${local.fileName}.new', url: ''));
+    expect(inspects.single, (name: '${local.fileName}.new', url: ''));
     final saved = await stored(local.id);
     expect(saved.behavior, RuleProviderBehavior.ipcidr);
     expect(saved.format, RuleProviderFormat.yaml);
     expect(await read(saved.path), 'IP-CIDR,10.0.0.0/8');
-    expect(await read(saved.compiledPath), 'mrs of IP-CIDR,10.0.0.0/8');
     final staged = await appPath.getProviderCachePath('${local.fileName}.new');
     expect(File(staged).existsSync(), isFalse);
-    expect(File('$staged.mrs').existsSync(), isFalse);
   });
 
   test('content the Core rejects leaves the saved set as it was', () async {
@@ -415,13 +406,13 @@ void main() {
     File(await rules.path)
       ..createSync(recursive: true)
       ..writeAsStringSync('example.com');
-    compileError = const CoreMethodException(
-      code: 'rule_set_mixed',
-      message: 'mixed',
+    inspectError = const CoreMethodException(
+      code: 'rule_set_invalid',
+      message: 'invalid',
     );
 
     await expectLater(
-      action().putProvider(rules, content: 'example.com\n10.0.0.0/8'.codeUnits),
+      action().putProvider(rules, content: '<html></html>'.codeUnits),
       throwsA(isA<CoreMethodException>()),
     );
     await pumpEventQueue();
@@ -431,25 +422,6 @@ void main() {
     expect(setup.applies, 0);
     final staged = await appPath.getProviderCachePath('${rules.fileName}.new');
     expect(File(staged).existsSync(), isFalse);
-  });
-
-  test('a set that turns classical drops the mrs it had', () async {
-    File(await rules.compiledPath)
-      ..createSync(recursive: true)
-      ..writeAsStringSync('old mrs');
-    compiled = (
-      behavior: RuleProviderBehavior.classical,
-      format: RuleProviderFormat.text,
-    );
-
-    await action().putProvider(
-      rules,
-      previous: rules,
-      content: 'DOMAIN-KEYWORD,ad'.codeUnits,
-    );
-
-    expect(await read(rules.path), 'DOMAIN-KEYWORD,ad');
-    expect(File(await rules.compiledPath).existsSync(), isFalse);
   });
 
   test('a new remote set downloads, and a rename alone does not', () async {
@@ -463,11 +435,11 @@ void main() {
     await action().putProvider(remote);
     await pumpEventQueue();
 
-    expect(compiles.single, (name: remote.fileName, url: remote.url));
+    expect(inspects.single, (name: remote.fileName, url: remote.url));
     expect(setup.forced, [true]);
     final saved = await stored(remote.id);
     expect(saved.behavior, RuleProviderBehavior.domain);
-    expect(await read(saved.compiledPath), 'mrs of downloaded');
+    expect(await read(saved.path), 'downloaded');
 
     await action().putProvider(
       saved.copyWith(label: 'Renamed'),
@@ -475,7 +447,7 @@ void main() {
     );
     await pumpEventQueue();
 
-    expect(compiles, hasLength(1));
+    expect(inspects, hasLength(1));
     expect(setup.forced, [true, false]);
   });
 
@@ -500,23 +472,27 @@ void main() {
       await pumpEventQueue();
     }
 
-    test('is read again in place while its definition holds', () async {
+    test('is read again in place', () async {
       await refresh();
 
       expect(reloads, ['Remote']);
       expect(setup.applies, 0);
     });
 
-    test('reapplies once it changes shape', () async {
-      compiled = (
+    test('is read again in place when its type changes', () async {
+      inspected = (
         behavior: RuleProviderBehavior.classical,
         format: RuleProviderFormat.text,
       );
 
       await refresh();
 
-      expect(reloads, isEmpty);
-      expect(setup.forced, [true]);
+      expect(reloads, ['Remote']);
+      expect(setup.applies, 0);
+      expect(
+        (await stored(remote.id)).behavior,
+        RuleProviderBehavior.classical,
+      );
     });
 
     test('reapplies when the Core does not run it', () async {
@@ -555,13 +531,13 @@ void main() {
       await action().putProvider(remote);
       await pumpEventQueue();
       saved = await stored(remote.id);
-      compileGate = Completer();
+      inspectGate = Completer();
       updating = action().putProvider(saved, previous: saved, refresh: true);
       await pumpEventQueue();
     });
 
     Future<void> download() async {
-      compileGate!.complete();
+      inspectGate!.complete();
       await updating;
       await pumpEventQueue();
     }
@@ -601,50 +577,69 @@ void main() {
     });
   });
 
-  test('prepare builds a missing mrs and keeps what the Core found', () async {
-    await testDatabase.clashProvidersDao.putAll([rules.toCompanion()]);
+  test('prepare keeps a source and drops the mrs beside it', () async {
     File(await rules.path)
       ..createSync(recursive: true)
-      ..writeAsStringSync('10.0.0.0/8');
-    compiled = (
-      behavior: RuleProviderBehavior.ipcidr,
-      format: RuleProviderFormat.text,
-    );
+      ..writeAsStringSync('example.com');
+    File(await rules.legacyCompiledPath).writeAsStringSync('old mrs');
 
-    final prepared = await action().prepare(rules);
+    expect(await action().prepare(rules), rules);
 
-    expect(compiles.single, (name: rules.fileName, url: ''));
-    expect(prepared.behavior, RuleProviderBehavior.ipcidr);
-    expect((await stored(rules.id)).behavior, RuleProviderBehavior.ipcidr);
-    expect(await read(prepared.compiledPath), 'mrs of 10.0.0.0/8');
-
-    expect(await action().prepare(prepared), prepared);
-    expect(compiles, hasLength(1));
+    expect(inspects, isEmpty);
+    expect(await read(rules.path), 'example.com');
+    expect(File(await rules.legacyCompiledPath).existsSync(), isFalse);
   });
 
-  test('prepare downloads a remote set whose cache is gone', () async {
+  test('prepare goes on when the old mrs cannot be removed', () async {
+    File(await rules.path)
+      ..createSync(recursive: true)
+      ..writeAsStringSync('example.com');
+    File(await rules.legacyCompiledPath).writeAsStringSync('old mrs');
+    final cache = File(await rules.path).parent.path;
+    Process.runSync('chmod', ['555', cache]);
+    addTearDown(() => Process.runSync('chmod', ['755', cache]));
+
+    expect(await action().prepare(rules), rules);
+    expect(File(await rules.legacyCompiledPath).existsSync(), isTrue);
+  }, skip: Platform.isWindows);
+
+  test('prepare downloads a remote set whose source is gone', () async {
     const remote = ClashProvider(
       id: 42,
       label: 'Remote',
-      url: 'https://example.com/r.list',
-      behavior: RuleProviderBehavior.domain,
+      url: 'https://r.test',
+    );
+    await testDatabase.clashProvidersDao.putAll([remote.toCompanion()]);
+    inspected = (
+      behavior: RuleProviderBehavior.ipcidr,
       format: RuleProviderFormat.text,
     );
 
     final prepared = await action().prepare(remote);
 
-    expect(compiles.single, (name: remote.fileName, url: remote.url));
-    expect(prepared, remote);
-    expect(await read(remote.corePath), 'mrs of downloaded');
+    expect(inspects.single, (name: remote.fileName, url: remote.url));
+    expect(prepared.behavior, RuleProviderBehavior.ipcidr);
+    expect((await stored(remote.id)).behavior, RuleProviderBehavior.ipcidr);
+    expect(await read(remote.path), 'downloaded');
+
+    expect(await action().prepare(prepared), prepared);
+    expect(inspects, hasLength(1));
   });
 
-  test('prepare leaves a set the Core cannot build to the Core', () async {
-    compileError = const CoreMethodException(code: 'rejected', message: '');
+  test('prepare leaves a set the Core cannot download to the Core', () async {
+    inspectError = const CoreMethodException(code: 'rejected', message: '');
+    const remote = ClashProvider(
+      id: 42,
+      label: 'Remote',
+      url: 'https://r.test',
+    );
 
+    expect(await action().prepare(remote), remote);
     expect(await action().prepare(rules), rules);
+    expect(inspects.single.url, remote.url);
   });
 
-  test('a remote sync reloads in place unless the set changed shape', () async {
+  test('a remote sync keeps the type the Core found', () async {
     const remote = ClashProvider(
       id: 43,
       label: 'Remote',
@@ -654,19 +649,15 @@ void main() {
     );
     await testDatabase.clashProvidersDao.putAll([remote.toCompanion()]);
     await ruleSetIn(profileId, 'Remote', id: 30);
-
-    expect(await action().syncRemote(remote), isTrue);
-    await pumpEventQueue();
-    expect(setup.applies, 0);
-
-    compiled = (
+    inspected = (
       behavior: RuleProviderBehavior.classical,
       format: RuleProviderFormat.text,
     );
-    expect(await action().syncRemote(remote), isFalse);
+
+    await action().syncRemote(remote);
     await pumpEventQueue();
 
-    expect(setup.forced, [true]);
+    expect(setup.applies, 0);
     expect((await stored(remote.id)).behavior, RuleProviderBehavior.classical);
   });
 
@@ -696,18 +687,15 @@ void main() {
       updateAt: DateTime(2026),
     );
 
+    expect(await action().remoteProviderOf(await loaded(remote.path)), remote);
     expect(
-      await action().remoteProviderOf(await loaded(remote.corePath)),
-      remote,
-    );
-    expect(await action().remoteProviderOf(await loaded(remote.path)), isNull);
-    expect(
-      await action().remoteProviderOf(await loaded(rules.corePath)),
+      await action().remoteProviderOf(await loaded(remote.legacyCompiledPath)),
       isNull,
     );
+    expect(await action().remoteProviderOf(await loaded(rules.path)), isNull);
     expect(
       await action().remoteProviderOf(
-        await loaded(remote.corePath, vehicleType: 'HTTP'),
+        await loaded(remote.path, vehicleType: 'HTTP'),
       ),
       isNull,
     );

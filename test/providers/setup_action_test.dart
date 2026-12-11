@@ -4021,9 +4021,8 @@ void main() {
         behavior: RuleProviderBehavior.domain,
         format: RuleProviderFormat.yaml,
       );
-      final compiled = File(await appRule.compiledPath)
-        ..createSync(recursive: true);
-      addTearDown(compiled.deleteSync);
+      final source = File(await appRule.path)..createSync(recursive: true);
+      addTearDown(source.deleteSync);
       const unusedRule = ClashProvider(
         id: 13,
         label: 'unused',
@@ -4094,9 +4093,9 @@ void main() {
       final remote = config['rule-providers']['appRules'] as YamlMap;
       expect(remote['type'], 'file');
       expect(remote.containsKey('url'), isFalse);
-      expect(remote['behavior'], 'domain');
-      expect(remote['format'], 'mrs');
-      expect(remote['path'], compiled.path);
+      expect(remote.containsKey('behavior'), isFalse);
+      expect(remote.containsKey('format'), isFalse);
+      expect(remote['path'], source.path);
       expect(config['rule-providers'].containsKey('unused'), isFalse);
       final local = config['rule-providers']['localRules'] as YamlMap;
       expect(local['type'], 'file');

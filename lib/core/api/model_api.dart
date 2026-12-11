@@ -21,8 +21,8 @@ extension ModelApi on CoreApi {
     return info == null ? null : providerOf(info);
   }
 
-  Future<RuleSetInfo> compileRules(String name, {String? url}) async {
-    final info = await compileRuleSet(name, url: url);
+  Future<RuleSetInfo> inspectRules(String name, {String? url}) async {
+    final info = await inspectRuleSet(name, url: url);
     return (
       behavior: RuleProviderBehavior.values.byName(info.behavior),
       format: RuleProviderFormat.values.byName(info.format),

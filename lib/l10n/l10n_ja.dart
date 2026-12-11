@@ -1082,10 +1082,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ruleSetEmptyTip => 'ルールセットに使用できるエントリがありません';
 
   @override
-  String get ruleSetMixedTip => 'ルールセットにドメインと IP 範囲が混在しているため、種類を判別できません';
-
-  @override
-  String get ruleSetInvalidTip => 'この mrs ファイルを読み込めません';
+  String get ruleSetInvalidTip => 'このファイルはルールセットとして読み込めません';
 
   @override
   String get subscriptionInfo => 'サブスクリプション情報';

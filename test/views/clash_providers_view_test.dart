@@ -292,8 +292,8 @@ void main() {
   ) async {
     final action = _RecordingClashProvidersAction(
       putFailure: const CoreMethodException(
-        code: 'rule_set_mixed',
-        message: 'rule set mixes domains and IP ranges',
+        code: 'rule_set_invalid',
+        message: 'not a rule set',
       ),
     );
     final container = _containerFor(
@@ -318,16 +318,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Import from URL'));
     await tester.pumpAndSettle();
-    await tester.enterText(_formField('URL'), 'https://example.com/mixed.list');
+    await tester.enterText(_formField('URL'), 'https://example.com/page.html');
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text(
-        'The rule set mixes domains and IP ranges, so its type cannot be told',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('This file cannot be read as a rule set'), findsOneWidget);
     expect(action.put, isEmpty);
   });
 
