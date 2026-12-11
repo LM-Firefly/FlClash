@@ -627,6 +627,7 @@
   "loading": "加载中…",
   "yearsAgo": "{count} 年前",
   "monthsAgo": "{count} 个月前",
+  "weeksAgo": "{count} 周前",
   "daysAgo": "{count} 天前",
   "hoursAgo": "{count} 小时前",
   "minutesAgo": "{count} 分钟前",

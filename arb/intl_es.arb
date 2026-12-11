@@ -627,6 +627,7 @@
   "loading": "Cargando…",
   "yearsAgo": "{count, plural, =1{hace 1 año} other{hace {count} años}}",
   "monthsAgo": "{count, plural, =1{hace 1 mes} other{hace {count} meses}}",
+  "weeksAgo": "{count, plural, =1{hace 1 semana} other{hace {count} semanas}}",
   "daysAgo": "{count, plural, =1{hace 1 día} other{hace {count} días}}",
   "hoursAgo": "{count, plural, =1{hace 1 hora} other{hace {count} horas}}",
   "minutesAgo": "{count, plural, =1{hace 1 minuto} other{hace {count} minutos}}",

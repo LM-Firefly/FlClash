@@ -1102,11 +1102,17 @@ Three controls switch a page between a few views, and each has one place.
   detail. It is the control the app had before the iOS 27 one, kept under another name.
 - `SegmentedControl` (`prism_ui/lib/segmented_control.dart`) is iOS 27's UISegmentedControl as measured, at 44 tall
   with 15 pt labels (iOS is 32 and 13; Segmented control in `.agents/ios-measurements.md`), and the theme page's
-  switcher: the text scale choice and the palette's pickers. It is solid whether Liquid Glass is on or not, a raised
-  track under a `primary` thumb with `onPrimary` labels and no shadow: the glass lens came out dark and heavily
-  shadowed on a phone, so before a glass version comes back, check the lens's brightness and its shadow first. A
-  press on the thumb lifts it to a droplet that follows the finger and stretches with its speed; letting go chooses
-  the segment under the finger.
+  switcher: the text scale choice and the palette's pickers. At rest it is solid, a raised track under a `primary`
+  thumb with `onPrimary` labels. A press on the thumb lifts it to a droplet that follows the finger and stretches
+  with its speed; letting go chooses the segment under the finger. With Liquid Glass on the lifted droplet is the
+  dock's `lens`, its fill fading out as it lifts and the labels in it turning `onSurface`; the track stays a plain
+  fill, as iOS's is. It parts no colors, unlike the dock's: over the track's edges that drew blotches at its corners.
+  On `ultra` a second pane bends the labels at its rim, through `LensContent` (`prism_ui/lib/lens_content.dart`)
+  as the dock's lens bends its destinations, but shallower and without magnifying them, as iOS magnifies nothing
+  here. The lens casts its shadow through `LiquidGlass.shadows`, which keeps it outside the pane: drawn as a
+  decoration under the clear pane it showed through, a grey smudge 15 levels darker than the track on a light page.
+  It casts it over its own layer (`shadowsOver`): a lens reads outward at its rim, and reading its own shadow drew
+  speckles there.
 - `ConnectedButton` and `ConnectedButtonGroup` also carry the home page's dashboard cards (outbound mode, the live
   connections feed), where the switch is the card's content and may carry a glyph or a count. Do not add a fourth
   look.
@@ -1118,12 +1124,24 @@ A held or sliding `SegmentedControl` lens reaches past the control, 6.3 above an
 it stands, and more when dragged and flicked: up to 10 above and below when it squashes on stopping, and up to 36
 past an end it is dragged to while it stretches (segments up to 120 wide; wider ones stretch further).
 `segmentedControlOverhangY` is the first of those, and the theme page's text scale control leaves it between itself
-and the card under it: a clipping ancestor cuts the lens and a later sibling paints over it. Across, a page margin is
-16 to 20, so a lens dragged to an end goes up to 20 past the screen's edge on a phone.
+and the card under it: a clipping ancestor cuts the lens and a later sibling paints over it. A glass lens's shadow
+reaches further than that, past the palette's 16 too, so the text scale control is painted after its card and the
+palette's after its picker, and the shadow falls on them. Across, a page margin is 16 to 20, so a lens dragged to an
+end goes up to 20 past the screen's edge on a phone.
 
 The control itself is sized by its constraints alone and is its own repaint boundary, so a lens's frames lay out and
-repaint nothing outside it: `segmented_control_test.dart` in `prism_ui` pins that, with the labels' boundary left
+repaint nothing outside it, and a frame of a drag on glass takes one snapshot, for the lens and on `ultra` the pane
+that bends its labels: `segmented_control_test.dart` in `prism_ui` pins both, with the labels' boundary left
 unpainted.
+
+On a Mi 11 (Snapdragon 888 at 120 Hz, release), before `ultra` bent the labels, which adds a pane and an offscreen
+layer to every frame of the lens and has not been timed: pressing, dragging and tapping across a three segment control,
+2.8 to 3.0% of the frames on `ultra` glass took the raster thread past 8.3 ms, against 1.9 to 2.0% for the earlier control
+with a glass track and 0 or 1 frame in 3150 with glass off; `standard` had none. With the GPU's lowest clock raised to
+540 MHz `ultra` had 0 or 1 late frame against the earlier control's 26 or 27, and at the default clock leaving the
+shadow out changed nothing, so the late frames are put down to the GPU idling at a low clock between gestures. The
+clock itself was not sampled, so that is an inference. It is accepted: nothing holds the clock up, and `ultra` keeps
+its look.
 
 ## Popup Motion
 

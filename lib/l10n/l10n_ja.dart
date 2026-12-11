@@ -1985,6 +1985,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String weeksAgo(num count) {
+    return '$count 週間前';
+  }
+
+  @override
   String daysAgo(num count) {
     return '$count 日前';
   }

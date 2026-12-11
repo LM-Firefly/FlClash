@@ -1977,6 +1977,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String weeksAgo(num count) {
+    return '$count 周前';
+  }
+
+  @override
   String daysAgo(num count) {
     return '$count 天前';
   }

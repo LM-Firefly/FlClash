@@ -241,7 +241,8 @@ the geometry of a Material 3 list tile without its ink, so nothing in a list nee
   them, and the selected destination's content takes primary, as iOS's tab bar marks its selection.
 - With Liquid Glass on (Theme settings), the dock, the buttons of a page's bar, a docked search, popup
   menus, and alerts are glass from `prism_ui/lib/liquid_glass.dart` instead of a fill, and the dock's platter takes the
-  secondary hue and chroma at tone 90, or at tone 4 in dark, which sinks it below the bar as iOS 27 does.
+  secondary hue and chroma at tone 90, or at tone 4 in dark, which sinks it below the bar as iOS 27 does. A
+  `SegmentedControl`'s thumb is glass only while it is lifted.
 - The proxies page's group tabs are compact choice chips, the current group in the chosen segment's solid `primary`.
   Once they overflow, a tonal button at their end opens every group as a popup menu, the current one checked and
   scrolled into view. A profile can carry dozens of groups, so the menu stops at seven rows and half of the next.

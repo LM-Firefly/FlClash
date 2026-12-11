@@ -216,19 +216,28 @@ Touch, measured on a 362 × 32 control whose resting selection is 116 × 28:
   1.07th power. A release chooses the segment the finger is over. A press on another segment fades that label to 0.2 and
   back with a critically damped spring of ω 13 s⁻¹. The labels are drawn twice, in the regular weight under the
   control with the lens's shape cut out and in the chosen weight inside the lens (a painter, so a screen reader and a
-  test find each label once). The track is the raised surface and the lens the `primary` thumb with `onPrimary` labels,
-  with or without Liquid Glass and with no shadow: the glass lens (the dock's `lens` pane over a `pill` track) was dark
-  and heavily shadowed on a phone, so it was taken out; a glass version should start from the lens's brightness and
-  shadow.
+  test find each label once). The track is the raised surface and the resting thumb `primary` with `onPrimary` labels.
+  With Liquid Glass on, a lifted thumb is the dock's `lens` pane without its dispersion, casting the measured shadow
+  outside itself and over its own layer, scaled to blur 3.9 and offset 9; the fill fades out and the labels turn
+  `onSurface` with the lift. On `ultra` a second pane bends the labels at the lens's rim: the dock's content pane at
+  refraction 8, dispersion 1.5 and rim blur 1, where the dock's 14, 3.6 and 2.5 smear a line of text into a blot at
+  this height. These three were fitted by eye against the simulator's drag screenshot, not measured. With Liquid Glass
+  off the lifted thumb stays solid and casts none.
 - Deliberate deviations: (1) the control is 44 tall with a 4 inset and 15 pt labels (the thumb 36 tall), where iOS is
   32, 2 and 13: the size the theme page's switchers had before they became iOS's, kept at the user's word on 12-09;
-  the lengths measured under a finger are scaled by 1.286 as above; (2) the track is the raised surface and the thumb `primary` with `onPrimary` labels, as
-  the app's own switcher was before, not iOS's measured grays, and no Liquid Glass lens or shadow (see above);
+  the lengths measured under a finger are scaled by 1.286 as above; (2) the track is the raised surface and the
+  resting thumb `primary` with `onPrimary` labels, as the app's own switcher was before, not iOS's measured grays;
   (3) the stretch is one spring on the center's speed, which reproduces the peaks (+17% and −19% at 1200 pt/s, and the
   squash on stopping) to about 5 pt of width, not iOS's two edges with different springs, so a tap's slide does not
   run 8 pt past its target and its trailing edge does not lag; (4) not measured and FlClash's own: the distance beyond
   which a slide lifts the lens (fitted on three traces), and a drag starting at the press rather than after the touch
-  slop.
+  slop; (5) the glass lens shows the track at its own lightness, where iOS's reads 226 over the track's 238 in light:
+  the shadow shows neither through the lens's center, as that read as dirt on a phone, nor at its rim, where reading it
+  drew speckles; and the thin colored arcs iOS draws along an empty lens's rim are left out, as the glass's dispersion
+  parts colors only where something lies under it, here the corners of the track's edges, which read as blotches;
+  (6) in dark the lens brightens what it shows by a third, as the dock's does, where
+  iOS's reads 27 over the track's 28. How a colored fill and its label cross-fade is FlClash's own: iOS's fill is white
+  and its labels one color.
 
 ## Tab bar layout
 

@@ -11,9 +11,12 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
-String usageRangeTitle(BuildContext context, UsageRange range) {
+String usageRangeTitle(BuildContext context, UsageRange range) =>
+    _usageRangeName(context, range) ?? usageRangeDates(context, range);
+
+String? _usageRangeName(BuildContext context, UsageRange range) {
   final l = context.appLocalizations;
-  final named = switch ((range.period, range.offset)) {
+  return switch ((range.period, range.offset)) {
     (UsagePeriod.day, 0) => l.usageToday,
     (UsagePeriod.day, 1) => l.usageYesterday,
     (UsagePeriod.week, 0) => l.usageThisWeek,
@@ -22,7 +25,15 @@ String usageRangeTitle(BuildContext context, UsageRange range) {
     (UsagePeriod.month, 1) => l.usageLastMonth,
     _ => null,
   };
-  return named ?? usageRangeDates(context, range);
+}
+
+String _usageRangeAge(BuildContext context, UsageRange range) {
+  final l = context.appLocalizations;
+  return switch (range.period) {
+    UsagePeriod.day => l.daysAgo(range.offset),
+    UsagePeriod.week => l.weeksAgo(range.offset),
+    UsagePeriod.month => l.monthsAgo(range.offset),
+  };
 }
 
 String usageRangeDates(BuildContext context, UsageRange range) {
@@ -440,6 +451,11 @@ class _Header extends StatelessWidget {
     final l = context.appLocalizations;
     final selected = this.selected;
     final title = usageRangeTitle(context, range);
+    final subtitle = selected != null
+        ? title
+        : _usageRangeName(context, range) == null
+        ? _usageRangeAge(context, range)
+        : usageRangeDates(context, range);
     return Row(
       spacing: 8,
       children: [
@@ -456,7 +472,7 @@ class _Header extends StatelessWidget {
                 style: AppTextStyle.headline.of(context),
               ),
               Text(
-                selected == null ? usageRangeDates(context, range) : title,
+                subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: _secondary(context),

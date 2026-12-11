@@ -13,6 +13,7 @@ import 'package:fl_clash/views/font_family.dart';
 import 'package:fl_clash/views/theme.dart';
 import 'package:fl_clash/views/theme_preview.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -669,6 +670,65 @@ void main() {
 
       expect(readTheme().textScale.scale, 1);
       expect(find.text('100%'), findsOneWidget);
+    });
+
+    testWidgets('drops the shadow of the held text scale lens onto the card '
+        'under it', (tester) async {
+      const size = Size(400, 860);
+      container.read(viewSizeProvider.notifier).value = size;
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      debugDisableShadows = false;
+      try {
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: UncontrolledProviderScope(
+              container: container,
+              child: const TestApp(
+                liquidGlass: LiquidGlassQuality.ultra,
+                themeMode: ThemeMode.light,
+                child: ThemeView(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final control = find.byType(SegmentedControl<bool>);
+        await tester.scrollUntilVisible(
+          control,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await Scrollable.ensureVisible(tester.element(control), alignment: 0.4);
+        await tester.pumpAndSettle();
+        final box = tester.getRect(control);
+        final thumb = box.left + box.width / 4;
+        final gesture = await tester.startGesture(Offset(thumb, box.center.dy));
+        await tester.pumpAndSettle();
+
+        final image =
+            (key.currentContext!.findRenderObject()! as RenderRepaintBoundary)
+                .toImageSync();
+        await tester.runAsync(() async {
+          final bytes = (await image.toByteData())!;
+          final y = (box.bottom + segmentedControlOverhangY + 2).round();
+          int redAt(double x) =>
+              bytes.getUint8((y * image.width + x.round()) * 4);
+          expect(
+            redAt(box.right - box.width / 4) - redAt(thumb),
+            greaterThan(6),
+          );
+        });
+        image.dispose();
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+      } finally {
+        debugDisableShadows = true;
+      }
     });
   });
 }

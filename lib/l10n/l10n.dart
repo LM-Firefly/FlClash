@@ -3873,6 +3873,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 month ago} other{{count} months ago}}'**
   String monthsAgo(num count);
 
+  /// No description provided for @weeksAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 week ago} other{{count} weeks ago}}'**
+  String weeksAgo(num count);
+
   /// No description provided for @daysAgo.
   ///
   /// In en, this message translates to:

@@ -627,6 +627,7 @@
   "loading": "Chargement…",
   "yearsAgo": "{count, plural, =1{il y a 1 an} other{il y a {count} ans}}",
   "monthsAgo": "{count, plural, =1{il y a 1 mois} other{il y a {count} mois}}",
+  "weeksAgo": "{count, plural, =1{il y a 1 semaine} other{il y a {count} semaines}}",
   "daysAgo": "{count, plural, =1{il y a 1 jour} other{il y a {count} jours}}",
   "hoursAgo": "{count, plural, =1{il y a 1 heure} other{il y a {count} heures}}",
   "minutesAgo": "{count, plural, =1{il y a 1 minute} other{il y a {count} minutes}}",

@@ -627,6 +627,7 @@
   "loading": "読み込み中…",
   "yearsAgo": "{count} 年前",
   "monthsAgo": "{count} か月前",
+  "weeksAgo": "{count} 週間前",
   "daysAgo": "{count} 日前",
   "hoursAgo": "{count} 時間前",
   "minutesAgo": "{count} 分前",
