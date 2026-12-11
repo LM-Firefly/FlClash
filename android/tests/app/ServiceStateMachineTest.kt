@@ -29,9 +29,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -1374,6 +1377,36 @@ class ServiceStateMachineTest {
 
     private fun TestScope.usageChannel(host: FakeHost) = ServiceWire().also { wire ->
         ServiceChannel(wire, host.machine, backgroundScope, { host.spool }) { _, result -> result.notImplemented() }
+    }
+
+    @Test
+    fun `a batch the service keeps is reported to the app until its engine detaches`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val wire = ServiceWire()
+        val engine = CoroutineScope(coroutineContext + Job())
+        val channel = ServiceChannel(wire, host.machine, engine, { host.spool }) { _, result -> result.notImplemented() }
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            channel.reportUsageKept()
+            testScheduler.runCurrent()
+            host.spool.accept(true)
+            host.source.waiting += 7
+
+            host.spool.collect()
+            testScheduler.runCurrent()
+            assertEquals(listOf("usageKept"), wire.outbound.map { it.method })
+
+            engine.cancel()
+            testScheduler.runCurrent()
+            host.source.waiting += 8
+            host.spool.collect()
+            testScheduler.runCurrent()
+            assertEquals(1, wire.outbound.size)
+        } finally {
+            engine.cancel()
+            testScheduler.runCurrent()
+            Dispatchers.resetMain()
+        }
     }
 
     @Test

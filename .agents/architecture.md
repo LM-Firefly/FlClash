@@ -1733,8 +1733,9 @@ counter; a schema change bumps it and goes into the one step the coming release 
 
 Traffic statistics live apart in `usage.sqlite` (`lib/database/usage.dart`, its own `schemaVersion`): backups never
 carry it, since it names the apps and domains visited, and clearing app data deletes it. The Core counts in memory only,
-so `CoreManager` has `UsageAction` collect on connect, on return to the foreground and every minute (on Android only
-while the app is on screen), and a Core is collected once more before it is restarted or closed. Each collection takes
+so `CoreManager` has `UsageAction` collect on connect, on return to the foreground and, on desktop and iOS, every
+minute (on Android the minutes are the service's), and a Core is collected once more before it is restarted or closed.
+The statistics page collects once each time it is shown and keeps no timer of its own for it. Each collection takes
 one batch: a moving connection never leaves the Core with nothing to give. One side takes from a Core: `UsageAction` on
 desktop and iOS, `UsageSpool` on Android.
 The switch decides every take, read by that side as the take is made, so the stats page, the timer, the foreground, a
@@ -1747,10 +1748,11 @@ after it. Backups of the system leave `usage.sqlite` and its files out (`res/xml
 `data_extraction_rules.xml`), and the Android spool lives in `noBackupFilesDir`.
 
 On Android the Core outlives the engine, and the service alone takes from it. `UsageSpool` (`android/app`), driven by
-`UsageCollector` from the published run state and never an owner of service intent, takes a batch when a run is
-first seen and just after each quarter hour from then, as the Core closes a slot (an app on screen asks for more
-steps itself), two as the run ends (the first may only answer a batch left over), and, once the switch is off, the last
-two of a recording still open and then `usage.stop`. The switch is the `setUsageRecording`
+`UsageCollector` from the published run state and the screen and never an owner of service intent, takes a batch when
+a run is first seen, then every minute while the screen is on and just after each quarter hour, as the Core closes a
+slot, while it is off, one at once at each change of the screen, so that going off keeps the last minute, two as the run
+ends (the first may only answer a batch left over), and, once the switch is off, the last two of a recording still open
+and then `usage.stop`. The switch is the `setUsageRecording`
 command: the service channel hands it to `UsageSpool.accept` on the platform thread as it arrives, without I/O, onto an
 ordered queue (a switch equal to the queue's last, or with none queued to the one last carried out, is dropped and
 answered as the one it repeats), and answers with the outcome of carrying that switch out, whichever step does it, so
@@ -1760,12 +1762,19 @@ switch queued behind it, is answered as failed; the retry the next step makes do
 choice Flutter last saved, so a start without the engine records as the user chose; the engine's first switch is
 dropped when it equals that saved choice. Every step first carries the queue out in
 order, an on opening the recording with a take and an off closing it, and drops a switch only once it is done, so
-switches that land while a step runs are each carried out and a failed one is tried again by the next step. Each take, the write of `<batch id>.json` and its ack
-are one step under one lock; with 2000 files in the spool a periodic step writes and acks no new one: the batch stays
-with the Core, which keeps counting and merging. The last two of a run or of a recording the switch closed are kept
-past that limit, since a stop or the end of the process may follow them. `UsageAction` never takes there: a collection
-asks the service for a step (`collectUsage`, answered once the step is done), then stores the kept files, oldest
-first, `usageFilesPerStore` at a time, each group in one transaction and dropped only after it commits; the last
+switches that land while a step runs are each carried out and a failed one is tried again by the next step. Each take, the write of its batch to the spool and its ack
+are one step under one lock. The batches of a quarter hour share one file, `<id of its first batch>.json`: a later one
+is added into it, entries alike but for their bytes summed, and the file is replaced by one rename, so a kill leaves it
+with or without that batch. Listing the spool ends that: a listed file never changes again, so what the app drops is
+what it read. A new process starts a file of its own, as does a batch whose file has reached 256 KiB. A batch the Core
+gives again because its ack failed is only acked, since the app may have stored and dropped it by then.
+With 2000 files in the spool a periodic step writes and acks no new batch: it stays with the Core, which keeps counting
+and merging. The last two of a run or of a recording the switch closed are kept past that limit, since a stop or the end
+of the process may follow them. `UsageAction` never takes there: a collection
+asks the service for a step (`collectUsage`, answered once the step is done), then stores the kept files. A batch the
+service writes it also announces (`usageKept`), and an app on screen then stores without asking for a step, so a minute
+holds one take. Files are stored oldest first, `usageFilesPerStore` at a time, each group in one transaction and dropped
+only after it commits; the last
 collection before an exit or a restart only stores, since an exit leaves the Core running and the run's end has the
 service take. The database marks only the last batch it stored, which is enough with one taker: files stored but not
 dropped come again at the head of the list with that one still among them, being dropped oldest first, so everything up
@@ -1777,7 +1786,8 @@ and, only once that succeeded, clears the spool, after `UsageAction.close` has w
 that did not start holds nothing to stop (the JNI open answers 0 for that alone), while a session that failed to open, greet or
 send fails the clear and leaves the spool. `ingest` builds its statements `usageIngestSlice` entries at a time, so a batch of tens of thousands never holds
 the UI isolate for a frame. Counts of a process the system kills are lost with the Core's memory, on Android up to a
-quarter hour of them while the app is away.
+minute of them with the screen on and a quarter hour with it off while the VPN runs. A spool at its limit, which takes
+at best about three weeks without opening the app, is the exception: its counts stay in memory until the app is opened.
 
 Tables:
 

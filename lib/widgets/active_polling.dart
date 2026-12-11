@@ -35,6 +35,11 @@ mixin ActivePollingMixin<T extends StatefulWidget>
   @protected
   void didActivatePage() {}
 
+  /// Runs as polling begins: when the page is first shown, each time it is
+  /// shown again, and on [restartPolling].
+  @protected
+  void didStartPolling() {}
+
   @override
   void initState() {
     super.initState();
@@ -99,6 +104,7 @@ mixin ActivePollingMixin<T extends StatefulWidget>
     }
     _isPolling = true;
     final generation = ++_pollGeneration;
+    didStartPolling();
     if (pollOnStart) {
       unawaited(_runPoll(generation));
       return;

@@ -52,6 +52,7 @@ class _KeptService implements Service {
   final kept = <String, String>{};
   int? failingDrop;
   var drops = 0;
+  var steps = 0;
 
   void keep(UsageBatch batch) => kept['${batch.id}.json'] = json.encode({
     'id': batch.id,
@@ -71,7 +72,7 @@ class _KeptService implements Service {
   });
 
   @override
-  Future<void> collectUsage() async {}
+  Future<void> collectUsage() async => steps++;
 
   @override
   Future<List<String>> listUsage() async => kept.keys.toList();
@@ -308,6 +309,19 @@ void main() {
     });
 
     tearDown(() => debugService = null);
+
+    test(
+      'is stored on the service\'s word without asking it for a step',
+      () async {
+        service.keep(_batch(1, up: 4));
+
+        await action().storeKept();
+
+        expect(await stored(), 4);
+        expect(service.kept, isEmpty);
+        expect(service.steps, 0);
+      },
+    );
 
     test('is stored whole in one transaction, then dropped', () async {
       for (var id = 1; id <= 3; id++) {
