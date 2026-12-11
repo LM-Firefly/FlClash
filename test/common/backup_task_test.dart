@@ -792,5 +792,28 @@ void main() {
       expect(data.profiles, isEmpty);
       expect(data.scripts, isEmpty);
     });
+
+    test('export refuses more entries than an import accepts', () async {
+      await seedDatabase();
+      final entries = [
+        for (var i = 0; i < maxBackupEntries; i++) 'profiles/$i.yaml',
+      ];
+      for (final entry in entries) {
+        writeFile(join(home.path, entry), '');
+      }
+      final archivePath = join(root.path, 'archive', '$uniqueId.zip');
+
+      await expectLater(
+        writeBackupArchive(
+          archivePath: archivePath,
+          configMap: const {'version': 1},
+          databaseSnapshotPath: databasePath,
+          homeDirPath: home.path,
+          entries: entries,
+        ),
+        failsWith(BackupFailure.tooManyEntries),
+      );
+      expect(File(archivePath).existsSync(), isFalse);
+    });
   });
 }

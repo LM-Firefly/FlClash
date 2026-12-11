@@ -41,6 +41,53 @@ class _FeedState extends State<_Feed> with RouteMotionHoldMixin<_Feed> {
   Widget build(BuildContext context) => Text('shown $_shown');
 }
 
+class _KeyedFeed extends StatefulWidget {
+  const _KeyedFeed({required this.first, required this.second});
+
+  final ValueNotifier<int> first;
+  final ValueNotifier<int> second;
+
+  @override
+  State<_KeyedFeed> createState() => _KeyedFeedState();
+}
+
+class _KeyedFeedState extends State<_KeyedFeed>
+    with RouteMotionHoldMixin<_KeyedFeed> {
+  late int _first = widget.first.value;
+  late int _second = widget.second.value;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.first.addListener(_handleFirst);
+    widget.second.addListener(_handleSecond);
+  }
+
+  @override
+  void dispose() {
+    widget.first.removeListener(_handleFirst);
+    widget.second.removeListener(_handleSecond);
+    super.dispose();
+  }
+
+  void _handleFirst() {
+    updateWhenRouteSettled(
+      () => setState(() => _first = widget.first.value),
+      key: 'first',
+    );
+  }
+
+  void _handleSecond() {
+    updateWhenRouteSettled(
+      () => setState(() => _second = widget.second.value),
+      key: 'second',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Text('first $_first / second $_second');
+}
+
 class _FirstContent extends StatefulWidget {
   const _FirstContent({required this.source});
 
@@ -165,6 +212,35 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.text('shown 2', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('holds distinct keyed updates without overwriting each other', (
+    tester,
+  ) async {
+    final first = ValueNotifier(0);
+    final second = ValueNotifier(0);
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+    await tester.pumpWidget(
+      HostApp(
+        navigatorKey: navigator,
+        home: HostScaffold(
+          body: _KeyedFeed(first: first, second: second),
+        ),
+      ),
+    );
+
+    navigator.currentState!.didStartUserGesture();
+    await tester.pump();
+    first.value = 1;
+    first.value = 2;
+    second.value = 10;
+    await tester.pump();
+    expect(find.text('first 0 / second 0'), findsOneWidget);
+
+    navigator.currentState!.didStopUserGesture();
+    await tester.pump();
+    expect(find.text('first 2 / second 10'), findsOneWidget);
   });
 
   testWidgets('holds updates through a user gesture', (tester) async {

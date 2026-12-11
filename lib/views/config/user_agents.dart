@@ -42,6 +42,7 @@ class _UserAgentsViewState extends ConsumerState<UserAgentsView> {
         title: userAgent == null ? appLocalizations.add : appLocalizations.edit,
         value: userAgent ?? '',
         labelText: appLocalizations.userAgent,
+        keyboardType: TextInputType.url,
         inputFormatters: [
           FilteringTextInputFormatter.singleLineFormatter,
           ...TextInputLimits.limit(TextInputLimits.userAgent),

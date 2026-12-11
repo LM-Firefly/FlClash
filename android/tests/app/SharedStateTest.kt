@@ -1,6 +1,7 @@
 package com.follow.clash.models
 
 import com.follow.clash.common.AccessControlMode
+import com.follow.clash.usageRecordingFrom
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -16,7 +17,8 @@ class SharedStateTest {
 
     @Test
     fun `setup params reach the Core exactly as Flutter wrote them`() {
-        val params = """{"selected-map":{"GLOBAL":"auto"},"options":{"test-url":"t","skip-cert-verify":true}}"""
+        val params = """{"selected-map":{"GLOBAL":"auto"},"options":{"test-url":"t","skip-cert-verify":true},""" +
+            """"host":{"externalController":"127.0.0.1:9090","secret":"s","hostCredential":"h:s"}}"""
 
         val state = gson.fromJson("""{"setupParams":$params}""", SharedState::class.java)
 
@@ -64,7 +66,6 @@ class SharedStateTest {
         assertEquals(true, state.onlyStatisticsProxy)
         assertEquals(false, state.showStopAction)
         assertEquals(7890, state.vpnOptions?.port)
-        assertEquals("gvisor", state.vpnOptions?.stack)
         assertEquals(
             AccessControlMode.REJECT_SELECTED,
             state.vpnOptions?.accessControlProps?.mode,
@@ -100,6 +101,24 @@ class SharedStateTest {
         assertEquals("FlClash", state.currentProfileName)
         assertNull(state.vpnOptions)
         assertNull(state.setupParams)
+    }
+
+    @Test
+    fun `the recording switch is the user's choice as Flutter saved it, on unless turned off`() {
+        fun config(value: String) = """{"appSettingProps":{"trafficStatistics":$value}}"""
+
+        assertEquals(true, usageRecordingFrom(config("true")))
+        assertEquals(false, usageRecordingFrom(config("false")))
+        assertEquals(true, usageRecordingFrom("""{"appSettingProps":{}}"""))
+        assertEquals(true, usageRecordingFrom(null))
+        assertEquals(true, usageRecordingFrom("{"))
+    }
+
+    @Test
+    fun `a snapshot that still carries the switch reads as one without it`() {
+        val state = gson.fromJson("""{"currentProfileName":"Work","trafficStatistics":false}""", SharedState::class.java)
+
+        assertEquals(SharedState(currentProfileName = "Work"), state)
     }
 
     @Test

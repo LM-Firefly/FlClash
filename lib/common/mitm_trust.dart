@@ -100,11 +100,13 @@ String mitmSha1Hex(MitmCertificate ca) =>
 String mitmSha256Hex(MitmCertificate ca) =>
     ca.fingerprint.replaceAll(':', '').toUpperCase();
 
+/// Writes [content] into a directory of its own, removed with it after use.
 typedef TempFileWriter = Future<String> Function(String content);
 
 Future<String> _writeTempFile(String content) async {
-  final file = File(await appPath.tempFilePath);
-  await file.safeWriteAsString(content);
+  final dir = await Directory.systemTemp.createTemp('flclash-ca-');
+  final file = File(join(dir.path, 'cert.pem'));
+  await file.writeAsString(content);
   return file.path;
 }
 
@@ -117,7 +119,7 @@ Future<T> _withTempFile<T>(
   try {
     return await use(path);
   } finally {
-    await File(path).safeDelete();
+    await File(path).parent.safeDelete(recursive: true);
   }
 }
 

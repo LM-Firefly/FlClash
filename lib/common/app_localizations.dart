@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/common/network_error.dart';
 import 'package:fl_clash/core/desktop/launch_policy.dart';
-import 'package:fl_clash/core/method.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -151,11 +153,16 @@ String userFacingErrorMessage(Object error, AppLocalizations appLocalizations) {
         SystemDownloadException() => appLocalizations.updateDownloadFailed,
         CoreMethodException(code: 'rule_set_empty') =>
           appLocalizations.ruleSetEmptyTip,
-        CoreMethodException(code: 'rule_set_mixed') =>
-          appLocalizations.ruleSetMixedTip,
         CoreMethodException(code: 'rule_set_invalid') =>
           appLocalizations.ruleSetInvalidTip,
+        CoreMethodException(isCoreUnavailable: true) =>
+          appLocalizations.coreUnavailableTip,
         CoreMethodException(:final message) => message,
+        DesktopCoreFailure(
+          cause: final cause? && (CoreMethodException() || TimeoutException()),
+        ) =>
+          userFacingErrorMessage(cause, appLocalizations),
+        TimeoutException() => appLocalizations.coreUnavailableTip,
         _ => error.toString(),
       };
 }

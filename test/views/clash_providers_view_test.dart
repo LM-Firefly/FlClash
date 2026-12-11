@@ -1,9 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/controller.dart';
-import 'package:fl_clash/core/interface.dart';
-import 'package:fl_clash/core/method.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
@@ -21,10 +19,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../helpers/app_paths.dart';
 import '../helpers/context_menu.dart';
+import '../helpers/core_mocks.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
-
-class _MockCore extends Mock implements CoreHandlerInterface {}
 
 class _TestClashProviders extends ClashProviders {
   _TestClashProviders(this.initial);
@@ -295,8 +292,8 @@ void main() {
   ) async {
     final action = _RecordingClashProvidersAction(
       putFailure: const CoreMethodException(
-        code: 'rule_set_mixed',
-        message: 'rule set mixes domains and IP ranges',
+        code: 'rule_set_invalid',
+        message: 'not a rule set',
       ),
     );
     final container = _containerFor(
@@ -321,16 +318,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Import from URL'));
     await tester.pumpAndSettle();
-    await tester.enterText(_formField('URL'), 'https://example.com/mixed.list');
+    await tester.enterText(_formField('URL'), 'https://example.com/page.html');
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text(
-        'The rule set mixes domains and IP ranges, so its type cannot be told',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('This file cannot be read as a rule set'), findsOneWidget);
     expect(action.put, isEmpty);
   });
 
@@ -408,15 +400,17 @@ void main() {
   });
 
   testWidgets('a remote rule set previews read-only on a tap', (tester) async {
-    final core = _MockCore();
-    when(() => core.dumpRuleSet(any())).thenAnswer((_) async => 'payload: []');
+    final mocks = coreMocks();
+    when(
+      () => mocks.api.dumpRuleSet(any()),
+    ).thenAnswer((_) async => const TextOutput(text: 'payload: []'));
     final container = _containerFor(
       tester,
       overrides: [
         clashProvidersProvider.overrideWith(
           () => _TestClashProviders([appRules]),
         ),
-        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        coreHandlerProvider.overrideWithValue(mocks.controller),
       ],
     );
 
@@ -463,6 +457,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Behavior'), findsNothing);
     expect(find.text('Format'), findsNothing);
+    final url = tester.widget<EditableText>(
+      find.descendant(
+        of: _rowField('URL'),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(url.autocorrect, isFalse);
+    expect(url.enableIMEPersonalizedLearning, isFalse);
 
     await tester.enterText(_rowField('URL'), 'https://example.com/ads.list');
     await tester.tap(find.widgetWithText(TextButton, 'Save'));

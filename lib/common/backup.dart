@@ -6,13 +6,16 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/migration.dart';
-import 'package:fl_clash/common/mitm_module.dart';
+import 'package:fl_clash/common/mitm_module_file.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 
-enum BackupFailure { invalid, newerVersion }
+enum BackupFailure { invalid, newerVersion, tooManyEntries, tooLarge }
+
+const maxBackupEntries = 4096;
+const maxBackupExtractedBytes = 512 * 1024 * 1024;
 
 final class BackupException implements Exception {
   final BackupFailure failure;
@@ -124,20 +127,36 @@ Future<void> writeBackupArchive({
   required String homeDirPath,
   required Iterable<String> entries,
 }) async {
+  final configJson = json.encode(configMap);
+  final files = [(backupDatabaseName, File(databaseSnapshotPath))];
+  for (final entry in entries) {
+    final file = File(BackupEntries.resolve(homeDirPath, entry));
+    if (await file.exists()) {
+      files.add((entry, file));
+    }
+  }
+  var bytes = utf8.encode(configJson).length;
+  for (final (_, file) in files) {
+    bytes += await file.length();
+  }
+  _checkBackupLimits(entries: files.length + 1, bytes: bytes);
   final encoder = ZipFileEncoder()..create(archivePath);
   try {
-    encoder.addArchiveFile(
-      ArchiveFile.string(configJsonName, json.encode(configMap)),
-    );
-    await encoder.addFile(File(databaseSnapshotPath), backupDatabaseName);
-    for (final entry in entries) {
-      final file = File(BackupEntries.resolve(homeDirPath, entry));
-      if (await file.exists()) {
-        await encoder.addFile(file, entry);
-      }
+    encoder.addArchiveFile(ArchiveFile.string(configJsonName, configJson));
+    for (final (entry, file) in files) {
+      await encoder.addFile(file, entry);
     }
   } finally {
     await encoder.close();
+  }
+}
+
+void _checkBackupLimits({required int entries, required int bytes}) {
+  if (entries > maxBackupEntries) {
+    throw const BackupException(BackupFailure.tooManyEntries);
+  }
+  if (bytes > maxBackupExtractedBytes) {
+    throw const BackupException(BackupFailure.tooLarge);
   }
 }
 
@@ -237,18 +256,22 @@ Future<void> _extract(String archivePath, String stagingDirPath) async {
     } on Exception {
       throw const BackupException(BackupFailure.invalid);
     }
-    for (final file in archive.files) {
-      if (!file.isFile) {
-        continue;
-      }
+    final files = archive.files.where((file) => file.isFile);
+    _checkBackupLimits(
+      entries: archive.files.length,
+      bytes: files.fold(0, (sum, file) => sum + file.size),
+    );
+    for (final file in files) {
       final outPath = _stagedEntryPath(stagingDirPath, file.name);
       if (outPath == null) {
         continue;
       }
       await Directory(dirname(outPath)).create(recursive: true);
-      final output = OutputFileStream(outPath);
+      final output = _DeclaredSizeOutput(OutputFileStream(outPath), file.size);
       try {
         file.writeContent(output);
+      } on FormatException {
+        throw const BackupException(BackupFailure.invalid);
       } finally {
         await output.close();
       }
@@ -256,6 +279,68 @@ Future<void> _extract(String archivePath, String stagingDirPath) async {
   } finally {
     await input.close();
   }
+}
+
+/// The limits are checked against the sizes the zip declares, and `archive`
+/// lets an entry inflate past its declared size, so the writes are counted.
+final class _DeclaredSizeOutput extends OutputStream {
+  _DeclaredSizeOutput(this._inner, this._remaining)
+    : super(byteOrder: _inner.byteOrder);
+
+  final OutputStream _inner;
+  int _remaining;
+
+  void _spend(int bytes) {
+    _remaining -= bytes;
+    if (_remaining < 0) {
+      throw const BackupException(BackupFailure.invalid);
+    }
+  }
+
+  @override
+  int get length => _inner.length;
+
+  @override
+  bool get isOpen => _inner.isOpen;
+
+  @override
+  Future<void> close() => _inner.close();
+
+  @override
+  void closeSync() => _inner.closeSync();
+
+  @override
+  void clear() => _inner.clear();
+
+  @override
+  void flush() => _inner.flush();
+
+  @override
+  void writeByte(int value) {
+    _spend(1);
+    _inner.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _spend(length ?? bytes.length);
+    _inner.writeBytes(bytes, length: length);
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    _spend(stream.length);
+    _inner.writeStream(stream);
+  }
+
+  @override
+  void writeBackReference(int distance, int count) {
+    _spend(count);
+    _inner.writeBackReference(distance, count);
+  }
+
+  @override
+  Uint8List subset(int start, [int? end]) => _inner.subset(start, end);
 }
 
 /// `posix.normalize` collapses `a/../b`, but a name that starts with `../`

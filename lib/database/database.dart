@@ -7,11 +7,9 @@ import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/mitm_module.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:path/path.dart' show join;
 
 part 'clash_providers.dart';
 part 'converter.dart';
@@ -25,6 +23,7 @@ part 'mitm_modules.dart';
 part 'profiles.dart';
 part 'rules.dart';
 part 'scripts.dart';
+part 'table_ext.dart';
 
 @DriftDatabase(
   tables: [
@@ -71,7 +70,7 @@ class Database extends _$Database {
   static Future<String> _appDatabasePath() => appPath.databasePath;
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   static QueryExecutor _openFile(File file) {
     return NativeDatabase.createInBackground(
@@ -246,6 +245,9 @@ class Database extends _$Database {
           await _addColumnIfMissing(m, mitmModules, mitmModules.accepted);
           await _recordMitmConsent();
         }
+        if (from < 27) {
+          await _addColumnIfMissing(m, profiles, profiles.trustInbounds);
+        }
       }),
       beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
     );
@@ -307,36 +309,16 @@ class Database extends _$Database {
     );
   }
 
+  /// Read as if each module asks, so an enabled one stays agreed to and the
+  /// next save records what its file asks.
   Future<void> _recordMitmConsent() async {
-    final rows = await select(mitmModules).get();
-    if (rows.isEmpty) {
-      return;
-    }
-    final directory = await appPath.mitmModulesDirPath;
-    for (final row in rows) {
-      final fileAsks = await _fileAsksConsent(directory, row);
-      bool? accepted = row.enabled ? null : false;
-      if (row.enabled && (row.scripts > 0 || fileAsks == true)) {
-        accepted = true;
-      }
+    for (final row in await select(mitmModules).get()) {
       await (update(mitmModules)..where((t) => t.id.equals(row.id))).write(
         MitmModulesCompanion(
-          asksConsent: Value(fileAsks ?? true),
-          accepted: Value(accepted),
+          asksConsent: const Value(true),
+          accepted: Value(row.enabled),
         ),
       );
-    }
-  }
-
-  Future<bool?> _fileAsksConsent(String directory, RawMitmModule row) async {
-    try {
-      final file = File(join(directory, row.toMitmModule().fileName));
-      return parseMitmModule(
-        await file.readAsString(),
-        values: row.arguments,
-      ).asksConsent;
-    } catch (_) {
-      return null;
     }
   }
 
@@ -704,113 +686,6 @@ const _v17GroupFlags = [
   ('include_all_providers', 'include-all-providers'),
   ('hidden', 'hidden'),
 ];
-
-// SQLite builds before 3.32 cap a statement at 999 bound parameters.
-const _maxBoundValues = 900;
-
-extension TableInfoExt<Tbl extends Table, Row> on TableInfo<Tbl, Row> {
-  void setAll(
-    Batch batch,
-    Iterable<Insertable<Row>> items, {
-    required Expression<bool> Function(Tbl tbl) deleteFilter,
-    bool preDelete = false,
-  }) async {
-    if (preDelete) {
-      batch.deleteWhere(this, deleteFilter);
-    }
-    batch.insertAllOnConflictUpdate(this, items);
-    if (!preDelete) {
-      batch.deleteWhere(this, deleteFilter);
-    }
-  }
-
-  void deleteInChunks<V extends Object>(
-    Batch batch,
-    Iterable<V> values,
-    Expression<bool> Function(Tbl tbl, List<V> chunk) filter,
-  ) {
-    for (final chunk in values.chunks(_maxBoundValues)) {
-      batch.deleteWhere(this, (tbl) => filter(tbl, chunk));
-    }
-  }
-
-  Selectable<int?> get count {
-    final countExp = countAll();
-    final query = select().addColumns([countExp]);
-    return query.map((row) => row.read(countExp));
-  }
-
-  /// [select] that skips a row this version cannot read instead of failing the
-  /// whole query; the row itself stays in the table.
-  Selectable<R> readable<R extends Object>(
-    R Function(Row row) read, {
-    Expression<bool> Function(Tbl tbl)? where,
-    List<OrderingTerm Function(Tbl tbl)> orderBy = const [],
-  }) {
-    final query = selectOnly()..addColumns($columns);
-    if (where != null) {
-      query.where(where(asDslTable));
-    }
-    query.orderBy([for (final term in orderBy) term(asDslTable)]);
-    return _NonNullSelectable(
-      query.map((row) => _readRow(row.rawData.data, read)),
-    );
-  }
-
-  R? _readRow<R extends Object>(
-    Map<String, Object?> data,
-    R Function(Row row) read,
-  ) {
-    try {
-      return read(map(data, tablePrefix: aliasedName) as Row);
-    } catch (error) {
-      commonPrint.log(
-        'Skipped unreadable $actualTableName row: ${compactError(error)}',
-        logLevel: LogLevel.warning,
-      );
-      return null;
-    }
-  }
-
-  Future<int> remove(Expression<bool> Function(Tbl tbl) filter) async {
-    return (delete()..where(filter)).go();
-  }
-
-  Future<int> put(Insertable<Row> item) async {
-    return insertOnConflictUpdate(item);
-  }
-}
-
-class _NonNullSelectable<T extends Object> extends Selectable<T> {
-  _NonNullSelectable(this._source);
-
-  final Selectable<T?> _source;
-
-  @override
-  Future<List<T>> get() async => (await _source.get()).nonNulls.toList();
-
-  @override
-  Stream<List<T>> watch() =>
-      _source.watch().map((rows) => rows.nonNulls.toList());
-}
-
-extension SimpleSelectStatementExt<T extends HasResultSet, D>
-    on SimpleSelectStatement<T, D> {
-  Selectable<int> get count {
-    final countExp = countAll();
-    final query = addColumns([countExp]);
-    return query.map((row) => row.read(countExp)!);
-  }
-}
-
-extension JoinedSelectStatementExt<T extends HasResultSet, D>
-    on JoinedSelectStatement<T, D> {
-  Selectable<int> get count {
-    final countExp = countAll();
-    addColumns([countExp]);
-    return map((row) => row.read(countExp)!);
-  }
-}
 
 Future<T> _readFile<T>(
   String path,

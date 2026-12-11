@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/banner.dart';
 import 'package:prism_ui/prism_ui.dart';
+
 import '../helpers/test_app.dart';
 
 class _RestartRecordingSetupAction extends SetupAction {
@@ -214,4 +215,116 @@ void main() {
     expect(tip(), findsOneWidget);
     await drainTimers(tester);
   });
+
+  testWidgets('a late running-options reply that differs asks for a restart', (
+    tester,
+  ) async {
+    await pumpVpnManager(tester);
+    final requested = container.read(vpnOptionsProvider).requireValue;
+    expect(container.read(runningVpnOptionsProvider), isNull);
+
+    container.read(runningVpnOptionsProvider.notifier).value = requested
+        .copyWith(mtu: requested.mtu + 100);
+    await settle(tester);
+    expect(tip(), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(tip());
+    await tester.pump();
+    expect(setupAction.restarts, 1);
+    await drainTimers(tester);
+  });
+
+  testWidgets(
+    'a late running-options reply matching requested asks for nothing',
+    (tester) async {
+      await pumpVpnManager(tester);
+      final requested = container.read(vpnOptionsProvider).requireValue;
+
+      container.read(runningVpnOptionsProvider.notifier).value = requested;
+      await settle(tester);
+
+      expect(tip(), findsNothing);
+      await drainTimers(tester);
+    },
+  );
+
+  testWidgets(
+    'a late running-options reply differing only in ignored fields asks for nothing',
+    (tester) async {
+      await pumpVpnManager(tester);
+      final requested = container.read(vpnOptionsProvider).requireValue;
+
+      container
+          .read(runningVpnOptionsProvider.notifier)
+          .value = requested.copyWith(
+        accessControlProps: requested.accessControlProps.copyWith(
+          sort: AccessSortType.name,
+          isFilterSystemApp: !requested.accessControlProps.isFilterSystemApp,
+        ),
+      );
+      await settle(tester);
+
+      expect(tip(), findsNothing);
+      await drainTimers(tester);
+    },
+  );
+
+  testWidgets('clearing running options on stop asks for nothing', (
+    tester,
+  ) async {
+    await pumpVpnManager(tester);
+    final requested = container.read(vpnOptionsProvider).requireValue;
+    container.read(runningVpnOptionsProvider.notifier).value = requested
+        .copyWith(mtu: requested.mtu + 100);
+    await settle(tester);
+    await outlastTip(tester);
+    expect(tip(), findsNothing);
+
+    container.read(runningVpnOptionsProvider.notifier).value = null;
+    await settle(tester);
+
+    expect(tip(), findsNothing);
+    await drainTimers(tester);
+  });
+
+  testWidgets(
+    'a late running-options reply does not re-prompt for an already prompted request',
+    (tester) async {
+      await pumpVpnManager(tester);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith(tun: state.tun.copyWith(mtu: 1500)),
+          );
+      await settle(tester);
+      final mtu1500 = container.read(vpnOptionsProvider).requireValue;
+      final mtu1400 = mtu1500.copyWith(mtu: 1400);
+      container.read(runningVpnOptionsProvider.notifier).value = mtu1500;
+      await settle(tester);
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith(tun: state.tun.copyWith(mtu: 1300)),
+          );
+      await settle(tester);
+      expect(tip(), findsOneWidget);
+      await outlastTip(tester);
+      expect(tip(), findsNothing);
+
+      container.read(runningVpnOptionsProvider.notifier).value = mtu1400;
+      await settle(tester);
+      expect(tip(), findsNothing);
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith(tun: state.tun.copyWith(mtu: 1200)),
+          );
+      await settle(tester);
+      expect(tip(), findsOneWidget);
+      await drainTimers(tester);
+    },
+  );
 }

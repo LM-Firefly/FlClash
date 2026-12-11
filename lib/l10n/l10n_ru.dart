@@ -42,6 +42,111 @@ class AppLocalizationsRu extends AppLocalizations {
   String get resources => 'Ресурсы';
 
   @override
+  String get usageDay => 'День';
+
+  @override
+  String get usageWeek => 'Неделя';
+
+  @override
+  String get usageMonth => 'Месяц';
+
+  @override
+  String get usageToday => 'Сегодня';
+
+  @override
+  String get usageYesterday => 'Вчера';
+
+  @override
+  String get usageThisWeek => 'Эта неделя';
+
+  @override
+  String get usageLastWeek => 'Прошлая неделя';
+
+  @override
+  String get usageThisMonth => 'Этот месяц';
+
+  @override
+  String get usageLastMonth => 'Прошлый месяц';
+
+  @override
+  String get usagePrevious => 'Назад';
+
+  @override
+  String get usageNext => 'Вперёд';
+
+  @override
+  String get usageProxy => 'Прокси';
+
+  @override
+  String get usageApps => 'Приложения';
+
+  @override
+  String get usageDomains => 'Домены';
+
+  @override
+  String get usageNodes => 'Узлы';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$period, весь день';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return 'Через прокси: $percent%';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return 'Показаны только $count с наибольшим расходом';
+  }
+
+  @override
+  String get usageAllApps => 'Все приложения';
+
+  @override
+  String get usageAllDomains => 'Все домены';
+
+  @override
+  String get usageAllNodes => 'Все узлы';
+
+  @override
+  String get usageAppDetail => 'О приложении';
+
+  @override
+  String get usageDomainDetail => 'О домене';
+
+  @override
+  String get usageNodeDetail => 'Об узле';
+
+  @override
+  String get usageHosts => 'Имена хостов';
+
+  @override
+  String usageShare(Object percent) {
+    return '$percent% от общего';
+  }
+
+  @override
+  String get usageOff => 'Статистика трафика выключена';
+
+  @override
+  String get usageOffNotice => 'Новый трафик не записывается';
+
+  @override
+  String get usageOffDesc =>
+      'Включите, чтобы учитывать трафик по приложениям, доменам и узлам. Данные хранятся только на этом устройстве.';
+
+  @override
+  String get usageNotRecording => 'Не записывается';
+
+  @override
+  String get usageNoTraffic => 'Трафика пока нет';
+
+  @override
+  String get usageTodayNarrow => 'Сег.';
+
+  @override
   String get trafficUsage => 'Статистика трафика';
 
   @override
@@ -49,6 +154,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get outboundMode => 'Режим исходящего трафика';
+
+  @override
+  String get noProfileDirect => 'Без профиля, весь трафик напрямую';
 
   @override
   String get serviceStatus => 'Состояние сервисов';
@@ -160,6 +268,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tun => 'TUN';
+
+  @override
+  String get tailscale => 'Tailscale';
 
   @override
   String get tunDesc => 'TUN работает только в режиме администратора.';
@@ -411,21 +522,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get core => 'Ядро';
 
   @override
+  String get ui => 'UI';
+
+  @override
   String get tabAnimation => 'Анимация вкладок';
 
   @override
   String get desc =>
-      'Многоплатформенный прокси-клиент на основе ClashMeta: простой и удобный, с открытым исходным кодом и без рекламы.';
+      'Многоплатформенный прокси-клиент на основе ядра Concord: простой и удобный, с открытым исходным кодом и без рекламы.';
 
   @override
   String get startVpn => 'Запуск VPN…';
 
   @override
   String get stopVpn => 'Остановка VPN…';
-
-  @override
-  String get localNetworkDeniedTip =>
-      'Доступ к локальной сети запрещён: используется стек gvisor, локальная сеть недоступна.';
 
   @override
   String get compatible => 'Режим совместимости';
@@ -518,6 +628,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get externalControllerSecret => 'Секрет внешнего контроллера';
 
   @override
+  String get externalControllerCors => 'Разрешить кросс-доменный доступ';
+
+  @override
+  String get externalControllerCorsDesc =>
+      'Веб-панели смогут подключаться с других сайтов.';
+
+  @override
   String get ipv6Desc => 'Трафик IPv6 принимается, только когда IPv6 включён.';
 
   @override
@@ -540,9 +657,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tcpConcurrent => 'Параллельный TCP';
-
-  @override
-  String get geodataLoader => 'Geo: экономия памяти';
 
   @override
   String get requests => 'Запросы';
@@ -998,11 +1112,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ruleSetEmptyTip => 'В наборе правил нет пригодных записей';
 
   @override
-  String get ruleSetMixedTip =>
-      'Набор правил смешивает домены и диапазоны IP, поэтому его тип не определить';
-
-  @override
-  String get ruleSetInvalidTip => 'Не удаётся прочитать этот файл mrs';
+  String get ruleSetInvalidTip => 'Этот файл не читается как набор правил';
 
   @override
   String get subscriptionInfo => 'Информация о подписке';
@@ -1190,7 +1300,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get disclaimerSoftwareContent =>
-      'Программа — это клиент сетевого прокси с открытым исходным кодом на основе ядра Clash.Meta (mihomo). Она предоставляет только локальные инструменты: управление конфигурациями, маршрутизацию по правилам и пересылку трафика.';
+      'Программа — это клиент сетевого прокси с открытым исходным кодом на основе ядра Concord. Она предоставляет только локальные инструменты: управление конфигурациями, маршрутизацию по правилам и пересылку трафика.';
 
   @override
   String get disclaimerNoServiceStatement =>
@@ -1243,7 +1353,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get disclaimerLicenseContent =>
-      'Программа распространяется с открытым исходным кодом по лицензии GPL-3.0. По этой лицензии вы можете запускать, изучать, изменять и распространять её; распространяя Программу или её изменённую версию, вы должны также предоставить исходный код по GPL-3.0 и сохранить исходные уведомления об авторских правах.\n\nСторонние компоненты Программы, включая ядро Clash.Meta, распространяются по своим лицензиям. Исходные авторы не отвечают за проблемы версий, изменённых или распространяемых другими.';
+      'Программа распространяется с открытым исходным кодом по лицензии GPL-3.0. По этой лицензии вы можете запускать, изучать, изменять и распространять её; распространяя Программу или её изменённую версию, вы должны также предоставить исходный код по GPL-3.0 и сохранить исходные уведомления об авторских правах.\n\nСторонние компоненты Программы, включая ядро Concord, распространяются по своим лицензиям. Исходные авторы не отвечают за проблемы версий, изменённых или распространяемых другими.';
 
   @override
   String get disclaimerChangesTitle => 'Изменения заявления';
@@ -1342,9 +1452,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get hideTimeoutProxies => 'Скрывать прокси с таймаутом';
-
-  @override
-  String get stackMode => 'Режим стека';
 
   @override
   String get network => 'Сеть';
@@ -1524,9 +1631,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scriptFailed => 'Не удалось выполнить скрипт';
-
-  @override
-  String get sourceIp => 'IP источника';
 
   @override
   String get noResolve => 'Не разрешать IP';
@@ -1843,13 +1947,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connecting => 'Подключение…';
 
   @override
-  String get restartCoreTip => 'Вы уверены, что хотите перезапустить ядро?';
-
-  @override
-  String get forceRestartCoreTip =>
-      'Вы уверены, что хотите принудительно перезапустить ядро?';
-
-  @override
   String get dnsHijacking => 'Перехват DNS';
 
   @override
@@ -1942,6 +2039,19 @@ class AppLocalizationsRu extends AppLocalizations {
       many: '$count месяцев назад',
       few: '$count месяца назад',
       one: '$count месяц назад',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weeksAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count недели назад',
+      many: '$count недель назад',
+      few: '$count недели назад',
+      one: '$count неделю назад',
     );
     return '$_temp0';
   }
@@ -2112,6 +2222,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get invalidBackupFile => 'Недопустимый файл резервной копии';
 
   @override
+  String backupTooManyFiles(Object count) {
+    return 'Резервная копия превышает лимит в $count файлов';
+  }
+
+  @override
+  String backupTooLarge(Object size) {
+    return 'Размер распакованной резервной копии превышает лимит $size МБ';
+  }
+
+  @override
   String get pruneCache => 'Очистить кэш';
 
   @override
@@ -2171,8 +2291,12 @@ class AppLocalizationsRu extends AppLocalizations {
       'Служба Helper недоступна, поэтому TUN-режим включить нельзя. Переустановите FlClash.';
 
   @override
+  String get helperInsecureDirTip =>
+      'Каталог, в который копируется Helper (FlClashHelperService в Program Files), доступен для изменения другим учётным записям, поэтому службу Helper нельзя зарегистрировать. Проверьте права доступа к этому каталогу и повторите попытку.';
+
+  @override
   String get tunAuthorizationFailed =>
-      'Не удалось получить права для TUN, поэтому он выключен.';
+      'Не удалось авторизовать TUN, в этом запуске он не используется.';
 
   @override
   String get sudoPasswordTitle => 'Введите пароль для sudo';
@@ -2625,6 +2749,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get scrollToSelected => 'Прокрутить к выбранному';
 
   @override
+  String viewAllInApp(Object count) {
+    return 'Показать все в приложении (всего $count)';
+  }
+
+  @override
   String get showMore => 'Развернуть';
 
   @override
@@ -2688,9 +2817,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ipAddress => 'IP-адрес';
 
   @override
-  String get ipQualityLevel => 'Уровень';
-
-  @override
   String get ipQualityGood => 'Хороший';
 
   @override
@@ -2715,9 +2841,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ipTypeHosting => 'Дата-центр';
 
   @override
-  String get ipFlags => 'Метки';
-
-  @override
   String get ipFlagProxy => 'Прокси';
 
   @override
@@ -2736,9 +2859,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ipAsn => 'ASN';
 
   @override
-  String get ipQualitySource => 'Источник ответа';
-
-  @override
   String get ipQualitySources => 'Источники';
 
   @override
@@ -2755,6 +2875,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get ipSourceIpMismatch => 'Другой исходящий IP';
+
+  @override
+  String get ipScore => 'Чистота';
+
+  @override
+  String get ipScoreBreakdown => 'Расчёт оценки';
+
+  @override
+  String get ipScoreClear => 'Нет записей';
+
+  @override
+  String ipScoreHits(Object hits, Object total) {
+    return 'Источники: $hits/$total';
+  }
+
+  @override
+  String get ipScoreUnavailable => 'Нет оценки';
+
+  @override
+  String get ipScoreNoDeductions => 'Без вычетов';
 
   @override
   String get hideIp => 'Скрыть IP';
@@ -2932,6 +3072,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String scriptNotification(Object script, Object text) {
+    return 'Скрипт $script\n$text';
+  }
+
+  @override
   String customIssuesSummary(Object count) {
     return 'Проблем: $count, применение профиля может завершиться ошибкой';
   }
@@ -3009,10 +3154,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get congestionController => 'Управление перегрузкой TCP';
 
   @override
-  String get congestionControllerDesc =>
-      'Управление перегрузкой TCP действует только со стеком mips.';
-
-  @override
   String get routeExcludeAddress => 'Исключённые адреса маршрутов';
 
   @override
@@ -3086,8 +3227,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get udpTimeout => 'Тайм-аут UDP';
 
   @override
-  String get udpTimeoutDesc =>
-      'Тайм-аут UDP задаётся в секундах и действует только со стеками gvisor, system и mixed.';
+  String get udpTimeoutDesc => 'Тайм-аут UDP задаётся в секундах.';
 
   @override
   String get dnsHijackDesc =>
@@ -3135,6 +3275,21 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get caCertificate => 'Сертификат ЦС';
+
+  @override
+  String get valueSet => 'Задано';
+
+  @override
+  String get clearText => 'Очистить';
+
+  @override
+  String get clientCertificate => 'Сертификат клиента';
+
+  @override
+  String get clientPrivateKey => 'Закрытый ключ клиента';
 
   @override
   String get additionalPrefix => 'Префикс имени';
@@ -3272,7 +3427,180 @@ class AppLocalizationsRu extends AppLocalizations {
   String get udpRelayMode => 'Режим ретрансляции UDP';
 
   @override
-  String get allowedIps => 'Разрешённые IP';
+  String get certFingerprint => 'Отпечаток сертификата';
+
+  @override
+  String get certVerifyName => 'Проверяемое имя сертификата';
+
+  @override
+  String get disableSni => 'Отключить SNI';
+
+  @override
+  String get serverIp => 'IP сервера';
+
+  @override
+  String get token => 'Токен';
+
+  @override
+  String get heartbeatInterval => 'Интервал пульса (мс)';
+
+  @override
+  String get requestTimeout => 'Тайм-аут запроса (мс)';
+
+  @override
+  String get handshakeTimeout => 'Тайм-аут рукопожатия (с)';
+
+  @override
+  String get keepAliveInterval => 'Интервал keep-alive (мс)';
+
+  @override
+  String get persistentKeepalive => 'Постоянный keepalive (с)';
+
+  @override
+  String get packetEncoding => 'Кодирование пакетов';
+
+  @override
+  String get maxUdpPacketSize => 'Макс. размер UDP-пакета ретрансляции';
+
+  @override
+  String get encryption => 'Шифрование';
+
+  @override
+  String get portRange => 'Диапазон портов';
+
+  @override
+  String get multiplexing => 'Мультиплексирование';
+
+  @override
+  String get hostKey => 'Ключи хоста';
+
+  @override
+  String get hostKeyAlgorithms => 'Алгоритмы ключей хоста';
+
+  @override
+  String get serverIpRefreshInterval => 'Интервал обновления IP сервера (с)';
+
+  @override
+  String get pingInterval => 'Интервал ping (с)';
+
+  @override
+  String get pingRestartTimeout => 'Тайм-аут перезапуска по ping (с)';
+
+  @override
+  String get transitionWindow => 'Окно смены ключей (с)';
+
+  @override
+  String get idleSessionCheckInterval =>
+      'Интервал проверки простаивающих сессий (с)';
+
+  @override
+  String get idleSessionTimeout => 'Тайм-аут простаивающей сессии (с)';
+
+  @override
+  String get minIdleSessions => 'Мин. число простаивающих сессий';
+
+  @override
+  String get maxConnections => 'Макс. число соединений';
+
+  @override
+  String get minStreams => 'Мин. число потоков';
+
+  @override
+  String get maxStreams => 'Макс. число потоков';
+
+  @override
+  String get maxOpenStreams => 'Макс. число открытых потоков';
+
+  @override
+  String get insecureConcurrency => 'Небезопасный параллелизм';
+
+  @override
+  String get maxBytesPerPost => 'Макс. байт на один POST';
+
+  @override
+  String get minPostInterval => 'Мин. интервал между POST (мс)';
+
+  @override
+  String get maxDatagramFrameSize => 'Макс. размер кадра датаграммы';
+
+  @override
+  String get streamReceiveWindow => 'Окно приёма потока';
+
+  @override
+  String get connectionReceiveWindow => 'Окно приёма соединения';
+
+  @override
+  String get initialStreamReceiveWindow => 'Начальное окно приёма потока';
+
+  @override
+  String get maxStreamReceiveWindow => 'Макс. окно приёма потока';
+
+  @override
+  String get initialConnectionReceiveWindow =>
+      'Начальное окно приёма соединения';
+
+  @override
+  String get maxConnectionReceiveWindow => 'Макс. окно приёма соединения';
+
+  @override
+  String get disableMtuDiscovery => 'Отключить определение MTU';
+
+  @override
+  String get connectionReuse => 'Повторное использование соединений';
+
+  @override
+  String get disableReuse => 'Не использовать соединения повторно';
+
+  @override
+  String get clientMetadata => 'Метаданные клиента';
+
+  @override
+  String get minPacketSize => 'Мин. размер пакета';
+
+  @override
+  String get maxPacketSize => 'Макс. размер пакета';
+
+  @override
+  String get handshakeMode => 'Режим рукопожатия';
+
+  @override
+  String get trafficPattern => 'Шаблон трафика';
+
+  @override
+  String get padding => 'Заполнение';
+
+  @override
+  String get tcpOnly => 'Только TCP';
+
+  @override
+  String get statistics => 'Статистика';
+
+  @override
+  String get quicVersions => 'Версии QUIC';
+
+  @override
+  String get forwarding => 'Переадресация';
+
+  @override
+  String get rematchName => 'Имя повторного сопоставления';
+
+  @override
+  String get subRule => 'Подправило';
+
+  @override
+  String get keyDirection => 'Направление ключа';
+
+  @override
+  String get dataCiphers => 'Шифры данных';
+
+  @override
+  String get fallbackDataCipher => 'Резервный шифр данных';
+
+  @override
+  String get peerInfo => 'Сведения об узле';
+
+  @override
+  String get userKey => 'Ключ пользователя';
 
   @override
   String get remoteDnsResolve => 'Удалённое разрешение DNS';
@@ -3324,7 +3652,28 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get ipQualityShort => 'Качество';
+  String get ipQuality => 'Качество';
+
+  @override
+  String get ipTypeResidentialShort => 'Дом';
+
+  @override
+  String get ipTypeMobileShort => 'Моб.';
+
+  @override
+  String get ipTypeBusinessShort => 'Офис';
+
+  @override
+  String get ipTypeHostingShort => 'ЦОД';
+
+  @override
+  String get ipQualityGoodShort => 'Хорошо';
+
+  @override
+  String get ipQualityNormalShort => 'Норма';
+
+  @override
+  String get ipQualityRiskyShort => 'Риск';
 
   @override
   String get ipTypeUnknown => 'Тип неизвестен';
@@ -3399,12 +3748,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get traffic => 'Трафик';
 
   @override
-  String get totalDownload => 'Загружено';
-
-  @override
-  String get totalUpload => 'Отдано';
-
-  @override
   String get initiatorShort => 'Источник';
 
   @override
@@ -3423,13 +3766,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get memoryInfoDesc => 'Память приложения и ядра';
 
   @override
-  String get editDashboard => 'Изменить панель';
-
-  @override
   String get done => 'Готово';
 
   @override
   String get dashboardAddableSection => 'Можно добавить';
+
+  @override
+  String get statusCardSettings => 'Настройки карточки статуса';
+
+  @override
+  String get statusExitAddress => 'Проверка выходного IP';
+
+  @override
+  String get statusExitAddressDesc =>
+      'Если выключено, карточка показывает время работы, профиль и режим исходящего трафика';
+
+  @override
+  String get statusStyleClassic => 'Классический';
+
+  @override
+  String get statusStyleBloom => 'Цветение';
+
+  @override
+  String dashboardReplaceCard(Object name) {
+    return 'Заменить «$name»';
+  }
 
   @override
   String customImportDroppedSubRules(num count, Object label) {
@@ -3865,6 +4226,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Правила URL-REGEX и USER-AGENT работают как перезаписи URL, для HTTPS — только для хостов из списка.';
 
   @override
+  String mitmActionModule(Object module) {
+    return 'Из $module';
+  }
+
+  @override
   String mitmModuleSystemTip(Object system) {
     return 'Написан для $system; некоторые строки могут не подходить к приложениям на этом устройстве.';
   }
@@ -3941,10 +4307,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mitmSkipRule => 'Этот тип правила не поддерживается';
 
   @override
-  String get mitmSkipHttpRulePolicy =>
-      'Правила URL-REGEX и USER-AGENT допускают только политику REJECT';
-
-  @override
   String get mitmSkipFinalRule =>
       'Правила модуля идут первыми, поэтому финальное правило скрыло бы все последующие';
 
@@ -3973,9 +4335,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'FlClash не может отправить пакеты обратно отправителю';
 
   @override
-  String get mitmSkipConditional => 'Условные перезаписи не поддерживаются';
-
-  @override
   String get mitmSkipSkipVerifyAll =>
       'Проверку сертификатов нельзя отключить для всех хостов';
 
@@ -3984,10 +4343,65 @@ class AppLocalizationsRu extends AppLocalizations {
       'Файл из этой строки не прикреплён; укажите URL или прикрепите его';
 
   @override
-  String get mitmSkipNotDownloaded => 'Его файл ещё не загружен';
+  String get mitmSkipUnreadable => 'Эту строку не удалось прочитать';
 
   @override
-  String get mitmSkipUnreadable => 'Эту строку не удалось прочитать';
+  String get mitmSkipNoSection => 'Эта строка не входит ни в один раздел';
+
+  @override
+  String get mitmSkipRequirementUnreadable =>
+      'Не удалось прочитать условие этой строки';
+
+  @override
+  String get mitmSkipPolicy => 'Политика этого правила ни на что не указывает';
+
+  @override
+  String get mitmSkipNestedRuleSet =>
+      'Набор правил не может включать другой набор';
+
+  @override
+  String get mitmSkipCondition => 'Это условие нельзя проверить';
+
+  @override
+  String get mitmSkipRuntimeValue =>
+      'Этой строке нужно значение, которое есть только у текущего запроса';
+
+  @override
+  String get mitmResources => 'Удалённые файлы';
+
+  @override
+  String get mitmResourceOk => 'Загружено';
+
+  @override
+  String get mitmResourceFetching => 'Загрузка';
+
+  @override
+  String get mitmResourceMissing => 'Ещё не загружено';
+
+  @override
+  String get mitmFetchDns => 'Ошибка загрузки: не удалось разрешить имя хоста';
+
+  @override
+  String get mitmFetchTls =>
+      'Ошибка загрузки: не удалось установить защищённое соединение';
+
+  @override
+  String get mitmFetchTimeout =>
+      'Ошибка загрузки: сервер отвечал слишком долго';
+
+  @override
+  String get mitmFetchConnection => 'Ошибка загрузки: соединение прервано';
+
+  @override
+  String get mitmFetchOther => 'Ошибка загрузки';
+
+  @override
+  String get mitmResourcesFetch => 'Загрузить снова';
+
+  @override
+  String mitmFetchHttp(int status) {
+    return 'Ошибка загрузки: сервер ответил $status';
+  }
 
   @override
   String get mitmAddLocalFile => 'Добавить локальный файл';
@@ -4026,6 +4440,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mitmScriptGeneric => 'Общий';
 
   @override
+  String get mitmScriptDns => 'DNS';
+
+  @override
   String get mitmExcluded => 'Исключено';
 
   @override
@@ -4062,6 +4479,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось прочитать файл модуля, поэтому неизвестно, что он меняет. Включайте, только если доверяете источнику.';
 
   @override
+  String get mitmModuleHostsUnread => 'Не удалось прочитать хосты этого модуля';
+
+  @override
   String get skipServerCertVerify => 'Пропускать проверку сертификата сервера';
 
   @override
@@ -4077,9 +4497,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String invalidOfCount(Object invalid, Object total) {
     return 'Недействительно: $invalid из $total';
   }
-
-  @override
-  String get batchLineInputTip => 'По одному элементу в строке';
 
   @override
   String get downloadingUpdate => 'Загрузка обновления';
@@ -4196,6 +4613,10 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get coreUnavailableTip =>
+      'Ядро не запущено. Повторите попытку после его запуска.';
+
+  @override
   String mixedPortReset(Object value, Object port) {
     return 'Смешанный порт не может быть $value, он возвращён к $port';
   }
@@ -4225,6 +4646,79 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get forceRestartCore => 'Принудительный перезапуск';
+
+  @override
+  String get configWarnings => 'Предупреждения конфигурации';
+
+  @override
+  String configWarningsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count предупреждений при загрузке конфигурации',
+      few: '$count предупреждения при загрузке конфигурации',
+      one: '$count предупреждение при загрузке конфигурации',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String configWarningNodes(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count узлов',
+      few: '$count узла',
+      one: '$count узел',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String configWarningPlaces(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count мест',
+      few: '$count места',
+      one: '$count место',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get httpPort => 'HTTP-порт';
+
+  @override
+  String get dnsServer => 'DNS-сервер';
+
+  @override
+  String get serviceFaults => 'Службы не запущены';
+
+  @override
+  String serviceFaultsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count служб не запустилось',
+      few: '$count службы не запустились',
+      one: '$count служба не запустилась',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get faultAddressInUse => 'Адрес уже используется.';
+
+  @override
+  String get faultAddressNotAvailable => 'Этого адреса нет на устройстве.';
+
+  @override
+  String get faultPermissionDenied => 'Нет разрешения.';
+
+  @override
+  String get tunStartFailed =>
+      'Не удалось запустить TUN, в этом запуске попыток больше не будет.';
 
   @override
   String get vpnPermissionNotGranted =>
@@ -4304,4 +4798,199 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get portableModeFailed =>
       'Не удалось переключить портативный режим. Возможно, папка приложения недоступна для записи.';
+
+  @override
+  String get meshNetworks => 'Mesh-сеть';
+
+  @override
+  String get enableTailscale => 'Включить Tailscale';
+
+  @override
+  String get tailnetOff => 'Выключено';
+
+  @override
+  String get tailnetIdle => 'Подключится после запуска';
+
+  @override
+  String get needsSignIn => 'Нужен вход';
+
+  @override
+  String get needsApproval => 'Ожидает одобрения';
+
+  @override
+  String get tailnetFailed => 'Ошибка';
+
+  @override
+  String get localAddress => 'Адрес этого устройства';
+
+  @override
+  String get meshTunOffNote =>
+      'Без TUN эта сеть доступна только приложениям, использующим прокси.';
+
+  @override
+  String get signIn => 'Войти';
+
+  @override
+  String get exitNode => 'Выходной узел';
+
+  @override
+  String get acceptSubnetRoutes => 'Принимать маршруты подсетей';
+
+  @override
+  String get meshDevices => 'Устройства';
+
+  @override
+  String onlineOfTotal(Object online, Object total) {
+    return '$online/$total в сети';
+  }
+
+  @override
+  String get meshExitNodeNote =>
+      'Выходной узел используется только для трафика, который правила или группы направляют в TAILSCALE.';
+
+  @override
+  String get meshSubnetBypassNote =>
+      'Пока частные адреса идут в обход, маршруты в 10.0.0.0/8 и 192.168.0.0/16 не проходят через FlClash.';
+
+  @override
+  String get deviceName => 'Имя устройства';
+
+  @override
+  String get controlServer => 'Сервер управления';
+
+  @override
+  String get authKey => 'Ключ авторизации';
+
+  @override
+  String optionalUsesNamed(Object name) {
+    return 'Необязательно: иначе $name';
+  }
+
+  @override
+  String get optionalUsesOfficialControl => 'Необязательно: иначе Tailscale';
+
+  @override
+  String get authKeyEmptyTip => 'Необязательно: вход через браузер';
+
+  @override
+  String get advancedOptions => 'Дополнительно';
+
+  @override
+  String get ephemeralDevice => 'Временное устройство';
+
+  @override
+  String get exitNodeLanAccess => 'Доступ к локальной сети при выходном узле';
+
+  @override
+  String get signOut => 'Выйти';
+
+  @override
+  String get signOutTailscaleTip =>
+      'Устройство покинет tailnet до следующего входа.';
+
+  @override
+  String get signOutAuthKeyTip =>
+      'Сохранённый ключ авторизации больше не будет использоваться. Чтобы войти по ключу, введите новый.';
+
+  @override
+  String onlineDevices(Object count) {
+    return 'В сети $count';
+  }
+
+  @override
+  String offlineDevices(Object count) {
+    return 'Не в сети $count';
+  }
+
+  @override
+  String lastSeenAt(Object time) {
+    return 'Был в сети $time';
+  }
+
+  @override
+  String get subnetRoutes => 'Маршруты подсетей';
+
+  @override
+  String get keyExpiry => 'Срок действия ключа';
+
+  @override
+  String get ping => 'Ping';
+
+  @override
+  String pingRelayed(Object via) {
+    return 'Через ретранслятор $via';
+  }
+
+  @override
+  String pingViaPeer(Object via) {
+    return 'Через узел $via';
+  }
+
+  @override
+  String get tailnetConnectedTitle => 'Tailscale подключён';
+
+  @override
+  String get tailnetConnectingTitle => 'Подключение к Tailscale';
+
+  @override
+  String get tailnetConnectingDesc =>
+      'Получение сведений о сети от сервера управления.';
+
+  @override
+  String get tailnetSignInTitle => 'Нужен вход в Tailscale';
+
+  @override
+  String get tailnetSignInDesc =>
+      'Подключение начнётся после входа в браузере.';
+
+  @override
+  String get tailnetSignInPending => 'Получение ссылки для входа…';
+
+  @override
+  String get tailnetApprovalTitle => 'Ожидается одобрение администратора';
+
+  @override
+  String get tailnetApprovalDesc =>
+      'Вход выполнен. Подключение после одобрения устройства.';
+
+  @override
+  String get tailnetFailedTitle => 'Не удалось подключить Tailscale';
+
+  @override
+  String get manage => 'Управление';
+
+  @override
+  String get notSignedIn => 'Вход не выполнен';
+
+  @override
+  String thisDeviceAddress(Object address) {
+    return 'Это устройство $address';
+  }
+
+  @override
+  String exitNodeNamed(Object name) {
+    return 'Выходной узел: $name';
+  }
+
+  @override
+  String get trustSubscription => 'Доверять этой подписке';
+
+  @override
+  String get trustSubscriptionDesc =>
+      'У доверенной подписки сохраняются входящие подключения, которые могут быть открыты в локальной сети без аутентификации. Доверяйте только своей конфигурации или надёжному источнику.';
+
+  @override
+  String ignoredInbounds(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Пропущено $count входящих подключений из этой подписки. Её можно сделать доверенной в настройках подписки.',
+      few:
+          'Пропущено $count входящих подключения из этой подписки. Её можно сделать доверенной в настройках подписки.',
+      one:
+          'Пропущено $count входящее подключение из этой подписки. Её можно сделать доверенной в настройках подписки.',
+    );
+    return '$_temp0';
+  }
 }

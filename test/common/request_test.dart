@@ -11,7 +11,10 @@ import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/common/release_asset.dart';
 import 'package:fl_clash/common/request.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/state.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:riverpod/riverpod.dart';
 
 class _StalledHttpClient extends Fake implements HttpClient {
   @override
@@ -200,6 +203,24 @@ void main() {
       },
     );
 
+    test('reads the tag from the first of repeated Location headers', () async {
+      final request = requestAnswering({
+        'api.github.com': () => ResponseBody.fromString('{}', 403),
+        'github.com': () => ResponseBody.fromString(
+          '',
+          302,
+          headers: {
+            HttpHeaders.locationHeader: [
+              'https://github.com/owner/repo/releases/tag/v1.2.4',
+              'https://github.com/owner/repo/releases/tag/v1.2.5',
+            ],
+          },
+        ),
+      });
+
+      expect(await request.latestRelease(), {'tag_name': 'v1.2.4'});
+    });
+
     test('fails instead of answering when neither endpoint does', () async {
       final request = requestAnswering({
         'api.github.com': () => ResponseBody.fromString('{}', 403),
@@ -258,7 +279,7 @@ void main() {
       });
     });
 
-    test('pre takes the newest dev release from the list', () async {
+    test('pre takes the newest published release from the list', () async {
       final request = requestAnswering({
         api: () => json([
           listed('v1.3.0-rs.4', body: 'rs'),
@@ -275,6 +296,22 @@ void main() {
       expect(release['body'], 'pre 10');
     });
 
+    test('pre passes over the -rs.N tags of the Concord preview', () async {
+      final request = requestAnswering({
+        api: () => json([
+          listed('v0.9.5-rs.3'),
+          listed('v0.9.6-pre.1', body: 'pre 1'),
+          listed('v0.9.5-rs.1'),
+          listed('v0.9.5'),
+        ]),
+      });
+
+      final release = await request.newestRelease(UpdateChannel.pre);
+
+      expect(release['tag_name'], 'v0.9.6-pre.1');
+      expect(release['body'], 'pre 1');
+    });
+
     test('pre answers a stable release newer than every prerelease', () async {
       final request = requestAnswering({
         api: () => json([listed('v1.3.0-pre.2'), listed('v1.3.0')]),
@@ -286,19 +323,22 @@ void main() {
       );
     });
 
-    test('pre looks past a full page with no dev release on it', () async {
-      final request = Request()
-        ..dio.httpClientAdapter = _PageAdapter({
-          '1': () =>
-              json([for (var i = 1; i <= 100; i++) listed('v1.3.0-rs.$i')]),
-          '2': () => json([listed('v1.3.0-pre.2')]),
-        });
+    test(
+      'pre looks past a full page with no published release on it',
+      () async {
+        final request = Request()
+          ..dio.httpClientAdapter = _PageAdapter({
+            '1': () =>
+                json([for (var i = 1; i <= 100; i++) listed('v1.3.0-rs.$i')]),
+            '2': () => json([listed('v1.3.0-pre.2')]),
+          });
 
-      expect(
-        (await request.newestRelease(UpdateChannel.pre))['tag_name'],
-        'v1.3.0-pre.2',
-      );
-    });
+        expect(
+          (await request.newestRelease(UpdateChannel.pre))['tag_name'],
+          'v1.3.0-pre.2',
+        );
+      },
+    );
 
     test('pre skips a release still uploading its files', () async {
       final request = requestAnswering({
@@ -558,6 +598,17 @@ void main() {
         );
       }
     });
+
+    test('keeps credentials whose escapes do not decode as they are', () {
+      for (final userInfo in ['me:p%', 'me:p%FF']) {
+        final target = downloadTarget('https://$userInfo@dav.example.com/a');
+
+        expect(
+          target.headers[HttpHeaders.authorizationHeader],
+          'Basic ${base64.encode(utf8.encode(userInfo))}',
+        );
+      }
+    });
   });
 
   group('decompressUnlabeled', () {
@@ -581,6 +632,24 @@ void main() {
       final body = Uint8List.fromList([0x1f, 0x8b, 1, 2, 3]);
 
       expect(decompressUnlabeled(body), same(body));
+    });
+
+    Uint8List compressedZeros(int length) =>
+        Uint8List.fromList(gzip.encode(Uint8List(length)));
+
+    test('inflates a payload as large as a download may be', () {
+      final body = compressedZeros(maxSubscriptionDownloadBytes);
+
+      expect(
+        decompressUnlabeled(body),
+        hasLength(maxSubscriptionDownloadBytes),
+      );
+    });
+
+    test('rejects a payload that inflates past the limit', () {
+      final body = compressedZeros(maxSubscriptionDownloadBytes + 1);
+
+      expect(() => decompressUnlabeled(body), throwsFormatException);
     });
   });
 
@@ -607,5 +676,53 @@ void main() {
     expect(settled, isFalse);
     await tester.pump(const Duration(seconds: 1));
     await outcome;
+  });
+
+  test('recreates the cached HTTP client when HttpOverrides changes', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    globalState.container = container;
+    globalState.packageInfo = PackageInfo(
+      appName: 'FlClash',
+      packageName: 'com.follow.clash',
+      version: '1.0.0',
+      buildNumber: '1',
+    );
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((req) async {
+      req.response.write('ok');
+      await req.response.close();
+    });
+    final url = 'http://127.0.0.1:${server.port}/ping';
+    final client = Request();
+
+    await expectLater(
+      client.getTextResponseForUrl(url),
+      throwsA(
+        isA<DioException>().having(
+          (e) => e.response?.statusCode,
+          'statusCode',
+          HttpStatus.badRequest,
+        ),
+      ),
+    );
+
+    final bindingOverrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = bindingOverrides);
+    expect((await client.getTextResponseForUrl(url)).data, 'ok');
+
+    HttpOverrides.global = bindingOverrides;
+    await expectLater(
+      client.getTextResponseForUrl(url),
+      throwsA(
+        isA<DioException>().having(
+          (e) => e.response?.statusCode,
+          'statusCode',
+          HttpStatus.badRequest,
+        ),
+      ),
+    );
   });
 }

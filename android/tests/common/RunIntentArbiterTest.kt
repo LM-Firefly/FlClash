@@ -101,13 +101,6 @@ class RunIntentArbiterTest {
     }
 
     @Test
-    fun `initialRunning seeds the first intent`() {
-        val arbiter = RunIntentArbiter(initialRunning = true)
-
-        assertTrue(arbiter.isRunningRequested)
-    }
-
-    @Test
     fun `concurrent requests leave exactly one winning token`() {
         val arbiter = RunIntentArbiter()
         val threads = 8

@@ -1134,13 +1134,13 @@ void main() {
     const maxAge = Duration(days: 3);
     const stale = IpQuality(
       ip: '203.0.113.1',
-      source: IpQualitySource.ipLocate,
       type: IpType.hosting,
+      reports: [],
     );
     const current = IpQuality(
       ip: '203.0.113.2',
-      source: IpQualitySource.ipLocate,
       type: IpType.residential,
+      reports: [IpSourceReport(source: IpQualitySource.ipLocate, tor: false)],
       organization: 'Example Broadband',
       asn: 64500,
     );

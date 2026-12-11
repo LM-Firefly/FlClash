@@ -24,19 +24,27 @@ String? profileUrlFromQrCodes(Iterable<String?> values) {
       continue;
     }
     final url = _installConfigUrl(uri);
-    if (url != null && url.isUrl) {
+    if (url != null) {
       return url;
     }
   }
   return null;
 }
 
+final _linkControlChars = RegExp(r'[\x00-\x1F\x7F\u202A-\u202E\u2066-\u2069]');
+
 String? _installConfigUrl(Uri uri) {
   if (uri.host != 'install-config') {
     return null;
   }
   final url = uri.queryParameters['url']?.trim();
-  return url == null || url.isEmpty ? null : url;
+  if (url == null ||
+      url.isEmpty ||
+      _linkControlChars.hasMatch(url) ||
+      !(url.isUrl || url.isShareLink)) {
+    return null;
+  }
+  return url;
 }
 
 const _linkChannel = MethodChannel('$packageName/link');
@@ -95,7 +103,7 @@ class LinkManager {
     if (!protocolSchemes.contains(uri.scheme)) {
       return;
     }
-    commonPrint.log('onAppLink: $uri');
+    commonPrint.log('onAppLink: ${uri.scheme}://${uri.host}');
     final url = _installConfigUrl(uri);
     if (url != null) {
       installConfigCallBack(url);

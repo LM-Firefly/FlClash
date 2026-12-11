@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -108,24 +107,6 @@ class Throttler {
   void cancel(dynamic tag) {
     _operations.remove(tag)?.cancel();
   }
-}
-
-Future<T> retry<T>({
-  required Future<T> Function() task,
-  int maxAttempts = 3,
-  required bool Function(T res) retryIf,
-  Duration delay = midDuration,
-}) async {
-  int attempts = 0;
-  while (attempts < maxAttempts) {
-    final res = await task();
-    attempts++;
-    if (!retryIf(res) || attempts >= maxAttempts) {
-      return res;
-    }
-    await Future.delayed(delay);
-  }
-  throw TimeoutException('retry gave up after $maxAttempts attempts');
 }
 
 final debouncer = Debouncer();

@@ -35,83 +35,7 @@ class RecordTextStyles {
   }
 }
 
-const recordListGap = 8.0;
-
 const recordListEstimatedExtent = 100.0;
-
-class RecordListItem extends StatelessWidget {
-  final Widget header;
-  final Widget body;
-  final VoidCallback? onTap;
-
-  const RecordListItem({
-    super.key,
-    required this.header,
-    required this.body,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final level = context.raisedSurfaceLevel;
-    return PressSurface(
-      fill: level.colorOf(context.colorScheme),
-      shape: AppShape.xl,
-      onPressed: onTap,
-      child: SurfaceScope(
-        level: level,
-        child: ListRow(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          minVerticalPadding: 0,
-          minHeight: 0,
-          horizontalTitleGap: 12,
-          alignment: ListRowAlignment.top,
-          title: header,
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: body,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class RecordHeader extends StatelessWidget {
-  final List<Widget> children;
-  final Widget? trailing;
-
-  const RecordHeader({super.key, required this.children, this.trailing});
-
-  @override
-  Widget build(BuildContext context) {
-    final trailing = this.trailing;
-    return DefaultTextStyle.merge(
-      style: AppTextStyle.caption1
-          .of(context)
-          .toTabular
-          .copyWith(color: context.colorScheme.onSurfaceVariant),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 4,
-          children: [
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: children,
-            ),
-            ?trailing,
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class RecordLabel extends StatelessWidget {
   final String label;
@@ -133,17 +57,6 @@ class RecordLabel extends StatelessWidget {
       foregroundColor: tone.labelColor(context),
       onPressed: onPressed,
     );
-  }
-}
-
-class RecordTimestamp extends StatelessWidget {
-  final String dateTime;
-
-  const RecordTimestamp(this.dateTime, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(dateTime, maxLines: 1);
   }
 }
 
@@ -257,14 +170,14 @@ class RecordSelectedRow extends StatelessWidget {
 /// The head of a record's detail: its well, its name, a line under it, and
 /// [actions] at the end, which share the width of the content below.
 class DetailHeader extends StatelessWidget {
-  final Widget Function(double size) well;
+  final Widget Function(double size)? well;
   final String title;
   final Widget subtitle;
   final List<Widget> actions;
 
   const DetailHeader({
     super.key,
-    required this.well,
+    this.well,
     required this.title,
     required this.subtitle,
     this.actions = const [],
@@ -276,7 +189,7 @@ class DetailHeader extends StatelessWidget {
     return Row(
       spacing: compact ? 14 : 16,
       children: [
-        well(compact ? 40 : 48),
+        ?well?.call(compact ? 40 : 48),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,6 +398,9 @@ class DetailMenuButton extends StatelessWidget {
 /// A figure in a card: its label, the figure, and what [below] adds under it.
 class FigureCard extends StatelessWidget {
   final Glyph? glyph;
+
+  /// The color the figure is drawn in on a chart beside it.
+  final Color? dot;
   final String label;
   final String figure;
   final List<Widget> below;
@@ -492,6 +408,7 @@ class FigureCard extends StatelessWidget {
   const FigureCard({
     super.key,
     this.glyph,
+    this.dot,
     required this.label,
     required this.figure,
     this.below = const [],
@@ -501,6 +418,7 @@ class FigureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final caption = context.listCaptionStyle.toTabular;
     final glyph = this.glyph;
+    final dot = this.dot;
     final labelText = Text(
       label,
       maxLines: 1,
@@ -515,7 +433,21 @@ class FigureCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 2,
           children: [
-            if (glyph == null)
+            if (dot != null)
+              Row(
+                spacing: 6,
+                children: [
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: dot,
+                      shape: AppShape.circle,
+                    ),
+                    child: const SizedBox.square(dimension: 8),
+                  ),
+                  Flexible(child: labelText),
+                ],
+              )
+            else if (glyph == null)
               labelText
             else
               Row(

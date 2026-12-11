@@ -534,7 +534,7 @@ class ProfileItem extends ConsumerWidget {
     final subscriptionInfo = _subscriptionInfo;
     final isSelected = profile.id == groupValue;
     return ContextMenuRegion(
-      menuItems: isUpdating ? null : _menuItems(context, ref),
+      menuBuilder: isUpdating ? null : (context) => _menuItems(context, ref),
       child: Card(
         enterActionsOnRight: true,
         radius: AppCorner.xl,

@@ -17,13 +17,13 @@ class _SystemAutostartEntry implements AutostartEntry {
   const _SystemAutostartEntry();
 
   @override
-  Future<bool> isEnabled() => rust_api.isAutostartEnabled(
+  Future<bool> isEnabled() => AutoLaunch.isAutostartEnabled(
     id: appName,
     executable: Platform.resolvedExecutable,
   );
 
   @override
-  Future<bool> setEnabled(bool enabled) => rust_api.setAutostart(
+  Future<bool> setEnabled(bool enabled) => AutoLaunch.setAutostart(
     id: appName,
     displayName: appName,
     executable: Platform.resolvedExecutable,
@@ -43,6 +43,19 @@ class AutoLaunch {
 
   @visibleForTesting
   static AutostartEntry entry = const _SystemAutostartEntry();
+
+  @visibleForTesting
+  static Future<bool> Function({required String id, required String executable})
+  isAutostartEnabled = rust_api.isAutostartEnabled;
+
+  @visibleForTesting
+  static Future<bool> Function({
+    required String id,
+    required String displayName,
+    required String executable,
+    required bool enabled,
+  })
+  setAutostart = rust_api.setAutostart;
 
   Future<bool> get isEnable => entry.isEnabled();
 

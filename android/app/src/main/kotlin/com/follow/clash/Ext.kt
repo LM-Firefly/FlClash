@@ -13,6 +13,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.follow.clash.common.GlobalState
 import com.follow.clash.models.SharedState
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodChannel
@@ -22,14 +23,23 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
+private val Application.flutterPreferences
+    get() = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+
 val Application.sharedState: SharedState
     get() = try {
-        val preferences = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
-        val json = preferences.getString("flutter.sharedState", null)
-        Gson().fromJson(json, SharedState::class.java) ?: SharedState()
+        Gson().fromJson(flutterPreferences.getString("flutter.sharedState", null), SharedState::class.java)
+            ?: SharedState()
     } catch (_: Exception) {
         SharedState()
     }
+
+val Application.usageRecording: Boolean
+    get() = usageRecordingFrom(runCatching { flutterPreferences.getString("flutter.config", null) }.getOrNull())
+
+internal fun usageRecordingFrom(config: String?): Boolean = runCatching {
+    JsonParser.parseString(config).asJsonObject.getAsJsonObject("appSettingProps")?.get("trafficStatistics")?.asBoolean
+}.getOrNull() ?: true
 
 private var lastToast: Toast? = null
 
@@ -42,6 +52,9 @@ fun Application.showToast(text: String?) {
         }
     }
 }
+
+fun PackageManager.getPackageLabel(packageName: String): String? =
+    runCatching { getPackageInfo(packageName, 0).applicationInfo?.loadLabel(this)?.toString() }.getOrNull()
 
 // A directory per package, so a new version replaces only that package's icon
 // file; `icons` holds the flat layout of earlier releases.

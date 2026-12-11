@@ -93,13 +93,14 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
       content: encodeRuleList(previous),
       schema: EditorSchema.rules,
       invalidMessage: appLocalizations.ruleListInvalid,
-      apply: (content) {
+      apply: (content) async {
         final rules = <Rule>[];
         try {
-          for (final (:line, :rule) in decodeRuleList(
-            content,
-            previous: previous,
-          )) {
+          final decoded = await decodeRuleList(content, previous: previous);
+          if (!mounted) {
+            throw const QuickEditCancelled();
+          }
+          for (final (:line, :rule) in decoded) {
             if (rule.ruleAction == RuleAction.SUB_RULE) {
               continue;
             }
@@ -278,6 +279,7 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
     final field = FormRowTextField(
       initialValue: content,
       keyboardType: TextInputType.name,
+      autocorrect: false,
       inputFormatters: TextInputLimits.limit(TextInputLimits.rule),
       onChanged: (value) {
         ref
@@ -396,6 +398,7 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
                   items: [
                     for (final name in RuleTarget.ruleTargetNames)
                       if (!groupTypes.containsKey(name)) name,
+                    ...ref.watch(meshOutboundsProvider),
                   ],
                 ),
                 SelectionSection(

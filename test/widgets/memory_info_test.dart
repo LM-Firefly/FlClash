@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/controller.dart';
-import 'package:fl_clash/core/interface.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -15,10 +14,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/core_mocks.dart';
 import '../helpers/test_app.dart';
 import '../helpers/host_scaffold.dart';
-
-class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
 void main() {
   testWidgets('MemoryInfo refreshes only while the app is resumed', (
@@ -128,6 +126,35 @@ void main() {
     expect(find.text(shown(300 * 1024 * 1024)), findsOneWidget);
     expect(find.text(shown(100 * 1024 * 1024)), findsOneWidget);
     expect(find.byTooltip('Memory info details'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('an in-process Core with no share shows one shared figure', (
+    tester,
+  ) async {
+    Future<MemorySnapshot> readMemory() async => MemorySnapshot.resolve(
+      rss: 300 * 1024 * 1024,
+      core: const CoreMemoryStats(rss: 300 * 1024 * 1024),
+      coreInProcess: true,
+    );
+
+    await tester.pumpWidget(
+      TestApp(
+        wrapInProviderScope: true,
+        child: SizedBox(
+          width: 380,
+          child: MemoryInfo(memoryReader: readMemory),
+        ),
+        homeBuilder: (child) => HostScaffold(body: Center(child: child)),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('App & shared'), findsOneWidget);
+    expect(find.text('App'), findsNothing);
+    expect(find.text('Core'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -330,11 +357,11 @@ void main() {
   testWidgets('the default reader adds Core memory while connected', (
     tester,
   ) async {
-    final coreInterface = _MockCoreHandlerInterface();
+    final mocks = coreMocks();
     when(
-      () => coreInterface.getMemoryStats(),
-    ).thenAnswer((_) async => const CoreMemoryStats(rss: 4096));
-    final container = _containerWith(coreInterface, CoreStatus.connected);
+      () => mocks.api.stats(),
+    ).thenAnswer((_) async => const CoreStats(rss: 4096));
+    final container = _containerWith(mocks.controller, CoreStatus.connected);
     addTearDown(container.dispose);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -347,9 +374,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    verify(
-      () => coreInterface.getMemoryStats(),
-    ).called(greaterThanOrEqualTo(1));
+    verify(() => mocks.api.stats()).called(greaterThanOrEqualTo(1));
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -357,11 +382,11 @@ void main() {
   testWidgets('the default reader skips Core memory while disconnected', (
     tester,
   ) async {
-    final coreInterface = _MockCoreHandlerInterface();
+    final mocks = coreMocks();
     when(
-      () => coreInterface.getMemoryStats(),
-    ).thenAnswer((_) async => const CoreMemoryStats(rss: 4096));
-    final container = _containerWith(coreInterface, CoreStatus.disconnected);
+      () => mocks.api.stats(),
+    ).thenAnswer((_) async => const CoreStats(rss: 4096));
+    final container = _containerWith(mocks.controller, CoreStatus.disconnected);
     addTearDown(container.dispose);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -374,7 +399,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    verifyNever(() => coreInterface.getMemoryStats());
+    verifyNever(() => mocks.api.stats());
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -534,10 +559,10 @@ void main() {
     Future<void> openSheet(
       WidgetTester tester, {
       required Future<MemorySnapshot> Function() reader,
-      CoreHandlerInterface? coreInterface,
+      CoreMocks? mocks,
     }) async {
       final container = _containerWith(
-        coreInterface ?? _MockCoreHandlerInterface(),
+        (mocks ?? coreMocks()).controller,
         CoreStatus.connected,
       );
       addTearDown(container.dispose);
@@ -599,9 +624,51 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('an in-process Core labels the app share as shared', (
+    testWidgets('a Core that reports only its resident size lists just that', (
       tester,
     ) async {
+      await openSheet(
+        tester,
+        reader: () async => MemorySnapshot.resolve(
+          rss: 12 * 1024 * 1024,
+          core: const CoreMemoryStats(rss: 4 * 1024 * 1024),
+          coreInProcess: false,
+        ),
+      );
+
+      expect(inSheet('Core'), findsOneWidget);
+      expect(find.text('Resident memory'), findsNWidgets(2));
+      expect(find.text('Heap in use'), findsNothing);
+      expect(find.text('Heap idle'), findsNothing);
+      expect(find.text('Goroutine stacks'), findsNothing);
+      expect(find.text('Runtime overhead'), findsNothing);
+      expect(find.text('Other'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('an in-process Core that reports no breakdown has no section', (
+      tester,
+    ) async {
+      await openSheet(
+        tester,
+        reader: () async => MemorySnapshot.resolve(
+          rss: 12 * 1024 * 1024,
+          core: const CoreMemoryStats(rss: 12 * 1024 * 1024),
+          coreInProcess: true,
+        ),
+      );
+
+      expect(inSheet('Core'), findsNothing);
+      expect(inSheet('App & shared'), findsOneWidget);
+      expect(find.text('Core is not running'), findsNothing);
+      expect(find.text(_estimateDesc), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('an in-process Core with a runtime breakdown says its share '
+        'comes from it', (tester) async {
       await openSheet(
         tester,
         reader: () async => MemorySnapshot.resolve(
@@ -611,10 +678,9 @@ void main() {
         ),
       );
 
-      expect(find.text('App & shared'), findsOneWidget);
+      expect(inSheet('App & shared'), findsOneWidget);
       expect(inSheet('App'), findsNothing);
-      expect(find.text(_estimateSharedDesc), findsOneWidget);
-      expect(find.text(_estimateDesc), findsNothing);
+      expect(find.text(_sharedDesc), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -686,18 +752,18 @@ void main() {
     });
 
     testWidgets('the release action asks the Core to collect', (tester) async {
-      final coreInterface = _MockCoreHandlerInterface();
-      when(() => coreInterface.forceGc()).thenAnswer((_) async {});
+      final mocks = coreMocks();
+      when(() => mocks.api.releaseMemory()).thenAnswer((_) async {});
       await openSheet(
         tester,
         reader: () async => const MemorySnapshot(app: 1024),
-        coreInterface: coreInterface,
+        mocks: mocks,
       );
 
       await tester.tap(find.byTooltip('Release memory'));
       await tester.pump();
 
-      verify(() => coreInterface.forceGc()).called(1);
+      verify(() => mocks.api.releaseMemory()).called(1);
       expect(find.byType(ActivityIndicator), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 600));
@@ -707,28 +773,123 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
     });
+
+    test(
+      'MemorySnapshot compares by value and hashes equal snapshots alike',
+      () {
+        MemorySnapshot make(int app) => MemorySnapshot(
+          app: app,
+          coreTotal: 50,
+          core: const CoreMemoryStats(rss: 50, heapInuse: 20),
+          coreInProcess: true,
+        );
+        final a = make(100);
+        final b = make(100);
+        final c = make(101);
+
+        expect(identical(a, b), isFalse);
+        expect(a, b);
+        expect(a.hashCode, b.hashCode);
+        expect(a, isNot(c));
+      },
+    );
+
+    testWidgets(
+      'identical memory polls rebuild neither MemoryInfo summary nor detail sheet',
+      (tester) async {
+        var reads = 0;
+        Future<MemorySnapshot> readMemory() async {
+          reads++;
+          return MemorySnapshot.resolve(
+            rss: 300 * 1024 * 1024,
+            core: const CoreMemoryStats(rss: 100 * 1024 * 1024),
+            coreInProcess: false,
+          );
+        }
+
+        await tester.pumpWidget(
+          TestApp(
+            wrapInProviderScope: true,
+            homeBuilder: _scaffoldBody,
+            child: SizedBox(
+              width: 380,
+              child: MemoryInfo(memoryReader: readMemory),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(reads, 1);
+
+        var summaryRebuilds = 0;
+        final previous = debugOnRebuildDirtyWidget;
+        debugOnRebuildDirtyWidget = (element, _) {
+          if (element.widget.runtimeType.toString() == '_MemorySummary') {
+            summaryRebuilds++;
+          }
+        };
+        addTearDown(() => debugOnRebuildDirtyWidget = previous);
+
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump();
+
+        expect(reads, 3);
+        expect(summaryRebuilds, 0);
+
+        debugOnRebuildDirtyWidget = previous;
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+
+        var sheetReads = 0;
+        await openSheet(
+          tester,
+          reader: () async {
+            sheetReads++;
+            return MemorySnapshot.resolve(
+              rss: 8 * 1024 * 1024,
+              core: stats,
+              coreInProcess: false,
+            );
+          },
+        );
+        final initialReads = sheetReads;
+
+        var sheetRebuilds = 0;
+        debugOnRebuildDirtyWidget = (element, _) {
+          if (element.widget is MemoryDetailSheet) {
+            sheetRebuilds++;
+          }
+        };
+
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump();
+
+        expect(sheetReads, greaterThan(initialReads));
+        expect(sheetRebuilds, 0);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   });
 }
 
 const _estimateDesc =
     'Estimated from process resident memory; it may differ from what the '
     'system reports.';
-const _estimateSharedDesc =
-    'The Core runs inside the app process. Its share is estimated from '
-    'runtime stats, and the rest counts as app and shared memory.';
+
+const _sharedDesc =
+    'The Core runs inside the app process. Its share is estimated from runtime '
+    'stats, and the rest counts as app and shared memory.';
 
 Widget _scaffoldBody(Widget child) => HostScaffold(body: child);
 
-ProviderContainer _containerWith(
-  CoreHandlerInterface coreInterface,
-  CoreStatus status,
-) {
+ProviderContainer _containerWith(CoreController core, CoreStatus status) {
   final container = ProviderContainer(
-    overrides: [
-      coreHandlerProvider.overrideWithValue(
-        CoreController.scoped(coreInterface),
-      ),
-    ],
+    overrides: [coreHandlerProvider.overrideWithValue(core)],
   );
   container.read(coreStatusProvider.notifier).value = status;
   return container;

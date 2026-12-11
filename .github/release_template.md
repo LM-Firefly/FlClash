@@ -1,6 +1,6 @@
 <div align=center>
 
-[![Release Downloads](https://img.shields.io/github/downloads/chen08209/FlClash/TAG/total?style=flat-square&logo=github)](https://img.shields.io/github/downloads/chen08209/FlClash/TAG/)
+[![Release Downloads](https://img.shields.io/github/downloads/LM-Firefly/FlClash/TAG/total?style=flat-square&logo=github)](https://img.shields.io/github/downloads/LM-Firefly/FlClash/TAG/)
 
 </div>
 

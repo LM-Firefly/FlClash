@@ -310,6 +310,7 @@ class TextOverrideField<M> extends ValueOverrideField<M, String> {
       selector: model.selectModel(select),
       onChanged: model.modelWriter(update),
       maxLength: maxLength,
+      keyboardType: TextInputType.url,
       normalize: (value) => value.trim(),
       validator: validator,
       allowEmpty: allowEmpty,
