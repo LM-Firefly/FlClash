@@ -631,10 +631,27 @@ CAAnimation; it is a spring inside the UIKit process, with initial velocity = re
   size in about 0.2 s and settling at 0.45 s; rows are 42 dp, 17 Regular, with a leading icon.
 - Animation: opening is scale 0.2→1 + opacity 0→1 with a spring k522.9 c38.87 (zeta .85), settling at 0.405 s, with the
   pivot on the side near the text; closing is k372.9 c32.83, visually gone in 0.12-0.15 s. Dragging a handle hides the
-  menu for 0.25 s from when it starts moving, and it springs back at the new position 0.1 s after the finger lifts. A
-  pressed item is a capsule of about 71×38 inside the cell, filled (241,241,247) in light, with no scaling. Position:
-  the menu top = row bottom + 15, or its bottom = row top - 15; if the row center is in the upper half of the safe area
-  the menu goes below (boundary about 451); horizontally it is centered on the selection and clamped to a 16 margin.
+  menu for 0.25 s from when it starts moving, and it springs back at the new position 0.1 s after the finger lifts.
+  Position: the menu top = row bottom + 15, or its bottom = row top - 15; if the row center is in the upper half of the
+  safe area the menu goes below (boundary about 451); horizontally it is centered on the selection and clamped to a 16
+  margin.
+- Select and Select All do not swap the items of the menu that is up: it closes, and a new one opens for the selection.
+  On a `UITextView` (iOS 27, five runs) the close starts 40-80 ms after the finger lifts, and the new menu starts its
+  usual opening 200-270 ms, typically 250, after that. On touch FlClash does the same, in `TextSelectionMenu` and in the
+  editor: it pops the route and pushes an `EditMenuRoute` that `follows`, which waits 250 ms before it opens. Desktop
+  select-all only closes the menu.
+- Press: a held item lights a capsule as wide as its cell and 36 high, filled (241,241,247) in light, and the whole bar
+  swells about its center until its longer side is 16 pt longer (202.7×44 → 218.7×47.5, a lone Copy 76×44 → 92×53.3),
+  the highlight and labels with it; the item does not scale on its own. The swell starts about 80 ms after the touch
+  lands, so a shorter tap shows none, and follows a spring of about k405 zeta .63 (peak +17.3). A finger dragged 90 pt
+  below pulls the bar only 0.6 pt, and letting go springs it back, 1.2 pt under its rest width on the way. The card the
+  chevron unfolds does not swell under a press. As the highlight appears, the dividers beside the lit item are hidden
+  and the whole glass brightens: over a gray page of 128 it goes from about 194 to 207, over one of 40 from about 153
+  to 168, +11 to +15 along the bar and up to +18 next to the finger.
+- Press in FlClash: the bar is under `ElasticPress` with `maxPull` 1, whose spring is k311 zeta .593. It hides the same
+  dividers, and on glass adds a washed-out `LiquidGlassGlow` that renders +13 to +15 over those two pages, in over 120
+  ms and out over 360; being a shader uniform, it takes no capture. A solid menu does not brighten. Deliberate
+  deviations: the swell starts at touch down, so a short tap swells in full too, and the bar can be pulled about 1 pt.
 - Glass: the UIKit layer parameters (light blur 5, white x 1.03 ...) cannot be filled directly into our fields. FlClash
   fit: `LiquidGlassStyle.editMenu` blur 0, haze .71 / hazeBlur 15.6; light tint white .52, saturation 1.97, brightness
   .98; dark tint gray .27 at .52, contrast -.33, saturation 1.8, brightness 1.55, with a body error of at most 5/255.
@@ -655,15 +672,15 @@ CAAnimation; it is a spring inside the UIKit process, with initial velocity = re
   paragraph; tapping inside the selection toggles the menu; a long press shows the magnifier and the floating cursor,
   and releasing places the cursor without a menu. Long press on an empty field: iOS shows the magnifier even for an
   empty UITextField, Android does not for an empty EditText (Flutter shows it on long press, still different).
-- Deliberate deviation: the capsule keeps 4 dp at each end (width = 8 + the cells; the pressed capsule is 32 high with 6
-  from each end, with the same color as a pressed PopupMenu row); the expanded card has 8 inner padding, 16 row
-  corners and a 24 card corner; on phones the menu stays after select-all (iOS measures that it does not appear, which
-  was judged a problem), while desktop select-all still closes the menu. Editor menu anchor: the cursor rect, a
-  single-line selected segment, or the whole row for multiple lines.
+- Deliberate deviation: the capsule keeps 4 dp at each end (width = 8 + the cells), and the pressed highlight stays
+  inside it, 2 in from its cell at each side and 32 high where iOS fills the cell at 36, with the same color as a pressed
+  PopupMenu row; the expanded card has 8 inner padding, 16 row corners and a 24 card corner. Editor menu anchor: the
+  cursor rect, a single-line selected segment, or the whole row for multiple lines.
 - Menu ownership: `EditMenuRoute` (`edit_menu.dart`) only runs an item when tapped and does not close itself; the
-  selection owner decides whether to close it or to update `items` / `selection` (a ValueListenable), like Flutter's
-  toolbar model. Do not go back to the "close then reopen" patch. `SelectableRegion` re-shows by itself on select-all,
-  which is still a new route.
+  selection owner decides whether to close it, to update `items` / `selection` (a ValueListenable), or to replace it
+  with one that `follows`, like Flutter's toolbar model. Each route has its own listenables, so that a closing menu
+  leaves with the items it had. `SelectableRegion` answers select-all with a new menu widget, so `TextSelectionMenu`
+  remembers the pick by owner.
 
 ## Foreground notification banner
 

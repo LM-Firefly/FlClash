@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:code_forge/code_forge.dart';
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -17,6 +18,8 @@ import 'package:prism_ui/prism_ui.dart';
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../plugins/code_forge/support.dart';
+
+const _desktop = TargetPlatformVariant({TargetPlatform.linux});
 
 void main() {
   setUpAll(initEditorNative);
@@ -451,6 +454,48 @@ void main() {
 
     expect(controller.text, 'mode: g');
     expect(find.byType(PopupMenu), findsNothing);
+  }, variant: _desktop);
+
+  testWidgets('select all by touch closes the menu and opens another', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      TestApp(
+        overrides: [
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(1200, 1000)),
+        ],
+        child: EditorPage(
+          title: 'Editor',
+          content: 'mode: rule',
+          onSave: (_, _, _) {},
+        ),
+      ),
+    );
+    await settle(tester);
+    final controller = tester
+        .widget<CodeForge>(find.byType(CodeForge))
+        .controller;
+    controller.focusNode!.requestFocus();
+    controller.selection = const TextSelection(baseOffset: 6, extentOffset: 10);
+    await settle(tester, 2);
+    await tester.tapAt(
+      tester.getCenter(find.byType(CodeForge)),
+      buttons: kSecondaryButton,
+    );
+    await settle(tester, 8);
+    final selectAll = find.text(currentAppLocalizations.selectAll);
+    final first = ModalRoute.of(tester.element(selectAll))!;
+
+    await tester.tap(selectAll);
+    await settle(tester, 12);
+
+    expect(controller.selection.start, 0);
+    expect(controller.selection.end, controller.length);
+    expect(first.isActive, isFalse);
+    expect(selectAll, findsNothing);
+    final copy = find.text(currentAppLocalizations.copy);
+    final next = ModalRoute.of(tester.element(copy))! as EditMenuRoute;
+    expect(next.follows, isTrue);
   });
 
   Future<(CodeForgeController, List<String>)> pushSaving(
@@ -548,7 +593,7 @@ void main() {
     saving.complete();
     await settle(tester, 2);
     expect(saveButton(tester), isNotNull);
-  });
+  }, variant: _desktop);
 
   testWidgets('a name changed while the content loads can be saved', (
     tester,
@@ -592,7 +637,7 @@ void main() {
     await settle(tester, 12);
 
     expect(find.byType(PopupMenu), findsNothing);
-  });
+  }, variant: _desktop);
 
   testWidgets('saving takes in the word still being composed', (tester) async {
     final (controller, saved) = await pushSaving(tester);
@@ -658,7 +703,7 @@ void main() {
 
     expect(saved, ['mode: rules']);
     expect(find.byType(EditorPage), findsNothing);
-  });
+  }, variant: _desktop);
 
   testWidgets('the YAML editor completes Clash keys with their separator', (
     tester,

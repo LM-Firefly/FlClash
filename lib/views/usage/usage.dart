@@ -68,7 +68,14 @@ class _UsageViewState extends ConsumerState<UsageView>
   }
 
   @override
-  Duration get pollInterval => const Duration(seconds: 1);
+  Duration get pollInterval => const Duration(minutes: 1);
+
+  // Only on showing the page: the minute's take that follows is the app's, and
+  // on Android the service's.
+  @override
+  void didStartPolling() {
+    unawaited(ref.read(usageActionProvider.notifier).collect());
+  }
 
   @override
   Future<void> poll(PollGuard isCurrent) async {
@@ -78,7 +85,6 @@ class _UsageViewState extends ConsumerState<UsageView>
         _selected = null;
       });
     }
-    await ref.read(usageActionProvider.notifier).collect();
   }
 
   @override

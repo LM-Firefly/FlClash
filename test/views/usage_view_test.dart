@@ -50,9 +50,60 @@ Future<void> _until(WidgetTester tester, bool Function() holds) async {
 
 bool _shows(Finder finder) => finder.evaluate().isNotEmpty;
 
+class _CountingUsageAction extends UsageAction {
+  var collects = 0;
+
+  @override
+  Future<void> collect() async => collects++;
+}
+
 void main() {
   setUp(() {
     usageDatabase = UsageDatabase(NativeDatabase.memory());
+  });
+
+  testWidgets('takes once as it is shown and each time it is shown again, and '
+      'leaves the minutes to the app', (tester) async {
+    final usage = _CountingUsageAction();
+    final onTop = ValueNotifier(true);
+    addTearDown(onTop.dispose);
+    await tester.pumpWidget(
+      TestApp(
+        overrides: [
+          packageIconSourceProvider.overrideWithValue(null),
+          usageActionProvider.overrideWith(() => usage),
+        ],
+        child: ValueListenableBuilder(
+          valueListenable: onTop,
+          builder: (_, enabled, child) =>
+              TickerMode(enabled: enabled, child: child!),
+          child: const UsageView(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(usage.collects, 1);
+    await tester.pump(const Duration(minutes: 5));
+    expect(usage.collects, 1);
+
+    onTop.value = false;
+    await tester.pump();
+    onTop.value = true;
+    await tester.pump();
+    await tester.pump();
+    expect(usage.collects, 2);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(usage.collects, 3);
+    await tester.pump(const Duration(minutes: 5));
+    expect(usage.collects, 3);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(usageDatabase.close);
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('a half percent proxied rounds up', (tester) async {

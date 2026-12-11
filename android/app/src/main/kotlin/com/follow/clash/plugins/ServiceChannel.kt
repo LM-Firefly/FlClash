@@ -125,6 +125,12 @@ internal class ServiceChannel(
         }
     }
 
+    fun reportUsageKept() {
+        scope.launch(Dispatchers.Main) {
+            spool().written.collect { channel.invokeMethod("usageKept", null) }
+        }
+    }
+
     private fun recordCommand(revision: Int?) {
         commandRevision = revision ?: commandRevision
     }

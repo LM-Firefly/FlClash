@@ -367,29 +367,30 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('on Android the app away asks for no usage, and asks at once '
-      'when it is back', (tester) async {
+  testWidgets('on Android the app asks for usage only as it comes to the '
+      'screen, and leaves the minutes to the service', (tester) async {
     final service = _AwayService();
     debugService = service;
     addTearDown(() => debugService = null);
     final container = await _pumpConnected(tester, _harness());
-    await tester.pump(const Duration(minutes: 1));
-    expect(service.collects, 2);
+    expect(service.collects, 1);
+    await tester.pump(const Duration(minutes: 5));
+    expect(service.collects, 1);
 
     container.read(appVisibleProvider.notifier).shown = false;
     await tester.pump(const Duration(minutes: 20));
-    expect(service.collects, 2);
+    expect(service.collects, 1);
     container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
     await tester.pump();
     container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     await tester.pump(const Duration(minutes: 2));
-    expect(service.collects, 2);
+    expect(service.collects, 1);
 
     container.read(appVisibleProvider.notifier).shown = true;
     await tester.pump();
-    expect(service.collects, 3);
-    await tester.pump(const Duration(minutes: 1));
-    expect(service.collects, 4);
+    expect(service.collects, 2);
+    await tester.pump(const Duration(minutes: 5));
+    expect(service.collects, 2);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

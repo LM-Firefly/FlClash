@@ -37,6 +37,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
         messenger = binding.binaryMessenger
         serviceChannel = ServiceChannel(messenger, ServiceState.machine, scope, onPluginCall = this)
+        serviceChannel.reportUsageKept()
         // Serial: watchRoute keeps the latest intent by the order calls reach the Core.
         coreChannel = MethodChannel(
             messenger,

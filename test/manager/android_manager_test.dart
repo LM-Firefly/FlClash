@@ -6,6 +6,7 @@ import 'package:fl_clash/manager/android_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/action.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
@@ -35,6 +36,26 @@ class _RecordingSetupAction extends SetupAction {
     adopts.add(revision);
     return adopting;
   }
+}
+
+class _KeepingService implements Service {
+  var lists = 0;
+  var collects = 0;
+
+  @override
+  Future<List<String>> listUsage() async {
+    lists++;
+    return const [];
+  }
+
+  @override
+  Future<void> collectUsage() async => collects++;
+
+  @override
+  void removeListener(ServiceListener listener) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -83,6 +104,29 @@ void main() {
 
     expect(find.byKey(const Key('child')), findsOneWidget);
     expect(tester.takeException(), null);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a batch the service kept is stored while the app is on screen, '
+      'without another take', (tester) async {
+    await pumpAndroidManager(tester);
+    final listener =
+        tester.state(find.byType(AndroidManager)) as ServiceListener;
+    final service = _KeepingService();
+    debugService = service;
+    addTearDown(() => debugService = null);
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+
+    listener.onUsageKept();
+    await tester.pump();
+    expect(service.lists, 1);
+
+    container.read(appVisibleProvider.notifier).shown = false;
+    listener.onUsageKept();
+    await tester.pump();
+    expect(service.lists, 1);
+    expect(service.collects, 0);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

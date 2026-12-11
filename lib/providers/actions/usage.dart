@@ -28,6 +28,11 @@ class UsageAction extends _$UsageAction {
     return _enqueue(() => _collect(session: session));
   }
 
+  Future<void> storeKept() {
+    final spool = service;
+    return spool == null ? Future.value() : _enqueue(() => _storeKept(spool));
+  }
+
   /// On Android an exit leaves the Core running and a run's end has the service take.
   Future<void> collectLast() {
     final spool = service;

@@ -42,6 +42,8 @@ final class StopService extends ServiceCommand {
 abstract mixin class ServiceListener {
   /// [revision] is the command the stop answers; whether it still matters is the listener's call.
   void onServiceStopped(int revision, [ServiceStartFailure? failure]) {}
+
+  void onUsageKept() {}
 }
 
 class Service {
@@ -101,6 +103,9 @@ class Service {
             'stop report',
             (listener) => listener.onServiceStopped(revision, failure),
           );
+          break;
+        case 'usageKept':
+          _dispatch('usage report', (listener) => listener.onUsageKept());
           break;
         default:
           throw MissingPluginException();

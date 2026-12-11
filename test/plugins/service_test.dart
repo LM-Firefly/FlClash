@@ -35,6 +35,13 @@ class _RecordingStopListener with ServiceListener {
   }
 }
 
+class _UsageListener with ServiceListener {
+  var kept = 0;
+
+  @override
+  void onUsageKept() => kept++;
+}
+
 class _ThrowingListener with ServiceListener {
   var called = false;
 
@@ -522,6 +529,21 @@ void main() {
 
       expect(frames.generation, isNotNull);
     });
+  });
+
+  test('a batch the platform says it kept reaches the listeners', () async {
+    final listener = _UsageListener();
+    Service().addListener(listener);
+    addTearDown(() => Service().removeListener(listener));
+
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          channelName,
+          codec.encodeMethodCall(const MethodCall('usageKept')),
+          null,
+        );
+
+    expect(listener.kept, 1);
   });
 
   group('listeners', () {
