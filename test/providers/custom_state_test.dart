@@ -1090,7 +1090,13 @@ void main() {
     };
     const tls = ['tls_fields', 'ech_opts'];
     const covers = ['tls_opts', 'reality_opts', 'shadow_tls_layer', 'jls_opts'];
-    const v2ray = [...tls, ...covers, 'transport', 'ws_opts', 'xhttp_opts'];
+    const v2ray = [
+      ...tls,
+      ...covers,
+      'network_transport',
+      'ws_opts',
+      'xhttp_opts',
+    ];
     const parsers = {
       'ss': ['parse_ss'],
       'ssr': ['parse_ssr'],
@@ -1119,9 +1125,9 @@ void main() {
     const nested = {
       'ws-opts': ['ws_opts'],
       'xhttp-opts': ['xhttp_opts'],
-      'http-opts': ['transport'],
-      'h2-opts': ['transport'],
-      'grpc-opts': ['transport'],
+      'http-opts': ['network_transport'],
+      'h2-opts': ['network_transport'],
+      'grpc-opts': ['network_transport'],
       'reality-opts': ['reality_opts'],
       'ech-opts': ['ech_opts'],
       'shadow-tls-opts': ['shadow_tls_layer'],
