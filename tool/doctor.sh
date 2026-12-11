@@ -86,8 +86,7 @@ echo
 echo 'Optional'
 optional pre-commit 'make hooks'
 optional flutter_rust_bridge_codegen 'make frb'
-optional rsvg-convert 'make icons, make status-icons'
-optional cwebp 'make icons'
+optional rsvg-convert 'make status-icons'
 optional node 'make site'
 optional gh 'release metadata in make site'
 case "$(uname -s)" in

@@ -164,7 +164,7 @@ class UsageFigures extends StatelessWidget {
             dimension: ringSize,
             child: CustomPaint(
               painter: UsageRingPainter(
-                share: sum.total == 0 ? 0 : sum.proxy / sum.total,
+                share: sum.proxyPercent / 100,
                 active: context.colorScheme.primary,
                 track: DashboardColors.of(context).series2,
               ),
@@ -613,7 +613,6 @@ class UsageRingPainter extends CustomPainter {
   });
 
   static const _stroke = 7.0;
-  static const _gap = 4.0;
 
   final double share;
   final Color active;
@@ -630,27 +629,19 @@ class UsageRingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = _stroke
       ..strokeCap = StrokeCap.round;
-    const full = 2 * math.pi;
-    // The round caps reach half a stroke past each end of an arc.
-    final inset = (_stroke + _gap) / 2 / radius;
-
-    void arc(double start, double end, Color color) => canvas.drawArc(
-      circle,
-      start - math.pi / 2,
-      end - start,
-      false,
-      paint..color = color,
-    );
-
-    if (share <= 0.005) {
-      arc(0, full, track);
-    } else if (share >= 0.995) {
-      arc(0, full, active);
-    } else {
-      final end = share * full;
-      arc(inset, math.max(inset + 0.01, end - inset), active);
-      final start = math.min(end + inset, full - inset - 0.01);
-      arc(start, full - inset, track);
+    final full = share >= 1;
+    canvas.drawOval(circle, paint..color = full ? active : track);
+    if (!full && share > 0) {
+      // The round caps reach half a stroke past each end of an arc.
+      final cap = _stroke / 2 / radius;
+      canvas.drawArc(
+        circle,
+        cap - math.pi / 2,
+        // A share shorter than its caps is a dot, and an empty arc draws none.
+        math.max(0.001, 2 * math.pi * share - 2 * cap),
+        false,
+        paint..color = active,
+      );
     }
   }
 

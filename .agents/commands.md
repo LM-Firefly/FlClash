@@ -150,49 +150,19 @@ Localizations in `lib/l10n/` come from the ARB files in `arb/` through Flutter's
 flutter gen-l10n
 ```
 
-App and tray icons are generated, not hand-edited. `assets_source/images/icon/*.svg` is the source of truth;
-the scripts need `rsvg-convert` (librsvg) and, for the app icon, `cwebp` (webp) on `PATH`:
+Tray and Windows app icons are generated, not hand-edited. `assets_source/images/icon/*.svg` is
+the source of truth; the script needs `rsvg-convert` (librsvg) on `PATH`:
 
 ```bash
-dart run tool/generate_app_icons.dart     # app icons, the running gradient, then every tray icon
-dart run tool/generate_status_icons.dart  # tray icons only, after editing status_1, status_3 or status_4
+dart run tool/generate_status_icons.dart
 ```
 
-`app.svg` is the app icon: `#base` is the plate, an Apple continuous-corner square whose 234 units map to the
-824 px plate of the macOS template; `#plate-fill` is its color over the whole square; `#art` is the glyph with its
-shadows, scaled by the `#mask` factor so it stands 596/824 of the plate; `#body` is the glyph's own colors, the part
-of `#art` that needs no plate under it. `generate_app_icons.dart` renders every app icon from those layers and keeps
-each platform's glyph at the size it had on `main`:
-
-| Output | Layout |
-| --- | --- |
-| `assets/images/icon.png`, `assets/images/icon.ico`, `windows/runner/resources/app_icon.ico` | `#body` alone on a clear canvas, 98.2% of its height: Windows and Linux icons carry no plate |
-| macOS `Runner/AppIcon.icon` | `#plate-fill` and `#art` as two full-bleed layers with glass, specular and shadow off |
-| `site/icon.png`, the site's apple-touch icon | the same two layers flattened at 180 px: iOS rounds the corners and fills nothing in, so the image is opaque and square |
-| Android adaptive layers | `ic_launcher_plate` full bleed, `ic_launcher_art` inset so the glyph is 45.69 of 108 dp |
-| Android monochrome layer | the glyph paths at the same 45.69 dp |
-| Android TV foreground and TV launcher rasters | full bleed, glyph 70.12 of 108 dp |
-| Play Store image | full bleed, glyph 336 of 512 px |
-| Pre-O `ic_launcher` and `ic_launcher_round` | Android Studio's legacy frames: square 152 of 192 px, round 176, both with a 2 px shadow, showing the adaptive icon's visible 72 dp |
-| TV `ic_banner` | glyph 96 px tall at (73.5, 89.5); the wordmark right of x = 140 is kept from the committed file |
-
-macOS shapes, lights and shadows the plate itself, differently on each release, so `AppIcon.icon` carries no frame
-either; `actool` renders the bitmaps for systems before macOS 26 from the same layers, which needs Xcode 26 or later.
-Launchers on Android 8 and later shape and shadow the adaptive layers themselves, so the layers carry no frame.
-The splash screen draws `ic_launcher_foreground` on `ic_launcher_background`, the plate's middle color.
-
-The running state uses the app icon's colors: the script copies the three gradients of `#body` in `app.svg` (`#face`
-as `fill`, `#sheen` and `#pearl`), with their geometry mapped from the scaled glyph back to the lattice, into
-`status_2.svg` and `glyph.svg`, so the running tray icon matches the Windows and Linux app icon beside it; the Android
-`ic_service.xml` takes `#face` alone. Edit the running gradients in `app.svg` only. `status_1` (stopped) and
-`status_3` (TUN) keep their own hand-set colors and the same two lights, tinted to their hue.
-
-`generate_status_icons.dart` writes the tray PNGs with Flutter `2.0x/`–`4.0x/` resolution variants to
-`assets/images/tray/unix/` and multi-size tray `.ico` files to `assets/images/tray/windows/`. `status_1`–`status_3` are the logo glyph alone and tell stopped, running and TUN
+It writes the tray PNGs with Flutter `2.0x/`–`4.0x/` resolution variants to `assets/images/tray/unix/`,
+multi-size tray `.ico` files to `assets/images/tray/windows/`, and `windows/runner/resources/app_icon.ico`
+from `assets/images/icon.png`. `status_1`–`status_3` are the logo glyph alone and tell stopped, running and TUN
 apart only by color, so they carry no rings or shadow. macOS draws its menu bar icon as a template by default,
 where color is lost: `status_1` renders the bare logo from `assets_source/images/icon/glyph.svg` and `status_4`
-reuses `status_4.svg`, both recolored to black into `assets/images/tray/macos/`, without the `lights` group, whose
-layers would thicken a black edge; the sources keep their colors.
+reuses `status_4.svg`, both recolored to black into `assets/images/tray/macos/`; the sources keep their colors.
 With the tray menu's monochrome icon turned off, macOS loads the color PNGs from `assets/images/tray/unix/`.
 `glyph.svg` is also the geometry of the Android notification drawables
 `android/service/src/main/res/drawable/ic.xml` and `ic_service.xml`; change them together. `pubspec.yaml` declares the three tray directories with `platforms:` so each
@@ -515,7 +485,7 @@ gh release upload "v$v" -R concord-net/FlClash \
 ### Website
 
 `site/` is the GitHub Pages site: a static page that renders `CHANGELOG.md` and the download links in the browser, and
-works as is for local previews. `tool/build_site.sh [dir]` assembles it with the preview images, the favicon,
+works as is for local previews. `tool/build_site.sh [dir]` assembles it with the preview images, the app icon,
 `CHANGELOG.md` read at the latest release tag, and a `release.json` of asset names, sizes and digests fetched through
 `gh`. Without `gh` access the page falls back to the newest version in `CHANGELOG.md` and lists the files without sizes.
 It then runs `tool/render_site.mjs` (Node), which writes the English page and a `zh/` copy for search engines: page
@@ -533,9 +503,8 @@ tool/build_site.sh && python3 -m http.server -d build/site
 ```
 
 The page's look is deliberate: flat colour, no glow, glass or soft shadow, and the app icon only in the nav and the
-favicon, both drawn from the bare logo glyph (`glyph.svg`) without the app icon's plate; only the apple-touch icon
-keeps the plate. The one blur is the floating bar's backdrop; the bar hides as the page scrolls down and comes back on
-the way up. Controls take Material 3 Expressive shapes: pill buttons whose corners tighten on press, connected button groups
+favicon. The one blur is the floating bar's backdrop; the bar hides as the page scrolls down and comes back on the way
+up. Controls take Material 3 Expressive shapes: pill buttons whose corners tighten on press, connected button groups
 for the platform, the architecture, the bar's links and languages and the footer's links, the downloads and install
 tips as segmented lists. Archivo, Instrument Sans and Martian Mono are
 self-hosted in `site/assets/fonts/` under the OFL. There is no colour picker: the page steps through the app's theme

@@ -426,9 +426,12 @@ Inject a fake `CoreController` in tests with `coreHandlerProvider.overrideWithVa
 isolate and any call site that still reaches the global `coreController` fails instead of silently reading another
 test's fake.
 
-MITM sources, tests and fixtures name only reserved hosts (`a.test`, `example.com`) and neutral samples written for the
-test, never a published third-party module or a real app's ad or tracking endpoint; `test/lint/mitm_fixtures_test.dart`
-enforces it, and a real host the product itself needs goes in `test/lint/mitm_fixture_hosts.txt` with its reason.
+No tracked file carries a published third-party module, not even with its author header removed, no tracked file or
+commit message names such a module's author or channel or links a module or script file beyond the official references
+in `tool/hooks/mitm_links.txt`, and MITM sources, tests and fixtures name only reserved hosts (`a.test`, `example.com`,
+or one `test/lint/mitm_fixture_hosts.txt` lists with its reason) and neutral samples written for the test, never a real
+app's ad or tracking endpoint; `test/lint/mitm_fixtures_test.dart` and the commit-msg hook check the names, links and
+hosts.
 
 ### Shared Test Isolate
 
