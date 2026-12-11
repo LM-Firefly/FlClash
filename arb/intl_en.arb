@@ -1607,6 +1607,7 @@
   "exitNodeLanAccess": "Allow LAN access with an exit node",
   "signOut": "Sign out",
   "signOutTailscaleTip": "This device leaves the tailnet until you sign in again.",
+  "signOutAuthKeyTip": "The saved auth key won’t be used again. To sign in with a key, enter a new one.",
   "onlineDevices": "Online {count}",
   "offlineDevices": "Offline {count}",
   "lastSeenAt": "Last seen {time}",

@@ -8523,6 +8523,12 @@ abstract class AppLocalizations {
   /// **'This device leaves the tailnet until you sign in again.'**
   String get signOutTailscaleTip;
 
+  /// No description provided for @signOutAuthKeyTip.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved auth key won’t be used again. To sign in with a key, enter a new one.'**
+  String get signOutAuthKeyTip;
+
   /// No description provided for @onlineDevices.
   ///
   /// In en, this message translates to:

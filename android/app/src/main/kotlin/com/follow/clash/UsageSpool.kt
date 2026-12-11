@@ -13,8 +13,6 @@ internal interface UsageSource {
     fun stop()
 }
 
-internal data class SpooledUsage(val file: String, val batch: String)
-
 // The only taker on Android: a step holds [lock] from take to ack, so a reader never sees half of one.
 internal class UsageSpool(private val dir: File, private val source: UsageSource) {
     private val lock = Any()
@@ -54,13 +52,13 @@ internal class UsageSpool(private val dir: File, private val source: UsageSource
         if (enabled) repeat(LAST_TAKES) { keepLast() }
     }
 
-    fun head(): SpooledUsage? = synchronized(lock) {
-        files().firstOrNull()?.let { SpooledUsage(it.name, it.readText()) }
-    }
+    // Oldest first.
+    fun kept(): List<String> = synchronized(lock) { files().map { it.name } }
+
+    fun read(name: String): String = synchronized(lock) { batchFile(name).readText() }
 
     fun discard(name: String) = synchronized(lock) {
-        require(NAME.matches(name)) { "Not a kept batch: $name" }
-        val file = File(dir, name)
+        val file = batchFile(name)
         check(file.delete() || !file.exists()) { "Unable to drop $name" }
     }
 
@@ -136,6 +134,11 @@ internal class UsageSpool(private val dir: File, private val source: UsageSource
         val temporary = File(dir, TEMPORARY)
         temporary.writeText(batch)
         check(temporary.renameTo(file)) { "Unable to keep ${file.name}" }
+    }
+
+    private fun batchFile(name: String): File {
+        require(NAME.matches(name)) { "Not a kept batch: $name" }
+        return File(dir, name)
     }
 
     private fun files(): List<File> {

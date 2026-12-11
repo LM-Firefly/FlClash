@@ -4870,6 +4870,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Устройство покинет tailnet до следующего входа.';
 
   @override
+  String get signOutAuthKeyTip =>
+      'Сохранённый ключ авторизации больше не будет использоваться. Чтобы войти по ключу, введите новый.';
+
+  @override
   String onlineDevices(Object count) {
     return 'В сети $count';
   }

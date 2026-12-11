@@ -250,31 +250,35 @@ void main() {
       ]);
     });
 
-    test('the head of the kept usage comes back and goes by name', () async {
+    test('the kept usage is listed, read and dropped by name', () async {
       mockChannel((call) async {
-        if (call.method == 'headUsage') {
-          return {'file': 'a.json', 'batch': '{"id":1}'};
-        }
-        return null;
+        return switch (call.method) {
+          'listUsage' => ['1.json'],
+          'readUsage' => '{"id":1}',
+          _ => null,
+        };
       });
 
-      final head = await Service().headUsage();
-      await Service().dropUsage(head!.file);
+      final files = await Service().listUsage();
+      final batch = await Service().readUsage(files.single);
+      await Service().dropUsage(files.single);
       await Service().clearUsage();
 
-      expect(head.batch, '{"id":1}');
+      expect(batch, '{"id":1}');
       expect(calls.map((call) => call.method), [
-        'headUsage',
+        'listUsage',
+        'readUsage',
         'dropUsage',
         'clearUsage',
       ]);
-      expect(calls[1].arguments, 'a.json');
+      expect(calls[1].arguments, '1.json');
+      expect(calls[2].arguments, '1.json');
     });
 
-    test('a service with nothing kept answers no head', () async {
+    test('a service with nothing kept lists nothing', () async {
       mockChannel((_) async => null);
 
-      expect(await Service().headUsage(), isNull);
+      expect(await Service().listUsage(), isEmpty);
     });
 
     test('syncState sends the encoded shared state', () async {

@@ -1,3 +1,4 @@
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/tailscale.dart';
@@ -5,13 +6,18 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../helpers/core_mocks.dart';
 import '../helpers/test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<ProviderContainer> pumpView(WidgetTester tester) async {
+  Future<ProviderContainer> pumpView(
+    WidgetTester tester, {
+    List<Override> overrides = const [],
+  }) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -20,6 +26,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         tailnetDefaultHostnameProvider.overrideWith((_) async => 'mi-11'),
+        ...overrides,
       ],
     );
     addTearDown(container.dispose);
@@ -84,5 +91,44 @@ void main() {
     expect(find.text('••••••••'), findsOneWidget);
     expect(find.textContaining('empty uses'), findsNothing);
     expect(find.text(authKey), findsNothing);
+  });
+
+  testWidgets('signing out says when the saved auth key stops being used', (
+    tester,
+  ) async {
+    final container = await pumpView(
+      tester,
+      overrides: [
+        coreHandlerProvider.overrideWithValue(coreMocks().controller),
+        tailnetPhaseProvider.overrideWithValue(TailnetPhase.connected),
+      ],
+    );
+
+    for (final (authKey, ephemeral, told) in [
+      ('', false, false),
+      ('secret', false, true),
+      ('secret', true, false),
+    ]) {
+      container
+          .read(tailscaleSettingProvider.notifier)
+          .update(
+            (state) => state.copyWith(authKey: authKey, ephemeral: ephemeral),
+          );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('leaves the tailnet', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('auth key won’t be used', findRichText: true),
+        told ? findsOneWidget : findsNothing,
+        reason: 'authKey "$authKey", ephemeral $ephemeral',
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    }
   });
 }

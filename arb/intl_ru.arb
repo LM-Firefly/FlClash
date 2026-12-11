@@ -1402,6 +1402,7 @@
   "exitNodeLanAccess": "Доступ к локальной сети при выходном узле",
   "signOut": "Выйти",
   "signOutTailscaleTip": "Устройство покинет tailnet до следующего входа.",
+  "signOutAuthKeyTip": "Сохранённый ключ авторизации больше не будет использоваться. Чтобы войти по ключу, введите новый.",
   "onlineDevices": "В сети {count}",
   "offlineDevices": "Не в сети {count}",
   "lastSeenAt": "Был в сети {time}",

@@ -2,6 +2,11 @@ part of '../action.dart';
 
 const usageLastTimeout = Duration(seconds: 1);
 
+/// A quarter hour of ordinary use keeps under 100 KiB, so this many files are
+/// ordinarily a few MiB however long the backlog, and about 80 MiB if each is at
+/// the Core's cap.
+const usageFilesPerStore = 16;
+
 @Riverpod(keepAlive: true)
 class UsageAction extends _$UsageAction {
   Future<void> _queue = Future.value();
@@ -137,27 +142,39 @@ class UsageAction extends _$UsageAction {
   }
 
   Future<void> _storeKept(Service spool) async {
-    for (
-      var kept = await spool.headUsage();
-      kept != null;
-      kept = await spool.headUsage()
-    ) {
-      final batch = await _parse(kept);
-      if (batch != null) {
-        await usageDatabase.ingest(batch.id, batch.samples);
-      }
-      await spool.dropUsage(kept.file);
+    final files = await spool.listUsage();
+    for (var from = 0; from < files.length; from += usageFilesPerStore) {
+      await _storeGroup(
+        spool,
+        files.skip(from).take(usageFilesPerStore).toList(),
+      );
     }
   }
 
-  Future<_Kept?> _parse(SpooledUsage kept) async {
+  Future<void> _storeGroup(Service spool, List<String> files) async {
+    final batches = <UsageStored>[];
+    for (final file in files) {
+      final batch = await _parse(file, await spool.readUsage(file));
+      if (batch != null) {
+        batches.add(batch);
+      }
+    }
+    await usageDatabase.ingestAll(batches);
+    // Oldest first, and all before the next group: [UsageDatabase.ingestAll]
+    // needs what is left of a group to include its newest and to be listed first.
+    for (final file in files) {
+      await spool.dropUsage(file);
+    }
+  }
+
+  Future<UsageStored?> _parse(String file, String text) async {
     try {
-      return kept.batch.length < coreOffloadBytes
-          ? _decode(kept.batch)
-          : await Isolate.run(() => _decode(kept.batch));
+      return text.length < coreOffloadBytes
+          ? _decode(text)
+          : await Isolate.run(() => _decode(text));
     } catch (error) {
       commonPrint.log(
-        'usage batch ${kept.file} dropped: ${compactError(error)}',
+        'usage batch $file dropped: ${compactError(error)}',
         logLevel: LogLevel.error,
       );
       return null;
@@ -165,9 +182,7 @@ class UsageAction extends _$UsageAction {
   }
 }
 
-typedef _Kept = ({int id, List<UsageSample> samples});
-
-_Kept _decode(String text) {
+UsageStored _decode(String text) {
   final batch = UsageBatch.fromJson(json.decode(text) as Map<String, Object?>);
   return (id: batch.id, samples: _samples(batch));
 }

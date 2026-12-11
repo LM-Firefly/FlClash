@@ -26,6 +26,10 @@ import java.util.concurrent.atomic.AtomicReference
 
 private fun batch(id: Long) = """{"id":$id,"entries":[]}"""
 
+internal data class Kept(val file: String, val batch: String)
+
+internal fun UsageSpool.head(): Kept? = kept().firstOrNull()?.let { Kept(it, read(it)) }
+
 private class Transport(
     private val open: () -> Long,
     private val send: Boolean = true,
@@ -489,6 +493,17 @@ class UsageSpoolTest {
     }
 
     @Test
+    fun `every kept batch is listed, oldest first, and stays until it is dropped`() {
+        val source = FakeSource(9, 10)
+        val spool = spool(source)
+        repeat(2) { spool.collect() }
+
+        assertEquals(listOf("9.json", "10.json"), spool.kept())
+        assertEquals(batch(10), spool.read("10.json"))
+        assertEquals(listOf("9.json", "10.json"), spool.kept())
+    }
+
+    @Test
     fun `the head stays until it is dropped and a drop takes only that one`() {
         val source = FakeSource(1, 2)
         val spool = spool(source)
@@ -513,12 +528,13 @@ class UsageSpoolTest {
     }
 
     @Test
-    fun `a drop names a kept batch and nothing outside the spool`() {
+    fun `a read or a drop names a kept batch and nothing outside the spool`() {
         val outside = folder.newFile("outside.json")
         val spool = spool(FakeSource())
 
         for (name in listOf("../outside.json", outside.path, "3.json.tmp", "")) {
             assertThrows(IllegalArgumentException::class.java) { spool.discard(name) }
+            assertThrows(IllegalArgumentException::class.java) { spool.read(name) }
         }
 
         assertTrue(outside.exists())
@@ -673,10 +689,14 @@ class UsageCollectorTest {
     private var startOn = true
     private val spool by lazy { UsageSpool(File(folder.root, "spool"), source).apply { if (startOn) accept(true) } }
 
-    private fun TestScope.startCollector() = UsageCollector(spool, state, log = {}).start(backgroundScope)
+    private var startedAt = 0L
+
+    private fun TestScope.startCollector() =
+        UsageCollector(spool, state, { startedAt + testScheduler.currentTime }, log = {}).start(backgroundScope)
 
     @Test
-    fun `it takes at once when a run comes up, then each minute, and twice as it ends`() = runTest {
+    fun `it takes at once when a run comes up, then just after each quarter hour, and twice as it ends`() = runTest {
+        startedAt = 4 * QUARTER + 7 * MINUTE
         startCollector()
         advanceTimeBy(5 * MINUTE)
         assertEquals(0, source.takes)
@@ -684,13 +704,19 @@ class UsageCollectorTest {
         state.value = RunState.STARTED
         runCurrent()
         assertEquals(1, source.takes)
-        advanceTimeBy(2 * MINUTE + 1)
+        advanceTimeBy(3 * MINUTE + SECOND)
+        assertEquals(1, source.takes)
+        advanceTimeBy(1)
+        assertEquals(2, source.takes)
+        advanceTimeBy(QUARTER - 1)
+        assertEquals(2, source.takes)
+        advanceTimeBy(1)
         assertEquals(3, source.takes)
 
         state.value = RunState.STOPPING
         advanceTimeBy(1)
         state.value = RunState.STOPPED
-        advanceTimeBy(5 * MINUTE)
+        advanceTimeBy(QUARTER)
         assertEquals(5, source.takes)
     }
 
@@ -710,7 +736,7 @@ class UsageCollectorTest {
         startCollector()
 
         state.value = RunState.STARTED
-        advanceTimeBy(3 * MINUTE)
+        advanceTimeBy(2 * QUARTER)
         state.value = RunState.STOPPED
         advanceTimeBy(MINUTE)
 
@@ -718,6 +744,8 @@ class UsageCollectorTest {
     }
 
     private companion object {
-        const val MINUTE = 60_000L
+        const val SECOND = 1_000L
+        const val MINUTE = 60 * SECOND
+        const val QUARTER = 15 * MINUTE
     }
 }

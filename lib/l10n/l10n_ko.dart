@@ -4724,6 +4724,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get signOutTailscaleTip => '다시 로그인할 때까지 이 기기는 tailnet에서 나갑니다.';
 
   @override
+  String get signOutAuthKeyTip =>
+      '저장된 인증 키는 다시 사용되지 않습니다. 키로 로그인하려면 새 키를 입력하세요.';
+
+  @override
   String onlineDevices(Object count) {
     return '온라인 $count';
   }

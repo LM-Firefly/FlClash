@@ -39,8 +39,6 @@ final class StopService extends ServiceCommand {
   const StopService() : super('stop');
 }
 
-typedef SpooledUsage = ({String file, String batch});
-
 abstract mixin class ServiceListener {
   /// [revision] is the command the stop answers; whether it still matters is the listener's call.
   void onServiceStopped(int revision, [ServiceStartFailure? failure]) {}
@@ -183,12 +181,11 @@ class Service {
   Future<void> collectUsage() =>
       methodChannel.invokeMethod<void>('collectUsage');
 
-  Future<SpooledUsage?> headUsage() async {
-    final head = await methodChannel.invokeMapMethod<String, String>(
-      'headUsage',
-    );
-    return head == null ? null : (file: head['file']!, batch: head['batch']!);
-  }
+  Future<List<String>> listUsage() async =>
+      await methodChannel.invokeListMethod<String>('listUsage') ?? const [];
+
+  Future<String> readUsage(String file) async =>
+      (await methodChannel.invokeMethod<String>('readUsage', file))!;
 
   Future<void> dropUsage(String file) {
     return methodChannel.invokeMethod<void>('dropUsage', file);
@@ -221,4 +218,7 @@ class Service {
   }
 }
 
-Service? get service => system.isAndroid ? Service() : null;
+@visibleForTesting
+Service? debugService;
+
+Service? get service => debugService ?? (system.isAndroid ? Service() : null);

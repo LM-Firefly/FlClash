@@ -1402,6 +1402,7 @@
   "exitNodeLanAccess": "출구 노드 사용 중 LAN 접근 허용",
   "signOut": "로그아웃",
   "signOutTailscaleTip": "다시 로그인할 때까지 이 기기는 tailnet에서 나갑니다.",
+  "signOutAuthKeyTip": "저장된 인증 키는 다시 사용되지 않습니다. 키로 로그인하려면 새 키를 입력하세요.",
   "onlineDevices": "온라인 {count}",
   "offlineDevices": "오프라인 {count}",
   "lastSeenAt": "마지막 접속 {time}",

@@ -159,9 +159,17 @@ class TailscaleView extends ConsumerWidget {
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     final appLocalizations = context.appLocalizations;
     final api = ref.read(coreHandlerProvider).api;
+    final setting = ref.read(tailscaleSettingProvider);
+    // An ephemeral node forgets at its next start which key the Core set aside.
+    final retiresAuthKey = setting.authKey.isNotEmpty && !setting.ephemeral;
     final confirmed = await dialogs.showMessage(
       title: appLocalizations.signOut,
-      message: TextSpan(text: appLocalizations.signOutTailscaleTip),
+      message: TextSpan(
+        text: [
+          appLocalizations.signOutTailscaleTip,
+          if (retiresAuthKey) appLocalizations.signOutAuthKeyTip,
+        ].join('\n\n'),
+      ),
       confirmText: appLocalizations.signOut,
       destructive: true,
     );

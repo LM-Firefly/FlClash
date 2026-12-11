@@ -38,14 +38,14 @@ UsageBatch _batch(int id, {int up = 1}) => UsageBatch(
   ],
 );
 
+typedef _Entry = ({String file, String batch});
+
 class _Spool {
-  var kept = <SpooledUsage>[];
+  var kept = <_Entry>[];
   final dropped = <String>[];
   final calls = <String>[];
   var cleared = false;
   String? dropFailure;
-  var headFailure = false;
-  Completer<void>? headGate;
   Completer<void>? collectGate;
   var collectFailure = false;
   void Function(String file)? onDrop;
@@ -59,14 +59,10 @@ class _Spool {
         if (collectFailure) {
           throw PlatformException(code: 'USAGE_SPOOL');
         }
-      case 'headUsage':
-        await headGate?.future;
-        if (headFailure) {
-          throw PlatformException(code: 'USAGE_SPOOL');
-        }
-        return kept.isEmpty
-            ? null
-            : {'file': kept.first.file, 'batch': kept.first.batch};
+      case 'listUsage':
+        return [for (final entry in kept) entry.file];
+      case 'readUsage':
+        return kept.firstWhere((entry) => entry.file == call.arguments).batch;
       case 'dropUsage':
         final file = call.arguments as String;
         if (dropFailure == file) {
@@ -83,7 +79,7 @@ class _Spool {
   }
 }
 
-SpooledUsage _kept(String file, UsageBatch batch) => (
+_Entry _kept(String file, UsageBatch batch) => (
   file: file,
   batch: json.encode({
     'id': batch.id,
@@ -109,11 +105,11 @@ class _FailingBatch extends UsageDatabase {
   int failing;
 
   @override
-  Future<void> ingest(int batch, List<UsageSample> samples) {
-    if (batch == failing) {
+  Future<void> ingestAll(List<UsageStored> batches) {
+    if (batches.any((batch) => batch.id == failing)) {
       throw StateError('no disk');
     }
-    return super.ingest(batch, samples);
+    return super.ingestAll(batches);
   }
 }
 
@@ -200,24 +196,27 @@ void main() {
     );
   }
 
-  test('the service\'s step is answered before the head is read', () async {
-    spool.collectGate = Completer<void>();
-    final step = action().collect();
-    await pumpEventQueue();
-    expect(spool.calls, ['collectUsage']);
+  test(
+    'the service\'s step is answered before what it keeps is listed',
+    () async {
+      spool.collectGate = Completer<void>();
+      final step = action().collect();
+      await pumpEventQueue();
+      expect(spool.calls, ['collectUsage']);
 
-    spool.kept = [_kept('a.json', _batch(3, up: 4))];
-    spool.collectGate!.complete();
-    await step;
+      spool.kept = [_kept('a.json', _batch(3, up: 4))];
+      spool.collectGate!.complete();
+      await step;
 
-    expect(spool.calls, [
-      'collectUsage',
-      'headUsage',
-      'dropUsage',
-      'headUsage',
-    ]);
-    expect(await stored(), 4);
-  });
+      expect(spool.calls, [
+        'collectUsage',
+        'listUsage',
+        'readUsage',
+        'dropUsage',
+      ]);
+      expect(await stored(), 4);
+    },
+  );
 
   test('the last collection asks the service for no step', () async {
     spool.kept = [_kept('a.json', _batch(3, up: 4))];
@@ -251,8 +250,8 @@ void main() {
     expect(spool.calls.first, 'collectUsage');
   });
 
-  test('kept batches are stored oldest first, each dropped before the next '
-      'is read', () async {
+  test('kept batches are all read and stored before any is dropped, oldest '
+      'first', () async {
     spool.kept = [
       _kept('a.json', _batch(3, up: 1)),
       _kept('b.json', _batch(2, up: 2)),
@@ -264,11 +263,11 @@ void main() {
     expect(spool.dropped, ['a.json', 'b.json']);
     expect(spool.calls, [
       'collectUsage',
-      'headUsage',
+      'listUsage',
+      'readUsage',
+      'readUsage',
       'dropUsage',
-      'headUsage',
       'dropUsage',
-      'headUsage',
     ]);
   });
 
@@ -287,7 +286,7 @@ void main() {
   });
 
   test(
-    'a restart in the middle of the kept batches counts each once',
+    'a store that failed keeps every batch, and a restart counts each once',
     () async {
       await usageDatabase.close();
       final failing = _FailingBatch(5);
@@ -300,7 +299,7 @@ void main() {
 
       await action().collect();
 
-      expect(spool.dropped, ['a.json']);
+      expect(spool.dropped, isEmpty);
       failing.failing = 0;
       container.dispose();
       container = ProviderContainer(

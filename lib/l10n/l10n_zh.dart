@@ -4595,6 +4595,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signOutTailscaleTip => '退出后本机将离开 tailnet，需重新登录才能连接。';
 
   @override
+  String get signOutAuthKeyTip => '本机不会再使用已保存的认证密钥，换一个新密钥才会生效。';
+
+  @override
   String onlineDevices(Object count) {
     return '在线 $count';
   }

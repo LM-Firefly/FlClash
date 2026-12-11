@@ -4641,6 +4641,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get signOutTailscaleTip => '再度ログインするまで、このデバイスは tailnet から外れます。';
 
   @override
+  String get signOutAuthKeyTip =>
+      '保存済みの認証キーは今後使われません。キーでログインするには新しいキーを入力してください。';
+
+  @override
   String onlineDevices(Object count) {
     return 'オンライン $count';
   }

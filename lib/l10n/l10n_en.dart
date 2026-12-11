@@ -4868,6 +4868,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This device leaves the tailnet until you sign in again.';
 
   @override
+  String get signOutAuthKeyTip =>
+      'The saved auth key won’t be used again. To sign in with a key, enter a new one.';
+
+  @override
   String onlineDevices(Object count) {
     return 'Online $count';
   }

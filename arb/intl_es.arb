@@ -1402,6 +1402,7 @@
   "exitNodeLanAccess": "Permitir acceso a la LAN con nodo de salida",
   "signOut": "Cerrar sesión",
   "signOutTailscaleTip": "Este dispositivo sale de la tailnet hasta que vuelvas a iniciar sesión.",
+  "signOutAuthKeyTip": "La clave de autenticación guardada no se volverá a usar. Para iniciar sesión con una clave, introduce una nueva.",
   "onlineDevices": "En línea {count}",
   "offlineDevices": "Desconectados {count}",
   "lastSeenAt": "Visto {time}",

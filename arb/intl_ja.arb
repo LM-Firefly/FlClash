@@ -1402,6 +1402,7 @@
   "exitNodeLanAccess": "出口ノード使用中も LAN アクセスを許可",
   "signOut": "ログアウト",
   "signOutTailscaleTip": "再度ログインするまで、このデバイスは tailnet から外れます。",
+  "signOutAuthKeyTip": "保存済みの認証キーは今後使われません。キーでログインするには新しいキーを入力してください。",
   "onlineDevices": "オンライン {count}",
   "offlineDevices": "オフライン {count}",
   "lastSeenAt": "最終接続 {time}",

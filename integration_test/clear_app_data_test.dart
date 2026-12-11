@@ -37,11 +37,11 @@ void main() {
       '"domain":"example.com","host":"a.example.com","node":"HK",'
       '"direct":false,"up":40,"down":2}]}',
     );
-    expect((await Service().headUsage())?.file, '1796556672021.json');
+    expect(await Service().listUsage(), ['1796556672021.json']);
 
     await clearAppData();
 
-    expect(await Service().headUsage(), isNull);
+    expect(await Service().listUsage(), isEmpty);
     expect(spool.existsSync(), isFalse);
   });
 }

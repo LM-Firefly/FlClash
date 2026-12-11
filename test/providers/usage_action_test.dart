@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -44,6 +46,50 @@ class _FailingBatch extends UsageDatabase {
     }
     return super.ingest(batch, samples);
   }
+}
+
+class _KeptService implements Service {
+  final kept = <String, String>{};
+  int? failingDrop;
+  var drops = 0;
+
+  void keep(UsageBatch batch) => kept['${batch.id}.json'] = json.encode({
+    'id': batch.id,
+    'entries': [
+      for (final entry in batch.entries)
+        {
+          'slot': entry.slot,
+          'app': entry.app,
+          'domain': entry.domain,
+          'host': entry.host,
+          'node': entry.node,
+          'direct': entry.direct,
+          'up': entry.up,
+          'down': entry.down,
+        },
+    ],
+  });
+
+  @override
+  Future<void> collectUsage() async {}
+
+  @override
+  Future<List<String>> listUsage() async => kept.keys.toList();
+
+  @override
+  Future<String> readUsage(String file) async => kept[file]!;
+
+  @override
+  Future<void> dropUsage(String file) async {
+    if (drops == failingDrop) {
+      throw StateError('killed');
+    }
+    drops++;
+    kept.remove(file);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _ExitSystemAction extends SystemAction {
@@ -251,5 +297,100 @@ void main() {
     await action().collect();
 
     expect(await stored(), 5);
+  });
+
+  group('what the Android service keeps', () {
+    late _KeptService service;
+
+    setUp(() {
+      service = _KeptService();
+      debugService = service;
+    });
+
+    tearDown(() => debugService = null);
+
+    test('is stored whole in one transaction, then dropped', () async {
+      for (var id = 1; id <= 3; id++) {
+        service.keep(_batch(id, up: id));
+      }
+
+      await action().collect();
+
+      expect(await stored(), 6);
+      expect(service.kept, isEmpty);
+      verifyNever(() => mocks.api.takeUsage());
+    });
+
+    test('stays whole when one batch of it cannot be stored', () async {
+      await usageDatabase.customStatement(
+        'CREATE TRIGGER no_room BEFORE INSERT ON usage_records '
+        'WHEN NEW.up = 3 BEGIN SELECT RAISE(ABORT, \'no room\'); END',
+      );
+      for (var id = 1; id <= 3; id++) {
+        service.keep(_batch(id, up: id));
+      }
+
+      await action().collect();
+
+      expect(await stored(), 0);
+      expect(service.kept, hasLength(3));
+    });
+
+    test('is stored a group at a time, and a group that cannot be stored stays '
+        'with those after it', () async {
+      const failing = usageFilesPerStore + 1;
+      await usageDatabase.customStatement(
+        'CREATE TRIGGER no_room BEFORE INSERT ON usage_records '
+        'WHEN NEW.up = $failing BEGIN SELECT RAISE(ABORT, \'no room\'); END',
+      );
+      for (var id = 1; id <= failing + 1; id++) {
+        service.keep(_batch(id, up: id));
+      }
+
+      await action().collect();
+
+      expect(
+        await stored(),
+        usageFilesPerStore * (usageFilesPerStore + 1) ~/ 2,
+      );
+      expect(service.kept.keys, ['$failing.json', '${failing + 1}.json']);
+    });
+
+    for (final dropped in [
+      0,
+      1,
+      usageFilesPerStore - 1,
+      usageFilesPerStore + 1,
+    ]) {
+      test('is counted once when the app dies after storing it with $dropped '
+          'files dropped', () async {
+        const count = usageFilesPerStore + 3;
+        for (var id = 1; id <= count; id++) {
+          service.keep(_batch(id, up: id));
+        }
+        service.failingDrop = dropped;
+        await action().collect();
+        expect(service.kept, hasLength(count - dropped));
+
+        service
+          ..failingDrop = null
+          ..keep(_batch(count + 1, up: count + 1));
+        await action().collect();
+
+        expect(await stored(), (count + 1) * (count + 2) ~/ 2);
+        expect(service.kept, isEmpty);
+      });
+    }
+
+    test('drops a file that is no batch and stores the rest', () async {
+      service.keep(_batch(1, up: 1));
+      service.kept['2.json'] = 'not json';
+      service.keep(_batch(3, up: 3));
+
+      await action().collect();
+
+      expect(await stored(), 4);
+      expect(service.kept, isEmpty);
+    });
   });
 }

@@ -4919,6 +4919,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Este dispositivo sale de la tailnet hasta que vuelvas a iniciar sesión.';
 
   @override
+  String get signOutAuthKeyTip =>
+      'La clave de autenticación guardada no se volverá a usar. Para iniciar sesión con una clave, introduce una nueva.';
+
+  @override
   String onlineDevices(Object count) {
     return 'En línea $count';
   }

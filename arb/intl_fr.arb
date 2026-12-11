@@ -1402,6 +1402,7 @@
   "exitNodeLanAccess": "Autoriser le LAN avec un nœud de sortie",
   "signOut": "Se déconnecter",
   "signOutTailscaleTip": "Cet appareil quitte le tailnet jusqu’à la prochaine connexion.",
+  "signOutAuthKeyTip": "La clé d’authentification enregistrée ne sera plus utilisée. Pour vous connecter avec une clé, saisissez-en une nouvelle.",
   "onlineDevices": "En ligne {count}",
   "offlineDevices": "Hors ligne {count}",
   "lastSeenAt": "Vu {time}",

@@ -261,6 +261,26 @@ void main() {
     expect(hosts.last, (name: '', up: 0, down: 2));
   });
 
+  test('a first write that spans days closes those before its last', () async {
+    await database.ingestAll([
+      (
+        id: 1,
+        samples: [
+          for (var index = 0; index <= usageHostsPerDay; index++)
+            _sample(first, host: 'h$index.example.com', up: index),
+        ],
+      ),
+      (id: 2, samples: [_sample(next)]),
+    ]);
+
+    final hosts = await database.ranking(
+      UsageDimension.host,
+      20260301,
+      20260301,
+    );
+    expect(hosts.last, (name: '', up: 0, down: 2));
+  });
+
   test(
     'a batch of many entries is stored a slice at a time, and adds up',
     () async {

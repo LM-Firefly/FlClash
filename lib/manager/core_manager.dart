@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -100,6 +101,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
       if (visible && _usageTimer != null) {
         _collectUsage();
       }
+      _syncUsage();
     }, fireImmediately: true);
     ref.listenManual(
       appSettingProvider.select((state) => state.trafficStatistics),
@@ -128,8 +130,11 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
   }
 
   void _syncUsage() {
+    // The Android service goes on taking from the Core while the app is away.
+    final leftToService = service != null && !ref.read(appVisibleProvider);
     if (ref.read(coreStatusProvider) != CoreStatus.connected ||
-        !ref.read(appSettingProvider).trafficStatistics) {
+        !ref.read(appSettingProvider).trafficStatistics ||
+        leftToService) {
       _usageTimer?.cancel();
       _usageTimer = null;
       return;

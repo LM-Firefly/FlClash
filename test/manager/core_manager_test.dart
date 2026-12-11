@@ -8,6 +8,7 @@ import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/core_manager.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -202,6 +203,19 @@ Future<ProviderContainer> _pumpCoreManager(
   return container;
 }
 
+class _AwayService implements Service {
+  var collects = 0;
+
+  @override
+  Future<void> collectUsage() async => collects++;
+
+  @override
+  Future<List<String>> listUsage() async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _CoreLedger {
   _CoreLedger(MockCoreApi api) {
     when(() => api.readySession).thenAnswer((_) => session);
@@ -349,6 +363,33 @@ void main() {
 
     await tester.pump(const Duration(minutes: 2));
     verifyNever(() => api.takeUsage());
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('on Android the app away asks for no usage, and asks at once '
+      'when it is back', (tester) async {
+    final service = _AwayService();
+    debugService = service;
+    addTearDown(() => debugService = null);
+    final container = await _pumpConnected(tester, _harness());
+    await tester.pump(const Duration(minutes: 1));
+    expect(service.collects, 2);
+
+    container.read(appVisibleProvider.notifier).shown = false;
+    await tester.pump(const Duration(minutes: 20));
+    expect(service.collects, 2);
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+    await tester.pump();
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    await tester.pump(const Duration(minutes: 2));
+    expect(service.collects, 2);
+
+    container.read(appVisibleProvider.notifier).shown = true;
+    await tester.pump();
+    expect(service.collects, 3);
+    await tester.pump(const Duration(minutes: 1));
+    expect(service.collects, 4);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

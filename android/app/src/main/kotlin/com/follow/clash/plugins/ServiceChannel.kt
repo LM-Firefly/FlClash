@@ -46,9 +46,8 @@ internal class ServiceChannel(
                 spool().collect()
                 null
             }
-            "headUsage" -> usageCall(result) {
-                spool().head()?.let { mapOf("file" to it.file, "batch" to it.batch) }
-            }
+            "listUsage" -> usageCall(result) { spool().kept() }
+            "readUsage" -> usageCall(result) { spool().read(call.arguments as String) }
             "dropUsage" -> usageCall(result) {
                 spool().discard(call.arguments as String)
                 null

@@ -4921,6 +4921,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cet appareil quitte le tailnet jusqu’à la prochaine connexion.';
 
   @override
+  String get signOutAuthKeyTip =>
+      'La clé d’authentification enregistrée ne sera plus utilisée. Pour vous connecter avec une clé, saisissez-en une nouvelle.';
+
+  @override
   String onlineDevices(Object count) {
     return 'En ligne $count';
   }

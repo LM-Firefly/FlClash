@@ -1402,6 +1402,7 @@
   "exitNodeLanAccess": "使用出口节点时允许访问局域网",
   "signOut": "退出登录",
   "signOutTailscaleTip": "退出后本机将离开 tailnet，需重新登录才能连接。",
+  "signOutAuthKeyTip": "本机不会再使用已保存的认证密钥，换一个新密钥才会生效。",
   "onlineDevices": "在线 {count}",
   "offlineDevices": "离线 {count}",
   "lastSeenAt": "上次在线 {time}",
