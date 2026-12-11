@@ -259,6 +259,7 @@ const customProxyTypes = [
   'ssh',
   'mieru',
   'anytls',
+  'naive',
   'sudoku',
   'masque',
   'trusttunnel',
@@ -386,6 +387,7 @@ const _echTypes = {
   'hysteria',
   'hysteria2',
   'tuic',
+  'naive',
 };
 
 const _tlsCoverTypes = {'vmess', 'vless', 'trojan', 'anytls'};
@@ -401,6 +403,8 @@ const _websocketPluginKeys = {
   'mux',
   'skip-cert-verify',
   'fingerprint',
+  'certificate',
+  'private-key',
   'name-cert-verify',
   'headers',
   'ech-opts',
@@ -528,6 +532,7 @@ extension CustomProxyExt on CustomProxy {
     'tuic' ||
     'shadowquic' ||
     'gost-relay' ||
+    'naive' ||
     'trusttunnel' => const {'server', 'port'},
     _ => const {},
   };
@@ -561,7 +566,12 @@ extension CustomProxyExt on CustomProxy {
     'shadowquic' ||
     'trusttunnel' ||
     'gost-relay' ||
-    'openvpn' => const [ProxyField.username, ProxyField.password],
+    'naive' => const [ProxyField.username, ProxyField.password],
+    'openvpn' => const [
+      ProxyField.ca,
+      ProxyField.username,
+      ProxyField.password,
+    ],
     _ => const [],
   };
 
@@ -623,6 +633,11 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.ping ||
     ProxyField.pingRestart ||
     ProxyField.tranWindow ||
+    ProxyField.openVpnCert ||
+    ProxyField.openVpnKey ||
+    ProxyField.tlsAuth ||
+    ProxyField.tlsCrypt ||
+    ProxyField.tlsCryptV2 ||
     ProxyField.peerInfo => type == 'openvpn',
     ProxyField.token ||
     ProxyField.serverIp ||
@@ -637,7 +652,8 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.userkey ||
     ProxyField.reuse ||
     ProxyField.snellMode => type == 'snell',
-    ProxyField.privateKey || ProxyField.privateKeyPassphrase => type == 'ssh',
+    ProxyField.sshPrivateKey ||
+    ProxyField.privateKeyPassphrase => type == 'ssh',
     ProxyField.preSharedKey => type == 'wireguard',
     ProxyField.obfs => type == 'hysteria2',
     ProxyField.up ||
@@ -717,7 +733,7 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.masqueNetwork || ProxyField.masqueUri => type == 'masque',
     ProxyField.mkcpSeed || ProxyField.mkcpHeader => _usesNetwork('mkcp'),
     ProxyField.mekyaUrl => _usesNetwork('mekya'),
-    ProxyField.headers => type == 'http',
+    ProxyField.headers => type == 'http' || type == 'naive',
     _ => null,
   };
 
@@ -730,6 +746,7 @@ extension CustomProxyExt on CustomProxy {
       'gost-relay',
     }.contains(type),
     ProxyField.sni => const {
+      'naive',
       'http',
       'trojan',
       'hysteria',
@@ -754,6 +771,7 @@ extension CustomProxyExt on CustomProxy {
       'trusttunnel',
     }.contains(type),
     ProxyField.skipCertVerify => const {
+      'naive',
       'socks5',
       'http',
       'vmess',
@@ -767,8 +785,10 @@ extension CustomProxyExt on CustomProxy {
       'masque',
       'trusttunnel',
     }.contains(type),
-    ProxyField.fingerprint ||
-    ProxyField.nameCertVerify => _certPinningTypes.contains(type),
+    ProxyField.fingerprint || ProxyField.nameCertVerify =>
+      type == 'naive' || _certPinningTypes.contains(type),
+    ProxyField.certificate ||
+    ProxyField.clientPrivateKey => _certPinningTypes.contains(type),
     ProxyField.ech => _echTypes.contains(type),
     ProxyField.echConfig || ProxyField.echQueryServerName =>
       _echTypes.contains(type) && valueOf(ProxyField.ech) == true,
@@ -797,9 +817,11 @@ extension CustomProxyExt on CustomProxy {
   };
 
   bool? _offersObfuscationKey(ProxyField field) => switch (field) {
-    ProxyField.plugin || ProxyField.udpOverTcp => type == 'ss',
+    ProxyField.plugin => type == 'ss',
+    ProxyField.udpOverTcp => type == 'ss' || type == 'naive',
     ProxyField.udpOverTcpVersion =>
-      type == 'ss' && valueOf(ProxyField.udpOverTcp) == true,
+      (type == 'ss' || type == 'naive') &&
+          valueOf(ProxyField.udpOverTcp) == true,
     ProxyField.trojanSs => type == 'trojan',
     ProxyField.trojanSsMethod || ProxyField.trojanSsPassword =>
       type == 'trojan' && valueOf(ProxyField.trojanSs) == true,
@@ -817,6 +839,8 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.pluginMux ||
     ProxyField.pluginSkipCertVerify ||
     ProxyField.pluginFingerprint ||
+    ProxyField.pluginCertificate ||
+    ProxyField.pluginPrivateKey ||
     ProxyField.pluginNameCertVerify ||
     ProxyField.pluginAlpn ||
     ProxyField.pluginHeaders ||
@@ -836,12 +860,19 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.obfsOptsAlpn => _usesObfs(const {'shadow-tls', 'jls'}),
     ProxyField.obfsOptsVersion ||
     ProxyField.obfsOptsFingerprint ||
+    ProxyField.obfsOptsCertificate ||
+    ProxyField.obfsOptsPrivateKey ||
     ProxyField.obfsOptsNameCertVerify ||
     ProxyField.obfsOptsSkipCertVerify => _usesObfs(const {'shadow-tls'}),
     _ => null,
   };
 
   bool? _offersQuicKey(ProxyField field) => switch (field) {
+    ProxyField.quic ||
+    ProxyField.streamReceiveWindow ||
+    ProxyField.insecureConcurrency => type == 'naive',
+    ProxyField.quicCongestionControl || ProxyField.quicSessionReceiveWindow =>
+      type == 'naive' && valueOf(ProxyField.quic) == true,
     ProxyField.ports ||
     ProxyField.hopInterval => type == 'hysteria' || type == 'hysteria2',
     ProxyField.congestionController => const {
@@ -891,6 +922,8 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.realmAlpn ||
     ProxyField.realmSkipCertVerify ||
     ProxyField.realmFingerprint ||
+    ProxyField.realmCertificate ||
+    ProxyField.realmPrivateKey ||
     ProxyField.realmNameCertVerify =>
       type == 'hysteria2' && valueOf(ProxyField.realm) == true,
     _ => null,
@@ -957,6 +990,8 @@ extension CustomProxyExt on CustomProxy {
       'version',
       'skip-cert-verify',
       'fingerprint',
+      'certificate',
+      'private-key',
       'name-cert-verify',
       'alpn',
     }.contains(key),
@@ -1029,6 +1064,7 @@ extension CustomProxyExt on CustomProxy {
       _ => const [],
     },
     ProxyField.flow => const ['xtls-rprx-vision'],
+    ProxyField.quicCongestionControl => const ['cubic', 'bbr', 'reno'],
     ProxyField.clientFingerprint => _clientFingerprints,
     ProxyField.plugin => const [
       'obfs',

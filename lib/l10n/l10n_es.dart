@@ -3299,6 +3299,21 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get caCertificate => 'Certificado de la CA';
+
+  @override
+  String get valueSet => 'Configurado';
+
+  @override
+  String get clearText => 'Borrar';
+
+  @override
+  String get clientCertificate => 'Certificado de cliente';
+
+  @override
+  String get clientPrivateKey => 'Clave privada del cliente';
+
+  @override
   String get additionalPrefix => 'Prefijo del nombre';
 
   @override
@@ -3518,6 +3533,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get maxOpenStreams => 'Máx. de flujos abiertos';
+
+  @override
+  String get insecureConcurrency => 'Concurrencia insegura';
 
   @override
   String get maxBytesPerPost => 'Máx. de bytes por POST';

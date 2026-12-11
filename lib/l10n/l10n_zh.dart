@@ -3086,6 +3086,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get caCertificate => 'CA 证书';
+
+  @override
+  String get valueSet => '已设置';
+
+  @override
+  String get clearText => '清空';
+
+  @override
+  String get clientCertificate => '客户端证书';
+
+  @override
+  String get clientPrivateKey => '客户端私钥';
+
+  @override
   String get additionalPrefix => '名称前缀';
 
   @override
@@ -3301,6 +3316,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get maxOpenStreams => '最大并发流数';
+
+  @override
+  String get insecureConcurrency => '不安全并发数';
 
   @override
   String get maxBytesPerPost => '单次 POST 最大字节数';

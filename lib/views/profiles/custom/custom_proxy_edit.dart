@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'custom_proxy_collections.dart';
 import 'custom_proxy_fields.dart';
+import 'custom_proxy_pem_field.dart';
 import 'custom_proxy_share_links.dart';
 
 Future<String> customProxyDeleteMessage(
@@ -400,6 +401,13 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
         proxy: proxy,
         field: field,
         title: title,
+        leading: leading,
+      ),
+      ProxyFieldKind.multiline => ProxyPemFieldRow(
+        proxy: proxy,
+        field: field,
+        title: title,
+        hintText: hintText ?? appLocalizations.optional,
         leading: leading,
       ),
     };

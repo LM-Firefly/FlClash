@@ -5829,6 +5829,36 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String itemsCount(num count);
 
+  /// No description provided for @caCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'CA certificate'**
+  String get caCertificate;
+
+  /// No description provided for @valueSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get valueSet;
+
+  /// No description provided for @clearText.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearText;
+
+  /// No description provided for @clientCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Client certificate'**
+  String get clientCertificate;
+
+  /// No description provided for @clientPrivateKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Client private key'**
+  String get clientPrivateKey;
+
   /// No description provided for @additionalPrefix.
   ///
   /// In en, this message translates to:
@@ -6254,6 +6284,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Max open streams'**
   String get maxOpenStreams;
+
+  /// No description provided for @insecureConcurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Insecure concurrency'**
+  String get insecureConcurrency;
 
   /// No description provided for @maxBytesPerPost.
   ///

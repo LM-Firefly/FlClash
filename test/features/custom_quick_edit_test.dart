@@ -11,8 +11,11 @@ import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/profiles/custom/custom_proxies.dart';
+import 'package:fl_clash/views/profiles/custom/custom_proxy_fields.dart';
+import 'package:fl_clash/views/profiles/custom/custom_proxy_pem_field.dart';
 import 'package:fl_clash/views/profiles/custom/rules.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -972,6 +975,242 @@ void main() {
         'amnezia-wg-option': {'jc': '4'},
       });
       expectItemCount('AmneziaWG', 1);
+    });
+
+    final pemEditor = find.descendant(
+      of: find.byType(ProxyPemView),
+      matching: find.byType(EditableText),
+    );
+
+    Future<void> leavePem(WidgetTester tester) async {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> typeInto(
+      WidgetTester tester,
+      String title,
+      String text,
+    ) async {
+      await tapFormRow(tester, title);
+      await tester.enterText(pemEditor, text);
+      await leavePem(tester);
+    }
+
+    void expectRow(String title, String summary) => expect(
+      find.descendant(of: formRow(title), matching: find.text(summary)),
+      findsOneWidget,
+    );
+
+    testWidgets('an SSH key takes a pasted block or a one-line path', (
+      tester,
+    ) async {
+      const definition = {
+        'name': 'Shell',
+        'type': 'ssh',
+        'server': 'a.example',
+        'port': 22,
+        'username': 'me',
+        'password': 'pw',
+      };
+      const block =
+          '-----BEGIN OPENSSH PRIVATE KEY-----\nb3Bl\n'
+          '-----END OPENSSH PRIVATE KEY-----\n';
+      for (final (typed, saved) in [
+        (block, block),
+        ('/home/me/.ssh/id_ed25519\n', '/home/me/.ssh/id_ed25519'),
+      ]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        final proxies = await pumpProxies(tester, const [
+          CustomProxy(id: 1, definition: definition),
+        ]);
+        tester.view.physicalSize = const Size(1400, 2600);
+        final title = currentAppLocalizations.privateKey;
+        await tester.tap(find.text('Shell'));
+        await tester.pumpAndSettle();
+
+        await addOption(tester, title);
+        await typeInto(tester, title, typed);
+
+        expect(await saveAndReopen(tester, proxies), {
+          ...definition,
+          'private-key': saved,
+        });
+      }
+    });
+
+    testWidgets('PEM blocks typed over several lines save as they are', (
+      tester,
+    ) async {
+      const definition = {
+        'name': 'Vpn',
+        'type': 'openvpn',
+        'server': 'a.example',
+        'port': 1194,
+        'username': 'me',
+        'password': 'pw',
+      };
+      const ca =
+          '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+      const tlsCrypt = '# static key\n-----BEGIN OpenVPN Static key V1-----';
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: definition),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vpn'));
+      await tester.pumpAndSettle();
+
+      await typeInto(tester, l10n.caCertificate, ca);
+      await addOption(tester, 'TLS Crypt');
+      await typeInto(tester, 'TLS Crypt', tlsCrypt);
+      await addOption(tester, 'TLS Auth');
+      await typeInto(tester, 'TLS Auth', tlsCrypt);
+      await typeInto(tester, 'TLS Auth', '  \n');
+
+      final saved = await saveAndReopen(tester, proxies);
+      expect(saved, {...definition, 'ca': ca, 'tls-crypt': tlsCrypt});
+      expect(loadPlainYaml(yaml.encode(saved)), saved);
+      expectRow(l10n.caCertificate, l10n.valueSet);
+    });
+
+    testWidgets('an imported blank PEM reads as unset', (tester) async {
+      await pumpProxies(tester, const [
+        CustomProxy(
+          id: 1,
+          definition: {
+            'name': 'Vpn',
+            'type': 'openvpn',
+            'server': 'a.example',
+            'port': 1194,
+            'ca': '',
+            'tls-auth': '  \n',
+          },
+        ),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vpn'));
+      await tester.pumpAndSettle();
+
+      expectRow(l10n.caCertificate, l10n.required);
+      expectRow('TLS Auth', l10n.optional);
+
+      await tapFormRow(tester, 'TLS Auth');
+      expect(tester.widget<EditableText>(pemEditor).controller.text, isEmpty);
+    });
+
+    testWidgets('the keyboard learns and suggests nothing for a private key', (
+      tester,
+    ) async {
+      await pumpProxies(tester, const [
+        CustomProxy(
+          id: 1,
+          definition: {
+            'name': 'Vpn',
+            'type': 'openvpn',
+            'server': 'a.example',
+            'port': 1194,
+            'ca': 'certificate',
+            'key': 'key',
+          },
+        ),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vpn'));
+      await tester.pumpAndSettle();
+
+      for (final (title, helped) in [
+        (l10n.clientPrivateKey, false),
+        (l10n.caCertificate, true),
+      ]) {
+        await tapFormRow(tester, title);
+        await tester.tap(pemEditor);
+        await tester.pumpAndSettle();
+        final client = tester.testTextInput.setClientArgs!;
+        expect(client['autocorrect'], helped);
+        expect(client['enableSuggestions'], helped);
+        expect(client['enableIMEPersonalizedLearning'], helped);
+        await leavePem(tester);
+      }
+    });
+
+    testWidgets('paste replaces a PEM and clear empties it', (tester) async {
+      const definition = {
+        'name': 'Vpn',
+        'type': 'openvpn',
+        'server': 'a.example',
+        'port': 1194,
+        'username': 'me',
+        'password': 'pw',
+        'ca': 'old',
+      };
+      const withKey = {...definition, 'tls-auth': 'secret'};
+      const pasted =
+          '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+      var clipboard = 'x' * (TextInputLimits.pem + 1);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => call.method == 'Clipboard.getData'
+            ? <String, Object?>{'text': clipboard}
+            : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final proxies = await pumpProxies(tester, const [
+        CustomProxy(id: 1, definition: withKey),
+      ]);
+      tester.view.physicalSize = const Size(1400, 2600);
+      final l10n = currentAppLocalizations;
+      await tester.tap(find.text('Vpn'));
+      await tester.pumpAndSettle();
+      Future<void> press(String tooltip) async {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+      }
+
+      await tapFormRow(tester, l10n.caCertificate);
+      await press(l10n.paste);
+      expect(
+        tester.widget<EditableText>(pemEditor).controller.text,
+        hasLength(TextInputLimits.pem),
+      );
+      clipboard = pasted;
+      await press(l10n.paste);
+      expect(tester.widget<EditableText>(pemEditor).controller.text, pasted);
+      await leavePem(tester);
+      await tapFormRow(tester, 'TLS Auth');
+      await press(l10n.clearText);
+      await leavePem(tester);
+
+      expectRow('TLS Auth', l10n.optional);
+      expect(await saveAndReopen(tester, proxies), {
+        ...definition,
+        'ca': pasted,
+      });
+    });
+
+    test('every multi-line field is a certificate or a private key', () {
+      Set<String> keys({required bool private}) => {
+        for (final field in ProxyField.values)
+          if (field.kind == ProxyFieldKind.multiline &&
+              field.isPrivateKey == private)
+            field.path.last,
+      };
+
+      expect(keys(private: false), {'ca', 'cert', 'certificate'});
+      expect(keys(private: true), {
+        'key',
+        'private-key',
+        'tls-auth',
+        'tls-crypt',
+        'tls-crypt-v2',
+      });
     });
 
     testWidgets('an option emptied after holding a value is dropped on save', (

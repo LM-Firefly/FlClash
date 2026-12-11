@@ -3116,6 +3116,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get caCertificate => 'CA 証明書';
+
+  @override
+  String get valueSet => '設定済み';
+
+  @override
+  String get clearText => '消去';
+
+  @override
+  String get clientCertificate => 'クライアント証明書';
+
+  @override
+  String get clientPrivateKey => 'クライアント秘密鍵';
+
+  @override
   String get additionalPrefix => '名前のプレフィックス';
 
   @override
@@ -3332,6 +3347,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get maxOpenStreams => '同時ストリーム数の上限';
+
+  @override
+  String get insecureConcurrency => '安全でない同時接続数';
 
   @override
   String get maxBytesPerPost => 'POST あたりの最大バイト数';

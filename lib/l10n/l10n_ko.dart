@@ -3178,6 +3178,21 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get caCertificate => 'CA 인증서';
+
+  @override
+  String get valueSet => '설정됨';
+
+  @override
+  String get clearText => '지우기';
+
+  @override
+  String get clientCertificate => '클라이언트 인증서';
+
+  @override
+  String get clientPrivateKey => '클라이언트 개인 키';
+
+  @override
   String get additionalPrefix => '이름 접두사';
 
   @override
@@ -3393,6 +3408,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get maxOpenStreams => '최대 열린 스트림 수';
+
+  @override
+  String get insecureConcurrency => '비보안 동시 연결 수';
 
   @override
   String get maxBytesPerPost => 'POST당 최대 바이트';

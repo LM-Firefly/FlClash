@@ -3281,6 +3281,21 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get caCertificate => 'Сертификат ЦС';
+
+  @override
+  String get valueSet => 'Задано';
+
+  @override
+  String get clearText => 'Очистить';
+
+  @override
+  String get clientCertificate => 'Сертификат клиента';
+
+  @override
+  String get clientPrivateKey => 'Закрытый ключ клиента';
+
+  @override
   String get additionalPrefix => 'Префикс имени';
 
   @override
@@ -3499,6 +3514,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get maxOpenStreams => 'Макс. число открытых потоков';
+
+  @override
+  String get insecureConcurrency => 'Небезопасный параллелизм';
 
   @override
   String get maxBytesPerPost => 'Макс. байт на один POST';

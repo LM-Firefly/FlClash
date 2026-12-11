@@ -3262,6 +3262,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get caCertificate => 'CA certificate';
+
+  @override
+  String get valueSet => 'Set';
+
+  @override
+  String get clearText => 'Clear';
+
+  @override
+  String get clientCertificate => 'Client certificate';
+
+  @override
+  String get clientPrivateKey => 'Client private key';
+
+  @override
   String get additionalPrefix => 'Name prefix';
 
   @override
@@ -3479,6 +3494,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get maxOpenStreams => 'Max open streams';
+
+  @override
+  String get insecureConcurrency => 'Insecure concurrency';
 
   @override
   String get maxBytesPerPost => 'Max bytes per POST';

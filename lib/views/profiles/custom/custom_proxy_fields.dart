@@ -99,6 +99,10 @@ const _protocolTerms = {
   ProxyField.compLzo: 'Comp-LZO',
   ProxyField.smux: 'smux',
   ProxyField.smuxBrutal: 'Brutal',
+  ProxyField.quic: 'QUIC',
+  ProxyField.tlsAuth: 'TLS Auth',
+  ProxyField.tlsCrypt: 'TLS Crypt',
+  ProxyField.tlsCryptV2: 'TLS Crypt v2',
 };
 
 extension CustomProxyFieldPresentation on ProxyField {
@@ -123,7 +127,10 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.quicVersions => l.quicVersions,
     ProxyField.maxOpenStreams => l.maxOpenStreams,
     ProxyField.maxDatagramFrameSize => l.maxDatagramFrameSize,
-    ProxyField.recvWindowConn => l.streamReceiveWindow,
+    ProxyField.recvWindowConn ||
+    ProxyField.streamReceiveWindow => l.streamReceiveWindow,
+    ProxyField.quicSessionReceiveWindow => 'QUIC: ${l.connectionReceiveWindow}',
+    ProxyField.insecureConcurrency => l.insecureConcurrency,
     ProxyField.recvWindow => l.connectionReceiveWindow,
     ProxyField.initialStreamWindow => l.initialStreamReceiveWindow,
     ProxyField.maxStreamWindow => l.maxStreamReceiveWindow,
@@ -152,7 +159,8 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.psk || ProxyField.preSharedKey => l.preSharedKey,
     ProxyField.authStr => l.password,
     ProxyField.key => l.secretKey,
-    ProxyField.privateKey => l.privateKey,
+    ProxyField.privateKey || ProxyField.sshPrivateKey => l.privateKey,
+    ProxyField.ca => l.caCertificate,
     ProxyField.publicKey => l.publicKey,
     ProxyField.privateKeyPassphrase => l.privateKeyPassphrase,
     ProxyField.cipher => l.cipher,
@@ -186,6 +194,7 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.ports => l.portHopping,
     ProxyField.hopInterval => l.hopInterval,
     ProxyField.congestionController => l.congestionControl,
+    ProxyField.quicCongestionControl => 'QUIC: ${l.congestionControl}',
     ProxyField.udpRelayMode => l.udpRelayMode,
     ProxyField.remoteDnsResolve => l.remoteDnsResolve,
     ProxyField.interfaceName => l.interfaceName,
@@ -222,6 +231,16 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.realmToken => 'Realm: ${l.token}',
     ProxyField.realmSkipCertVerify => 'Realm: ${l.skipCertVerify}',
     ProxyField.realmFingerprint => 'Realm: ${l.certFingerprint}',
+    ProxyField.openVpnCert ||
+    ProxyField.certificate ||
+    ProxyField.pluginCertificate ||
+    ProxyField.obfsOptsCertificate => l.clientCertificate,
+    ProxyField.openVpnKey ||
+    ProxyField.clientPrivateKey ||
+    ProxyField.pluginPrivateKey ||
+    ProxyField.obfsOptsPrivateKey => l.clientPrivateKey,
+    ProxyField.realmCertificate => 'Realm: ${l.clientCertificate}',
+    ProxyField.realmPrivateKey => 'Realm: ${l.clientPrivateKey}',
     ProxyField.realmNameCertVerify => 'Realm: ${l.certVerifyName}',
     ProxyField.portRange => l.portRange,
     ProxyField.multiplexing => l.multiplexing,
@@ -258,13 +277,33 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.psk ||
     ProxyField.key ||
     ProxyField.privateKey ||
+    ProxyField.sshPrivateKey ||
     ProxyField.publicKey ||
     ProxyField.privateKeyPassphrase ||
     ProxyField.preSharedKey ||
     ProxyField.authStr ||
     ProxyField.token ||
     ProxyField.hysteriaAuth ||
-    ProxyField.userkey => true,
+    ProxyField.userkey ||
+    ProxyField.openVpnCert ||
+    ProxyField.openVpnKey ||
+    ProxyField.tlsAuth ||
+    ProxyField.tlsCrypt ||
+    ProxyField.tlsCryptV2 => true,
+    _ => false,
+  };
+
+  /// The multi-line fields that are not certificates.
+  bool get isPrivateKey => switch (this) {
+    ProxyField.sshPrivateKey ||
+    ProxyField.clientPrivateKey ||
+    ProxyField.pluginPrivateKey ||
+    ProxyField.obfsOptsPrivateKey ||
+    ProxyField.realmPrivateKey ||
+    ProxyField.openVpnKey ||
+    ProxyField.tlsAuth ||
+    ProxyField.tlsCrypt ||
+    ProxyField.tlsCryptV2 => true,
     _ => false,
   };
 
@@ -307,6 +346,8 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.skipCertVerify ||
     ProxyField.disableSni ||
     ProxyField.fingerprint ||
+    ProxyField.certificate ||
+    ProxyField.clientPrivateKey ||
     ProxyField.nameCertVerify ||
     ProxyField.clientFingerprint ||
     ProxyField.realityPublicKey ||
@@ -340,6 +381,7 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.mekyaUrl ||
     ProxyField.pluginPath => TextInputLimits.url,
     _ when kind == ProxyFieldKind.number => TextInputLimits.number,
+    _ when kind == ProxyFieldKind.multiline => TextInputLimits.pem,
     _ => TextInputLimits.domain,
   };
 

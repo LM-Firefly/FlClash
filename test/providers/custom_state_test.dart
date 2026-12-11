@@ -37,6 +37,7 @@ Map<String, ({Set<String> top, Set<String> nested})> _parserFunctions() {
     'parse',
     'parse/gost_relay',
     'parse/masque',
+    'parse/naive',
     'parse/ss',
     'parse/tls',
     'parse/transport',
@@ -1062,6 +1063,32 @@ void main() {
     expect(modeOf(pick(overTls, 'shadow-tls')), isNull);
   });
 
+  test('naive offers no key the core refuses or ignores on it', () {
+    const overH2 = CustomProxy(id: 0, definition: {'type': 'naive'});
+    final overQuic = overH2.withField(ProxyField.quic, true);
+
+    expect(
+      {
+        for (final field in overQuic.options) field.path.first,
+      }.intersection(const {
+        'alpn',
+        'certificate',
+        'client-fingerprint',
+        'private-key',
+        'reality-opts',
+      }),
+      isEmpty,
+    );
+    const quicOnly = [
+      ProxyField.quicCongestionControl,
+      ProxyField.quicSessionReceiveWindow,
+    ];
+    for (final field in quicOnly) {
+      expect(overH2.options, isNot(contains(field)));
+      expect(overQuic.options, contains(field));
+    }
+  });
+
   test('gost-plugin offers ECH only over TLS', () {
     List<ProxyField> offered(String plugin, {required bool tls}) => CustomProxy(
       id: 0,
@@ -1106,6 +1133,7 @@ void main() {
       'vless': ['parse_vless', 'packet_fields', ...v2ray],
       'trojan': ['parse_trojan', ...v2ray],
       'anytls': ['parse_anytls', ...tls, 'shadow_tls_layer', 'jls_opts'],
+      'naive': ['naive', ...tls],
       'snell': ['parse_snell'],
       'hysteria': ['parse_hysteria', ...tls],
       'hysteria2': ['parse_hysteria2', ...tls],
@@ -1232,6 +1260,12 @@ void main() {
     CustomProxy of(Map<String, dynamic> definition) =>
         CustomProxy(id: 0, definition: definition);
 
+    final signIn = of({'type': 'ssh', 'private-key': 'pem'});
+    expect(signIn.options, contains(ProxyField.sshPrivateKey));
+    expect(signIn.withType('trojan').definition, {'type': 'trojan'});
+    final clientAuth = of({'type': 'trojan', 'private-key': 'pem'});
+    expect(clientAuth.withType('vless').definition['private-key'], 'pem');
+    expect(clientAuth.withType('wireguard').definition, {'type': 'wireguard'});
     expect(
       of({
         'type': 'vless',
@@ -1278,10 +1312,7 @@ void main() {
   });
 
   test('the form always shows every key a type requires', () {
-    // A PEM block does not fit a form row, and the form has no row for a
-    // zerotier network yet.
     const notInForm = {
-      'openvpn': {'ca'},
       'zerotier': {'network'},
     };
     for (final type in customProxyTypes) {
