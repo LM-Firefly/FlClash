@@ -1471,6 +1471,7 @@
   "httpPort": "HTTP port",
   "dnsServer": "DNS server",
   "serviceFaults": "Services not started",
+  "serviceFaultsCount": "{count, plural, =1{1 service did not start} other{{count} services did not start}}",
   "faultAddressInUse": "The address is already in use.",
   "faultAddressNotAvailable": "The address is not available on this device.",
   "faultPermissionDenied": "Permission denied.",

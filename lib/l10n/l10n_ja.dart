@@ -4241,6 +4241,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get serviceFaults => '起動できなかったサービス';
 
   @override
+  String serviceFaultsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 件のサービスが起動できませんでした',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get faultAddressInUse => 'アドレスはすでに使用されています。';
 
   @override

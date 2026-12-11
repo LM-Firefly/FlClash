@@ -558,10 +558,10 @@ listener exceptions so one faulty observer does not prevent the remaining events
 
 ## User-Facing Core And Delay Feedback
 
-`LiveStatusButton` in `lib/views/dashboard/widgets/live_status.dart` is the dashboard's status surface beside the
-service faults badge, shown outside edit mode. It wears the most important live status (the Core's phase, an app update,
-a MITM module waiting for consent, config warnings; `liveStatusSources` in `live_status.dart` lists them) and opens the
-deck of them in `live_status_deck.dart`. The deck takes an alert's scrim and motion through
+`LiveStatusButton` in `lib/views/dashboard/widgets/live_status.dart` is the dashboard's one status surface, shown
+outside edit mode. It wears the most important live status (the Core's phase, services that did not start, an app
+update, a MITM module waiting for consent, config warnings; `liveStatusSources` in `live_status.dart` lists them) and
+opens the deck of them in `live_status_deck.dart`. The deck takes an alert's scrim and motion through
 `AlertMotionRouteMixin.scaleOrigin`; its front card sits where a phone's alert sits, or under the bar at the right edge
 on a desktop, and a card with a list opens it in place while the rest of the deck steps away. A Core in its own process
 (`separateCoreProvider`) adds its starting and running phases; an in-app Core only ever shows having stopped:
@@ -589,11 +589,11 @@ test button, the tab page's action and the list page's group header alike, spins
 holds the group; `delayTestPageGroup` marks it, ignores a second request for the same group, and clears it in `finally`,
 so an RPC failure cannot leave the button spinning and remounting a header does not lose the state.
 
-The deck ranks its statuses in the order of `liveStatusSources`: a stopped or starting Core, an app update, a MITM
-module waiting for consent, config warnings, then a running Core. The bar button wears the first one's glyph and, with
-more than one, the total count. An action that needs confirming, such as a force restart, does not open an alert over
-the deck: its card swaps its foot in place, with a cross-fade, for the question and a Cancel and confirm pair of equal
-width, at the same size.
+The deck ranks its statuses in the order of `liveStatusSources`: a stopped or starting Core, services that did not
+start, an app update, a MITM module waiting for consent, config warnings, a tailnet, then a running Core. The bar
+button wears the first one's glyph and, with more than one, the total count. An action that needs confirming, such as a
+force restart, does not open an alert over the deck: its card swaps its foot in place, with a cross-fade, for the
+question and a Cancel and confirm pair of equal width, at the same size.
 
 The dashboard's probe cards, `ServiceStatusCard` and the status card's `ExitStatusContent`, hold nothing back
 themselves: a card shows its cache entry as it is. What keeps one from flashing a failure through a start and taking
@@ -1984,9 +1984,13 @@ packaging checks the bundled Core still names the bundled library's hash:
   names; its `manifest.json` lists the two and stays out of the bundle. dist signs the
   library ad hoc before the Core hashes it, and `Copy Core` copies it without re-signing, so the bytes the Core pins are the ones it loads
   when TUN mode makes it setuid root. `Release.xcconfig` pins release and profile `ARCHS` to the host because
-  flutter_tools otherwise builds a universal binary and every artifact ships one slice; the hook skips a non-host slice
-  for the same reason. The `Stage Core` phase copies the set after the hook may have published a new one and fails when
-  none is published or a file lacks a slice for `ARCHS`, so a skipped hook cannot stage a stale Core silently.
+  flutter_tools otherwise builds a universal binary and every artifact ships one slice. The packager overrides it with
+  `FLUTTER_XCODE_ARCHS`, which reaches xcodebuild's command line and so the Swift packages too, and one Mac builds either
+  package. It also sets `FLUTTER_MACOS_ARM64_ONLY=false`, because flutter_tools puts its own `ARCHS=arm64` after that one
+  when the feature is on; a global `flutter config` outranks the variable, so the packager reads the slice back from the
+  app and the Core. The hook builds the Core and library for whichever slice Flutter asks for, into the same
+  `libclash/macos/`. The `Stage Core` phase copies the set after the hook may have published a new one and fails when none
+  is published or a file lacks a slice for `ARCHS`, so a skipped hook cannot stage a stale Core silently.
 - Linux and Windows: `FlClashCore`, the library, the Rust `FlClashHelperService`, and a `manifest.json` holding
   `coreSha256` and listing all four, in one set under `libclash/<Flutter target platform>/` (`libclash/windows-arm64/`), which CMake reads as
   `libclash/${FLUTTER_TARGET_PLATFORM}`, so building one architecture never rewrites another's artifacts and a skipped

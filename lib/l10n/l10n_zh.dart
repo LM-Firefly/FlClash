@@ -4196,6 +4196,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serviceFaults => '未能启动的服务';
 
   @override
+  String serviceFaultsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '有 $count 个服务未能启动',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get faultAddressInUse => '地址已被占用。';
 
   @override

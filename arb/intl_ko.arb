@@ -1280,6 +1280,7 @@
   "httpPort": "HTTP 포트",
   "dnsServer": "DNS 서버",
   "serviceFaults": "시작하지 못한 서비스",
+  "serviceFaultsCount": "{count, plural, other{서비스 {count}개를 시작하지 못했습니다}}",
   "faultAddressInUse": "주소가 이미 사용 중입니다.",
   "faultAddressNotAvailable": "이 기기에 해당 주소가 없습니다.",
   "faultPermissionDenied": "권한이 없습니다.",

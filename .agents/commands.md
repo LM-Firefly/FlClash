@@ -23,6 +23,7 @@ every build hook for the host:
 ```bash
 dart tool/package.dart                     # this host: dmg, exe + zip, or deb + AppImage + rpm
 dart tool/package.dart android             # every ABI; --arch arm64 for one
+dart tool/package.dart macos --arch amd64  # the Intel package, on an Apple Silicon Mac too
 dart tool/package.dart linux --dry-run --arch arm64   # names and steps only, any platform
 ```
 
@@ -265,7 +266,7 @@ What those suites own:
 - `test/providers/system_action_test.dart`: ordered, idempotent exit cleanup and watchdog behavior.
 - `test/views/dashboard/live_status_test.dart`: 1,500-millisecond starting presentation hold
   (`HeldCoreStatus.minimumStart`), immediate failure display, the order of the live status deck, where it sits, a list
-  opening in place, config warnings, and the confirmation before a force restart.
+  opening in place, services that did not start, config warnings, and the confirmation before a force restart.
 
 ## Native Component Verification
 
@@ -597,7 +598,15 @@ Windows runner for the helper's `windows-service` feature. On branch pushes a
 `desktop` job also compiles a debug build per desktop platform; a tag skips it,
 since its release matrix compiles the same native code. Release builds run only
 in the public repository and start alongside the checks; `upload` publishes
-only once every build and every check job passes.
+only once every build and every check job passes. Both macOS packages are built
+on the Apple Silicon runner, the Intel one cross-compiled, because an Intel
+runner takes about four times as long.
+
+A tag runs the checks again for a commit whose branch push already ran them, and
+builds from scratch: the push makes only debug desktop bundles, while a release
+package carries the tag's version, `RELEASE_TAG` and the signing keys. The
+release does not wait on that other run, which would add a way to fail and would
+not publish any sooner, since the checks finish before the slowest build.
 
 `bash tool/check_plugins.sh` is that plugin gate, and CI runs the same script.
 It discovers every `plugins/*/pubspec.yaml`, analyzes each package, and runs
@@ -610,6 +619,11 @@ A run restores only cache entries saved on its own branch or tag, or on the defa
 repository holds 10 GB before evicting the least recently used entries. Every release is a new tag that no later run
 reads from, so `BRANCH_CACHE` turns caching off in tag runs, whose entries would evict what `main` saved. Release
 builds therefore start cold; branch runs, chiefly `main`, keep the caches.
+
+The release matrix has no `Swatinem/rust-cache` even to restore: it could only read what `main` saved, which GitHub
+drops after seven days unused; no job on `main` saves a release build of most of its targets, among them all three ABIs
+of the Android job, which takes longest; entries for every target would not fit beside the others in the 10 GB; and the
+Core's fat LTO link runs again whatever is cached.
 
 - `Swatinem/rust-cache` keys each entry on its `workspaces` and `key`, and the branch jobs save only when
   `BRANCH_CACHE` is on; `desktop` adds a per-platform `key` to get an entry of its own.

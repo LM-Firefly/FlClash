@@ -127,6 +127,7 @@ jobs:
             os: ubuntu-latest
           - platform: windows
             os: windows-2022
+            flutter-channel: master
           - platform: macos
             os: macos-latest
     steps:
@@ -152,10 +153,14 @@ jobs:
             plugins/rust_api/rust
           cache-directories: .dart_tool/hooks_runner
 
+      - name: Enable git long paths (Windows)
+        if: matrix.platform == 'windows'
+        run: git config --global core.longpaths true
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: ${{ matrix.flutter-channel || 'stable' }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
@@ -170,10 +175,6 @@ jobs:
         run: |
           sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app
           xcodebuild -version
-
-      - name: Enable git long paths (Windows)
-        if: matrix.platform == 'windows'
-        run: git config --global core.longpaths true
 
       # BoringSSL's x86_64 assembly needs NASM; arm64 assembles with clang-cl.
       - &install-nasm
@@ -426,11 +427,12 @@ jobs:
           - platform: windows
             os: Windows-2022
             arch: amd64
+            flutter-channel: master
           - platform: linux
             os: ubuntu-22.04
             arch: amd64
           - platform: macos
-            os: macos-15-intel
+            os: macos-latest
             arch: amd64
           - platform: macos
             os: macos-latest
@@ -493,8 +495,9 @@ jobs:
 
       - *install-nasm
 
-      # Stable publishes no Windows or Linux arm64 archive; master makes the action
-      # clone the SDK at the pinned tag and let it fetch the host's own Dart SDK.
+      # master makes the action clone the SDK at the pinned tag and let it fetch the host's own Dart SDK.
+      # Stable has no archive for Windows or Linux arm64, and the action opens the Windows x64 one with
+      # unzip, which Git for Windows stopped shipping (git-for-windows/git#6585).
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -547,10 +550,8 @@ jobs:
       - name: Setup
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-          # The setup hook builds the Core for the host slice only, so an x86_64 slice in the arm64 app cannot run.
-          FLUTTER_MACOS_ARM64_ONLY: ${{ matrix.platform == 'macos' && matrix.arch == 'arm64' }}
         # `dart run` first runs every build hook for this runner, Linux GTK and the Go core included; the packager builds them for the target itself.
-        run: dart tool/package.dart ${{ matrix.platform }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }} -v
+        run: dart tool/package.dart ${{ matrix.platform }} ${{ matrix.platform == 'macos' && format('--arch {0}', matrix.arch) || '' }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }} -v
 
       - name: Upload
         uses: actions/upload-artifact@v4

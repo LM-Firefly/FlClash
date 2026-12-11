@@ -13,6 +13,7 @@ import 'config_warnings_status.dart';
 import 'live_status_builtin.dart';
 import 'live_status_deck.dart';
 import 'mitm_consent_status.dart';
+import 'service_faults_status.dart';
 import 'status_badge.dart';
 import 'tailnet_status.dart';
 
@@ -117,6 +118,7 @@ typedef LiveStatusSource = ({
 /// In the deck's order; a running core in its own process always comes last.
 const liveStatusSources = <LiveStatusSource>[
   (watch: watchCoreStatuses, previews: coreStatusPreviews),
+  (watch: watchServiceFaultStatuses, previews: serviceFaultStatusPreviews),
   (watch: watchUpdateStatuses, previews: updateStatusPreviews),
   (watch: watchMitmConsentStatuses, previews: mitmConsentStatusPreviews),
   (watch: watchConfigWarningStatuses, previews: configWarningStatusPreviews),

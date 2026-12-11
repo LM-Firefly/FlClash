@@ -7791,6 +7791,12 @@ abstract class AppLocalizations {
   /// **'Services not started'**
   String get serviceFaults;
 
+  /// No description provided for @serviceFaultsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 service did not start} other{{count} services did not start}}'**
+  String serviceFaultsCount(num count);
+
   /// No description provided for @faultAddressInUse.
   ///
   /// In en, this message translates to:

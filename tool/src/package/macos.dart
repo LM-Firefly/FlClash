@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/release_asset.dart';
 import 'package:path/path.dart' as p;
 
 import 'context.dart';
@@ -18,6 +19,37 @@ String macosAppPath(PackageContext context) {
     );
   }
   return apps.single.path;
+}
+
+String macosSlice(ReleaseArch arch) =>
+    arch == ReleaseArch.arm64 ? 'arm64' : 'x86_64';
+
+Map<String, String> macosBuildEnvironment(ReleaseArch arch) => {
+  'FLUTTER_XCODE_ARCHS': macosSlice(arch),
+  'FLUTTER_MACOS_ARM64_ONLY': 'false',
+};
+
+void checkMacosSlice(String binary, String lipoArchs, String slice) {
+  final found = lipoArchs.trim();
+  if (found != slice) {
+    throw PackageError('$binary is built for $found, not $slice');
+  }
+}
+
+/// A global `flutter config` outranks [macosBuildEnvironment].
+Task verifyMacosSlice(PackageContext context) {
+  final slice = macosSlice(context.arch);
+  return Task('check that the app and its Core are $slice', () async {
+    final app = macosAppPath(context);
+    for (final name in [p.basenameWithoutExtension(app), coreFileName]) {
+      final binary = p.join(app, 'Contents', 'MacOS', name);
+      final result = await Process.run('lipo', ['-archs', binary]);
+      if (result.exitCode != 0) {
+        throw PackageError('lipo cannot read $binary: ${result.stderr}');
+      }
+      checkMacosSlice(binary, result.stdout as String, slice);
+    }
+  });
 }
 
 /// appdmg writes the window layout into `.DS_Store` itself, so packaging

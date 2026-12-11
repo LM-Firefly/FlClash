@@ -1280,6 +1280,7 @@
   "httpPort": "HTTP-порт",
   "dnsServer": "DNS-сервер",
   "serviceFaults": "Службы не запущены",
+  "serviceFaultsCount": "{count, plural, one{{count} служба не запустилась} few{{count} службы не запустились} other{{count} служб не запустилось}}",
   "faultAddressInUse": "Адрес уже используется.",
   "faultAddressNotAvailable": "Этого адреса нет на устройстве.",
   "faultPermissionDenied": "Нет разрешения.",

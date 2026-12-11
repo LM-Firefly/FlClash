@@ -1280,6 +1280,7 @@
   "httpPort": "HTTPポート",
   "dnsServer": "DNS サーバー",
   "serviceFaults": "起動できなかったサービス",
+  "serviceFaultsCount": "{count, plural, other{{count} 件のサービスが起動できませんでした}}",
   "faultAddressInUse": "アドレスはすでに使用されています。",
   "faultAddressNotAvailable": "このデバイスにそのアドレスはありません。",
   "faultPermissionDenied": "権限がありません。",

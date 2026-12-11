@@ -4,7 +4,7 @@ SHELL := /bin/bash
 ##> TEST=paths     test: files or directories to run instead of all of test/
 ##> ARGS=...       test: flutter test arguments; package, run: extra tool arguments
 ##> FILES=paths    comment-density: files to measure instead of the uncommitted changes
-##> ARCH=a,b       package: arm64, armv7, amd64 or universal; another desktop arch only with DRY=1
+##> ARCH=a,b       package: arm64, armv7, amd64 or universal; on Linux and Windows another arch needs DRY=1
 ##> FORM=a,b       package: exe, zip, dmg, deb, rpm, appimage or apk
 ##> DRY=1          package: print artifact names and steps, build nothing
 ##> APP_ENV=name   package: dev, pre (default) or stable

@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -170,6 +171,7 @@ void main() {
       [
         'stopped',
         'starting',
+        'faults',
         'ready',
         'downloading',
         'consent',
@@ -826,6 +828,97 @@ void main() {
       tester.getCenter(find.byKey(const ValueKey<Object>(CoreLiveStatus)).last),
       const Offset(400, 450),
     );
+  });
+
+  group('services that did not start', () {
+    const portTaken = ServiceFault(
+      service: FaultService.mixed,
+      address: '127.0.0.1:7890',
+      reason: FaultReason.addressInUse,
+      message: 'Address already in use (os error 48)',
+    );
+    const dnsFailed = ServiceFault(
+      service: FaultService.dns,
+      address: '0.0.0.0:1053',
+      reason: FaultReason.other,
+      message: 'Start DNS server error: unsupported',
+    );
+
+    void report(List<ServiceFault> faults) {
+      container.read(serviceFaultsProvider.notifier).value = faults;
+    }
+
+    testWidgets('alone count the services on the button', (tester) async {
+      report(const [portTaken]);
+      await pumpButton(tester);
+
+      expect(badge('Services not started, 1'), findsOneWidget);
+
+      report(const [portTaken, dnsFailed]);
+      await settle(tester);
+
+      expect(badge('Services not started, 2'), findsOneWidget);
+    });
+
+    testWidgets('come before an update', (tester) async {
+      report(const [portTaken]);
+      container.read(updateDownloadStateProvider.notifier).value =
+          const UpdateDownloading('v0.9.4', received: 25, total: 100);
+      await pumpButton(tester);
+
+      expect(badge('Services not started, 2'), findsOneWidget);
+
+      await open(tester);
+      expect(front('View all'), findsOneWidget);
+      expect(front('Cancel'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(front('Cancel'), findsOneWidget);
+    });
+
+    testWidgets('name the one and say why under the title', (tester) async {
+      report(const [portTaken]);
+      await pumpButton(tester);
+      await open(tester);
+
+      expect(
+        front('Mixed port 127.0.0.1:7890\nThe address is already in use.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(portTaken.message), findsNothing);
+    });
+
+    testWidgets('list each with its reason and open in place to all', (
+      tester,
+    ) async {
+      report(const [portTaken, dnsFailed]);
+      await pumpButton(tester);
+      await open(tester);
+
+      expect(front('Mixed port 127.0.0.1:7890'), findsOneWidget);
+      expect(front('DNS server 0.0.0.0:1053'), findsOneWidget);
+      expect(find.text('The address is already in use.'), findsOneWidget);
+      expect(find.text(dnsFailed.message), findsOneWidget);
+      expect(find.text('2 services did not start'), findsOneWidget);
+
+      await tester.tap(front('View all'));
+      await settle(tester);
+
+      expect(front('Collapse'), findsOneWidget);
+      expect(front(dnsFailed.message), findsOneWidget);
+    });
+
+    testWidgets('leave with the core', (tester) async {
+      report(const [portTaken]);
+      await pumpButton(tester);
+
+      container.read(coreStatusProvider.notifier).value =
+          CoreStatus.disconnected;
+      await settle(tester);
+
+      expect(badge('Core stopped'), findsOneWidget);
+    });
   });
 
   group('config warnings', () {

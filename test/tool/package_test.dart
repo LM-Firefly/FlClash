@@ -9,6 +9,7 @@ import 'package:test/test.dart';
 import '../../tool/package.dart' as package;
 import '../../tool/src/package/context.dart';
 import '../../tool/src/package/linux.dart';
+import '../../tool/src/package/macos.dart';
 import '../../tool/src/package/manifest.dart';
 import '../../tool/src/package/steps.dart';
 import '../../tool/src/package/tools.dart';
@@ -124,31 +125,68 @@ hooks:
     });
   });
 
-  test('a desktop build takes the host arch, another only as a dry run', () {
+  test('Linux and Windows build only the host arch outside a dry run', () {
+    ReleaseArch arch(
+      List<ReleaseArch> requested, {
+      ReleaseOs os = ReleaseOs.linux,
+      ReleaseArch? host = ReleaseArch.arm64,
+      bool dryRun = false,
+    }) => package.desktopArch(requested, os: os, host: host, dryRun: dryRun);
+
+    expect(arch(const []), ReleaseArch.arm64);
     expect(
-      package.desktopArch(const [], host: ReleaseArch.arm64, dryRun: false),
-      ReleaseArch.arm64,
-    );
-    expect(
-      package.desktopArch(const [ReleaseArch.amd64], host: null, dryRun: true),
+      arch(const [ReleaseArch.amd64], host: null, dryRun: true),
       ReleaseArch.amd64,
     );
+    for (final os in [ReleaseOs.linux, ReleaseOs.windows]) {
+      expect(
+        () => arch(const [ReleaseArch.amd64], os: os),
+        throwsA(isA<PackageError>()),
+      );
+    }
     expect(
-      () => package.desktopArch(
-        const [ReleaseArch.amd64],
+      () => arch(const [ReleaseArch.armv7], dryRun: true),
+      throwsA(isA<PackageError>()),
+    );
+  });
+
+  test('a Mac builds the bundle for either arch', () {
+    for (final (requested, slice) in [
+      (ReleaseArch.amd64, 'x86_64'),
+      (ReleaseArch.arm64, 'arm64'),
+    ]) {
+      final arch = package.desktopArch(
+        [requested],
+        os: ReleaseOs.macos,
         host: ReleaseArch.arm64,
         dryRun: false,
-      ),
-      throwsA(isA<PackageError>()),
-    );
-    expect(
-      () => package.desktopArch(
-        const [ReleaseArch.armv7],
-        host: ReleaseArch.arm64,
-        dryRun: true,
-      ),
-      throwsA(isA<PackageError>()),
-    );
+      );
+      final steps = package.planBuild(
+        _context(ReleaseOs.macos, arch: arch),
+        env: 'pre',
+        androidArches: const [],
+        verbose: false,
+      );
+
+      expect(steps.whereType<Command>().single.environment, {
+        'FLUTTER_XCODE_ARCHS': slice,
+        'FLUTTER_MACOS_ARM64_ONLY': 'false',
+      });
+      expect(
+        steps.map((step) => step.describe()),
+        contains('# check that the app and its Core are $slice'),
+      );
+    }
+  });
+
+  test('refuses a macOS binary that is not exactly the packaged slice', () {
+    checkMacosSlice('FlClashCore', 'x86_64\n', 'x86_64');
+    for (final archs in ['arm64\n', 'x86_64 arm64\n']) {
+      expect(
+        () => checkMacosSlice('FlClashCore', archs, 'x86_64'),
+        throwsA(isA<PackageError>()),
+      );
+    }
   });
 
   test('downloads the appimagetool build matching the host', () {

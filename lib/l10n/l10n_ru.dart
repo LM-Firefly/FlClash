@@ -4451,6 +4451,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get serviceFaults => 'Службы не запущены';
 
   @override
+  String serviceFaultsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count служб не запустилось',
+      few: '$count службы не запустились',
+      one: '$count служба не запустилась',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get faultAddressInUse => 'Адрес уже используется.';
 
   @override

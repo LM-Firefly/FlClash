@@ -4452,6 +4452,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceFaults => 'Services not started';
 
   @override
+  String serviceFaultsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count services did not start',
+      one: '1 service did not start',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get faultAddressInUse => 'The address is already in use.';
 
   @override

@@ -1280,6 +1280,7 @@
   "httpPort": "Puerto HTTP",
   "dnsServer": "Servidor DNS",
   "serviceFaults": "Servicios no iniciados",
+  "serviceFaultsCount": "{count, plural, =1{1 servicio no se inició} other{{count} servicios no se iniciaron}}",
   "faultAddressInUse": "La dirección ya está en uso.",
   "faultAddressNotAvailable": "La dirección no existe en este dispositivo.",
   "faultPermissionDenied": "Permiso denegado.",

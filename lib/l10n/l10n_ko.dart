@@ -4318,6 +4318,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get serviceFaults => '시작하지 못한 서비스';
 
   @override
+  String serviceFaultsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '서비스 $count개를 시작하지 못했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get faultAddressInUse => '주소가 이미 사용 중입니다.';
 
   @override

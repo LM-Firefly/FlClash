@@ -1280,6 +1280,7 @@
   "httpPort": "HTTP端口",
   "dnsServer": "DNS 服务器",
   "serviceFaults": "未能启动的服务",
+  "serviceFaultsCount": "{count, plural, other{有 {count} 个服务未能启动}}",
   "faultAddressInUse": "地址已被占用。",
   "faultAddressNotAvailable": "本机没有这个地址。",
   "faultPermissionDenied": "没有权限。",
