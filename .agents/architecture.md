@@ -993,7 +993,8 @@ over it, as iOS's does, and lets go 0.2 s after the change, as LiquidGlassKit's 
   pushes, so its glass keeps reading the page as it goes.
 - The edit menu of a touch selection fades under a `LiquidGlassFade`, as a plain `Opacity` would be a root with nothing
   to read until fully opaque, and its color jumped there. It holds over all it will cover under `steadyFrost`, and both
-  keep its haze as well, so it captures once as it opens and not at all as it closes.
+  keep its haze as well, so it captures once as it opens and not at all as it is pressed or closes. The hold reaches
+  past all a press may swell the bar to.
 - An alert on glass takes the `alert` glass, the `menu` glass frosted wider, under the `AlertDialog`'s surface, which it lays
   out itself. Its route fades it under a
   `LiquidGlassFade`, so the glass keeps its full blur and fades with the text, as UIKit fades an alert and its glass
