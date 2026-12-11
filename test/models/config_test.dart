@@ -296,24 +296,24 @@ void main() {
     });
 
     test('the status card keeps its style and its exit address choice, and a '
-        'style this version does not know falls back to the classic one', () {
+        'style this version does not know falls back to the default one', () {
       final defaults = AppSettingProps.fromJson({});
-      expect(defaults.statusCardStyle, StatusCardStyle.classic);
+      expect(defaults.statusCardStyle, StatusCardStyle.bloom);
       expect(defaults.statusCardExitAddress, isTrue);
       final restored = roundTrip(
         const AppSettingProps(
-          statusCardStyle: StatusCardStyle.bloom,
+          statusCardStyle: StatusCardStyle.classic,
           statusCardExitAddress: false,
         ).toJson,
         AppSettingProps.fromJson,
       );
-      expect(restored.statusCardStyle, StatusCardStyle.bloom);
+      expect(restored.statusCardStyle, StatusCardStyle.classic);
       expect(restored.statusCardExitAddress, isFalse);
       final salvaged = AppSettingProps.safeFromJson({
         'statusCardStyle': 'nonsense',
         'hideIp': true,
       });
-      expect(salvaged.statusCardStyle, StatusCardStyle.classic);
+      expect(salvaged.statusCardStyle, StatusCardStyle.bloom);
       expect(salvaged.hideIp, isTrue);
     });
 

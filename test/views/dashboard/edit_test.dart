@@ -1,11 +1,14 @@
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/dashboard/edit.dart';
 import 'package:fl_clash/views/dashboard/flow.dart';
 import 'package:fl_clash/views/dashboard/grid.dart';
 import 'package:fl_clash/views/dashboard/slot_sheet.dart';
+import 'package:fl_clash/views/dashboard/status_settings.dart';
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/gestures.dart';
@@ -129,18 +132,24 @@ void main() {
   testWidgets('a badge keeps a 44 dp target and a row adds from its label', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     seed(const [DashboardWidget.currentOutbound, DashboardWidget.networkSpeed]);
     await pumpEditor(tester);
 
+    final badge = find.ancestor(
+      of: find.byTooltip('Remove Network speed'),
+      matching: find.byType(DashboardEditBadge),
+    );
+    expect(tester.getSize(badge), const Size.square(DashboardEditBadge.size));
     expect(
-      tester.getSize(
-        find
-            .ancestor(
-              of: find.byTooltip('Remove Network speed'),
-              matching: find.byType(SizedBox),
-            )
-            .first,
-      ),
+      tester.getSize(find.byTooltip('Remove Network speed')),
+      const Size.square(DashboardEditBadge.size),
+    );
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Remove Network speed'))
+          .rect
+          .size,
       const Size.square(DashboardEditBadge.size),
     );
 
@@ -154,7 +163,144 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(addRow('Memory info'), findsNothing);
+
+    await tester.tapAt(tester.getRect(badge).bottomLeft + const Offset(3, -3));
+    await tester.pump();
+
+    expect(saved(), isNot(contains(DashboardWidget.networkSpeed)));
     expect(tester.takeException(), isNull);
+    semantics.dispose();
+
+    await teardown(tester);
+  });
+
+  Finder badgesOf(Glyph glyph) => find.byWidgetPredicate(
+    (widget) => widget is DashboardEditBadge && widget.glyph == glyph,
+  );
+
+  Rect discOf(WidgetTester tester, Finder badge) => tester.getRect(
+    find.descendant(of: badge, matching: find.byType(PressSurface)),
+  );
+
+  void expectHung(WidgetTester tester, Finder badge, Finder card) {
+    const out = 6.0;
+    expect(
+      discOf(tester, badge).topRight,
+      offsetMoreOrLessEquals(
+        tester.getRect(card).topRight + const Offset(out, -out),
+      ),
+    );
+  }
+
+  // On the disc, past both edges of the card it hangs from.
+  Offset outside(WidgetTester tester, Finder badge) =>
+      discOf(tester, badge).center + const Offset(9, -9);
+
+  // Without the sway, a card stands exactly where it is laid out.
+  void standStill(WidgetTester tester) {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  }
+
+  for (final (layout, platform, size) in const [
+    ('a phone', SupportPlatform.Android, Size(412, 1400)),
+    ('two columns', SupportPlatform.MacOS, Size(800, 1000)),
+  ]) {
+    testWidgets('on $layout the badges hang past their cards, which stay put, '
+        'and take a tap out there', (tester) async {
+      standStill(tester);
+      seed(const [DashboardWidget.currentOutbound, DashboardWidget.profiles]);
+      await pumpDashboard(tester, platform: platform, size: size);
+      final status = find.byType(StatusCard);
+      final profiles = find.byType(ProfilesCard);
+      final before = (tester.getRect(status), tester.getRect(profiles));
+
+      await edit(tester);
+
+      expect((tester.getRect(status), tester.getRect(profiles)), before);
+      final settings = find.byType(StatusSettingsBadge);
+      final remove = badgesOf(AppGlyphs.remove);
+      expectHung(tester, settings, status);
+      expectHung(tester, remove, profiles);
+
+      await tester.tapAt(outside(tester, remove));
+      await settle(tester);
+
+      expect(saved(), [DashboardWidget.currentOutbound]);
+      expect(tester.takeException(), isNull);
+
+      await teardown(tester);
+    });
+  }
+
+  testWidgets('the cards of a phone keep the margins and the spacing the '
+      'badges hang into', (tester) async {
+    seed(const [DashboardWidget.currentOutbound, DashboardWidget.profiles]);
+    await pumpDashboard(tester);
+
+    final status = tester.getRect(find.byType(StatusCard));
+    final profiles = tester.getRect(find.byType(ProfilesCard));
+    expect((status.left, status.right), (16, 412 - 16));
+    expect(
+      profiles.top - status.bottom,
+      cardSpacingOf(tester.element(find.byType(StatusCard)), ViewMode.mobile),
+    );
+
+    await teardown(tester);
+  });
+
+  testWidgets('on the wide grid the badges hang past their cards and take a '
+      'tap out there', (tester) async {
+    standStill(tester);
+    await pumpEditor(
+      tester,
+      platform: SupportPlatform.MacOS,
+      size: const Size(1220, 900),
+    );
+
+    final settings = find.byType(StatusSettingsBadge);
+    expectHung(tester, settings, find.byType(StatusCard));
+    expectHung(
+      tester,
+      badgesOf(AppGlyphs.swap).first,
+      find.byType(IntranetIpCard),
+    );
+
+    await tester.tapAt(outside(tester, settings));
+    await settle(tester);
+
+    expect(find.byType(StatusSettingsSheet), findsOneWidget);
+
+    await teardown(tester);
+  });
+
+  testWidgets('removes a card and adds it back with motion reduced', (
+    tester,
+  ) async {
+    standStill(tester);
+    seed(const [DashboardWidget.currentOutbound, DashboardWidget.networkSpeed]);
+    await pumpEditor(tester);
+
+    await tester.tap(find.byTooltip('Remove Network speed'));
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(saved(), [DashboardWidget.currentOutbound]);
+    expect(find.byType(NetworkSpeedCard), findsNothing);
+
+    await tester.tap(
+      find.descendant(
+        of: addRow('Network speed'),
+        matching: find.text('Network speed'),
+      ),
+    );
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(saved(), contains(DashboardWidget.networkSpeed));
+    expect(find.byType(NetworkSpeedCard), findsOneWidget);
+    expect(addRow('Network speed'), findsNothing);
 
     await teardown(tester);
   });

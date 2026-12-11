@@ -341,6 +341,38 @@ void main() {
         expect((await upgrade(6)).primaryColor, 0xFF007AFF);
       });
 
+      test('moves a stored classic status card to the bloom style, and '
+          'keeps one picked afterwards', () async {
+        final configMap = _createConfigMap()
+          ..['appSettingProps'] = {'statusCardStyle': 'classic'};
+        final store = _FakeMigrationStore(
+          configMap: configMap,
+          version: Migration.currentVersion,
+          upgradeVersion: 6,
+        );
+
+        final moved = await Migration(store: store).run();
+
+        expect(moved.appSettingProps.statusCardStyle, StatusCardStyle.bloom);
+        expect(store.savedConfig, moved);
+
+        final later = _FakeMigrationStore(
+          configMap: jsonDecode(
+            jsonEncode(
+              moved.copyWith.appSettingProps(
+                statusCardStyle: StatusCardStyle.classic,
+              ),
+            ),
+          ),
+          version: store.version,
+          upgradeVersion: store.upgradeVersion,
+        );
+        final kept = await Migration(store: later).run();
+
+        expect(kept.appSettingProps.statusCardStyle, StatusCardStyle.classic);
+        expect(later.events, ['getConfigMap', 'getVersion']);
+      });
+
       test('turns off the sidebar blur releases stored unseen, once', () async {
         Future<bool> upgrade(int from) async {
           final configMap = _createConfigMap();
@@ -459,6 +491,7 @@ void main() {
         final config = await Migration(store: store).run();
 
         expect(config.themeProps, defaultThemeProps);
+        expect(config.appSettingProps.statusCardStyle, StatusCardStyle.bloom);
         expect(store.upgradeVersion, Migration.upgradeVersion);
         expect(
           store.events.where((event) => event == 'saveConfig'),

@@ -79,6 +79,7 @@ class StatusCard extends ConsumerWidget {
               StatusCardStyle.bloom => GlowBackdrop(
                 running: running,
                 centerFromEnd: button.end + button.slot / 2,
+                buttonSize: button.size,
               ),
             },
           ),
@@ -163,6 +164,7 @@ class StatusCardHeader extends StatelessWidget {
       glyph: AppGlyphs.status,
       title: appLocalizations.status,
       leading: [DashboardChip(label: label, tone: tone, dot: running)],
+      scalesDown: true,
     );
   }
 }

@@ -615,6 +615,10 @@ on a probe, and the previews in the settings sheet draw `ExitStatusPreview` for 
 by `statusMetricsOf` and stand equally tall. The card holds the start button and is never removed, so in the
 dashboard's edit mode it wears `StatusSettingsBadge` where another card wears its remove badge.
 
+An edit badge hangs `DashboardEditBadge.overhang` past its card's corner, and a tap outside a render box reaches
+nothing. So each box in `DashboardFlow` is `DashboardEditBadge.room` larger than its card, editing or not, which keeps
+the cards from moving as an edit begins; the gap between boxes and the page's padding are that much smaller.
+
 ## Route Consistency
 
 A probe result on the dashboard — the exit IP, a node's exit IP, a service check — either describes the route in

@@ -23,7 +23,7 @@ class StatusSettingsBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DashboardEditBadge(
-      glyph: AppGlyphs.settings,
+      glyph: AppGlyphs.sliders,
       tooltip: context.appLocalizations.statusCardSettings,
       onPressed: () => showStatusSettingsSheet(context),
     );

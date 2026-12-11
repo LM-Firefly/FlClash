@@ -73,6 +73,8 @@ const _glowTint = Duration(milliseconds: 450);
 const _glowClose = Duration(milliseconds: 420);
 const _glowCurve = Cubic(0.2, 0.9, 0.3, 1);
 
+const _restRing = 8.0;
+
 const _degree = math.pi / 180;
 
 final _glowMorph = Morph(MaterialShapes.circle, MaterialShapes.cookie6Sided);
@@ -83,9 +85,11 @@ class GlowBackdrop extends StatefulWidget {
     super.key,
     required this.running,
     required this.centerFromEnd,
+    required this.buttonSize,
   });
 
   final bool running;
+  final double buttonSize;
 
   /// How far the button's center stands from the card's end edge.
   final double centerFromEnd;
@@ -133,6 +137,8 @@ class _GlowBackdropState extends State<GlowBackdrop>
           color: colorScheme.primary,
           strength: colorScheme.brightness == Brightness.dark ? 1.4 : 1,
           centerFromEnd: widget.centerFromEnd,
+          rest:
+              widget.buttonSize * BloomStartToggle.closedShare + 2 * _restRing,
           textDirection: Directionality.of(context),
         ),
       ),
@@ -146,10 +152,10 @@ class _GlowPainter extends CustomPainter {
     required this.color,
     required this.strength,
     required this.centerFromEnd,
+    required this.rest,
     required this.textDirection,
   }) : super(repaint: time);
 
-  static const _restInset = 6.0;
   static const _openExtent = 1.4;
   static const _openShift = -0.064;
   static const _restTurn = -88 * _degree;
@@ -163,6 +169,7 @@ class _GlowPainter extends CustomPainter {
   final Color color;
   final double strength;
   final double centerFromEnd;
+  final double rest;
   final TextDirection textDirection;
 
   @override
@@ -174,7 +181,6 @@ class _GlowPainter extends CustomPainter {
     );
     final open = _glowCurve.transform(time.value);
     final rtl = textDirection == TextDirection.rtl;
-    final rest = math.min(2 * (centerFromEnd - _restInset), size.height);
     final paint = Paint()
       ..shader = RadialGradient(
         radius: 0.5,
@@ -207,5 +213,6 @@ class _GlowPainter extends CustomPainter {
       oldDelegate.color != color ||
       oldDelegate.strength != strength ||
       oldDelegate.centerFromEnd != centerFromEnd ||
+      oldDelegate.rest != rest ||
       oldDelegate.textDirection != textDirection;
 }

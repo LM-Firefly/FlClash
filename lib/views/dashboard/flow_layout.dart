@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'edit.dart';
 import 'grid.dart';
 import 'layout.dart';
 
@@ -38,6 +39,11 @@ class DashboardFlowChild extends ParentDataWidget<_ParentData> {
   @override
   Type get debugTypicalAncestorWidgetClass => DashboardFlowLayout;
 }
+
+double dashboardFlowBoxHeight(
+  DashboardWidget card,
+  DashboardRowHeights heights,
+) => card.gridRowHeight(heights) + DashboardEditBadge.overhang;
 
 class DashboardFlowLayout extends MultiChildRenderObjectWidget {
   const DashboardFlowLayout({
@@ -206,7 +212,7 @@ class RenderDashboardFlow extends RenderBox
       twoColumns: twoColumns,
       heightOf: (card) => rowHeights == null
           ? children[card]!.size.height
-          : card.gridRowHeight(rowHeights),
+          : dashboardFlowBoxHeight(card, rowHeights),
     );
     for (final MapEntry(key: card, value: child) in children.entries) {
       final data = _dataOf(child);
