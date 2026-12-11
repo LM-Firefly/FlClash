@@ -996,6 +996,9 @@ void main() {
         expect((errors.single as CoreMethodException).code, 'invalid_response');
         expect(frames, isEmpty);
         expect(client.watchCount, 0);
+        expect(channel.calls(r'$/cancel').map((call) => call['params']), [
+          {'id': id},
+        ]);
       });
     });
 
@@ -1069,6 +1072,29 @@ void main() {
         expect(client.watchCount, 0);
       },
     );
+
+    for (final (size, snapshot) in [
+      ('small', 'x'),
+      ('large', 'x' * coreOffloadBytes),
+    ]) {
+      test('cancels in the Core an open whose $size answer it cannot '
+          'read', () async {
+        final (stream, _) = await open();
+        final failed = Completer<Object>();
+        stream.listen((_) {}, onError: failed.complete);
+
+        final id = await answerOpen(snapshot: snapshot);
+
+        expect(
+          (await failed.future as CoreMethodException).code,
+          'invalid_response',
+        );
+        expect(channel.calls(r'$/cancel').map((call) => call['params']), [
+          {'id': id},
+        ]);
+        expect(client.watchCount, 0);
+      });
+    }
 
     test('reports a failed open as an error', () async {
       final (stream, _) = await open();

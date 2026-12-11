@@ -24,7 +24,7 @@ PACKAGE_FLAGS = $(if $(ARCH),--arch $(ARCH)) $(if $(FORM),--targets $(FORM)) \
 COMMENT_FILES = $(or $(FILES),$(shell git diff HEAD --name-only --diff-filter=d; git ls-files --others --exclude-standard))
 
 .PHONY: help setup submodules pub-get doctor hooks worktrees \
-	gen gen-watch l10n status-icons frb site \
+	gen gen-watch l10n icons status-icons frb site \
 	fmt fmt-check analyze test coverage lint hooks-test comment-density plugins-check setup-hooks-test \
 	rust-check changelog-verify check \
 	core-build core-fmt core-check core-test core-sent-config core-gate core-schema \
@@ -68,7 +68,10 @@ gen-watch: ## Run build_runner in watch mode
 l10n: ## Regenerate lib/l10n from the ARB files
 	flutter gen-l10n
 
-status-icons: ## Regenerate the tray icons
+icons: ## Regenerate the app icons, the running gradient and every tray icon
+	dart run tool/generate_app_icons.dart
+
+status-icons: ## Regenerate the tray icons only
 	dart run tool/generate_status_icons.dart
 
 frb: ## Regenerate the flutter_rust_bridge bindings of plugins/rust_api
