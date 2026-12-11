@@ -4192,279 +4192,6 @@ as String?,
 }
 
 /// @nodoc
-mixin _$CurrentProfileSelectorState {
-
- String get label; Map<String, String> get selectedMap;
-/// Create a copy of CurrentProfileSelectorState
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$CurrentProfileSelectorStateCopyWith<CurrentProfileSelectorState> get copyWith => _$CurrentProfileSelectorStateCopyWithImpl<CurrentProfileSelectorState>(this as CurrentProfileSelectorState, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  final _this = this as CurrentProfileSelectorState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CurrentProfileSelectorState&&(identical(other.label, _this.label) || other.label == _this.label)&&const DeepCollectionEquality().equals(other.selectedMap, _this.selectedMap));
-}
-
-
-@override
-int get hashCode {
-  final _this = this as CurrentProfileSelectorState;
-  return Object.hash(runtimeType,_this.label,const DeepCollectionEquality().hash(_this.selectedMap));
-}
-
-@override
-String toString() {
-  final _this = this as CurrentProfileSelectorState;
-  return 'CurrentProfileSelectorState(label: ${_this.label}, selectedMap: ${_this.selectedMap})';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $CurrentProfileSelectorStateCopyWith<$Res>  {
-  factory $CurrentProfileSelectorStateCopyWith(CurrentProfileSelectorState value, $Res Function(CurrentProfileSelectorState) _then) = _$CurrentProfileSelectorStateCopyWithImpl;
-@useResult
-$Res call({
- String label, Map<String, String> selectedMap
-});
-
-
-
-
-}
-/// @nodoc
-class _$CurrentProfileSelectorStateCopyWithImpl<$Res>
-    implements $CurrentProfileSelectorStateCopyWith<$Res> {
-  _$CurrentProfileSelectorStateCopyWithImpl(this._self, this._then);
-
-  final CurrentProfileSelectorState _self;
-  final $Res Function(CurrentProfileSelectorState) _then;
-
-/// Create a copy of CurrentProfileSelectorState
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? label = null,Object? selectedMap = null,}) {
-  return _then(CurrentProfileSelectorState(
-label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
-as String,selectedMap: null == selectedMap ? _self.selectedMap : selectedMap // ignore: cast_nullable_to_non_nullable
-as Map<String, String>,
-  ));
-}
-
-}
-
-
-/// Adds pattern-matching-related methods to [CurrentProfileSelectorState].
-extension CurrentProfileSelectorStatePatterns on CurrentProfileSelectorState {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _CurrentProfileSelectorState value)?  $default,{required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case _CurrentProfileSelectorState() when $default != null:
-return $default(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _CurrentProfileSelectorState value)  $default,){
-final _that = this;
-switch (_that) {
-case _CurrentProfileSelectorState():
-return $default(_that);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _CurrentProfileSelectorState value)?  $default,){
-final _that = this;
-switch (_that) {
-case _CurrentProfileSelectorState() when $default != null:
-return $default(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String label,  Map<String, String> selectedMap)?  $default,{required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case _CurrentProfileSelectorState() when $default != null:
-return $default(_that.label,_that.selectedMap);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String label,  Map<String, String> selectedMap)  $default,) {final _that = this;
-switch (_that) {
-case _CurrentProfileSelectorState():
-return $default(_that.label,_that.selectedMap);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String label,  Map<String, String> selectedMap)?  $default,) {final _that = this;
-switch (_that) {
-case _CurrentProfileSelectorState() when $default != null:
-return $default(_that.label,_that.selectedMap);case _:
-  return null;
-
-}
-}
-
-}
-
-/// @nodoc
-
-
-class _CurrentProfileSelectorState implements CurrentProfileSelectorState {
-  const _CurrentProfileSelectorState({required this.label, required  Map<String, String> selectedMap}): _selectedMap = selectedMap;
-  
-
-@override final  String label;
- final  Map<String, String> _selectedMap;
-@override Map<String, String> get selectedMap {
-  if (_selectedMap is EqualUnmodifiableMapView) return _selectedMap;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableMapView(_selectedMap);
-}
-
-
-/// Create a copy of CurrentProfileSelectorState
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$CurrentProfileSelectorStateCopyWith<_CurrentProfileSelectorState> get copyWith => __$CurrentProfileSelectorStateCopyWithImpl<_CurrentProfileSelectorState>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CurrentProfileSelectorState&&(identical(other.label, label) || other.label == label)&&const DeepCollectionEquality().equals(other.selectedMap, _selectedMap));
-}
-
-
-@override
-int get hashCode {
-    return Object.hash(runtimeType,label,const DeepCollectionEquality().hash(_selectedMap));
-}
-
-@override
-String toString() {
-    return 'CurrentProfileSelectorState(label: $label, selectedMap: $selectedMap)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$CurrentProfileSelectorStateCopyWith<$Res> implements $CurrentProfileSelectorStateCopyWith<$Res> {
-  factory _$CurrentProfileSelectorStateCopyWith(_CurrentProfileSelectorState value, $Res Function(_CurrentProfileSelectorState) _then) = __$CurrentProfileSelectorStateCopyWithImpl;
-@override @useResult
-$Res call({
- String label, Map<String, String> selectedMap
-});
-
-
-
-
-}
-/// @nodoc
-class __$CurrentProfileSelectorStateCopyWithImpl<$Res>
-    implements _$CurrentProfileSelectorStateCopyWith<$Res> {
-  __$CurrentProfileSelectorStateCopyWithImpl(this._self, this._then);
-
-  final _CurrentProfileSelectorState _self;
-  final $Res Function(_CurrentProfileSelectorState) _then;
-
-/// Create a copy of CurrentProfileSelectorState
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? label = null,Object? selectedMap = null,}) {
-  return _then(_CurrentProfileSelectorState(
-label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
-as String,selectedMap: null == selectedMap ? _self._selectedMap : selectedMap // ignore: cast_nullable_to_non_nullable
-as Map<String, String>,
-  ));
-}
-
-
-}
-
-/// @nodoc
 mixin _$DashboardState {
 
  List<DashboardWidget> get dashboardWidgets;
@@ -5008,7 +4735,7 @@ as String?,
 /// @nodoc
 mixin _$SharedState {
 
-@JsonKey(includeIfNull: false) SetupParams? get setupParams; VpnOptions? get vpnOptions; String get stopTip; String get startTip; String get currentProfileName; String get stopText; bool get onlyStatisticsProxy; bool get showStopAction; bool get mitm;
+ SetupParams get setupParams; VpnOptions? get vpnOptions; String get stopTip; String get startTip; String get currentProfileName; String get stopText; bool get onlyStatisticsProxy; bool get showStopAction; bool get mitm;
 /// Create a copy of SharedState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -5046,11 +4773,11 @@ abstract mixin class $SharedStateCopyWith<$Res>  {
   factory $SharedStateCopyWith(SharedState value, $Res Function(SharedState) _then) = _$SharedStateCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(includeIfNull: false) SetupParams? setupParams, VpnOptions? vpnOptions, String stopTip, String startTip, String currentProfileName, String stopText, bool onlyStatisticsProxy, bool showStopAction, bool mitm
+ SetupParams setupParams, VpnOptions? vpnOptions, String stopTip, String startTip, String currentProfileName, String stopText, bool onlyStatisticsProxy, bool showStopAction, bool mitm
 });
 
 
-$SetupParamsCopyWith<$Res>? get setupParams;$VpnOptionsCopyWith<$Res>? get vpnOptions;
+$SetupParamsCopyWith<$Res> get setupParams;$VpnOptionsCopyWith<$Res>? get vpnOptions;
 
 }
 /// @nodoc
@@ -5063,10 +4790,10 @@ class _$SharedStateCopyWithImpl<$Res>
 
 /// Create a copy of SharedState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? setupParams = freezed,Object? vpnOptions = freezed,Object? stopTip = null,Object? startTip = null,Object? currentProfileName = null,Object? stopText = null,Object? onlyStatisticsProxy = null,Object? showStopAction = null,Object? mitm = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? setupParams = null,Object? vpnOptions = freezed,Object? stopTip = null,Object? startTip = null,Object? currentProfileName = null,Object? stopText = null,Object? onlyStatisticsProxy = null,Object? showStopAction = null,Object? mitm = null,}) {
   return _then(SharedState(
-setupParams: freezed == setupParams ? _self.setupParams : setupParams // ignore: cast_nullable_to_non_nullable
-as SetupParams?,vpnOptions: freezed == vpnOptions ? _self.vpnOptions : vpnOptions // ignore: cast_nullable_to_non_nullable
+setupParams: null == setupParams ? _self.setupParams : setupParams // ignore: cast_nullable_to_non_nullable
+as SetupParams,vpnOptions: freezed == vpnOptions ? _self.vpnOptions : vpnOptions // ignore: cast_nullable_to_non_nullable
 as VpnOptions?,stopTip: null == stopTip ? _self.stopTip : stopTip // ignore: cast_nullable_to_non_nullable
 as String,startTip: null == startTip ? _self.startTip : startTip // ignore: cast_nullable_to_non_nullable
 as String,currentProfileName: null == currentProfileName ? _self.currentProfileName : currentProfileName // ignore: cast_nullable_to_non_nullable
@@ -5081,12 +4808,9 @@ as bool,
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$SetupParamsCopyWith<$Res>? get setupParams {
-    if (_self.setupParams == null) {
-    return null;
-  }
-
-  return $SetupParamsCopyWith<$Res>(_self.setupParams!, (value) {
+$SetupParamsCopyWith<$Res> get setupParams {
+  
+  return $SetupParamsCopyWith<$Res>(_self.setupParams, (value) {
     return _then(_self.copyWith(setupParams: value));
   });
 }/// Create a copy of SharedState
@@ -5183,7 +4907,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(includeIfNull: false)  SetupParams? setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String currentProfileName,  String stopText,  bool onlyStatisticsProxy,  bool showStopAction,  bool mitm)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( SetupParams setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String currentProfileName,  String stopText,  bool onlyStatisticsProxy,  bool showStopAction,  bool mitm)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SharedState() when $default != null:
 return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,_that.currentProfileName,_that.stopText,_that.onlyStatisticsProxy,_that.showStopAction,_that.mitm);case _:
@@ -5204,7 +4928,7 @@ return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(includeIfNull: false)  SetupParams? setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String currentProfileName,  String stopText,  bool onlyStatisticsProxy,  bool showStopAction,  bool mitm)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( SetupParams setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String currentProfileName,  String stopText,  bool onlyStatisticsProxy,  bool showStopAction,  bool mitm)  $default,) {final _that = this;
 switch (_that) {
 case _SharedState():
 return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,_that.currentProfileName,_that.stopText,_that.onlyStatisticsProxy,_that.showStopAction,_that.mitm);case _:
@@ -5224,7 +4948,7 @@ return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(includeIfNull: false)  SetupParams? setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String currentProfileName,  String stopText,  bool onlyStatisticsProxy,  bool showStopAction,  bool mitm)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( SetupParams setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String currentProfileName,  String stopText,  bool onlyStatisticsProxy,  bool showStopAction,  bool mitm)?  $default,) {final _that = this;
 switch (_that) {
 case _SharedState() when $default != null:
 return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,_that.currentProfileName,_that.stopText,_that.onlyStatisticsProxy,_that.showStopAction,_that.mitm);case _:
@@ -5239,10 +4963,10 @@ return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,
 @JsonSerializable()
 
 class _SharedState implements SharedState {
-  const _SharedState({@JsonKey(includeIfNull: false) this.setupParams, this.vpnOptions, required this.stopTip, required this.startTip, required this.currentProfileName, required this.stopText, required this.onlyStatisticsProxy, this.showStopAction = true, this.mitm = false});
+  const _SharedState({required this.setupParams, this.vpnOptions, required this.stopTip, required this.startTip, required this.currentProfileName, required this.stopText, required this.onlyStatisticsProxy, this.showStopAction = true, this.mitm = false});
   factory _SharedState.fromJson(Map<String, dynamic> json) => _$SharedStateFromJson(json);
 
-@override@JsonKey(includeIfNull: false) final  SetupParams? setupParams;
+@override final  SetupParams setupParams;
 @override final  VpnOptions? vpnOptions;
 @override final  String stopTip;
 @override final  String startTip;
@@ -5287,11 +5011,11 @@ abstract mixin class _$SharedStateCopyWith<$Res> implements $SharedStateCopyWith
   factory _$SharedStateCopyWith(_SharedState value, $Res Function(_SharedState) _then) = __$SharedStateCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(includeIfNull: false) SetupParams? setupParams, VpnOptions? vpnOptions, String stopTip, String startTip, String currentProfileName, String stopText, bool onlyStatisticsProxy, bool showStopAction, bool mitm
+ SetupParams setupParams, VpnOptions? vpnOptions, String stopTip, String startTip, String currentProfileName, String stopText, bool onlyStatisticsProxy, bool showStopAction, bool mitm
 });
 
 
-@override $SetupParamsCopyWith<$Res>? get setupParams;@override $VpnOptionsCopyWith<$Res>? get vpnOptions;
+@override $SetupParamsCopyWith<$Res> get setupParams;@override $VpnOptionsCopyWith<$Res>? get vpnOptions;
 
 }
 /// @nodoc
@@ -5304,10 +5028,10 @@ class __$SharedStateCopyWithImpl<$Res>
 
 /// Create a copy of SharedState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? setupParams = freezed,Object? vpnOptions = freezed,Object? stopTip = null,Object? startTip = null,Object? currentProfileName = null,Object? stopText = null,Object? onlyStatisticsProxy = null,Object? showStopAction = null,Object? mitm = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? setupParams = null,Object? vpnOptions = freezed,Object? stopTip = null,Object? startTip = null,Object? currentProfileName = null,Object? stopText = null,Object? onlyStatisticsProxy = null,Object? showStopAction = null,Object? mitm = null,}) {
   return _then(_SharedState(
-setupParams: freezed == setupParams ? _self.setupParams : setupParams // ignore: cast_nullable_to_non_nullable
-as SetupParams?,vpnOptions: freezed == vpnOptions ? _self.vpnOptions : vpnOptions // ignore: cast_nullable_to_non_nullable
+setupParams: null == setupParams ? _self.setupParams : setupParams // ignore: cast_nullable_to_non_nullable
+as SetupParams,vpnOptions: freezed == vpnOptions ? _self.vpnOptions : vpnOptions // ignore: cast_nullable_to_non_nullable
 as VpnOptions?,stopTip: null == stopTip ? _self.stopTip : stopTip // ignore: cast_nullable_to_non_nullable
 as String,startTip: null == startTip ? _self.startTip : startTip // ignore: cast_nullable_to_non_nullable
 as String,currentProfileName: null == currentProfileName ? _self.currentProfileName : currentProfileName // ignore: cast_nullable_to_non_nullable
@@ -5323,12 +5047,9 @@ as bool,
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$SetupParamsCopyWith<$Res>? get setupParams {
-    if (_self.setupParams == null) {
-    return null;
-  }
-
-  return $SetupParamsCopyWith<$Res>(_self.setupParams!, (value) {
+$SetupParamsCopyWith<$Res> get setupParams {
+  
+  return $SetupParamsCopyWith<$Res>(_self.setupParams, (value) {
     return _then(_self.copyWith(setupParams: value));
   });
 }/// Create a copy of SharedState
@@ -5342,6 +5063,336 @@ $VpnOptionsCopyWith<$Res>? get vpnOptions {
 
   return $VpnOptionsCopyWith<$Res>(_self.vpnOptions!, (value) {
     return _then(_self.copyWith(vpnOptions: value));
+  });
+}
+}
+
+/// @nodoc
+mixin _$ConfigInputs {
+
+ PatchClashConfig get patchConfig; bool get appendSystemDns; bool get bypassPrivateRoute; AuthenticationProps get authentication; Tailscale get tailscale;
+/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ConfigInputsCopyWith<ConfigInputs> get copyWith => _$ConfigInputsCopyWithImpl<ConfigInputs>(this as ConfigInputs, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ConfigInputs;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConfigInputs&&(identical(other.patchConfig, _this.patchConfig) || other.patchConfig == _this.patchConfig)&&(identical(other.appendSystemDns, _this.appendSystemDns) || other.appendSystemDns == _this.appendSystemDns)&&(identical(other.bypassPrivateRoute, _this.bypassPrivateRoute) || other.bypassPrivateRoute == _this.bypassPrivateRoute)&&(identical(other.authentication, _this.authentication) || other.authentication == _this.authentication)&&(identical(other.tailscale, _this.tailscale) || other.tailscale == _this.tailscale));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as ConfigInputs;
+  return Object.hash(runtimeType,_this.patchConfig,_this.appendSystemDns,_this.bypassPrivateRoute,_this.authentication,_this.tailscale);
+}
+
+@override
+String toString() {
+  final _this = this as ConfigInputs;
+  return 'ConfigInputs(patchConfig: ${_this.patchConfig}, appendSystemDns: ${_this.appendSystemDns}, bypassPrivateRoute: ${_this.bypassPrivateRoute}, authentication: ${_this.authentication}, tailscale: ${_this.tailscale})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ConfigInputsCopyWith<$Res>  {
+  factory $ConfigInputsCopyWith(ConfigInputs value, $Res Function(ConfigInputs) _then) = _$ConfigInputsCopyWithImpl;
+@useResult
+$Res call({
+ PatchClashConfig patchConfig, bool appendSystemDns, bool bypassPrivateRoute, AuthenticationProps authentication, Tailscale tailscale
+});
+
+
+$PatchClashConfigCopyWith<$Res> get patchConfig;$AuthenticationPropsCopyWith<$Res> get authentication;$TailscaleCopyWith<$Res> get tailscale;
+
+}
+/// @nodoc
+class _$ConfigInputsCopyWithImpl<$Res>
+    implements $ConfigInputsCopyWith<$Res> {
+  _$ConfigInputsCopyWithImpl(this._self, this._then);
+
+  final ConfigInputs _self;
+  final $Res Function(ConfigInputs) _then;
+
+/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? patchConfig = null,Object? appendSystemDns = null,Object? bypassPrivateRoute = null,Object? authentication = null,Object? tailscale = null,}) {
+  return _then(ConfigInputs(
+patchConfig: null == patchConfig ? _self.patchConfig : patchConfig // ignore: cast_nullable_to_non_nullable
+as PatchClashConfig,appendSystemDns: null == appendSystemDns ? _self.appendSystemDns : appendSystemDns // ignore: cast_nullable_to_non_nullable
+as bool,bypassPrivateRoute: null == bypassPrivateRoute ? _self.bypassPrivateRoute : bypassPrivateRoute // ignore: cast_nullable_to_non_nullable
+as bool,authentication: null == authentication ? _self.authentication : authentication // ignore: cast_nullable_to_non_nullable
+as AuthenticationProps,tailscale: null == tailscale ? _self.tailscale : tailscale // ignore: cast_nullable_to_non_nullable
+as Tailscale,
+  ));
+}
+/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PatchClashConfigCopyWith<$Res> get patchConfig {
+  
+  return $PatchClashConfigCopyWith<$Res>(_self.patchConfig, (value) {
+    return _then(_self.copyWith(patchConfig: value));
+  });
+}/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AuthenticationPropsCopyWith<$Res> get authentication {
+  
+  return $AuthenticationPropsCopyWith<$Res>(_self.authentication, (value) {
+    return _then(_self.copyWith(authentication: value));
+  });
+}/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TailscaleCopyWith<$Res> get tailscale {
+  
+  return $TailscaleCopyWith<$Res>(_self.tailscale, (value) {
+    return _then(_self.copyWith(tailscale: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [ConfigInputs].
+extension ConfigInputsPatterns on ConfigInputs {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ConfigInputs value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ConfigInputs() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ConfigInputs value)  $default,){
+final _that = this;
+switch (_that) {
+case _ConfigInputs():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ConfigInputs value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ConfigInputs() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( PatchClashConfig patchConfig,  bool appendSystemDns,  bool bypassPrivateRoute,  AuthenticationProps authentication,  Tailscale tailscale)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ConfigInputs() when $default != null:
+return $default(_that.patchConfig,_that.appendSystemDns,_that.bypassPrivateRoute,_that.authentication,_that.tailscale);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( PatchClashConfig patchConfig,  bool appendSystemDns,  bool bypassPrivateRoute,  AuthenticationProps authentication,  Tailscale tailscale)  $default,) {final _that = this;
+switch (_that) {
+case _ConfigInputs():
+return $default(_that.patchConfig,_that.appendSystemDns,_that.bypassPrivateRoute,_that.authentication,_that.tailscale);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( PatchClashConfig patchConfig,  bool appendSystemDns,  bool bypassPrivateRoute,  AuthenticationProps authentication,  Tailscale tailscale)?  $default,) {final _that = this;
+switch (_that) {
+case _ConfigInputs() when $default != null:
+return $default(_that.patchConfig,_that.appendSystemDns,_that.bypassPrivateRoute,_that.authentication,_that.tailscale);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _ConfigInputs implements ConfigInputs {
+  const _ConfigInputs({required this.patchConfig, required this.appendSystemDns, required this.bypassPrivateRoute, required this.authentication, required this.tailscale});
+  
+
+@override final  PatchClashConfig patchConfig;
+@override final  bool appendSystemDns;
+@override final  bool bypassPrivateRoute;
+@override final  AuthenticationProps authentication;
+@override final  Tailscale tailscale;
+
+/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ConfigInputsCopyWith<_ConfigInputs> get copyWith => __$ConfigInputsCopyWithImpl<_ConfigInputs>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConfigInputs&&(identical(other.patchConfig, patchConfig) || other.patchConfig == patchConfig)&&(identical(other.appendSystemDns, appendSystemDns) || other.appendSystemDns == appendSystemDns)&&(identical(other.bypassPrivateRoute, bypassPrivateRoute) || other.bypassPrivateRoute == bypassPrivateRoute)&&(identical(other.authentication, authentication) || other.authentication == authentication)&&(identical(other.tailscale, tailscale) || other.tailscale == tailscale));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,patchConfig,appendSystemDns,bypassPrivateRoute,authentication,tailscale);
+}
+
+@override
+String toString() {
+    return 'ConfigInputs(patchConfig: $patchConfig, appendSystemDns: $appendSystemDns, bypassPrivateRoute: $bypassPrivateRoute, authentication: $authentication, tailscale: $tailscale)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ConfigInputsCopyWith<$Res> implements $ConfigInputsCopyWith<$Res> {
+  factory _$ConfigInputsCopyWith(_ConfigInputs value, $Res Function(_ConfigInputs) _then) = __$ConfigInputsCopyWithImpl;
+@override @useResult
+$Res call({
+ PatchClashConfig patchConfig, bool appendSystemDns, bool bypassPrivateRoute, AuthenticationProps authentication, Tailscale tailscale
+});
+
+
+@override $PatchClashConfigCopyWith<$Res> get patchConfig;@override $AuthenticationPropsCopyWith<$Res> get authentication;@override $TailscaleCopyWith<$Res> get tailscale;
+
+}
+/// @nodoc
+class __$ConfigInputsCopyWithImpl<$Res>
+    implements _$ConfigInputsCopyWith<$Res> {
+  __$ConfigInputsCopyWithImpl(this._self, this._then);
+
+  final _ConfigInputs _self;
+  final $Res Function(_ConfigInputs) _then;
+
+/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? patchConfig = null,Object? appendSystemDns = null,Object? bypassPrivateRoute = null,Object? authentication = null,Object? tailscale = null,}) {
+  return _then(_ConfigInputs(
+patchConfig: null == patchConfig ? _self.patchConfig : patchConfig // ignore: cast_nullable_to_non_nullable
+as PatchClashConfig,appendSystemDns: null == appendSystemDns ? _self.appendSystemDns : appendSystemDns // ignore: cast_nullable_to_non_nullable
+as bool,bypassPrivateRoute: null == bypassPrivateRoute ? _self.bypassPrivateRoute : bypassPrivateRoute // ignore: cast_nullable_to_non_nullable
+as bool,authentication: null == authentication ? _self.authentication : authentication // ignore: cast_nullable_to_non_nullable
+as AuthenticationProps,tailscale: null == tailscale ? _self.tailscale : tailscale // ignore: cast_nullable_to_non_nullable
+as Tailscale,
+  ));
+}
+
+/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PatchClashConfigCopyWith<$Res> get patchConfig {
+  
+  return $PatchClashConfigCopyWith<$Res>(_self.patchConfig, (value) {
+    return _then(_self.copyWith(patchConfig: value));
+  });
+}/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AuthenticationPropsCopyWith<$Res> get authentication {
+  
+  return $AuthenticationPropsCopyWith<$Res>(_self.authentication, (value) {
+    return _then(_self.copyWith(authentication: value));
+  });
+}/// Create a copy of ConfigInputs
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TailscaleCopyWith<$Res> get tailscale {
+  
+  return $TailscaleCopyWith<$Res>(_self.tailscale, (value) {
+    return _then(_self.copyWith(tailscale: value));
   });
 }
 }

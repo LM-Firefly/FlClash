@@ -149,14 +149,6 @@ abstract class SystemProxySelectorState with _$SystemProxySelectorState {
 }
 
 @freezed
-abstract class CurrentProfileSelectorState with _$CurrentProfileSelectorState {
-  const factory CurrentProfileSelectorState({
-    required String label,
-    required Map<String, String> selectedMap,
-  }) = _CurrentProfileSelectorState;
-}
-
-@freezed
 abstract class DashboardState with _$DashboardState {
   const factory DashboardState({
     required List<DashboardWidget> dashboardWidgets,
@@ -175,8 +167,7 @@ abstract class SelectedProxyState with _$SelectedProxyState {
 @freezed
 abstract class SharedState with _$SharedState {
   const factory SharedState({
-    // Gson's JsonObject adapter rejects a JSON null, which would drop the sync.
-    @JsonKey(includeIfNull: false) SetupParams? setupParams,
+    required SetupParams setupParams,
     VpnOptions? vpnOptions,
     required String stopTip,
     required String startTip,
@@ -191,8 +182,16 @@ abstract class SharedState with _$SharedState {
       _$SharedStateFromJson(json);
 }
 
-extension SharedStateExt on SharedState {
-  SharedState get needSyncSharedState => copyWith(setupParams: null);
+/// Everything the profile build takes from the settings.
+@freezed
+abstract class ConfigInputs with _$ConfigInputs {
+  const factory ConfigInputs({
+    required PatchClashConfig patchConfig,
+    required bool appendSystemDns,
+    required bool bypassPrivateRoute,
+    required AuthenticationProps authentication,
+    required Tailscale tailscale,
+  }) = _ConfigInputs;
 }
 
 @freezed

@@ -765,6 +765,18 @@ void main() {
       );
     });
 
+    testWidgets('checks an address without a country around its globe', (
+      tester,
+    ) async {
+      final quality = Completer<IpQuality>();
+      await tester.pumpWidget(_app((_, _) => quality.future, countryCode: ''));
+      await tester.pump();
+
+      expect(_badgeSkeleton(), findsNothing);
+      expect(find.byGlyph(AppGlyphs.proxies), findsOneWidget);
+      expect(_checkingRing(), findsOneWidget);
+    });
+
     testWidgets('drops its flag for a country that has none', (tester) async {
       await tester.pumpWidget(movableApp());
       // A flag no other test mounts, so none has left it loading in the cache.
@@ -1084,10 +1096,10 @@ void main() {
       for (var i = 0; i < 2; i++) {
         await tester.tap(startButton());
         while (tester.binding.hasScheduledFrame) {
-          LiquidGlassHost.debugLastCapture = null;
+          LiquidGlassDebug.lastCapture = null;
           await tester.pump(const Duration(milliseconds: 16));
           frames++;
-          final capture = LiquidGlassHost.debugLastCapture;
+          final capture = LiquidGlassDebug.lastCapture;
           snapshots += capture?.snapshots ?? 0;
           panes = math.max(panes, capture?.panes.length ?? 0);
         }

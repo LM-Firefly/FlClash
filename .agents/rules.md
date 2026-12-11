@@ -75,8 +75,16 @@ On Android, Flutter maps `enableSuggestions: false` to the visible-password inpu
 clipboard panel, no Chinese layouts, and on some systems a secure keyboard. With the app's clipboard permission denied,
 that leaves no way to paste a link at all. Only the secret fields ask for a password keyboard: `SecretTextFormField`,
 `FormRowSecretTextField`, and the private key editor (`ProxyPemView`), where no input method may suggest or learn key
-material. On Android that editor gets the visible-password keyboard, so its bar has a paste button of its own. A link,
-public key, rule or regex field that should not be corrected sets `autocorrect: false` alone.
+material. On Android that editor gets the visible-password keyboard, so its bar has a paste button of its own.
+
+A rule, regex or filter field that should not be corrected sets `autocorrect: false` alone. A field that takes a link, a
+credential or a value that can carry one, such as a header or a module argument, also sets
+`enableIMEPersonalizedLearning: false`. Text overrides, test settings, a User-Agent, an interface name and the editor's
+replace box set both too. A name keeps the keyboard's help. In the node editor everything typed but the node's name sets
+both, whether it is a row, a list entry, a key and value or a certificate. `EntryDialog` always sets both. An
+`InputDialog` sets both when given `keyboardType: TextInputType.url`, so a prompt for such a value passes it, link or
+not: it is also the keyboard a dialog gets by default, so nothing looks different.
+
 `test/lint/text_field_suggestions_test.dart` fails on `TextInputType.visiblePassword`, or on `enableSuggestions:` given
 anything but a literal `true`, anywhere else in `lib/`.
 

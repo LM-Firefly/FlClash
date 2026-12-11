@@ -316,8 +316,13 @@ void main() {
           script: null,
           overrides: ProfileOverrides(),
         ),
-        PatchClashConfig(),
-        NetworkProps(),
+        ConfigInputs(
+          patchConfig: PatchClashConfig(),
+          appendSystemDns: false,
+          bypassPrivateRoute: false,
+          authentication: AuthenticationProps(),
+          tailscale: Tailscale(),
+        ),
         SetupParams(
           selectedMap: {},
           options: CoreOptions(testUrl: ''),

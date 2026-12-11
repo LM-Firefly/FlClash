@@ -109,7 +109,6 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
   String? _coreError;
   bool _saving = false;
   bool _submitted = false;
-  var _revealed = <String>{};
   late Set<ProxyField> _shown;
 
   /// Added options not given a value since, the only ones a save keeps empty.
@@ -335,20 +334,16 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
     Widget? leading,
     ValueChanged<Object?>? onChanged,
   }) {
-    return ProxySecretFieldRow(
+    return FormRow(
       title: title,
-      fieldKey: key,
-      revision: _revision,
-      value: value,
-      hintText: hintText,
-      revealed: _revealed.contains(key),
-      onToggleReveal: () {
-        setState(() {
-          _revealed = {..._revealed}..addOrRemove(key);
-        });
-      },
       leading: leading,
-      onChanged: onChanged ?? (value) => _update(key, value),
+      trailing: FormRowSecretTextField(
+        key: ValueKey('$key-$_revision'),
+        initialValue: value,
+        hintText: hintText ?? context.appLocalizations.optional,
+        inputFormatters: TextInputLimits.limit(TextInputLimits.password),
+        onChanged: onChanged ?? (value) => _update(key, value),
+      ),
     );
   }
 
@@ -403,7 +398,8 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
         title: title,
         leading: leading,
       ),
-      ProxyFieldKind.multiline => ProxyPemFieldRow(
+      ProxyFieldKind.certificate ||
+      ProxyFieldKind.privateKey => ProxyPemFieldRow(
         proxy: proxy,
         field: field,
         title: title,

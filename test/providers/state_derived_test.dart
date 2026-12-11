@@ -857,8 +857,8 @@ void main() {
           ),
         );
     container
-        .read(authorizedTunEnableProvider.notifier)
-        .update((_) => TunAuthorizationState.authorized);
+        .read(tunAuthorizationStateProvider.notifier)
+        .update((_) => TunGrant(null));
 
     final proxy = container.read(proxyStateProvider);
     expect(proxy.isStart, isTrue);
@@ -903,8 +903,8 @@ void main() {
           (state) => state.copyWith(tun: state.tun.copyWith(enable: true)),
         );
     scoped
-        .read(authorizedTunEnableProvider.notifier)
-        .update((_) => TunAuthorizationState.authorized);
+        .read(tunAuthorizationStateProvider.notifier)
+        .update((_) => TunGrant(null));
     scoped
         .read(vpnSettingProvider.notifier)
         .update((state) => state.copyWith(enable: true, systemProxy: true));
@@ -962,13 +962,13 @@ void main() {
 
     final host = scopedWith(
       safeMode: false,
-    ).read(sharedStateProvider).setupParams!.host!;
+    ).read(sharedStateProvider).setupParams.host!;
     expect(host['externalController'], '127.0.0.1:9090');
     expect(host['secret'], 's');
     expect(host['hostCredential'], 'h:s');
     final safe = scopedWith(
       safeMode: true,
-    ).read(sharedStateProvider).setupParams!.host!;
+    ).read(sharedStateProvider).setupParams.host!;
     expect(safe['externalController'], '');
     expect(safe['hostCredential'], 'h:s');
   });
@@ -1632,6 +1632,19 @@ void main() {
             mode: Mode.global,
             mixedPort: 8899,
             tun: state.tun.copyWith(enable: true),
+          ),
+        );
+    expect(container.read(setupPatchProvider), initial);
+
+    container
+        .read(networkSettingProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            authentication: const AuthenticationProps(
+              enable: true,
+              username: 'u',
+              password: 'p',
+            ),
           ),
         );
     expect(container.read(setupPatchProvider), initial);

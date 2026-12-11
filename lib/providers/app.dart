@@ -37,21 +37,13 @@ Future<bool> rootAccess(Ref ref) async {
   return app!.hasRootAccess();
 }
 
+/// Written by `SetupAction` alone. Never saved, so the next launch tries TUN
+/// again.
 @Riverpod(keepAlive: true)
-class AuthorizedTunEnable extends _$AuthorizedTunEnable
+class TunAuthorizationState extends _$TunAuthorizationState
     with AutoDisposeNotifierMixin {
   @override
-  TunAuthorizationState build() {
-    return TunAuthorizationState.none;
-  }
-}
-
-/// Never saved, so the next launch tries TUN again.
-@Riverpod(keepAlive: true)
-class TunDisabledThisRun extends _$TunDisabledThisRun
-    with AutoDisposeNotifierMixin {
-  @override
-  bool build() => false;
+  TunAuthorization build() => const TunUnasked();
 }
 
 @Riverpod(keepAlive: true)
@@ -773,9 +765,6 @@ List<Override> buildAppStateOverrides(AppState appState) {
     logsProvider.overrideWithBuild((_, _) => appState.logs),
     trafficsProvider.overrideWithBuild((_, _) => appState.traffics),
     totalTrafficProvider.overrideWithBuild((_, _) => appState.totalTraffic),
-    authorizedTunEnableProvider.overrideWithBuild(
-      (_, _) => appState.authorizedTunEnable,
-    ),
     systemUiOverlayStyleStateProvider.overrideWithBuild(
       (_, _) => appState.systemUiOverlayStyle,
     ),

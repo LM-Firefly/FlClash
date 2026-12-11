@@ -302,6 +302,16 @@ class _PortRepairSetupAction extends SetupAction {
   Future<void> updateConfigDebounce() async => repairs++;
 }
 
+ConfigInputs _inputs([
+  PatchClashConfig patchConfig = const PatchClashConfig(),
+]) => ConfigInputs(
+  patchConfig: patchConfig,
+  appendSystemDns: false,
+  bypassPrivateRoute: true,
+  authentication: const AuthenticationProps(),
+  tailscale: const Tailscale(),
+);
+
 Future<List<WarningInfo>> _applied(MockCoreApi api) => api.applyConfig(
   profilePath: any(named: 'profilePath'),
   overlay: any(named: 'overlay'),
@@ -1736,10 +1746,7 @@ void main() {
       expect(await action.requestAdmin(false), isNull);
 
       expect(action.authorizeCalls, 0);
-      expect(
-        container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.none,
-      );
+      expect(container.read(tunAuthorizationStateProvider), isA<TunUnasked>());
     });
 
     test('safe mode never asks, whatever the tun setting says', () async {
@@ -1756,15 +1763,36 @@ void main() {
 
       expect(await scopedAction.requestAdmin(true), isNull);
       expect(scopedAction.authorizeCalls, 0);
-      expect(
-        scoped.read(authorizedTunEnableProvider),
-        TunAuthorizationState.none,
-      );
+      expect(scoped.read(tunAuthorizationStateProvider), isA<TunUnasked>());
     });
 
-    test('does not ask again once the state left none', () async {
-      container.read(authorizedTunEnableProvider.notifier).value =
-          TunAuthorizationState.authorized;
+    test(
+      'a grant answered after TUN was turned off for this run is dropped',
+      () async {
+        final answer = Completer<AuthorizeCode>();
+        final scopedAction = _ScriptedGrantSetupAction([() => answer.future]);
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(TestProfiles.new),
+            setupActionProvider.overrideWith(() => scopedAction),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.read(setupActionProvider.notifier);
+
+        final asked = scopedAction.requestAdmin(true);
+        scopedAction.disableTunThisRun('fault');
+        answer.complete(AuthorizeCode.none);
+
+        expect(await asked, isNull);
+        expect(scoped.read(tunAuthorizationStateProvider), isA<TunDisabled>());
+      },
+    );
+
+    test('does not ask again once the state left unasked', () async {
+      container.read(tunAuthorizationStateProvider.notifier).value = TunGrant(
+        null,
+      );
 
       expect(await action.requestAdmin(true), isNull);
       expect(action.authorizeCalls, 0);
@@ -1775,20 +1803,14 @@ void main() {
 
       expect(await action.requestAdmin(true), isNotNull);
       expect(action.authorizeCalls, 1);
-      expect(
-        container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.authorized,
-      );
+      expect(container.read(tunAuthorizationStateProvider), isA<TunGrant>());
     });
 
     test('a platform without an authorization step grants at once', () async {
       action.authorizeResult = AuthorizeCode.none;
 
       expect(await action.requestAdmin(true), isNotNull);
-      expect(
-        container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.authorized,
-      );
+      expect(container.read(tunAuthorizationStateProvider), isA<TunGrant>());
     });
 
     test('a failed authorization keeps the tun setting, pushes tun off and '
@@ -1819,17 +1841,13 @@ void main() {
       ).captured.cast<ConfigPatch>();
       expect(patches.map((patch) => patch.tun?.enable), [false, false]);
       expect(scoped.read(patchClashConfigProvider).tun.enable, isTrue);
-      expect(scoped.read(tunDisabledThisRunProvider), isTrue);
-      expect(
-        scoped.read(authorizedTunEnableProvider),
-        TunAuthorizationState.none,
-      );
+      expect(scoped.read(tunAuthorizationStateProvider), isA<TunDisabled>());
       expect(await scopedAction.requestAdmin(true), isNull);
       expect(scopedAction.authorizeCalls, 1);
 
       final restarted = ProviderContainer();
       addTearDown(restarted.dispose);
-      expect(restarted.read(tunDisabledThisRunProvider), isFalse);
+      expect(restarted.read(tunAuthorizationStateProvider), isA<TunUnasked>());
     });
   });
 
@@ -1891,11 +1909,7 @@ void main() {
 
       expect(run.action.authorizeCalls, 0);
       expect(run.banners, isEmpty);
-      expect(run.scoped.read(tunDisabledThisRunProvider), isFalse);
-      expect(
-        run.scoped.read(authorizedTunEnableProvider),
-        TunAuthorizationState.none,
-      );
+      expect(run.scoped.read(tunAuthorizationStateProvider), isA<TunUnasked>());
       expect(run.patches.map((patch) => patch.tun?.enable), [false]);
       expect(run.scoped.read(patchClashConfigProvider).tun.enable, isTrue);
     });
@@ -1905,7 +1919,10 @@ void main() {
 
       expect(run.action.authorizeCalls, 1);
       expect(run.banners, hasLength(1));
-      expect(run.scoped.read(tunDisabledThisRunProvider), isTrue);
+      expect(
+        run.scoped.read(tunAuthorizationStateProvider),
+        isA<TunDisabled>(),
+      );
     });
 
     test('an Android one asks for nothing on desktop and keeps its VPN '
@@ -1924,7 +1941,7 @@ void main() {
 
       expect(run.action.authorizeCalls, 0);
       expect(run.banners, isEmpty);
-      expect(run.scoped.read(tunDisabledThisRunProvider), isFalse);
+      expect(run.scoped.read(tunAuthorizationStateProvider), isA<TunUnasked>());
       expect(run.patches.map((patch) => patch.tun?.enable), [false]);
       expect(run.scoped.read(vpnSettingProvider), vpnProps);
     });
@@ -1943,10 +1960,9 @@ void main() {
         action.authorizeResult = AuthorizeCode.insecureInstallDir;
 
         expect(await action.requestAdmin(true), isNull);
-        expect(container.read(tunDisabledThisRunProvider), isTrue);
         expect(
-          container.read(authorizedTunEnableProvider),
-          TunAuthorizationState.none,
+          container.read(tunAuthorizationStateProvider),
+          isA<TunDisabled>(),
         );
         expect(
           printed.any(
@@ -1986,8 +2002,9 @@ void main() {
           .update(
             (state) => state.copyWith(tun: state.tun.copyWith(enable: true)),
           );
-      scoped.read(authorizedTunEnableProvider.notifier).value =
-          TunAuthorizationState.authorized;
+      scoped.read(tunAuthorizationStateProvider.notifier).value = TunGrant(
+        null,
+      );
 
       await scopedAction.updateConfig();
 
@@ -2025,7 +2042,10 @@ void main() {
       final patch =
           verify(() => mocks.api.patchConfig(captureAny())).captured.single
               as ConfigPatch;
-      expect(patch.externalController, ExternalControllerStatus.close.value);
+      expect(
+        patch.host?.externalController,
+        ExternalControllerStatus.close.value,
+      );
       expect(
         scoped.read(patchClashConfigProvider).externalController,
         ExternalControllerStatus.open,
@@ -2061,8 +2081,11 @@ void main() {
         ),
       );
 
-      expect(patch.externalController, ExternalControllerStatus.open.value);
-      expect(patch.secret, 'abc');
+      expect(
+        patch.host?.externalController,
+        ExternalControllerStatus.open.value,
+      );
+      expect(patch.host?.secret, 'abc');
     });
 
     test('hands the Core the cross-origin choice with the address', () async {
@@ -2080,10 +2103,10 @@ void main() {
         ),
       );
 
-      expect(allowed.externalControllerCors?.allowOrigins, ['*']);
-      expect(allowed.externalControllerCors?.allowPrivateNetwork, isTrue);
-      expect(refused.externalControllerCors?.allowOrigins, isEmpty);
-      expect(refused.externalControllerCors?.allowPrivateNetwork, isFalse);
+      expect(allowed.host?.externalControllerCors.allowOrigins, ['*']);
+      expect(allowed.host?.externalControllerCors.allowPrivateNetwork, isTrue);
+      expect(refused.host?.externalControllerCors.allowOrigins, isEmpty);
+      expect(refused.host?.externalControllerCors.allowPrivateNetwork, isFalse);
     });
 
     test('never opens the controller without a secret', () async {
@@ -2093,7 +2116,10 @@ void main() {
         ),
       );
 
-      expect(patch.externalController, ExternalControllerStatus.close.value);
+      expect(
+        patch.host?.externalController,
+        ExternalControllerStatus.close.value,
+      );
     });
   });
 
@@ -2361,7 +2387,7 @@ void main() {
             .read(setupActionProvider.notifier)
             .getProfile(
               setupState: stateOf(type, trusted: trusted),
-              patchConfig: const PatchClashConfig(),
+              inputs: _inputs(),
             );
       }
 
@@ -2604,9 +2630,9 @@ void main() {
       final patch =
           verify(() => mocks.api.patchConfig(captureAny())).captured.single
               as ConfigPatch;
-      expect(patch.externalController, '127.0.0.1:9090');
-      expect(patch.secret, 's');
-      expect(patch.hostCredential, 'h:s');
+      expect(patch.host?.externalController, '127.0.0.1:9090');
+      expect(patch.host?.secret, 's');
+      expect(patch.host?.hostCredential, 'h:s');
       expect(
         (patch.toJson()['options']! as Map).containsKey('mitmTrustedCa'),
         isFalse,
@@ -3921,6 +3947,61 @@ void main() {
       },
     );
 
+    test('a Tailscale change whose apply a stop dropped reaches the Core with '
+        'the next start', () async {
+      final profile = Profile.normal(label: 'p');
+      final mocks = coreMocks();
+      when(
+        () => mocks.api.inspectProfile(any()),
+      ).thenAnswer((_) async => _inspected());
+      final meshes = <Object?>[];
+      final reapplied = Completer<void>();
+      when(() => _applied(mocks.api)).thenAnswer((invocation) async {
+        final overlay =
+            invocation.namedArguments[#overlay] as Map<String, dynamic>?;
+        meshes.add(overlay?['mesh']);
+        if (meshes.length == 2) {
+          reapplied.complete();
+        }
+        return const [];
+      });
+      when(() => mocks.backend.startListener()).thenAnswer((_) async {});
+      when(() => mocks.backend.stopListener()).thenAnswer((_) async {});
+      when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          setupStateProvider.overrideWith(
+            (_, profileId) =>
+                nullProfileSetupState.copyWith(profileId: profileId),
+          ),
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          commonActionProvider.overrideWith(TestCommonAction.new),
+          setupActionProvider.overrideWith(_UnflooredDebounceSetupAction.new),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped.listen(tailscaleSettingProvider, (_, _) {});
+      scoped.read(initProvider.notifier).value = true;
+      final setupAction = scoped.read(setupActionProvider.notifier);
+      await setupAction.applyProfile(force: true);
+      await setupAction.setRunning(true);
+
+      scoped.read(tailscaleSettingProvider.notifier).value = const Tailscale(
+        enable: true,
+        hostname: 'desk',
+      );
+      setupAction.applyProfileDebounce(silence: true);
+      await setupAction.setRunning(false);
+      await setupAction.setRunning(true);
+      debouncer.flush(FunctionTag.applyProfile);
+      await reapplied.future.timeout(const Duration(seconds: 10));
+
+      expect(meshes.last, isNotNull);
+      await setupAction.setRunning(false);
+    });
+
     test('a custom profile declares only the proxies and providers it names, '
         'without a profile file', () async {
       final profile = Profile.custom(label: 'p');
@@ -3994,10 +4075,7 @@ void main() {
 
       final res = await scoped
           .read(setupActionProvider.notifier)
-          .getProfile(
-            setupState: setupState,
-            patchConfig: const PatchClashConfig(),
-          );
+          .getProfile(setupState: setupState, inputs: _inputs());
       final config = loadYaml(res.yaml) as YamlMap;
       final proxyProviders = config['proxy-providers'] as YamlMap;
 
@@ -4044,8 +4122,10 @@ void main() {
           .read(setupActionProvider.notifier)
           .getProfile(
             setupState: nullProfileSetupState,
-            patchConfig: const PatchClashConfig(
-              mitm: Mitm(enable: true, hostname: ['a.example']),
+            inputs: _inputs(
+              const PatchClashConfig(
+                mitm: Mitm(enable: true, hostname: ['a.example']),
+              ),
             ),
           );
       final config = loadYaml(res.yaml) as YamlMap;
@@ -4096,10 +4176,7 @@ void main() {
 
       final res = await scoped
           .read(setupActionProvider.notifier)
-          .getProfile(
-            setupState: setupState,
-            patchConfig: const PatchClashConfig(),
-          );
+          .getProfile(setupState: setupState, inputs: _inputs());
       final providers = (loadYaml(res.yaml) as YamlMap)['proxy-providers'];
 
       expect(providers['sub']['filter'], 'HK');
@@ -4153,10 +4230,7 @@ void main() {
 
       final res = await scoped
           .read(setupActionProvider.notifier)
-          .getProfile(
-            setupState: setupState,
-            patchConfig: const PatchClashConfig(),
-          );
+          .getProfile(setupState: setupState, inputs: _inputs());
       final config = loadYaml(res.yaml) as YamlMap;
 
       expect((config['proxy-providers'] as YamlMap).keys, {'sub'});
@@ -4181,7 +4255,7 @@ void main() {
           .read(setupActionProvider.notifier)
           .getProfile(
             setupState: nullProfileSetupState,
-            patchConfig: const PatchClashConfig(mixedPort: 7899),
+            inputs: _inputs(const PatchClashConfig(mixedPort: 7899)),
           );
       final config = loadYaml(res.yaml) as YamlMap;
 
@@ -4224,7 +4298,7 @@ void main() {
               profileType: type,
               script: script,
             ),
-            patchConfig: const PatchClashConfig(),
+            inputs: _inputs(),
           );
 
       await build(ProfileType.custom);
@@ -4279,7 +4353,7 @@ void main() {
                 ).copyWith(customExit: true),
               ],
             ),
-            patchConfig: const PatchClashConfig(),
+            inputs: _inputs(),
           );
 
       expect((loadYaml(res.yaml) as YamlMap)['rules'], [
@@ -4334,7 +4408,7 @@ void main() {
               profileType: type,
               script: script,
             ),
-            patchConfig: const PatchClashConfig(),
+            inputs: _inputs(),
           )).yaml,
         );
 
@@ -4509,8 +4583,8 @@ void main() {
             .update((state) => state.copyWith.tun(enable: enable));
       }
 
-      TunAuthorizationState authorization(ProviderContainer scoped) =>
-          scoped.read(authorizedTunEnableProvider);
+      TunAuthorization authorization(ProviderContainer scoped) =>
+          scoped.read(tunAuthorizationStateProvider);
 
       List<ConfigPatch> patches() => verify(
         () =>
@@ -4586,7 +4660,7 @@ void main() {
 
         expect(setupAction.authorizeCalls, 1);
         expect(coreAction.lifecycleRestarts, 2);
-        expect(authorization(scoped), TunAuthorizationState.authorized);
+        expect(authorization(scoped), isA<TunGrant>());
       });
 
       for (final (name, arrange)
@@ -4614,7 +4688,7 @@ void main() {
           } else {
             await expectLater(applied, throwsStateError);
           }
-          expect(authorization(scoped), TunAuthorizationState.none);
+          expect(authorization(scoped), isA<TunUnasked>());
         });
       }
 
@@ -4633,7 +4707,7 @@ void main() {
 
         expect(await setupAction.applyProfile(force: true), isFalse);
         expect(applies, 1);
-        expect(authorization(scoped), TunAuthorizationState.none);
+        expect(authorization(scoped), isA<TunUnasked>());
       });
 
       test('a grant that joins a running restart waits for its end and is '
@@ -4660,7 +4734,7 @@ void main() {
         expect(await applied, isFalse);
         expect(await restart, isFalse);
         expect(coreAction.lifecycleRestarts, 1);
-        expect(authorization(scoped), TunAuthorizationState.none);
+        expect(authorization(scoped), isA<TunUnasked>());
       });
 
       test('an authorization that throws leaves none behind', () async {
@@ -4670,7 +4744,7 @@ void main() {
         final scoped = scopedWith(setupAction);
 
         await expectLater(setupAction.requestAdmin(true), throwsStateError);
-        expect(authorization(scoped), TunAuthorizationState.none);
+        expect(authorization(scoped), isA<TunUnasked>());
       });
 
       test('a grant reaches only a Core launched after it', () async {
@@ -4720,8 +4794,7 @@ void main() {
 
         await scoped.read(coreActionProvider.notifier).startCore();
 
-        expect(authorization(scoped), TunAuthorizationState.none);
-        expect(scoped.read(tunDisabledThisRunProvider), isTrue);
+        expect(authorization(scoped), isA<TunDisabled>());
       });
 
       test('a Core the Helper runs keeps the TUN authorization', () async {
@@ -4740,8 +4813,7 @@ void main() {
 
         await scoped.read(coreActionProvider.notifier).startCore();
 
-        expect(authorization(scoped), TunAuthorizationState.authorized);
-        expect(scoped.read(tunDisabledThisRunProvider), isFalse);
+        expect(authorization(scoped), isA<TunGrant>());
       });
 
       test('a direct Core chosen before a grant does not fail the grant it '
@@ -4761,8 +4833,7 @@ void main() {
         launched.complete();
         await started;
 
-        expect(authorization(scoped), TunAuthorizationState.authorized);
-        expect(scoped.read(tunDisabledThisRunProvider), isFalse);
+        expect(authorization(scoped), isA<TunGrant>());
       });
 
       test('a direct Core whose need for the Helper went away before it '
@@ -4785,7 +4856,7 @@ void main() {
         launched.complete();
         await started;
 
-        expect(scoped.read(tunDisabledThisRunProvider), isFalse);
+        expect(authorization(scoped), isNot(isA<TunDisabled>()));
       });
 
       test('a launch needs the Helper only for a TUN it grants or an install '
@@ -4843,7 +4914,7 @@ void main() {
           ),
         ).captured;
         expect(applied, [2]);
-        expect(authorization(scoped), TunAuthorizationState.authorized);
+        expect(authorization(scoped), isA<TunGrant>());
       });
 
       test('a grant made just before a restart that then fails is taken '
@@ -4862,7 +4933,7 @@ void main() {
           isFalse,
         );
         expect(setupAction.authorizeCalls, 1);
-        expect(authorization(scoped), TunAuthorizationState.none);
+        expect(authorization(scoped), isA<TunUnasked>());
       });
 
       test('a restart that fails takes back only the grant it held', () async {
@@ -4879,14 +4950,14 @@ void main() {
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
         await pumpEventQueue();
-        scoped.read(authorizedTunEnableProvider.notifier).value =
-            TunAuthorizationState.none;
+        scoped.read(tunAuthorizationStateProvider.notifier).value =
+            const TunUnasked();
         expect(await setupAction.requestAdmin(true), isNotNull);
         restartGate.complete();
 
         expect(await restart, isFalse);
         expect(setupAction.authorizeCalls, 2);
-        expect(authorization(scoped), TunAuthorizationState.authorized);
+        expect(authorization(scoped), isA<TunGrant>());
       });
 
       test('a grant made in a restart for the Helper Core it runs is taken '
@@ -4909,7 +4980,7 @@ void main() {
         expect(await restart, isFalse);
         expect(setupAction.authorizeCalls, 1);
         expect(coreAction.lifecycleRestarts, 1);
-        expect(authorization(scoped), TunAuthorizationState.none);
+        expect(authorization(scoped), isA<TunUnasked>());
       });
 
       test('a grant a patch makes while a restart runs joins that restart '
@@ -4923,8 +4994,8 @@ void main() {
         final scoped = scopedWith(setupAction, coreAction: coreAction);
         session = _session(1);
         revision = 1;
-        scoped.listen(authorizedTunEnableProvider, (_, next) {
-          if (next == TunAuthorizationState.authorized) {
+        scoped.listen(tunAuthorizationStateProvider, (_, next) {
+          if (next is TunGrant) {
             restartGate.complete();
           }
         });
@@ -4939,7 +5010,7 @@ void main() {
         await expectLater(restart, throwsA(isA<StateError>()));
         await patch;
         expect(coreAction.lifecycleRestarts, 1);
-        expect(authorization(scoped), TunAuthorizationState.none);
+        expect(authorization(scoped), isA<TunUnasked>());
         verifyNever(
           () => api.patchConfig(any(), generation: any(named: 'generation')),
         );
@@ -4982,7 +5053,7 @@ void main() {
         await initializing;
 
         expect(scoped.read(isStartProvider), isFalse);
-        expect(authorization(scoped), TunAuthorizationState.none);
+        expect(authorization(scoped), isA<TunUnasked>());
       });
 
       test('a run a restart begins for a running app is rolled back when '
@@ -5161,8 +5232,8 @@ void main() {
         setTun(scoped, enable: true);
         final first = setupAction.updateConfig();
         await pumpEventQueue();
-        scoped.read(authorizedTunEnableProvider.notifier).value =
-            TunAuthorizationState.none;
+        scoped.read(tunAuthorizationStateProvider.notifier).value =
+            const TunUnasked();
         final second = setupAction.updateConfig();
         await pumpEventQueue();
         final joined = action.restartCore();
@@ -5171,7 +5242,7 @@ void main() {
         await Future.wait([first, second]);
         expect(await Future.wait([restart, joined]), [true, true]);
         expect(coreAction.lifecycleRestarts, 2);
-        expect(authorization(scoped), TunAuthorizationState.authorized);
+        expect(authorization(scoped), isA<TunGrant>());
       });
 
       test('a desktop config with no Core committed is not sent; one that '

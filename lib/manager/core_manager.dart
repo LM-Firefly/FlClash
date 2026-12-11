@@ -431,18 +431,16 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     final tunFault = status.faults
         .where((fault) => fault.service == FaultService.tun)
         .firstOrNull;
-    final tunDisabled = ref.read(tunDisabledThisRunProvider.notifier);
     if (tunFault == null ||
         system.isAndroid ||
-        tunDisabled.value ||
         !ref.read(patchClashConfigProvider).tun.enable) {
       return;
     }
-    tunDisabled.value = true;
-    dialogs.showBanner(
-      '${currentAppLocalizations.tunStartFailed}\n${tunFault.reasonLabel}',
-      level: BannerLevel.error,
-    );
+    ref
+        .read(setupActionProvider.notifier)
+        .disableTunThisRun(
+          '${currentAppLocalizations.tunStartFailed}\n${tunFault.reasonLabel}',
+        );
   }
 
   void _onDialerLoop(String proxyName) {

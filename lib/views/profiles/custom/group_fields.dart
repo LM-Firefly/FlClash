@@ -223,6 +223,8 @@ class GroupUrlFieldRow extends ConsumerWidget {
       leading: leading,
       trailing: FormRowTextField(
         keyboardType: TextInputType.url,
+        autocorrect: false,
+        enableIMEPersonalizedLearning: false,
         inputFormatters: TextInputLimits.limit(TextInputLimits.url),
         initialValue: url,
         onChanged: (value) {
@@ -320,6 +322,8 @@ class GroupExpectedStatusFieldRow extends ConsumerWidget {
       leading: leading,
       trailing: FormRowTextField(
         initialValue: expectedStatus,
+        autocorrect: false,
+        enableIMEPersonalizedLearning: false,
         inputFormatters: TextInputLimits.limit(TextInputLimits.status),
         onChanged: (value) {
           ref

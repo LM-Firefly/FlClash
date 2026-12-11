@@ -45,7 +45,7 @@ final class _Refused extends _Admission {
 typedef _BuildProfileFn =
     Future<BuiltProfile> Function({
       required SetupState setupState,
-      required PatchClashConfig patchConfig,
+      required ConfigInputs inputs,
     });
 
 class _SetupConfigApplier {
@@ -74,40 +74,27 @@ class _SetupConfigApplier {
 
   Ref get _ref => _readRef();
 
-  SetupParams get _setupParams => SetupParams(
-    selectedMap: _ref.read(selectedMapProvider),
-    options: _ref.read(coreOptionsProvider),
-    host: hostSettingsOf(
-      _ref.read(patchClashConfigProvider),
-      credential: _ref.read(hostCredentialProvider),
-      safeMode: _ref.read(safeModeProvider),
-    ),
-  );
-
   // The selection reaches the Core through changeProxy and the host settings
   // through a patch, not through an apply.
-  SetupParams get _appliedParams =>
-      _setupParams.copyWith(selectedMap: const {}, host: null);
+  SetupParams get _appliedParams => _ref
+      .read(setupParamsProvider)
+      .copyWith(selectedMap: const {}, host: null);
 
   /// What [session] is to run; a write of it goes to that session only.
   PatchClashConfig effectivePatchConfig(
     PatchClashConfig config,
     DesktopCoreSession? session,
-  ) {
-    final patchConfig = config.forTrafficStatistics(
-      _ref.read(appSettingProvider).trafficStatistics,
-    );
-    if (_ref.read(safeModeProvider)) {
-      return patchConfig.copyWith(
-        tun: patchConfig.tun.copyWith(enable: false),
-        externalController: ExternalControllerStatus.close,
-      );
-    }
-    return patchConfig.copyWith(
-      tun: patchConfig.tun.copyWith(
-        enable: patchConfig.tun.enable && _admitsTun(session),
-      ),
-      externalController: effectiveControllerOf(patchConfig, safeMode: false),
+  ) => effectiveConfigOf(
+    config,
+    trafficStatistics: _ref.read(appSettingProvider).trafficStatistics,
+    tunAllowed: _admitsTun(session),
+    safeMode: _ref.read(safeModeProvider),
+  );
+
+  ConfigInputs _effectiveInputs(DesktopCoreSession? session) {
+    final inputs = _ref.read(configInputsProvider);
+    return inputs.copyWith(
+      patchConfig: effectivePatchConfig(inputs.patchConfig, session),
     );
   }
 
@@ -127,15 +114,7 @@ class _SetupConfigApplier {
       return false;
     }
     return applied ==
-        (
-          setupState,
-          effectivePatchConfig(
-            _ref.read(patchClashConfigProvider),
-            _core().session,
-          ),
-          _ref.read(networkSettingProvider),
-          _appliedParams,
-        );
+        (setupState, _effectiveInputs(_core().session), _appliedParams);
   }
 
   void _reportIgnoredInbounds(int? profileId, int count) {
@@ -169,12 +148,11 @@ class _SetupConfigApplier {
     try {
       await _core().updateConfig(
         ConfigPatch(
-          externalController: config.externalController.value,
-          secret: config.secret,
-          externalControllerCors: controllerCorsOf(
-            config.externalControllerCors,
+          host: hostSettingsOf(
+            config,
+            credential: _ref.read(hostCredentialProvider),
+            safeMode: _ref.read(safeModeProvider),
           ),
-          hostCredential: _ref.read(hostCredentialProvider),
           options: coreOptionsArgOf(_ref.read(coreOptionsProvider)),
         ),
         generation: session?.connectionGeneration,
@@ -310,11 +288,7 @@ class _SetupConfigApplier {
         session = admitted;
     }
     final pushWatch = Stopwatch()..start();
-    final realPatchConfig = effectivePatchConfig(
-      _ref.read(patchClashConfigProvider),
-      session,
-    );
-    final networkSetting = _ref.read(networkSettingProvider);
+    final inputs = _effectiveInputs(session);
     // Recaptured so _start's catch can roll back after safeRun swallows it.
     (Object, StackTrace)? handoffFailure;
     // Rethrown once the progress ends, so it reaches the caller and not safeRun's banner.
@@ -328,10 +302,7 @@ class _SetupConfigApplier {
         final realProfile = await globalState.safeRun(() async {
           final state = await _ref.read(setupStateProvider(profile?.id).future);
           setupState = state;
-          final built = await _buildProfile(
-            setupState: state,
-            patchConfig: realPatchConfig,
-          );
+          final built = await _buildProfile(setupState: state, inputs: inputs);
           _reportIgnoredInbounds(state.profileId, built.ignoredInbounds);
           return built;
         }, title: 'build profile');
@@ -339,11 +310,13 @@ class _SetupConfigApplier {
         final SetupParams setupParams;
         final AppliedConfig onceApplied;
         try {
-          setupParams = _setupParams.copyWith(base: realProfile?.base);
+          setupParams = _ref
+              .read(setupParamsProvider)
+              .copyWith(base: realProfile?.base);
           onceApplied = switch ((setupState, realProfile)) {
             (final state?, final built?) => AppliedRunning(built.md5, (
               counts: built.counts,
-              inputs: (state, realPatchConfig, networkSetting, _appliedParams),
+              inputs: (state, inputs, _appliedParams),
             )),
             _ => const AppliedFallback(),
           };
@@ -386,7 +359,7 @@ class _SetupConfigApplier {
       globalState.appliedConfig = unchanged!;
       await preloadInvoke?.call();
       await loadConfigWarnings();
-      await _patchHostSettings(realPatchConfig, session);
+      await _patchHostSettings(inputs.patchConfig, session);
       await onUnchanged?.call();
       return SetupResult.applied;
     }

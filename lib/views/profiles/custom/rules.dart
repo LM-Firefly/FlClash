@@ -279,6 +279,7 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
     final field = FormRowTextField(
       initialValue: content,
       keyboardType: TextInputType.name,
+      autocorrect: false,
       inputFormatters: TextInputLimits.limit(TextInputLimits.rule),
       onChanged: (value) {
         ref

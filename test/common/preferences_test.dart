@@ -10,6 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../helpers/preferences.dart';
 
 const _sharedState = SharedState(
+  setupParams: SetupParams(
+    selectedMap: {},
+    options: CoreOptions(testUrl: ''),
+  ),
   stopTip: 'stop',
   startTip: 'start',
   currentProfileName: 'profile',

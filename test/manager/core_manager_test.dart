@@ -510,7 +510,6 @@ void main() {
 
     expect(container.read(coreStatusProvider), CoreStatus.disconnected);
     expect(transitions, [CoreStatus.disconnected]);
-    verifyNever(() => harness.mocks.backend.stop());
 
     await tester.pumpWidget(const SizedBox());
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -1891,7 +1890,7 @@ void main() {
     await tester.pump();
 
     expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
-    expect(container.read(tunDisabledThisRunProvider), isTrue);
+    expect(container.read(tunAuthorizationStateProvider), isA<TunDisabled>());
     expect(container.read(updateParamsProvider).tun?.enable, isFalse);
     expect(setupAction.updates, updatesBefore + 1);
     expect(container.read(serviceFaultsProvider), failed.faults);

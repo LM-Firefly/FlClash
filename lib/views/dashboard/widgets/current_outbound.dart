@@ -65,19 +65,26 @@ class _ExitStatusContentState extends ConsumerState<ExitStatusContent> {
     final ipInfo = entry.value;
     final phase = entry.phase;
     final failed = phase == ProbePhase.failed && ipInfo == null;
+    final awaitingExit = ipInfo == null && !failed;
     final qualityState = ipInfo == null
         ? null
         : ref.watch(ipQualityProvider(ipInfo.ip));
     final quality = qualityState?.value;
     final qualityLoading =
         qualityState != null && quality == null && qualityState.isLoading;
+    final countryCode = ipInfo?.countryCode ?? '';
     return _ExitColumn(
       header: widget.header,
       running: widget.running,
       suspended: widget.suspended,
       info: ipInfo,
+      flag: countryCode.isNotEmpty
+          ? CountryFlag(countryCode)
+          : awaitingExit
+          ? const AwaitedFlag()
+          : const UnknownFlag(),
       failed: failed,
-      loading: ipInfo == null ? !failed : qualityLoading,
+      loading: awaitingExit || qualityLoading,
       checking: phase == ProbePhase.probing || qualityLoading,
       quality: quality,
       onRefresh: () => _refresh(ipInfo?.ip),
@@ -109,6 +116,7 @@ class ExitStatusPreview extends StatelessWidget {
       running: running,
       suspended: suspended,
       info: _previewExit,
+      flag: const UnknownFlag(),
       failed: false,
       loading: false,
       checking: false,
@@ -124,6 +132,7 @@ class _ExitColumn extends StatelessWidget {
     required this.running,
     required this.suspended,
     required this.info,
+    required this.flag,
     required this.failed,
     required this.loading,
     required this.checking,
@@ -135,6 +144,7 @@ class _ExitColumn extends StatelessWidget {
   final bool running;
   final bool suspended;
   final IpInfo? info;
+  final ExitFlag flag;
   final bool failed;
   final bool loading;
   final bool checking;
@@ -154,6 +164,7 @@ class _ExitColumn extends StatelessWidget {
           SizedBox(height: metrics.heroTop),
           OutboundExitRow(
             info: info,
+            flag: flag,
             failed: failed,
             loading: loading,
             checking: checking,

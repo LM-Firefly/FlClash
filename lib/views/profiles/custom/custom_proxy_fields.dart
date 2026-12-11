@@ -293,20 +293,6 @@ extension CustomProxyFieldPresentation on ProxyField {
     _ => false,
   };
 
-  /// The multi-line fields that are not certificates.
-  bool get isPrivateKey => switch (this) {
-    ProxyField.sshPrivateKey ||
-    ProxyField.clientPrivateKey ||
-    ProxyField.pluginPrivateKey ||
-    ProxyField.obfsOptsPrivateKey ||
-    ProxyField.realmPrivateKey ||
-    ProxyField.openVpnKey ||
-    ProxyField.tlsAuth ||
-    ProxyField.tlsCrypt ||
-    ProxyField.tlsCryptV2 => true,
-    _ => false,
-  };
-
   ProxyOptionSection get section => switch (this) {
     _ when isCredential => ProxyOptionSection.authentication,
     _ when const {'grpc-opts', 'xhttp-opts'}.contains(path.first) =>
@@ -380,9 +366,12 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.xhttpPath ||
     ProxyField.mekyaUrl ||
     ProxyField.pluginPath => TextInputLimits.url,
-    _ when kind == ProxyFieldKind.number => TextInputLimits.number,
-    _ when kind == ProxyFieldKind.multiline => TextInputLimits.pem,
-    _ => TextInputLimits.domain,
+    _ => switch (kind) {
+      ProxyFieldKind.number => TextInputLimits.number,
+      ProxyFieldKind.certificate ||
+      ProxyFieldKind.privateKey => TextInputLimits.pem,
+      _ => TextInputLimits.domain,
+    },
   };
 
   String? get hintText => switch (this) {
@@ -419,9 +408,7 @@ class ProxyTextFieldRow extends StatelessWidget {
   final bool digitsOnly;
   final bool policyName;
   final bool invalid;
-  final bool obscureText;
   final Widget? leading;
-  final Widget? suffix;
   final ValueChanged<Object?> onChanged;
 
   const ProxyTextFieldRow({
@@ -436,91 +423,30 @@ class ProxyTextFieldRow extends StatelessWidget {
     this.digitsOnly = false,
     this.policyName = false,
     this.invalid = false,
-    this.obscureText = false,
     this.leading,
-    this.suffix,
   });
 
   @override
   Widget build(BuildContext context) {
-    final field = FormRowTextField(
-      key: ValueKey('$fieldKey-$revision'),
-      initialValue: value,
-      obscureText: obscureText,
-      keyboardType: digitsOnly ? TextInputType.number : TextInputType.text,
-      inputFormatters: digitsOnly
-          ? TextInputLimits.digitsOnly(maxLength)
-          : policyName
-          ? TextInputLimits.policyName(maxLength)
-          : TextInputLimits.limit(maxLength),
-      onChanged: (value) {
-        onChanged(digitsOnly ? int.tryParse(value) : value);
-      },
-      hintText: hintText ?? context.appLocalizations.optional,
-    );
-    final suffix = this.suffix;
     return FormRow(
       title: title,
       invalid: invalid,
       leading: leading,
-      trailing: suffix == null
-          ? field
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(child: field),
-                suffix,
-              ],
-            ),
-    );
-  }
-}
-
-class ProxySecretFieldRow extends StatelessWidget {
-  final String title;
-  final String fieldKey;
-  final int revision;
-  final String? value;
-  final String? hintText;
-  final bool revealed;
-  final VoidCallback onToggleReveal;
-  final Widget? leading;
-  final ValueChanged<Object?> onChanged;
-
-  const ProxySecretFieldRow({
-    super.key,
-    required this.title,
-    required this.fieldKey,
-    required this.revision,
-    required this.value,
-    required this.revealed,
-    required this.onToggleReveal,
-    required this.onChanged,
-    this.hintText,
-    this.leading,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return ProxyTextFieldRow(
-      title: title,
-      fieldKey: fieldKey,
-      revision: revision,
-      value: value,
-      maxLength: TextInputLimits.password,
-      hintText: hintText,
-      obscureText: !revealed,
-      leading: leading,
-      onChanged: onChanged,
-      suffix: MinIconButtonTheme(
-        child: IconButton(
-          tooltip: revealed
-              ? appLocalizations.hidePassword
-              : appLocalizations.showPassword,
-          onPressed: onToggleReveal,
-          icon: GlyphIcon(revealed ? AppGlyphs.eyeOff : AppGlyphs.eye),
-        ),
+      trailing: FormRowTextField(
+        key: ValueKey('$fieldKey-$revision'),
+        initialValue: value,
+        autocorrect: policyName,
+        enableIMEPersonalizedLearning: policyName,
+        keyboardType: digitsOnly ? TextInputType.number : TextInputType.text,
+        inputFormatters: digitsOnly
+            ? TextInputLimits.digitsOnly(maxLength)
+            : policyName
+            ? TextInputLimits.policyName(maxLength)
+            : TextInputLimits.limit(maxLength),
+        onChanged: (value) {
+          onChanged(digitsOnly ? int.tryParse(value) : value);
+        },
+        hintText: hintText ?? context.appLocalizations.optional,
       ),
     );
   }

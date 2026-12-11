@@ -30,7 +30,6 @@ void main() {
     when(() => lifecycle.crashEvents).thenAnswer((_) => crashes.stream);
     when(() => lifecycle.start()).thenAnswer((_) async => result);
     when(() => lifecycle.restart()).thenAnswer((_) async => result);
-    when(() => lifecycle.stop()).thenAnswer((_) async => result);
     when(() => lifecycle.close()).thenAnswer((_) async => result);
     service = CoreService.forTesting(lifecycle: lifecycle, api: api);
   });
@@ -49,11 +48,9 @@ void main() {
     () async {
       expect(await service.start(), same(result));
       expect(await service.restart(), same(result));
-      expect(await service.stop(), same(result));
 
       verify(() => lifecycle.start()).called(1);
       verify(() => lifecycle.restart()).called(1);
-      verify(() => lifecycle.stop()).called(1);
     },
   );
 

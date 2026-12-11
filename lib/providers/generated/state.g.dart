@@ -48,7 +48,7 @@ final class UpdateParamsProvider
   }
 }
 
-String _$updateParamsHash() => r'650c30fcb3df80279d598d06965a41d285d3d672';
+String _$updateParamsHash() => r'a56973e2dac05deba63d962edd5fa1731382cab2';
 
 @ProviderFor(coreOptions)
 final coreOptionsProvider = CoreOptionsProvider._();
@@ -91,40 +91,53 @@ final class CoreOptionsProvider
 
 String _$coreOptionsHash() => r'ef7cb84b1c8ad89180f56c91cf863376c1ff9db5';
 
+@ProviderFor(configInputs)
+final configInputsProvider = ConfigInputsProvider._();
+
+final class ConfigInputsProvider
+    extends $FunctionalProvider<ConfigInputs, ConfigInputs, ConfigInputs>
+    with $Provider<ConfigInputs> {
+  ConfigInputsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'configInputsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$configInputsHash();
+
+  @$internal
+  @override
+  $ProviderElement<ConfigInputs> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  ConfigInputs create(Ref ref) {
+    return configInputs(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ConfigInputs value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ConfigInputs>(value),
+    );
+  }
+}
+
+String _$configInputsHash() => r'08be0e5ac3b43ab403c4464c39746e7b1f4faf03';
+
 @ProviderFor(setupPatch)
 final setupPatchProvider = SetupPatchProvider._();
 
 final class SetupPatchProvider
-    extends
-        $FunctionalProvider<
-          ({
-            bool appendSystemDns,
-            bool bypassPrivateRoute,
-            PatchClashConfig patchConfig,
-            Tailscale tailscale,
-          }),
-          ({
-            bool appendSystemDns,
-            bool bypassPrivateRoute,
-            PatchClashConfig patchConfig,
-            Tailscale tailscale,
-          }),
-          ({
-            bool appendSystemDns,
-            bool bypassPrivateRoute,
-            PatchClashConfig patchConfig,
-            Tailscale tailscale,
-          })
-        >
-    with
-        $Provider<
-          ({
-            bool appendSystemDns,
-            bool bypassPrivateRoute,
-            PatchClashConfig patchConfig,
-            Tailscale tailscale,
-          })
-        > {
+    extends $FunctionalProvider<ConfigInputs, ConfigInputs, ConfigInputs>
+    with $Provider<ConfigInputs> {
   SetupPatchProvider._()
     : super(
         from: null,
@@ -141,53 +154,24 @@ final class SetupPatchProvider
 
   @$internal
   @override
-  $ProviderElement<
-    ({
-      bool appendSystemDns,
-      bool bypassPrivateRoute,
-      PatchClashConfig patchConfig,
-      Tailscale tailscale,
-    })
-  >
-  $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
+  $ProviderElement<ConfigInputs> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
 
   @override
-  ({
-    bool appendSystemDns,
-    bool bypassPrivateRoute,
-    PatchClashConfig patchConfig,
-    Tailscale tailscale,
-  })
-  create(Ref ref) {
+  ConfigInputs create(Ref ref) {
     return setupPatch(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(
-    ({
-      bool appendSystemDns,
-      bool bypassPrivateRoute,
-      PatchClashConfig patchConfig,
-      Tailscale tailscale,
-    })
-    value,
-  ) {
+  Override overrideWithValue(ConfigInputs value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride:
-          $SyncValueProvider<
-            ({
-              bool appendSystemDns,
-              bool bypassPrivateRoute,
-              PatchClashConfig patchConfig,
-              Tailscale tailscale,
-            })
-          >(value),
+      providerOverride: $SyncValueProvider<ConfigInputs>(value),
     );
   }
 }
 
-String _$setupPatchHash() => r'f3c14cf47ffc33d209897665cbcf42ba151109b8';
+String _$setupPatchHash() => r'79120eba2ee31545d5cad61552d23b6665106289';
 
 @ProviderFor(trayState)
 final trayStateProvider = TrayStateProvider._();
@@ -389,6 +373,47 @@ final class GetHotKeyActionFamily extends $Family
   String toString() => r'getHotKeyActionProvider';
 }
 
+@ProviderFor(setupParams)
+final setupParamsProvider = SetupParamsProvider._();
+
+final class SetupParamsProvider
+    extends $FunctionalProvider<SetupParams, SetupParams, SetupParams>
+    with $Provider<SetupParams> {
+  SetupParamsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'setupParamsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$setupParamsHash();
+
+  @$internal
+  @override
+  $ProviderElement<SetupParams> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  SetupParams create(Ref ref) {
+    return setupParams(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(SetupParams value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<SetupParams>(value),
+    );
+  }
+}
+
+String _$setupParamsHash() => r'1569653194dea8fd59e6fcc4116e6c568d7f52b2';
+
 @ProviderFor(sharedState)
 final sharedStateProvider = SharedStateProvider._();
 
@@ -428,7 +453,7 @@ final class SharedStateProvider
   }
 }
 
-String _$sharedStateHash() => r'c17e27e4c88f230b2c5f267057486f3cffe61221';
+String _$sharedStateHash() => r'5829f80a2f520c27289f29f7bba718fed668e1cd';
 
 @ProviderFor(vpnRouteAddress)
 final vpnRouteAddressProvider = VpnRouteAddressProvider._();

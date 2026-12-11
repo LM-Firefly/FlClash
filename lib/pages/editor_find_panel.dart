@@ -233,6 +233,7 @@ class FindPanel extends StatelessWidget implements PreferredSizeWidget {
       hintText: context.appLocalizations.replace,
       controller: controller.replaceInputController,
       focusNode: controller.replaceInputFocusNode,
+      keyboardHelps: false,
       onSubmitted: () {
         if (controller.matchCount == 0) {
           return;
@@ -253,6 +254,7 @@ class _FindField extends StatelessWidget {
     required this.focusNode,
     required this.onSubmitted,
     this.trailing,
+    this.keyboardHelps = true,
   });
 
   final Glyph glyph;
@@ -261,6 +263,7 @@ class _FindField extends StatelessWidget {
   final FocusNode focusNode;
   final VoidCallback onSubmitted;
   final Widget? trailing;
+  final bool keyboardHelps;
 
   @override
   Widget build(BuildContext context) {
@@ -274,6 +277,8 @@ class _FindField extends StatelessWidget {
           focusNode: focusNode,
           onSubmitted: onSubmitted,
           trailing: trailing,
+          autocorrect: keyboardHelps,
+          enableIMEPersonalizedLearning: keyboardHelps,
         ),
       ),
     );

@@ -282,36 +282,44 @@ CoreOptionsArg coreOptionsArgOf(models.CoreOptions options) => CoreOptionsArg(
   mitmCapture: options.mitmCapture,
 );
 
-/// Off is sent as an empty list, since a patch that left the field out would
-/// keep a cross-origin grant in force.
-ControllerCorsArg controllerCorsOf(bool allowed) => ControllerCorsArg(
-  allowOrigins: allowed ? const ['*'] : const [],
-  allowPrivateNetwork: allowed,
-);
+models.PatchClashConfig effectiveConfigOf(
+  models.PatchClashConfig config, {
+  required bool trafficStatistics,
+  required bool tunAllowed,
+  required bool safeMode,
+}) {
+  final base = config.forTrafficStatistics(trafficStatistics);
+  return base.copyWith(
+    tun: base.tun.copyWith(enable: base.tun.enable && tunAllowed && !safeMode),
+    externalController: _effectiveControllerOf(base, safeMode: safeMode),
+  );
+}
 
-ExternalControllerStatus effectiveControllerOf(
+ExternalControllerStatus _effectiveControllerOf(
   models.PatchClashConfig config, {
   required bool safeMode,
 }) => safeMode || config.secret.isEmpty
     ? ExternalControllerStatus.close
     : config.externalController;
 
-/// What a host-driven Core takes only from its host, never from a profile.
-JsonMap hostSettingsOf(
+HostSettings hostSettingsOf(
   models.PatchClashConfig config, {
   required String credential,
   required bool safeMode,
-}) => {
-  'externalController': effectiveControllerOf(config, safeMode: safeMode).value,
-  'secret': config.secret,
-  'externalControllerCors': controllerCorsOf(
-    config.externalControllerCors,
-  ).toJson(),
-  'hostCredential': credential,
-};
+}) => HostSettings(
+  externalController: _effectiveControllerOf(config, safeMode: safeMode).value,
+  secret: config.secret,
+  // Off is an empty list: a patch without the field keeps the grant in force.
+  externalControllerCors: ControllerCorsArg(
+    allowOrigins: config.externalControllerCors ? const ['*'] : const [],
+    allowPrivateNetwork: config.externalControllerCors,
+  ),
+  hostCredential: credential,
+);
 
-/// What the general overrides leave of [config], as the live patch. A field
-/// the user did not pick for override is left null so the profile keeps its own.
+/// What the general overrides leave of [config], which [effectiveConfigOf] made,
+/// as the live patch. A field the user did not pick for override is left null so
+/// the profile keeps its own.
 ConfigPatch configPatchOf(
   models.PatchClashConfig config, {
   required List<String> authentication,
@@ -336,12 +344,9 @@ ConfigPatch configPatchOf(
       GeneralOverrideKey.tcpConcurrent,
       config.tcpConcurrent,
     ),
-    externalController: effectiveControllerOf(config, safeMode: false).value,
-    secret: config.secret,
-    externalControllerCors: controllerCorsOf(config.externalControllerCors),
+    host: hostSettingsOf(config, credential: hostCredential, safeMode: false),
     unifiedDelay: picked(GeneralOverrideKey.unifiedDelay, config.unifiedDelay),
     authentication: authentication,
-    hostCredential: hostCredential,
     geoAutoUpdate: config.geoAutoUpdate,
     geoUpdateInterval: config.geoUpdateInterval,
     geoxUrl: config.geoXUrl.raw,

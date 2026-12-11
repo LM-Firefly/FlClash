@@ -7,15 +7,22 @@ ConfigPatch updateParams(Ref ref) {
   );
   final options = ref.watch(coreOptionsProvider);
   final hostCredential = ref.watch(hostCredentialProvider);
-  final tunDisabled = ref.watch(tunDisabledThisRunProvider);
+  final tunDisabled = ref.watch(
+    tunAuthorizationStateProvider.select((state) => state is TunDisabled),
+  );
   final trafficStatistics = ref.watch(
     appSettingProvider.select((state) => state.trafficStatistics),
   );
+  final safeMode = ref.watch(safeModeProvider);
   return ref.watch(
     patchClashConfigProvider.select(
       (state) => configPatchOf(
-        (tunDisabled ? state.copyWith.tun(enable: false) : state)
-            .forTrafficStatistics(trafficStatistics),
+        effectiveConfigOf(
+          state,
+          trafficStatistics: trafficStatistics,
+          tunAllowed: !tunDisabled,
+          safeMode: safeMode,
+        ),
         authentication: authentication.credentials,
         hostCredential: hostCredential,
         options: options,
@@ -48,27 +55,36 @@ CoreOptions coreOptions(Ref ref) {
 }
 
 @riverpod
-({
-  PatchClashConfig patchConfig,
-  bool appendSystemDns,
-  bool bypassPrivateRoute,
-  Tailscale tailscale,
-})
-setupPatch(Ref ref) {
-  return (
-    patchConfig: ref.watch(
-      patchClashConfigProvider.select((state) => state.setupOnly),
+ConfigInputs configInputs(Ref ref) {
+  final network = ref.watch(
+    networkSettingProvider.select(
+      (state) => (
+        appendSystemDns: state.appendSystemDns,
+        bypassPrivateRoute: state.bypassPrivateRoute,
+        authentication: state.authentication,
+      ),
     ),
-    appendSystemDns: ref.watch(
-      networkSettingProvider.select((state) => state.appendSystemDns),
-    ),
-    // Android's VPN service takes it on its next start instead.
-    bypassPrivateRoute:
-        system.isDesktop &&
-        ref.watch(
-          networkSettingProvider.select((state) => state.bypassPrivateRoute),
-        ),
+  );
+  return ConfigInputs(
+    patchConfig: ref.watch(patchClashConfigProvider),
+    appendSystemDns: network.appendSystemDns,
+    bypassPrivateRoute: network.bypassPrivateRoute,
+    authentication: network.authentication,
     tailscale: ref.watch(tailscaleSettingProvider),
+  );
+}
+
+@riverpod
+ConfigInputs setupPatch(Ref ref) {
+  return ref.watch(
+    configInputsProvider.select(
+      (inputs) => inputs.copyWith(
+        patchConfig: inputs.patchConfig.setupOnly,
+        authentication: defaultAuthenticationProps,
+        // Android's VPN service takes it on its next start instead.
+        bypassPrivateRoute: system.isDesktop && inputs.bypassPrivateRoute,
+      ),
+    ),
   );
 }
 
@@ -238,50 +254,46 @@ HotKeyAction getHotKeyAction(Ref ref, HotAction hotAction) {
 }
 
 @riverpod
-SharedState sharedState(Ref ref) {
-  ref.watch(loadedLocaleProvider);
-  final currentProfile = ref.watch(
-    currentProfileProvider.select(
-      (state) => CurrentProfileSelectorState(
-        label: state?.label ?? '',
-        selectedMap: state?.selectedMap ?? {},
+SetupParams setupParams(Ref ref) {
+  final hostCredential = ref.watch(hostCredentialProvider);
+  final safeMode = ref.watch(safeModeProvider);
+  return SetupParams(
+    selectedMap: ref.watch(selectedMapProvider),
+    options: ref.watch(coreOptionsProvider),
+    host: ref.watch(
+      patchClashConfigProvider.select(
+        (config) => hostSettingsOf(
+          config,
+          credential: hostCredential,
+          safeMode: safeMode,
+        ).toJson(),
       ),
     ),
+  );
+}
+
+@riverpod
+SharedState sharedState(Ref ref) {
+  ref.watch(loadedLocaleProvider);
+  final currentProfileName = ref.watch(
+    currentProfileProvider.select((state) => state?.label ?? ''),
   );
   final appSetting = ref.watch(
     appSettingProvider.select(
       (state) => (
         onlyStatisticsProxy: state.onlyStatisticsProxy,
         showStopAction: state.showNotificationStopAction,
-        checkCertificate: state.checkCertificate,
       ),
     ),
   );
-  final currentProfileName = currentProfile.label;
-  final selectedMap = currentProfile.selectedMap;
-  final hostCredential = ref.watch(hostCredentialProvider);
-  final safeMode = ref.watch(safeModeProvider);
-  final onlyStatisticsProxy = appSetting.onlyStatisticsProxy;
   return SharedState(
     currentProfileName: currentProfileName,
-    onlyStatisticsProxy: onlyStatisticsProxy,
+    onlyStatisticsProxy: appSetting.onlyStatisticsProxy,
     showStopAction: appSetting.showStopAction,
     stopText: currentAppLocalizations.stop,
     stopTip: currentAppLocalizations.stopVpn,
     startTip: currentAppLocalizations.startVpn,
-    setupParams: SetupParams(
-      selectedMap: selectedMap,
-      options: ref.watch(coreOptionsProvider),
-      host: ref.watch(
-        patchClashConfigProvider.select(
-          (config) => hostSettingsOf(
-            config,
-            credential: hostCredential,
-            safeMode: safeMode,
-          ),
-        ),
-      ),
-    ),
+    setupParams: ref.watch(setupParamsProvider),
     vpnOptions: ref.watch(vpnOptionsProvider).value,
     mitm: ref.watch(
       patchClashConfigProvider.select((config) => config.mitm.enable),

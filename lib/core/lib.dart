@@ -28,11 +28,8 @@ class CoreLib extends CoreBackend {
   Future<CoreLifecycleResult>? _closeOperation;
   Future<void> _lastOperation = Future<void>.value();
   int _lifecycleRevision = 0;
-  Object? _sessionIntent;
 
   bool get _closed => _closeOperation != null;
-
-  bool get _wantsSession => _sessionIntent != null;
 
   @visibleForTesting
   CoreLib.scoped(this._service, {CoreApi? api})
@@ -55,8 +52,8 @@ class CoreLib extends CoreBackend {
 
   factory CoreLib() => _instance ??= CoreLib.scoped(service!);
 
-  /// Runs one transition at a time, so a stop or close waits for a start in
-  /// flight to give back what it had already opened.
+  /// Runs one transition at a time, so a close waits for a start in flight to
+  /// give back what it had already opened.
   Future<CoreLifecycleResult> _enqueue(
     Future<CoreLifecycleResult> Function(int revision) transition,
   ) {
@@ -67,18 +64,13 @@ class CoreLib extends CoreBackend {
   }
 
   Future<CoreLifecycleResult> _requestRun(
-    Future<CoreLifecycleResult> Function(int, Object) transition,
-  ) {
-    if (_closed) {
-      return Future.error(StateError('Core lifecycle is closed'));
-    }
-    final intent = _sessionIntent ??= Object();
-    return _enqueue((revision) => transition(revision, intent));
-  }
+    Future<CoreLifecycleResult> Function(int revision) transition,
+  ) => _closed
+      ? Future.error(StateError('Core lifecycle is closed'))
+      : _enqueue(transition);
 
   @override
-  Future<CoreLifecycleResult> start() =>
-      _requestRun((revision, _) => _start(revision));
+  Future<CoreLifecycleResult> start() => _requestRun(_start);
 
   Future<CoreLifecycleResult> _start(int revision) async {
     if (_connected) {
@@ -87,14 +79,14 @@ class CoreLib extends CoreBackend {
         outcome: CoreLifecycleOutcome.coalesced,
       );
     }
-    if (!_wantsSession) {
+    if (_closed) {
       return _superseded(revision);
     }
     final initializationError = await _service.init();
     if (initializationError.isNotEmpty) {
       throw StateError(initializationError);
     }
-    if (!_wantsSession) {
+    if (_closed) {
       await _service.shutdown();
       return _superseded(revision);
     }
@@ -119,7 +111,7 @@ class CoreLib extends CoreBackend {
       await _disconnect();
       throw StateError(syncError);
     }
-    if (!_wantsSession) {
+    if (_closed) {
       return _superseded(revision);
     }
     return CoreLifecycleResult(
@@ -143,23 +135,10 @@ class CoreLib extends CoreBackend {
   int get lifecycleRevision => _lifecycleRevision;
 
   @override
-  Future<CoreLifecycleResult> restart() =>
-      _requestRun((revision, intent) async {
-        await _stop(revision);
-        if (!identical(_sessionIntent, intent)) {
-          return _superseded(revision);
-        }
-        return _start(revision);
-      });
-
-  @override
-  Future<CoreLifecycleResult> stop() {
-    if (_closed) {
-      return Future.error(StateError('Core lifecycle is closed'));
-    }
-    _sessionIntent = null;
-    return _enqueue(_stop);
-  }
+  Future<CoreLifecycleResult> restart() => _requestRun((revision) async {
+    await _stop(revision);
+    return _start(revision);
+  });
 
   Future<CoreLifecycleResult> _stop(int revision) async {
     if (!_connected) {
@@ -186,7 +165,6 @@ class CoreLib extends CoreBackend {
   }
 
   Future<CoreLifecycleResult> _close() async {
-    _sessionIntent = null;
     try {
       return await _enqueue(_stop);
     } finally {

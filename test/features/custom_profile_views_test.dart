@@ -788,6 +788,11 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
+    for (final title in [l10n.testUrl, l10n.expectedStatus]) {
+      final input = tester.widget<EditableText>(fieldIn(title));
+      expect(input.autocorrect, isFalse, reason: title);
+      expect(input.enableIMEPersonalizedLearning, isFalse, reason: title);
+    }
     await tester.enterText(fieldIn(l10n.expectedStatus), '200');
     for (final title in titles) {
       await tester.enterText(fieldIn(title), '');

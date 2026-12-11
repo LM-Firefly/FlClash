@@ -78,15 +78,17 @@ final Map<String, _Call> _calls = {
       logLevel: LogLevel.info,
       ipv6: true,
       tcpConcurrent: true,
-      externalController: '127.0.0.1:9090',
-      secret: 's',
-      externalControllerCors: ControllerCorsArg(
-        allowOrigins: ['*'],
-        allowPrivateNetwork: true,
+      host: HostSettings(
+        externalController: '127.0.0.1:9090',
+        secret: 's',
+        externalControllerCors: ControllerCorsArg(
+          allowOrigins: ['*'],
+          allowPrivateNetwork: true,
+        ),
+        hostCredential: 'h:s',
       ),
       unifiedDelay: true,
       authentication: ['u:p'],
-      hostCredential: 'h:s',
       geoAutoUpdate: true,
       geoUpdateInterval: 24,
       geoxUrl: {'geoip': 'http://g'},

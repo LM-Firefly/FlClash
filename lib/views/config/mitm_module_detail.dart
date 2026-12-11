@@ -263,6 +263,7 @@ class MitmModuleView extends ConsumerWidget {
         subtitle: value.isEmpty ? null : Text(value),
         dialogTitle: title,
         value: value,
+        keyboardType: TextInputType.url,
         onChanged: (next) {
           if (next != null) {
             save(next);

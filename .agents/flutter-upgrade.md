@@ -122,9 +122,9 @@ be checked against the new SDK with a plain `diff` of that file between the two 
 - **Workaround:** `_LiquidGlassHostLayer._snapshot` sets each slot's transform inside a `save` of its own, and each
   band's offset, restored before the layer is.
 - **Remove when:** a test fails on an SDK that has the bug and passes on the new one without the `save`s. The
-  frosted-pane case of `test/widgets/liquid_glass_host_test.dart` cannot decide it: under
-  `flutter test --enable-impeller` it passes without the band offset's `save` on both 3.47.9 and 3.50.0. The slot's
-  `save` also scopes its `clipRect`, so it stays whatever the engine does.
+  frosted-pane case of `plugins/prism_ui/test/widgets/liquid_glass_host_test.dart` cannot decide it:
+  under `flutter test --enable-impeller` it passes without the band offset's `save` on both 3.47.9 and
+  3.50.0. The slot's `save` also scopes its `clipRect`, so it stays whatever the engine does.
 
 ## Removed before their check ran
 

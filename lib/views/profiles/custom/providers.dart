@@ -405,12 +405,15 @@ class _ProxyProviderOptionsViewState
     required String? value,
     required int maxLength,
     required ValueChanged<String?> onChanged,
+    bool partOfName = false,
   }) {
     return FormRow(
       title: option.label(context.appLocalizations),
       leading: leading,
       trailing: FormRowTextField(
         initialValue: value,
+        autocorrect: partOfName,
+        enableIMEPersonalizedLearning: partOfName,
         inputFormatters: TextInputLimits.limit(maxLength),
         onChanged: (value) => onChanged(value.isEmpty ? null : value),
         hintText: context.appLocalizations.optional,
@@ -537,6 +540,7 @@ class _ProxyProviderOptionsViewState
         leading: leading,
         value: proxyOverride.additionalPrefix,
         maxLength: TextInputLimits.proxyName,
+        partOfName: true,
         onChanged: (value) => _update(
           (options) => options.copyWith.proxyOverride(additionalPrefix: value),
         ),
@@ -546,6 +550,7 @@ class _ProxyProviderOptionsViewState
         leading: leading,
         value: proxyOverride.additionalSuffix,
         maxLength: TextInputLimits.proxyName,
+        partOfName: true,
         onChanged: (value) => _update(
           (options) => options.copyWith.proxyOverride(additionalSuffix: value),
         ),

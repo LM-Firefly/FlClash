@@ -1233,6 +1233,36 @@ void main() {
     verify(() => mocks.api.fetchMitmModule(name: '${_remote.id}')).called(1);
   });
 
+  testWidgets('the keyboard neither corrects nor learns a text argument', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      MitmModuleView(id: _remote.id),
+      remoteContent: moduleDetails(
+        _module,
+        moduleRead(
+          arguments: const [
+            {
+              'name': 'Token',
+              'kind': {'type': 'input'},
+              'number': false,
+              'default': '',
+              'line': 3,
+            },
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Token'));
+    await tester.pumpAndSettle();
+
+    final input = tester.widget<EditableText>(find.byType(EditableText));
+    expect(input.autocorrect, isFalse);
+    expect(input.enableIMEPersonalizedLearning, isFalse);
+  });
+
   testWidgets('an argument is saved on the module', (tester) async {
     await pump(
       tester,
@@ -1278,6 +1308,9 @@ void main() {
 
     await tester.tap(find.text(_remote.url!));
     await tester.pumpAndSettle();
+    final input = tester.widget<EditableText>(find.byType(EditableText));
+    expect(input.autocorrect, isFalse);
+    expect(input.enableIMEPersonalizedLearning, isFalse);
     await tester.enterText(
       find.byType(EditableText),
       'https://example.com/moved.sgmodule',

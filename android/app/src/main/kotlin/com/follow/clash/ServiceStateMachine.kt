@@ -202,18 +202,15 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         host.scope.async { stop(request) }
 
     fun applySharedState(state: SharedState) = synchronized(sharedStateLock) {
-        val next = state.copy(setupParams = state.setupParams ?: synced?.setupParams)
-        synced = next
-        sharedState = next
+        synced = state
+        sharedState = state
         publishSharedState()
     }
 
-    // The preferences are saved a second after a sync, so a sync wins every field it carried; the
-    // stored setup params count only when no full state was synced.
+    // The preferences are saved a second after a sync, so a sync wins over them.
     private fun restoreSharedState(stored: SharedState): SharedState =
         synchronized(sharedStateLock) {
-            val base = synced ?: stored
-            sharedState = base.copy(setupParams = base.setupParams ?: stored.setupParams)
+            sharedState = synced ?: stored
             publishSharedState()
             sharedState
         }

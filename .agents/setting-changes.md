@@ -48,7 +48,7 @@ To move a setting onto this path:
    written there through `generalOverrideJson` and sent by `configPatchOf` only while picked, so both paths leave an
    unpicked one to the profile. `external-controller` and `secret` are the exception: a hosted Core takes them,
    with the host credential, only from its host and warns about any it finds in a config, so the task writes them
-   empty. Every apply carries them as `config.apply`'s `host` (`hostSettingsOf`), `SharedState` keeps the same
+   empty. Every apply carries them as `config.apply`'s `host` (`HostSettings`), `SharedState` keeps the same
    object so a native start on Android applies them too, and a resume that applies nothing patches them in.
 
 Prefer update whenever the Core has a setter for the setting, because an apply reloads the whole config.
@@ -56,7 +56,11 @@ Prefer update whenever the Core has a setter for the setting, because an apply r
 ## Apply
 
 `CoreManager` answers each change of `setupPatchProvider` with `applyProfileDebounce(silence: true)`. That call
-rebuilds the profile YAML and hands it to the Core's `config.apply` through `setupConfig`. The provider holds four values:
+rebuilds the profile YAML and hands it to the Core's `config.apply` through `setupConfig`.
+
+`ConfigInputs` is everything the profile build takes from the settings. The build gets it as its argument,
+`inputsApplied` compares it, and `setupPatchProvider` is it with what update carries reset, `authentication`
+included. That leaves:
 
 - `PatchClashConfig.setupOnly`: the config with every field that update carries reset to its default.
 - `NetworkProps.appendSystemDns`.
@@ -70,7 +74,7 @@ A change to anything else in `PatchClashConfig` therefore reaches it. Today that
 extra inbound ports (`port`, `socks-port`, `redir-port`, `tproxy-port`), the dialer options (`keep-alive-*`,
 `disable-keep-alive`, `interface-name`, its mode, `routing-mark`), `global-ua` and `mitm` but its `capture`, which the
 task writes over the profile's own section. A new `PatchClashConfig` field written by `_makeRealProfileTask` lands here without further
-work. A value the profile build reads from another settings object has to be added to `setupPatchProvider`.
+work. A value the profile build takes from another settings object is added to `ConfigInputs`.
 
 `applyProfileDebounce` waits for the changes to stop for at least 2 s, and no less than the last push to the Core
 took, up to 10 s. The floor takes in a few switches flipped in a row and keeps a change made just before leaving a page

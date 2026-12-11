@@ -177,111 +177,62 @@ final class RootAccessProvider
 
 String _$rootAccessHash() => r'59f43852dbede9ebe3301b885d63cd0a3961126d';
 
-@ProviderFor(AuthorizedTunEnable)
-final authorizedTunEnableProvider = AuthorizedTunEnableProvider._();
+/// Written by `SetupAction` alone. Never saved, so the next launch tries TUN
+/// again.
 
-final class AuthorizedTunEnableProvider
-    extends $NotifierProvider<AuthorizedTunEnable, TunAuthorizationState> {
-  AuthorizedTunEnableProvider._()
+@ProviderFor(TunAuthorizationState)
+final tunAuthorizationStateProvider = TunAuthorizationStateProvider._();
+
+/// Written by `SetupAction` alone. Never saved, so the next launch tries TUN
+/// again.
+final class TunAuthorizationStateProvider
+    extends $NotifierProvider<TunAuthorizationState, TunAuthorization> {
+  /// Written by `SetupAction` alone. Never saved, so the next launch tries TUN
+  /// again.
+  TunAuthorizationStateProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'authorizedTunEnableProvider',
+        name: r'tunAuthorizationStateProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$authorizedTunEnableHash();
+  String debugGetCreateSourceHash() => _$tunAuthorizationStateHash();
 
   @$internal
   @override
-  AuthorizedTunEnable create() => AuthorizedTunEnable();
+  TunAuthorizationState create() => TunAuthorizationState();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(TunAuthorizationState value) {
+  Override overrideWithValue(TunAuthorization value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<TunAuthorizationState>(value),
+      providerOverride: $SyncValueProvider<TunAuthorization>(value),
     );
   }
 }
 
-String _$authorizedTunEnableHash() =>
-    r'75958aeb341f93a4573209f7bae5057936d9700a';
+String _$tunAuthorizationStateHash() =>
+    r'ff3ed1bc7edf1320ab1bafa56dcc5ef0469bdf08';
 
-abstract class _$AuthorizedTunEnable extends $Notifier<TunAuthorizationState> {
-  TunAuthorizationState build();
+/// Written by `SetupAction` alone. Never saved, so the next launch tries TUN
+/// again.
+
+abstract class _$TunAuthorizationState extends $Notifier<TunAuthorization> {
+  TunAuthorization build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<TunAuthorizationState, TunAuthorizationState>;
+    final ref = this.ref as $Ref<TunAuthorization, TunAuthorization>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<TunAuthorizationState, TunAuthorizationState>,
-              TunAuthorizationState,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-/// Never saved, so the next launch tries TUN again.
-
-@ProviderFor(TunDisabledThisRun)
-final tunDisabledThisRunProvider = TunDisabledThisRunProvider._();
-
-/// Never saved, so the next launch tries TUN again.
-final class TunDisabledThisRunProvider
-    extends $NotifierProvider<TunDisabledThisRun, bool> {
-  /// Never saved, so the next launch tries TUN again.
-  TunDisabledThisRunProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'tunDisabledThisRunProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$tunDisabledThisRunHash();
-
-  @$internal
-  @override
-  TunDisabledThisRun create() => TunDisabledThisRun();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
-  }
-}
-
-String _$tunDisabledThisRunHash() =>
-    r'01edfcc68ce3a00ec133ce8be8f7e2bafd381517';
-
-/// Never saved, so the next launch tries TUN again.
-
-abstract class _$TunDisabledThisRun extends $Notifier<bool> {
-  bool build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<bool, bool>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<bool, bool>,
-              bool,
+              AnyNotifier<TunAuthorization, TunAuthorization>,
+              TunAuthorization,
               Object?,
               Object?
             >;

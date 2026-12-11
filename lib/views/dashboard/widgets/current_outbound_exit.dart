@@ -36,10 +36,29 @@ double outboundExitHeight(
     _ipChipGap +
     _chipHeight(large);
 
+sealed class ExitFlag {
+  const ExitFlag();
+}
+
+class AwaitedFlag extends ExitFlag {
+  const AwaitedFlag();
+}
+
+class CountryFlag extends ExitFlag {
+  const CountryFlag(this.code);
+
+  final String code;
+}
+
+class UnknownFlag extends ExitFlag {
+  const UnknownFlag();
+}
+
 class OutboundExitRow extends StatelessWidget {
   const OutboundExitRow({
     super.key,
     required this.info,
+    required this.flag,
     required this.failed,
     required this.loading,
     required this.checking,
@@ -52,6 +71,7 @@ class OutboundExitRow extends StatelessWidget {
   });
 
   final IpInfo? info;
+  final ExitFlag flag;
   final bool failed;
   final bool loading;
   final bool checking;
@@ -98,10 +118,9 @@ class OutboundExitRow extends StatelessWidget {
       spacing: 12,
       children: [
         _CountryBadge(
-          countryCode: info?.countryCode,
+          flag: flag,
           size: badgeSize,
           active: active,
-          loading: loading,
           checking: checking,
           onRefresh: onRefresh,
         ),
@@ -235,18 +254,16 @@ class _QualityChip extends StatelessWidget {
 
 class _CountryBadge extends StatefulWidget {
   const _CountryBadge({
-    required this.countryCode,
+    required this.flag,
     required this.size,
     required this.active,
-    required this.loading,
     required this.checking,
     required this.onRefresh,
   });
 
-  final String? countryCode;
+  final ExitFlag flag;
   final double size;
   final bool active;
-  final bool loading;
   final bool checking;
   final VoidCallback onRefresh;
 
@@ -266,11 +283,9 @@ class _CountryBadgeState extends State<_CountryBadge> {
         : colorScheme.onSurfaceVariant;
     final enabled = !widget.checking;
     final size = widget.size;
-    final code = widget.countryCode;
+    final flag = widget.flag;
     final tooltip = context.appLocalizations.retry;
     final unknown = _UnknownCountry(size: size, color: foreground);
-    final hasCode = code != null && code.isNotEmpty;
-    final placeholder = !hasCode && widget.loading;
     // ActivityIndicator's 4 wide ring fills 20/24 of it; the 2 clears the flag.
     final ringSize = (size / 2 + 2 + 4) * 2 * 24 / 20;
     return Tooltip(
@@ -298,23 +313,22 @@ class _CountryBadgeState extends State<_CountryBadge> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  if (placeholder)
-                    SkeletonPill(width: size, height: size)
-                  else if (hasCode)
-                    _CircleFlag(
+                  switch (flag) {
+                    AwaitedFlag() => SkeletonPill(width: size, height: size),
+                    CountryFlag(:final code) => _CircleFlag(
                       key: ValueKey(code),
                       code: code,
                       size: size,
                       fallback: unknown,
-                    )
-                  else
-                    _MarkShadow(child: unknown),
+                    ),
+                    UnknownFlag() => _MarkShadow(child: unknown),
+                  },
                   Positioned.fill(
                     child: OverflowBox(
                       maxWidth: ringSize,
                       maxHeight: ringSize,
                       child: FadeBox(
-                        child: widget.checking && !placeholder
+                        child: widget.checking && flag is! AwaitedFlag
                             ? ActivityIndicator(size: ringSize)
                             : const SizedBox.shrink(),
                       ),

@@ -575,20 +575,8 @@ extension CustomProxyExt on CustomProxy {
     _ => const [],
   };
 
-  /// The username, password and UUID among [fields], which tell one account
-  /// on a server from another.
-  List<ProxyField> get credentials => [
-    for (final field in fields)
-      if (const {
-        ProxyField.username,
-        ProxyField.password,
-        ProxyField.uuid,
-      }.contains(field))
-        field,
-  ];
-
-  /// What tells one account on a server from another, in a type that has no
-  /// [credentials] the key it signs in with.
+  /// What tells one account on a server from another: the username, password
+  /// and UUID, or in a type with none of them the key it signs in with.
   List<ProxyField> get accountKeys => [
     for (final field in fields)
       if (const {

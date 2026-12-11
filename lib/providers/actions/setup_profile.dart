@@ -19,20 +19,11 @@ class _SetupProfileBuilder {
 
   Future<BuiltProfile> build({
     required SetupState setupState,
-    required PatchClashConfig patchConfig,
+    required ConfigInputs inputs,
   }) async {
     final core = _core();
     final profileId = setupState.profileId;
     final defaultUA = globalState.packageInfo.ua;
-    final networkSetting = _ref.read(
-      networkSettingProvider.select(
-        (state) => (
-          appendSystemDns: state.appendSystemDns,
-          bypassPrivateRoute: state.bypassPrivateRoute,
-          authentication: state.authentication,
-        ),
-      ),
-    );
     final isCustom = setupState.profileType == ProfileType.custom;
     final scriptContent = isCustom ? null : await setupState.script?.content;
     final hasScript = scriptContent?.isNotEmpty == true;
@@ -79,13 +70,13 @@ class _SetupProfileBuilder {
         profilesPath: directory,
         profileId: profileId,
         rawConfig: rawConfig,
-        realPatchConfig: patchConfig,
+        realPatchConfig: inputs.patchConfig,
         overrides: setupState.overrides,
-        bypassPrivateRoute: networkSetting.bypassPrivateRoute,
-        appendSystemDns: networkSetting.appendSystemDns,
+        bypassPrivateRoute: inputs.bypassPrivateRoute,
+        appendSystemDns: inputs.appendSystemDns,
         addedRules: setupState.addedRules,
         defaultUA: defaultUA,
-        authentication: networkSetting.authentication.credentials,
+        authentication: inputs.authentication.credentials,
         exitTargets: setupState.exitTargets,
         outboundNames: switch ((profileId, profileBase)) {
           (final id?, final base?) when hasCustomExit => await _outboundNamesOf(
@@ -100,11 +91,9 @@ class _SetupProfileBuilder {
             : lastMatchTarget(profileBase.base.matchRules),
         safeMode: _ref.read(safeModeProvider),
         mitmModules: setupState.mitmModules,
-        tailscale: await _ref
-            .read(tailscaleSettingProvider)
-            .withDefaultHostname(
-              () => _ref.read(tailnetDefaultHostnameProvider.future),
-            ),
+        tailscale: await inputs.tailscale.withDefaultHostname(
+          () => _ref.read(tailnetDefaultHostnameProvider.future),
+        ),
         keepOverlay: profileBase != null,
       ),
     );

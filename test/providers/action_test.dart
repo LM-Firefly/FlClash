@@ -886,10 +886,7 @@ void main() {
         await setupAction.updateConfig();
 
         expect(setupAction.authorizationRequestCount, 1);
-        expect(
-          container.read(authorizedTunEnableProvider),
-          TunAuthorizationState.authorized,
-        );
+        expect(container.read(tunAuthorizationStateProvider), isA<TunGrant>());
         expect(coreAction.lifecycleRestartCount, 1);
       },
     );
@@ -959,10 +956,7 @@ void main() {
       expect(applied, isTrue);
       expect(setupAction.authorizationRequestCount, 1);
       expect(coreAction.lifecycleRestartCount, 1);
-      expect(
-        container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.authorized,
-      );
+      expect(container.read(tunAuthorizationStateProvider), isA<TunGrant>());
     });
 
     test('reopens authorization and propagates a failed restart', () async {
@@ -990,10 +984,7 @@ void main() {
         throwsA(same(_restartFailure)),
       );
 
-      expect(
-        container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.none,
-      );
+      expect(container.read(tunAuthorizationStateProvider), isA<TunUnasked>());
     });
 
     test('asks once while an authorization request is pending', () async {
@@ -1011,10 +1002,7 @@ void main() {
       container.read(setupActionProvider);
 
       final first = setupAction.requestAdmin(true);
-      expect(
-        container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.unauthorized,
-      );
+      expect(container.read(tunAuthorizationStateProvider), isA<TunAsking>());
 
       expect(await setupAction.requestAdmin(true), isNull);
       expect(setupAction.authorizationRequestCount, 1);

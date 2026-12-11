@@ -947,7 +947,7 @@ void main() {
     test('reaches the Core through the config patch', () {
       final patch = _patchOf(open.copyWith(secret: 'abc'));
 
-      expect(patch.secret, 'abc');
+      expect(patch.host?.secret, 'abc');
       expect(patch.toJson()['secret'], 'abc');
     });
   });

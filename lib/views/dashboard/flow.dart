@@ -145,15 +145,12 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
   @override
   void didUpdateWidget(DashboardFlow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.editing) {
-      _release(keep: false);
-      _collapsing.clear();
-    }
-    if (!listEquals(widget.widgets, _shown)) {
+    if (!widget.editing || !listEquals(widget.widgets, _shown)) {
       _release(keep: false);
       _cards = widget.widgets;
       _leaving.clear();
       _entering.clear();
+      _collapsing.clear();
     }
     _syncSway();
   }

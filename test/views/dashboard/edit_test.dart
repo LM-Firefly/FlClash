@@ -403,6 +403,24 @@ void main() {
     await teardown(tester);
   });
 
+  testWidgets('leaving the edit while a card goes out takes the card with it', (
+    tester,
+  ) async {
+    seed(const [DashboardWidget.currentOutbound, DashboardWidget.networkSpeed]);
+    await pumpEditor(tester);
+
+    await tester.tap(find.byTooltip('Remove Network speed'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('Done'));
+    await settle(tester);
+
+    expect(saved(), const [DashboardWidget.currentOutbound]);
+    expect(find.byType(NetworkSpeedCard), findsNothing);
+
+    await teardown(tester);
+  });
+
   testWidgets('a row just added is gone at once when animations are off', (
     tester,
   ) async {

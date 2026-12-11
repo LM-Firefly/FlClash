@@ -55,21 +55,18 @@ void main() {
   });
 
   group('lifecycle methods', () {
-    test('start, restart, stop, and close delegate to the backend', () async {
+    test('start, restart, and close delegate to the backend', () async {
       final backend = mocks.backend;
       when(backend.start).thenAnswer((_) async => _applied);
       when(backend.restart).thenAnswer((_) async => _applied);
-      when(backend.stop).thenAnswer((_) async => _applied);
       when(backend.close).thenAnswer((_) async => _applied);
 
       expect(await controller.start(), same(_applied));
       expect(await controller.restart(), same(_applied));
-      expect(await controller.stop(), same(_applied));
       expect(await controller.close(), same(_applied));
 
       verify(backend.start).called(1);
       verify(backend.restart).called(1);
-      verify(backend.stop).called(1);
       verify(backend.close).called(1);
     });
 

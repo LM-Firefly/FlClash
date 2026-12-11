@@ -65,29 +65,6 @@ void main() {
     expect(calls, 2);
   });
 
-  group('AuthorizedTunEnable provider', () {
-    test('default is none', () {
-      expect(
-        container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.none,
-      );
-    });
-
-    test('can store authorized and unauthorized results', () {
-      final notifier = container.read(authorizedTunEnableProvider.notifier);
-      notifier.update((_) => TunAuthorizationState.authorized);
-      expect(
-        container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.authorized,
-      );
-      notifier.update((_) => TunAuthorizationState.unauthorized);
-      expect(
-        container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.unauthorized,
-      );
-    });
-  });
-
   group('Packages provider', () {
     test('default is empty list', () {
       expect(container.read(packagesProvider), isEmpty);

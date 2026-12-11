@@ -65,6 +65,11 @@ void main() {
     );
     expect(find.text('Optional'), findsOneWidget);
     expect(find.byTooltip('Batch import'), findsNothing);
+    final url = tester.widget<EditableText>(
+      find.descendant(of: _field('URL'), matching: find.byType(EditableText)),
+    );
+    expect(url.autocorrect, isFalse);
+    expect(url.enableIMEPersonalizedLearning, isFalse);
     expect(_focused(tester, _field('URL')), isTrue);
 
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -106,6 +111,14 @@ void main() {
     expect(find.text('Batch import'), findsOneWidget);
     expect(find.byTooltip('Single import'), findsOneWidget);
     expect(find.text('1 to add, 0 skipped as existing'), findsOneWidget);
+    final box = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byType(TextField),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(box.autocorrect, isFalse);
+    expect(box.enableIMEPersonalizedLearning, isFalse);
 
     await tester.enterText(
       find.byType(TextField),

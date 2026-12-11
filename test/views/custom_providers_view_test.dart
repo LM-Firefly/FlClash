@@ -306,6 +306,20 @@ void main() {
     }
     await tester.pageBack();
     await tester.pumpAndSettle();
+    for (final (title, partOfName) in [
+      (l.expectedStatus, false),
+      (l.additionalPrefix, true),
+      (l.additionalSuffix, true),
+    ]) {
+      final input = tester.widget<EditableText>(
+        find.descendant(
+          of: find.widgetWithText(FormRow, title),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(input.autocorrect, partOfName, reason: title);
+      expect(input.enableIMEPersonalizedLearning, partOfName, reason: title);
+    }
     await tester.tap(find.widgetWithText(TextButton, l.save));
     await tester.pumpAndSettle();
 

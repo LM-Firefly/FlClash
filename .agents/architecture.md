@@ -154,10 +154,10 @@ checks. Fields the schema has no tiers for, inside proxies and listeners, are li
 
 An open external controller always has a secret, because mihomo serves a controller with an empty one to every local
 user and, through CORS, to any page the user visits. `PatchClashConfig.secret` is that secret and it belongs to FlClash,
-as the address does: the task writes it over whatever the profile carries, and `ConfigPatch.secret` hands the same value
+as the address does: the task writes it over whatever the profile carries, and `ConfigPatch.host` hands the same value
 to a running Core, which restarts the controller when it changes. `ensureControllerSecret` keeps the pair consistent
 (an open controller gets a generated secret, a closed one drops it, so every opening rotates it) and runs where a
-config enters the app: the settings toggle, startup, and `writeConfig` for a restored backup. `_effectivePatchConfig`
+config enters the app: the settings toggle, startup, and `writeConfig` for a restored backup. `effectiveConfigOf`
 reports a controller without a secret as closed, and `_makeRealProfileTask` independently closes it without a secret
 or in safe mode, so a writer that skips `ensureControllerSecret` opens nothing. The settings page shows the secret in
 an editable row, which refuses an empty value.
@@ -256,7 +256,7 @@ integration notes (`docs/rust-core/integration.md`, local only), before a releas
 
 ### Shared Flutter Layer
 
-`CoreController.start()`, `restart()`, `stop()`, and `close()` are the only shared lifecycle facade. `close()` is terminal;
+`CoreController.start()`, `restart()`, and `close()` are the only shared lifecycle facade. `close()` is terminal;
 callers must not try to reuse a closed platform implementation.
 
 `CoreAction` in `lib/providers/actions/core.dart` owns the user-facing Core status, and `SetupAction` in
@@ -264,15 +264,16 @@ callers must not try to reuse a closed platform implementation.
 
 - `startCore()` publishes `connecting`, starts the platform Core, publishes `connected`, then initializes Core state. A
   startup error publishes `disconnected` and displays the error.
-- A TUN failure changes only this run's effective value, never the saved setting. `tunDisabledThisRunProvider` is
-  kept alive, not persisted, and starts false; a refused authorization (`AuthorizeCode.error`) and a TUN fault from the
-  Core (`CoreManager._onEngineStatus`, desktop only) both set it and nothing else. The TUN value sent to the Core is
-  the saved setting and `SetupAction._admitsTun(session)` together: an authorization, the negated flag, a session the
+- A TUN failure changes only this run's effective value, never the saved setting. `tunAuthorizationStateProvider`
+  holds where the run stands (`TunUnasked`, `TunAsking`, `TunGrant`, `TunDisabled`); it is kept alive, not persisted,
+  and only `SetupAction` writes it. A refused authorization (`AuthorizeCode.error`) and a TUN fault from the Core
+  (`CoreManager._onEngineStatus`, desktop only) both end in `disableTunThisRun`. The TUN value sent to the Core is
+  the saved setting and `SetupAction._admitsTun(session)` together: a grant, a session the
   grant holds for (a grant that needed a restart holds only for Cores launched after it, by `launchEpoch`), and, where
   the Helper grants TUN, a session the Helper runs. Full applies and patches both take the session first and write to
   that connection only (`generation`, which the native outbox checks as it queues the frame; a replaced one fails
   `session_superseded` unsent). On desktop, with no session committed, nothing is written:
-  the config waits for a restart in progress, or fails when there is none. While it is set,
+  the config waits for a restart in progress, or fails when there is none. Once disabled,
   `requestAdmin` passes without asking again, and the failure banner shows once, when it flips. Turning TUN off and on
   again does not clear it; a restart of the app retries. The copy says TUN is not used this run, never that the
   switch was turned off.
@@ -280,7 +281,7 @@ callers must not try to reuse a closed platform implementation.
   worker and one `CoreRestart`; every caller waits for its final result. `CoreAction` takes part only to replace the
   Core (`_relaunch`) and to show a restart that threw as stopped (`_markStopped`). What is pending is one step:
   nothing, a reapply, or a fresh session; a fresh session outranks a reapply. The lifecycle revision a grant's session
-  must have been launched after is kept in `TunGrant.freshAfter`, not in the step. A stop or close issued while the
+  must have been launched after is kept in `TunGrant.freshAfter`, not in the step. A close issued while the
   lifecycle restart runs supersedes it, which ends the worker. Otherwise it reapplies running state or the profile,
   rereading `wantsRunning` on every pass (the start state, or a run lost with its Core and due to resume) until nothing
   is pending, so the newest start intent wins.
@@ -416,11 +417,8 @@ Android deliberately keeps Flutter requests optimistic and the native layer auth
   the same mode reuses it without restarting, through the one test (`ServiceRunner.adopt`) both the repeat and the
   adoption take. The reply waits for the run to settle and carries the options it actually runs on and since when it
   runs, or null when it did not start; `SetupAction` records the reply, never what it sent, so `VpnManager` sees a reused run that differs.
-- `SharedState` syncs are numbered where they arrive on the platform thread (`claimSharedState`, process-wide) and
-  either applied or rejected when they fail to parse. Each field group keeps the newest sync that carried it: a sync
-  without `setupParams` is a patch that only carries the general fields, and the engine's first sync is full. A start
-  from preferences waits until every sync at or below its claim has an outcome, unless a newer full sync is applied
-  already, and then takes every field from the syncs, and from the stored preferences only what no sync carried.
+- Every `SharedState` sync is the whole state, applied on the platform thread as it arrives or rejected when it fails
+  to parse. A start from preferences takes the last sync, and the stored preferences only when there was none.
 - The service channel keeps state snapshots apart from commands. `SharedState` carries only fields where the newest
   value is all that counts and a replay changes nothing, and `syncState` answers once the sync is applied. A switch
   with a side effect the caller must know took effect is its own command, answered once carried out and sent only
@@ -984,8 +982,10 @@ over it, as iOS's does, and lets go 0.2 s after the change, as LiquidGlassKit's 
   does, and the page holds still, so a menu opening and closing each capture twice rather than every frame.
   On the SwiftShader emulator that cut a menu's frames from 17 render passes to 12.4, against 11.1 without glass, but
   saved time only within noise: what glass still adds there, about half again a frame, is the shader over the
-  growing platter. A held pane casts its shadow after itself, over its capture rather than in it, since a shadow moving with it would
-  renew the capture. Once the returning platter is inside its button, the glass eases back to the button's frost so
+  growing platter. Every pane casts its shadow after itself, over its capture rather than in it: a shadow moving with a
+  held pane would renew the capture, and a lens, which reads past its edge, drew speckles and pale arcs from its own.
+  `GooSurface` alone draws its shadows before its pane: no caller gives it both glass and shadows, and one that did
+  would have to move them after it. Once the returning platter is inside its button, the glass eases back to the button's frost so
   the last frame is the button itself; a falling frost would renew the capture each tenth, about a dozen times, so the
   pane holds one taken at the button's frost (`holdFrost`) and the shader frosts past it until the two meet. Skia has
   no shader to frost past a capture and renews it as before. The anchor's snapshot is taken under
@@ -1003,7 +1003,7 @@ over it, as iOS's does, and lets go 0.2 s after the change, as LiquidGlassKit's 
   itself. The glass holds its capture over all a press may cover (`hold`), and keeps its frost at 16 dp of the screen
   as it grows in from 1.2 times its size and swells under a press (`steadyFrost`), where it would have frosted up to a
   fifth more while the alert is all but clear, so it captures once as it opens, rather than every frame its scrim
-  fades and its size moves, and not at all as it is pressed or closes. Its shadow lies over its capture, as a held
+  fades and its size moves, and not at all as it is pressed or closes. Its shadow lies over its capture, as every
   pane's does, which leaves its rim's outermost pixels up to 15/255 lighter and the rest within 2/255 of before. On
   the SwiftShader emulator, median of three alternating runs, that took opening and closing an alert from 45.2 to 42.2
   ms a frame and pressing it from 44.4 to 41.4, in either tier within half a millisecond. Its plain buttons and fields
@@ -1118,8 +1118,6 @@ Three controls switch a page between a few views, and each has one place.
   as the dock's lens bends its destinations, but shallower and without magnifying them, as iOS magnifies nothing
   here. The lens casts its shadow through `LiquidGlass.shadows`, which keeps it outside the pane: drawn as a
   decoration under the clear pane it showed through, a grey smudge 15 levels darker than the track on a light page.
-  A pane whose style refracts outward, as `lens` does, casts its shadow over its own layer, the dock's and the
-  switch's lenses with it: it reads past its edge, and reading its own shadow drew speckles and pale arcs there.
 - `ConnectedButton` and `ConnectedButtonGroup` also carry the home page's dashboard cards (outbound mode, the live
   connections feed), where the switch is the card's content and may carry a glyph or a count. Do not add a fourth
   look.
@@ -1931,7 +1929,7 @@ for the process-wide handles that exist before the provider container, and `safe
 `lib/providers/app.dart` for everything reached through Riverpod, which is also what tests override. Settings are never
 rewritten; each owner reads the flag where it would otherwise act:
 
-- Core config: `SetupAction._effectivePatchConfig` is the one place the profile path and `updateConfig` derive what
+- Core config: `effectiveConfigOf` is the one place the profile path and `updateConfig` derive what
   the Core receives from the user's `PatchClashConfig`. In safe mode it reports `tun.enable: false` and
   `ExternalControllerStatus.close`, so the generated profile and every `updateConfig` carry no TUN and an empty
   `external-controller` (the Core's `route.ReCreateServer` binds no RESTful API port) while the settings keep the

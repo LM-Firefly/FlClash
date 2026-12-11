@@ -680,6 +680,7 @@ class UpdateGeoUrlFormDialog extends StatelessWidget {
       title: title,
       value: url,
       resetValue: defaultValue,
+      keyboardType: TextInputType.url,
       inputFormatters: TextInputLimits.limit(TextInputLimits.url),
       validator: (value) {
         if (value == null || value.isEmpty) {

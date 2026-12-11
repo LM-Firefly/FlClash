@@ -462,6 +462,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Behavior'), findsNothing);
     expect(find.text('Format'), findsNothing);
+    final url = tester.widget<EditableText>(
+      find.descendant(
+        of: _rowField('URL'),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(url.autocorrect, isFalse);
+    expect(url.enableIMEPersonalizedLearning, isFalse);
 
     await tester.enterText(_rowField('URL'), 'https://example.com/ads.list');
     await tester.tap(find.widgetWithText(TextButton, 'Save'));

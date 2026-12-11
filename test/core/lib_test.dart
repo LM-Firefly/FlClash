@@ -154,12 +154,12 @@ void main() {
       await subscription.cancel();
     });
 
-    test('stays quiet when the lib itself stops the session', () async {
+    test('stays quiet when the lib itself replaces the session', () async {
       await lib.start();
       final reasons = <String>[];
       final subscription = lib.crashes.listen(reasons.add);
 
-      await lib.stop();
+      await lib.restart();
       await Future<void>.delayed(Duration.zero);
 
       expect(reasons, isEmpty);
@@ -305,17 +305,6 @@ void main() {
       expect(service.frames.generation, isNull);
     });
 
-    test('gives way to a stop and leaves no session open', () async {
-      final start = lib.start();
-      await Future<void>.delayed(Duration.zero);
-      final stop = lib.stop();
-      service.initGate!.complete();
-
-      expect((await start).outcome, CoreLifecycleOutcome.superseded);
-      expect((await stop).outcome, CoreLifecycleOutcome.coalesced);
-      expect(service.frames.generation, isNull);
-    });
-
     test('takes a second start as the same one', () async {
       final first = lib.start();
       await Future<void>.delayed(Duration.zero);
@@ -325,38 +314,6 @@ void main() {
       expect((await first).outcome, CoreLifecycleOutcome.applied);
       expect((await second).outcome, CoreLifecycleOutcome.coalesced);
       expect(service.calls, ['init', 'syncState']);
-    });
-  });
-
-  group('stop', () {
-    test('coalesces when there is nothing connected', () async {
-      final result = await lib.stop();
-
-      expect(result.outcome, CoreLifecycleOutcome.coalesced);
-      expect(service.calls, isEmpty);
-    });
-
-    test('disconnects the frames then shuts the service down', () async {
-      await lib.start();
-      service.calls.clear();
-
-      final result = await lib.stop();
-
-      expect(result.outcome, CoreLifecycleOutcome.applied);
-      expect(service.calls, ['shutdown']);
-      expect(service.framesLive['shutdown'], isFalse);
-      expect(service.frames.generation, isNull);
-    });
-
-    test('a failed shutdown throws but still closes the gate', () async {
-      await lib.start();
-      service.shutdownResult = false;
-
-      await expectLater(lib.stop(), throwsA(isA<StateError>()));
-
-      service.shutdownResult = true;
-      final again = await lib.stop();
-      expect(again.outcome, CoreLifecycleOutcome.coalesced);
     });
   });
 
@@ -372,23 +329,16 @@ void main() {
     expect(service.frames.generation, isNot(first));
   });
 
-  test('a stop issued while a restart shuts the old session down keeps it '
-      'from starting, and a start after that starts once', () async {
+  test('a restart whose shutdown fails throws and leaves no session, so the '
+      'next start opens one', () async {
     await lib.start();
-    service.calls.clear();
-    final gate = service.shutdownGate = Completer<void>();
+    service.shutdownResult = false;
 
-    final restart = lib.restart();
-    await pumpEventQueue();
-    expect(service.calls, ['shutdown']);
-    final stop = lib.stop();
-    final start = lib.start();
-    gate.complete();
+    await expectLater(lib.restart(), throwsA(isA<StateError>()));
+    expect(service.frames.generation, isNull);
 
-    expect((await restart).outcome, CoreLifecycleOutcome.superseded);
-    expect((await stop).outcome, CoreLifecycleOutcome.coalesced);
-    expect((await start).outcome, CoreLifecycleOutcome.applied);
-    expect(service.calls.where((call) => call == 'init'), hasLength(1));
+    service.shutdownResult = true;
+    expect((await lib.start()).outcome, CoreLifecycleOutcome.applied);
   });
 
   test('close during restart shutdown leaves no new session', () async {
@@ -417,7 +367,25 @@ void main() {
       expect(result.outcome, CoreLifecycleOutcome.applied);
 
       await expectLater(lib.start(), throwsA(isA<StateError>()));
-      await expectLater(lib.stop(), throwsA(isA<StateError>()));
+      await expectLater(lib.restart(), throwsA(isA<StateError>()));
+    });
+
+    test('with nothing connected asks the service for nothing', () async {
+      final result = await lib.close();
+
+      expect(result.outcome, CoreLifecycleOutcome.coalesced);
+      expect(service.calls, isEmpty);
+    });
+
+    test('disconnects the frames then shuts the service down', () async {
+      await lib.start();
+      service.calls.clear();
+
+      await lib.close();
+
+      expect(service.calls, ['shutdown']);
+      expect(service.framesLive['shutdown'], isFalse);
+      expect(service.frames.generation, isNull);
     });
 
     test('runs the shutdown once no matter how often it is called', () async {

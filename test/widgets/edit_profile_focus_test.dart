@@ -156,6 +156,21 @@ void main() {
     },
   );
 
+  testWidgets('the keyboard neither corrects nor learns the subscription url', (
+    tester,
+  ) async {
+    await pumpEditProfile(tester);
+
+    final url = tester.widget<EditableText>(
+      find.descendant(
+        of: find.widgetWithText(FormRow, currentAppLocalizations.url),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(url.autocorrect, isFalse);
+    expect(url.enableIMEPersonalizedLearning, isFalse);
+  });
+
   testWidgets('saving with auto update off ignores an emptied interval', (
     tester,
   ) async {

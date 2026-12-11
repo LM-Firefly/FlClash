@@ -433,8 +433,6 @@ enum EditorFontSize {
 
 enum AuthorizeCode { none, success, error, insecureInstallDir }
 
-enum TunAuthorizationState { none, authorized, unauthorized }
-
 enum FunctionTag {
   scriptNotification,
   updateConfig,
@@ -705,7 +703,8 @@ enum ProxyFieldKind {
   choice,
   list,
   map,
-  multiline,
+  certificate,
+  privateKey,
 }
 
 /// A key of a proxy definition the form edits, at [path] since the core reads
@@ -717,14 +716,14 @@ enum ProxyField {
   psk(['psk'], ProxyFieldKind.secret),
   key(['key'], ProxyFieldKind.secret),
   privateKey(['private-key'], ProxyFieldKind.secret),
-  sshPrivateKey(['private-key'], ProxyFieldKind.multiline),
+  sshPrivateKey(['private-key'], ProxyFieldKind.privateKey),
   publicKey(['public-key']),
-  ca(['ca'], ProxyFieldKind.multiline),
-  openVpnCert.extra(['cert'], ProxyFieldKind.multiline),
-  openVpnKey.extra(['key'], ProxyFieldKind.multiline),
-  tlsAuth.extra(['tls-auth'], ProxyFieldKind.multiline),
-  tlsCrypt.extra(['tls-crypt'], ProxyFieldKind.multiline),
-  tlsCryptV2.extra(['tls-crypt-v2'], ProxyFieldKind.multiline),
+  ca(['ca'], ProxyFieldKind.certificate),
+  openVpnCert.extra(['cert'], ProxyFieldKind.certificate),
+  openVpnKey.extra(['key'], ProxyFieldKind.privateKey),
+  tlsAuth.extra(['tls-auth'], ProxyFieldKind.privateKey),
+  tlsCrypt.extra(['tls-crypt'], ProxyFieldKind.privateKey),
+  tlsCryptV2.extra(['tls-crypt-v2'], ProxyFieldKind.privateKey),
   privateKeyPassphrase(['private-key-passphrase'], ProxyFieldKind.secret),
   preSharedKey(['pre-shared-key'], ProxyFieldKind.secret),
   authStr(['auth-str'], ProxyFieldKind.secret),
@@ -818,8 +817,8 @@ enum ProxyField {
   skipCertVerify(['skip-cert-verify'], ProxyFieldKind.toggle),
   disableSni.extra(['disable-sni'], ProxyFieldKind.toggle),
   fingerprint.extra(['fingerprint']),
-  certificate.extra(['certificate'], ProxyFieldKind.multiline),
-  clientPrivateKey.extra(['private-key'], ProxyFieldKind.multiline),
+  certificate.extra(['certificate'], ProxyFieldKind.certificate),
+  clientPrivateKey.extra(['private-key'], ProxyFieldKind.privateKey),
   nameCertVerify.extra(['name-cert-verify']),
   clientFingerprint(['client-fingerprint'], ProxyFieldKind.choice),
   realityPublicKey(['reality-opts', 'public-key']),
@@ -859,11 +858,11 @@ enum ProxyField {
   pluginCertificate.extra([
     'plugin-opts',
     'certificate',
-  ], ProxyFieldKind.multiline),
+  ], ProxyFieldKind.certificate),
   pluginPrivateKey.extra([
     'plugin-opts',
     'private-key',
-  ], ProxyFieldKind.multiline),
+  ], ProxyFieldKind.privateKey),
   pluginNameCertVerify.extra(['plugin-opts', 'name-cert-verify']),
   pluginAlpn.extra(['plugin-opts', 'alpn'], ProxyFieldKind.list),
   pluginHeaders.extra(['plugin-opts', 'headers'], ProxyFieldKind.map),
@@ -901,11 +900,11 @@ enum ProxyField {
   obfsOptsCertificate.extra([
     'obfs-opts',
     'certificate',
-  ], ProxyFieldKind.multiline),
+  ], ProxyFieldKind.certificate),
   obfsOptsPrivateKey.extra([
     'obfs-opts',
     'private-key',
-  ], ProxyFieldKind.multiline),
+  ], ProxyFieldKind.privateKey),
   obfsOptsNameCertVerify.extra(['obfs-opts', 'name-cert-verify']),
   obfsOptsSkipCertVerify.extra([
     'obfs-opts',
@@ -977,11 +976,11 @@ enum ProxyField {
   realmCertificate.extra([
     'realm-opts',
     'certificate',
-  ], ProxyFieldKind.multiline),
+  ], ProxyFieldKind.certificate),
   realmPrivateKey.extra([
     'realm-opts',
     'private-key',
-  ], ProxyFieldKind.multiline),
+  ], ProxyFieldKind.privateKey),
   realmNameCertVerify.extra(['realm-opts', 'name-cert-verify']),
   idleSessionCheckInterval.extra([
     'idle-session-check-interval',

@@ -50,7 +50,7 @@ another session may share the checkout.
   with a counting wrapper around the generated function. A riverpod 3 observer subclass is a `final class`.
 - Queries: a real drift database on `NativeDatabase.memory().interceptWith(...)` or `createInBackground` over a temp
   file, counting `QueryInterceptor.runSelect` per table. Seed inside `tester.runAsync`.
-- Glass: `flutter test --enable-impeller` and `LiquidGlassHost.debugLastCapture`, reset to null before every pump, since
+- Glass: `flutter test --enable-impeller` and `LiquidGlassDebug.lastCapture`, reset to null before every pump, since
   a retained frame keeps the last record.
 - Frames: pump 16 ms at a time and record each frame's rebuilds and a `Stopwatch`; the frame index maps to the
   transition's first frame, first visible paint, end of motion, and settle. `getCpuSamples` through `vm_service` with

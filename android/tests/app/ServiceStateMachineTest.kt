@@ -1332,7 +1332,7 @@ class ServiceStateMachineTest {
     }
 
     @Test
-    fun `syncState applies full and patched snapshots before the handler returns`() = runTest {
+    fun `syncState applies each snapshot before the handler returns`() = runTest {
         val host = FakeHost(backgroundScope)
         val wire = ServiceWire()
         ServiceChannel(wire, host.machine, backgroundScope, { host.spool }) { _, result -> result.notImplemented() }
@@ -1341,7 +1341,11 @@ class ServiceStateMachineTest {
             currentProfileName = "A",
             setupParams = JsonParser.parseString("""{"selected-map":{"G":"Flutter"}}""").asJsonObject,
         )
-        val patch = SharedState(vpnOptions = vpnOptions(enable = false), currentProfileName = "B", mitm = true)
+        val newer = configuredState(enable = false).copy(
+            currentProfileName = "B",
+            mitm = true,
+            setupParams = JsonParser.parseString("""{"selected-map":{"G":"Newer"}}""").asJsonObject,
+        )
         host.storedSharedState = configuredState().copy(
             setupParams = JsonParser.parseString("""{"selected-map":{"G":"Disk"}}""").asJsonObject,
         )
@@ -1351,7 +1355,7 @@ class ServiceStateMachineTest {
         assertTrue(first.isCompleted)
         assertEquals("", first.await())
 
-        val second = wire.call("syncState", gson.toJson(patch))
+        val second = wire.call("syncState", gson.toJson(newer))
         assertEquals("B", host.notificationParams.last().title)
         assertTrue(host.mitm.last())
         assertTrue(second.isCompleted)
@@ -1363,7 +1367,7 @@ class ServiceStateMachineTest {
         host.machine.handleStartAction()
 
         assertEquals(false, host.service.lastOptions?.enable)
-        assertTrue(host.lastSetupParams!!.contains("Flutter"))
+        assertTrue(host.lastSetupParams!!.contains("Newer"))
         assertEquals("B", host.notificationParams.last().title)
         assertEquals(RunState.STARTED, host.machine.runState.value)
     }
@@ -1574,39 +1578,27 @@ class ServiceStateMachineTest {
     }
 
     @Test
-    fun `stored preferences keep a newer sync and add only its setup params`() = runTest {
+    fun `a sync wins over the stored preferences`() = runTest {
         val host = FakeHost(backgroundScope)
         val machine = host.machine
-        host.storedSharedState = configuredState(enable = true).copy(currentProfileName = "Stored")
-        machine.sync(SharedState(vpnOptions = vpnOptions(enable = false), currentProfileName = "Synced"))
+        host.storedSharedState = configuredState(enable = true).copy(
+            currentProfileName = "Stored",
+            setupParams = JsonParser.parseString("""{"selected-map":{"G":"Stored"}}""").asJsonObject,
+        )
+        machine.sync(
+            configuredState(enable = false).copy(
+                currentProfileName = "Synced",
+                setupParams = JsonParser.parseString("""{"selected-map":{"G":"Synced"}}""")
+                    .asJsonObject,
+            ),
+        )
 
         machine.handleStartAction()
         testScheduler.runCurrent()
 
         assertEquals(false, host.service.lastOptions?.enable)
         assertEquals("Synced", host.notificationParams.last().title)
-        assertTrue(host.lastSetupParams!!.contains("selected-map"))
-    }
-
-    @Test
-    fun `a newer full sync keeps its setup params over the stored ones`() = runTest {
-        val host = FakeHost(backgroundScope)
-        val machine = host.machine
-        host.storedSharedState = configuredState().copy(
-            setupParams = JsonParser.parseString("""{"selected-map":{"G":"Stored"}}""").asJsonObject,
-        )
-        machine.sync(
-            configuredState().copy(
-                setupParams = JsonParser.parseString("""{"selected-map":{"G":"Synced"}}""")
-                    .asJsonObject,
-            ),
-        )
-        machine.sync(SharedState(vpnOptions = vpnOptions(), currentProfileName = "Patched"))
-
-        machine.handleStartAction()
-
         assertTrue(host.lastSetupParams!!.contains("Synced"))
-        assertEquals("Patched", host.notificationParams.last().title)
     }
 
     @Test

@@ -93,9 +93,6 @@ class CoreService extends CoreBackend implements ListenerBackend {
   Future<CoreLifecycleResult> restart() => _lifecycle.restart();
 
   @override
-  Future<CoreLifecycleResult> stop() => _lifecycle.stop();
-
-  @override
   Future<CoreLifecycleResult> close() {
     return _closeOperation ??= _close();
   }

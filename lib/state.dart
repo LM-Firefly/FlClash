@@ -12,12 +12,7 @@ import 'common/common.dart';
 import 'enum/enum.dart';
 import 'models/models.dart';
 
-typedef AppliedInputs = (
-  SetupState,
-  PatchClashConfig,
-  NetworkProps,
-  SetupParams,
-);
+typedef AppliedInputs = (SetupState, ConfigInputs, SetupParams);
 
 sealed class AppliedConfig {
   const AppliedConfig();
