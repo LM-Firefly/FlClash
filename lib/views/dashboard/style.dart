@@ -70,6 +70,11 @@ abstract final class DashboardShadows {
   static List<BoxShadow> e2(BuildContext context) =>
       context.colorScheme.brightness == Brightness.dark ? _e2Dark : _e2Light;
 
+  static List<BoxShadow> mark(BuildContext context) =>
+      context.colorScheme.brightness == Brightness.dark
+      ? _markDark
+      : _markLight;
+
   static BoxShadow _shadow(
     int alpha,
     double y,
@@ -100,6 +105,10 @@ abstract final class DashboardShadows {
   ];
 
   static final _e2Dark = [_shadow(0x80, 2, 6), _shadow(0xB3, 32, 64, -12)];
+
+  static final _markLight = [_shadow(0x14, 1, 2), _shadow(0x24, 4, 10)];
+
+  static final _markDark = [_shadow(0x36, 1, 2), _shadow(0x5C, 4, 10)];
 }
 
 /// Off the [AppCorner] scale: a dashboard card is taller than any other

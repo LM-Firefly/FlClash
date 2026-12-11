@@ -39,10 +39,11 @@ nothing nests below it, so a design that needs a fifth level needs fewer contain
 - What floats over content, dialogs, menus, popups, the mobile dock, toasts, takes `SurfaceLevel.floatingOf`: `card`
   in light, `block` in dark. A shadow does not show on a dark page, so a float has to come out lighter than the cards
   it covers, and its content scopes to that level so a block inside still steps away from it.
-- Shadows mark what floats, plus the dashboard cards. Cards in a scrolling list have none; a grid of proxies with a
-  blurred shadow each costs raster time for no extra layering. A render object that paints a shadow itself draws it
-  with `drawRSuperellipse`, as `ShapeDecoration` does: Impeller blurs a superellipse in one analytic pass, but a path
-  through an offscreen Gaussian blur on every frame, which made the shadows the largest raster cost of an opening menu.
+- Shadows mark what floats, plus the dashboard cards and the status card's exit flag. Cards in a scrolling list have
+  none; a grid of proxies with a blurred shadow each costs raster time for no extra layering. A render object that
+  paints a shadow itself draws it with `drawRSuperellipse`, as `ShapeDecoration` does: Impeller blurs a superellipse in
+  one analytic pass, but a path through an offscreen Gaussian blur on every frame, which made the shadows the largest
+  raster cost of an opening menu.
   A shadow is black at an opacity, so one measured on iOS darkens FlClash's surfaces as it darkens iOS's own: the
   surfaces differ from iOS's too little to call for retuning, and over the dark page, which is not black, a shadow
   shows where iOS's would not.
@@ -137,9 +138,11 @@ Color marks the one item that differs, never the structure around it.
   (`DashboardColors.series2`), so they differ by lightness under any seed. Tertiary is not a series color.
 - **Text**: titles and values `onSurface`, labels and secondary lines `onSurfaceVariant`. `outline` is not a text
   color, and a value is never tinted primary.
-- **Marks** that only identify, a country badge, a group or service icon, a source avatar, sit on a neutral well with
-  `onSurfaceVariant`. An app's own icon is drawn bare, with no well; an app without one gets a letter on a filled tile
-  as large as the platform's icons look (`appIconBodies` in `lib/plugins/app_icon.dart`).
+- **Marks** that only identify, a group or service icon, a source avatar, sit on a neutral well with
+  `onSurfaceVariant`. An app's own icon and the status card's exit flag are drawn bare, with no well or outline, the
+  flag over a soft shadow (`DashboardShadows.mark`); an exit without a flag shows a globe on a well. An app without an
+  icon gets a letter on a filled tile as large as the platform's icons look (`appIconBodies` in
+  `lib/plugins/app_icon.dart`).
 - `primaryContainer`, `secondaryContainer`, and `tertiaryContainer` are neither surface nor selection fills. Keep
   them out of cards, rows, marks, and navigation indicators. The code editor's completion popup is the one exception:
   it fills the highlighted suggestion with `primaryContainer` (`lib/features/editor/completion_popup.dart`).
