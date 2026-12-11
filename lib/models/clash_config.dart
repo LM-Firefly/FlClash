@@ -2594,44 +2594,17 @@ abstract class Mitm with _$Mitm {
   factory Mitm.fromJson(Map<String, Object?> json) => _$MitmFromJson(json);
 }
 
-/// A body rewrite holds about ten times the body, a script on JSON twenty.
-const _desktopMitmLimits = {
-  'max-body-size': 4 << 20,
-  'body-buffer': 32 << 20,
-  'certificate-cache': 1024,
-  'script-concurrency': 4,
-  'script-memory': 256 << 20,
-  'capture-entries': 2000,
-  'capture-bytes': 64 << 20,
-};
-
-const _androidMitmLimits = {
-  'max-body-size': 2 << 20,
-  'body-buffer': 8 << 20,
-  'certificate-cache': 256,
-  'max-sessions': 256,
-  'script-concurrency': 2,
-  'script-memory': 64 << 20,
-  'capture-entries': 500,
-  'capture-bytes': 16 << 20,
-};
+/// The Core's default, which it does not report: shown until the user picks a
+/// limit, and never sent.
+const _coreMitmCaptureEntries = 2000;
 
 /// Past the top option the byte limit drops records before the count does.
-const _desktopMitmCaptureOptions = [500, 1000, 2000, 5000, 10000, 20000];
-const _androidMitmCaptureOptions = [200, 500, 1000, 2000, 5000];
-
-List<int> mitmCaptureOptions({required bool isAndroid}) =>
-    isAndroid ? _androidMitmCaptureOptions : _desktopMitmCaptureOptions;
-
-Map<String, Object> _mitmLimits({required bool isAndroid}) =>
-    isAndroid ? _androidMitmLimits : _desktopMitmLimits;
+const mitmCaptureOptions = [500, 1000, 2000, 5000, 10000, 20000];
 
 extension MitmExt on Mitm {
   bool get capturesHttp => enable && capture;
 
-  int captureLimit({required bool isAndroid}) =>
-      captureEntries ??
-      _mitmLimits(isAndroid: isAndroid)['capture-entries']! as int;
+  int get captureLimit => captureEntries ?? _coreMitmCaptureEntries;
 
   /// Ahead of the list, since the first match decides.
   Mitm decryptingHost(String host) => copyWith(
@@ -2652,7 +2625,7 @@ extension MitmExt on Mitm {
   );
 
   /// The hostnames come from [rules] alone, which the user's own lead.
-  Map<String, Object?> coreJson(MitmRules rules, {bool? isAndroid}) {
+  Map<String, Object?> coreJson(MitmRules rules) {
     final json = toJson()
       ..remove('hostname')
       ..remove('decrypt-untrusted')
@@ -2665,10 +2638,8 @@ extension MitmExt on Mitm {
       'h2': h2 || rules.h2,
       'decrypt-tls': decryptUntrusted || trustedFingerprint != null,
       'ca-fingerprint': decryptUntrusted ? '' : trustedFingerprint ?? '',
-      'limits': {
-        ..._mitmLimits(isAndroid: isAndroid ?? system.isAndroid),
-        'capture-entries': ?captureEntries,
-      },
+      if (captureEntries case final entries?)
+        'limits': {'capture-entries': entries},
     };
   }
 }

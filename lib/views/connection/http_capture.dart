@@ -27,10 +27,8 @@ List<PopupMenuItem> httpCaptureMenuItems(
   WidgetRef ref,
   AppLocalizations appLocalizations, {
   required Mitm mitm,
-  required bool isAndroid,
 }) {
-  final limit = mitm.captureLimit(isAndroid: isAndroid);
-  final options = mitmCaptureOptions(isAndroid: isAndroid);
+  final limit = mitm.captureLimit;
   return [
     PopupMenuItem(
       label: appLocalizations.turnOn,
@@ -49,9 +47,9 @@ List<PopupMenuItem> httpCaptureMenuItems(
       subtitle: '$limit',
       subItems: [
         for (final option
-            in options.contains(limit)
-                ? options
-                : ([...options, limit]..sort()))
+            in mitmCaptureOptions.contains(limit)
+                ? mitmCaptureOptions
+                : ([...mitmCaptureOptions, limit]..sort()))
           PopupMenuItem(
             label: '$option',
             checked: option == limit,

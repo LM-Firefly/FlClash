@@ -654,39 +654,20 @@ void main() {
         expect(trusted, isNot(contains('decrypt-untrusted')));
       });
 
-      test('bounds what decryption holds with the keys the Core reads', () {
-        final limits =
-            defaultMitm.coreJson(const MitmRules())['limits']
-                as Map<String, Object?>;
-
-        expect(limits['max-body-size'], 4 << 20);
+      test('leaves every limit to the Core until the user picks one', () {
         expect(
-          {
-            'max-body-size',
-            'body-buffer',
-            'certificate-cache',
-            'max-sessions',
-            'script-concurrency',
-            'script-memory',
-            'capture-entries',
-            'capture-bytes',
-          }.containsAll(limits.keys),
-          isTrue,
+          defaultMitm.coreJson(const MitmRules()),
+          isNot(contains('limits')),
         );
       });
 
-      test('the capture limit reaches the Core among the limits', () {
+      test('sends the capture limit the user picked, and no other', () {
         final json = const Mitm(
           captureEntries: 5000,
         ).coreJson(const MitmRules());
 
         expect(json, isNot(contains('capture-entries')));
-        expect((json['limits'] as Map)['capture-entries'], 5000);
-        expect(
-          (defaultMitm.coreJson(const MitmRules())['limits']
-              as Map)['capture-entries'],
-          2000,
-        );
+        expect(json['limits'], {'capture-entries': 5000});
       });
 
       test('decrypts with any CA for the LAN', () {

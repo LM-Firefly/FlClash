@@ -294,7 +294,6 @@ Map<dynamic, dynamic> _applyTunConfig(
 void _applySnifferAndMitm(
   Map<dynamic, dynamic> rawConfig,
   MakeRealProfileState data,
-  String os,
   Map<dynamic, dynamic> tun,
 ) {
   final realPatchConfig = data.realPatchConfig;
@@ -323,7 +322,6 @@ void _applySnifferAndMitm(
   rawConfig['mitm'] = {
     ...realPatchConfig.mitm.coreJson(
       MitmRules(hostname: realPatchConfig.mitm.hostname),
-      isAndroid: os == 'android',
     ),
     if (realPatchConfig.mitm.enable) ...{
       'modules': [
@@ -522,7 +520,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   final os = data.os ?? Platform.operatingSystem;
   _applyControlAndInbound(rawConfig, data, os);
   final tun = _applyTunConfig(rawConfig, data);
-  _applySnifferAndMitm(rawConfig, data, os, tun);
+  _applySnifferAndMitm(rawConfig, data, tun);
   _applyProviders(rawConfig, data);
   _applyDnsAndNtp(rawConfig, data);
   if (data.safeMode) {

@@ -19,19 +19,19 @@
       <rect width="240" height="240" />
     </g>
     <linearGradient id="basecolor" x1="187" y1="6" x2="61" y2="237" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f8e9e4" stop-opacity="1" />
-      <stop offset="0.5" stop-color="#eee4ec" stop-opacity="1" />
-      <stop offset="1" stop-color="#e0dcee" stop-opacity="1" />
+      <stop offset="0" stop-color="#f8f4f3" stop-opacity="1" />
+      <stop offset="0.5" stop-color="#ebe7f0" stop-opacity="1" />
+      <stop offset="1" stop-color="#d4d5ea" stop-opacity="1" />
     </linearGradient>
-    <radialGradient id="warm" cx="212" cy="40" r="150" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffa68e" stop-opacity="0.42" />
-      <stop offset="0.45" stop-color="#ffa68e" stop-opacity="0.21" />
-      <stop offset="1" stop-color="#ffa68e" stop-opacity="0" />
+    <radialGradient id="warm" cx="190" cy="55" r="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffb694" stop-opacity="0.24" />
+      <stop offset="0.45" stop-color="#ffb694" stop-opacity="0.156" />
+      <stop offset="1" stop-color="#ffb694" stop-opacity="0" />
     </radialGradient>
     <radialGradient id="cool" cx="65" cy="177" r="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#8f8fd0" stop-opacity="0.12" />
-      <stop offset="0.45" stop-color="#8f8fd0" stop-opacity="0.078" />
-      <stop offset="1" stop-color="#8f8fd0" stop-opacity="0" />
+      <stop offset="0" stop-color="#9393ca" stop-opacity="0.24" />
+      <stop offset="0.45" stop-color="#9393ca" stop-opacity="0.156" />
+      <stop offset="1" stop-color="#9393ca" stop-opacity="0" />
     </radialGradient>
     <linearGradient id="rim" x1="82" y1="0" x2="149" y2="237" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#ffffff" stop-opacity="0.88" />
@@ -40,11 +40,11 @@
       <stop offset="1" stop-color="#ffffff" stop-opacity="0.42" />
     </linearGradient>
     <linearGradient id="face" x1="59" y1="130" x2="191" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#7c66d8" stop-opacity="1" />
-      <stop offset="0.25" stop-color="#9a6ad4" stop-opacity="1" />
-      <stop offset="0.5" stop-color="#bf67c8" stop-opacity="1" />
-      <stop offset="0.75" stop-color="#ea7ea4" stop-opacity="1" />
-      <stop offset="1" stop-color="#fea27c" stop-opacity="1" />
+      <stop offset="0" stop-color="#9283e2" stop-opacity="1" />
+      <stop offset="0.25" stop-color="#a77cdb" stop-opacity="1" />
+      <stop offset="0.5" stop-color="#c372cc" stop-opacity="1" />
+      <stop offset="0.75" stop-color="#e9749f" stop-opacity="1" />
+      <stop offset="1" stop-color="#fa8d69" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="sheen" x1="92" y1="53" x2="143" y2="163" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#fff8ed" stop-opacity="0.3" />
@@ -53,8 +53,8 @@
       <stop offset="1" stop-color="#73689f" stop-opacity="0.08" />
     </linearGradient>
     <radialGradient id="pearl" cx="181" cy="60" r="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff2cc" stop-opacity="0.18" />
-      <stop offset="0.45" stop-color="#fff2cc" stop-opacity="0.117" />
+      <stop offset="0" stop-color="#fff2cc" stop-opacity="0.08" />
+      <stop offset="0.45" stop-color="#fff2cc" stop-opacity="0.052" />
       <stop offset="1" stop-color="#fff2cc" stop-opacity="0" />
     </radialGradient>
     <g id="plate-fill">
@@ -63,18 +63,18 @@
       <rect width="240" height="240" fill="url(#warm)" />
     </g>
     <linearGradient id="edge" x1="59" y1="130" x2="191" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#5a42ac" />
-      <stop offset="0.25" stop-color="#7146ac" />
-      <stop offset="0.5" stop-color="#9744a0" />
-      <stop offset="0.75" stop-color="#c25878" />
-      <stop offset="1" stop-color="#d97d58" />
+      <stop offset="0" stop-color="#6c5bbb" />
+      <stop offset="0.25" stop-color="#7e56b8" />
+      <stop offset="0.5" stop-color="#9c50a8" />
+      <stop offset="0.75" stop-color="#c0557a" />
+      <stop offset="1" stop-color="#d06a47" />
     </linearGradient>
     <linearGradient id="shade" x1="59" y1="130" x2="191" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#4c3588" />
-      <stop offset="0.25" stop-color="#5e3886" />
-      <stop offset="0.5" stop-color="#723978" />
-      <stop offset="0.75" stop-color="#8a4660" />
-      <stop offset="1" stop-color="#96604a" />
+      <stop offset="0" stop-color="#54447c" />
+      <stop offset="0.25" stop-color="#60407a" />
+      <stop offset="0.5" stop-color="#70406e" />
+      <stop offset="0.75" stop-color="#854358" />
+      <stop offset="1" stop-color="#925444" />
     </linearGradient>
     <filter id="drop" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="4.5" />

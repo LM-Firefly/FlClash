@@ -4,11 +4,11 @@
   <title>status_2</title>
   <defs>
     <linearGradient id="fill" x1="39.74" y1="133.16" x2="213.42" y2="35.79" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#7c66d8" stop-opacity="1" />
-      <stop offset="0.25" stop-color="#9a6ad4" stop-opacity="1" />
-      <stop offset="0.5" stop-color="#bf67c8" stop-opacity="1" />
-      <stop offset="0.75" stop-color="#ea7ea4" stop-opacity="1" />
-      <stop offset="1" stop-color="#fea27c" stop-opacity="1" />
+      <stop offset="0" stop-color="#9283e2" stop-opacity="1" />
+      <stop offset="0.25" stop-color="#a77cdb" stop-opacity="1" />
+      <stop offset="0.5" stop-color="#c372cc" stop-opacity="1" />
+      <stop offset="0.75" stop-color="#e9749f" stop-opacity="1" />
+      <stop offset="1" stop-color="#fa8d69" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="sheen" x1="83.16" y1="31.84" x2="150.26" y2="176.58" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#fff8ed" stop-opacity="0.3" />
@@ -17,8 +17,8 @@
       <stop offset="1" stop-color="#73689f" stop-opacity="0.08" />
     </linearGradient>
     <radialGradient id="pearl" cx="200.26" cy="41.05" r="68.42" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff2cc" stop-opacity="0.18" />
-      <stop offset="0.45" stop-color="#fff2cc" stop-opacity="0.117" />
+      <stop offset="0" stop-color="#fff2cc" stop-opacity="0.08" />
+      <stop offset="0.45" stop-color="#fff2cc" stop-opacity="0.052" />
       <stop offset="1" stop-color="#fff2cc" stop-opacity="0" />
     </radialGradient>
     <g id="shape">
