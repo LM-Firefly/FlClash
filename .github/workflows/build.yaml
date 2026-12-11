@@ -327,8 +327,6 @@ jobs:
         with:
           tool: cargo-deny@0.20.2
 
-      - *fetch-ca
-
       - name: Check format
         working-directory: concord
         run: cargo fmt --check
@@ -358,6 +356,9 @@ jobs:
       - name: Check dependencies
         working-directory: concord
         run: cargo deny check
+
+      # After the tests: the fetched bundle replaces a tracked file whose header the module-link check flags.
+      - *fetch-ca
 
       - name: Build release core
         working-directory: concord
