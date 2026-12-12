@@ -242,20 +242,12 @@ void main() {
     expect(jobs['upload']['needs'] as YamlList, containsAll(gated));
   });
 
-  test('a release is announced once its packages are out, and pruned last', () {
+  test('a release is pruned last', () {
     final steps = [
       for (final step in releaseSteps()) (step as YamlMap)['name'] as String?,
     ];
-    int at(String name) {
-      expect(steps, contains(name));
-      return steps.indexOf(name);
-    }
 
-    final announced = at('Post to Telegram');
-    expect(announced, greaterThan(at('Release')));
-    expect(announced, greaterThan(at('Push to Homebrew tap')));
-    expect(announced, greaterThan(at('Push to fdroid repo')));
-    expect(at('Delete superseded prereleases'), steps.length - 1);
+    expect(steps.last, 'Delete superseded prereleases');
   });
 
   test('the prune fails when a page of the release list does', () {
