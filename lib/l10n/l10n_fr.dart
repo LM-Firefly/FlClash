@@ -5077,6 +5077,25 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les conditions d’un même champ en demandent une seule, celles de champs différents toutes.';
 
   @override
+  String get portableMode => 'Mode portable';
+
+  @override
+  String get portableModeDesc =>
+      'Les données de l’application restent dans le dossier data/clash à côté de l’application, pour qu’un déplacement conserve les profils. Le changement redémarre l’application.';
+
+  @override
+  String get portableModeEnableConfirm =>
+      'Activer le mode portable ? Les données seront dans le dossier data/clash à côté de l’application. Si ce dossier n’a pas encore de données, elles sont copiées une fois depuis le répertoire système. L’application redémarre.';
+
+  @override
+  String get portableModeDisableConfirm =>
+      'Désactiver le mode portable ? Après le redémarrage, l’application utilise de nouveau le répertoire de données système. Le dossier data/clash reste en place.';
+
+  @override
+  String get portableModeFailed =>
+      'Impossible de changer le mode portable. Le dossier de l’application est peut-être en lecture seule.';
+
+  @override
   String get meshNetworks => 'Réseau maillé';
 
   @override
