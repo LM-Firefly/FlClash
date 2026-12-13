@@ -80,7 +80,12 @@ jobs:
 
       - name: Verify changelog
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
-        run: dart run tool/changelog.dart verify
+        # The changelog is upstream's, but this fork carries no upstream release tags,
+        # so verify would misread the whole upstream span as one version's missing entries.
+        # The + replaces the few same-named prerelease tags of this fork inside the runner only.
+        run: |
+          git fetch https://github.com/concord-net/FlClash.git '+refs/tags/v*:refs/tags/v*'
+          dart run tool/changelog.dart verify
 
       - name: Run tests
         run: dart run tool/test.dart -- --reporter expanded --coverage
@@ -322,8 +327,6 @@ jobs:
         with:
           tool: cargo-deny@0.20.2
 
-      - *fetch-ca
-
       - name: Check format
         working-directory: concord
         run: cargo fmt --check
@@ -353,6 +356,9 @@ jobs:
       - name: Check dependencies
         working-directory: concord
         run: cargo deny check
+
+      # After the tests: the fetched bundle replaces a tracked file whose header the module-link check flags.
+      - *fetch-ca
 
       - name: Build release core
         working-directory: concord
@@ -388,7 +394,7 @@ jobs:
   version:
     name: Version
     # Releases publish where the release links point: the public repository.
-    if: &release github.repository == 'concord-net/FlClash' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: &release github.repository == 'LM-Firefly/FlClash' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
@@ -480,8 +486,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
-          chmod 600 android/app/keystore.jks
+          cp .github/workflows/flclash.jks android/app/keystore.jks
           {
             printf 'keyAlias=%s\n' "$SIGNING_KEY_ALIAS"
             printf 'storePassword=%s\n' "$SIGNING_STORE_PASSWORD"
@@ -661,10 +666,10 @@ jobs:
           SSH_DEPLOY_KEY: ${{ secrets.HOMEBREW_SSH_DEPLOY_KEY }}
         with:
           source-directory: ./brew/
-          destination-github-username: chen08209
+          destination-github-username: LM-Firefly
           destination-repository-name: homebrew-tap
-          user-name: 'chen08029'
-          user-email: 'chen08209@gmail.com'
+          user-name: 'LM-Firefly'
+          user-email: 'firefly.lzh@gmail.com'
           target-branch: main
           commit-message: Update Homebrew cask from ${{ github.ref_name }}
           target-directory: /
@@ -683,20 +688,20 @@ jobs:
           SSH_DEPLOY_KEY: ${{ secrets.SSH_DEPLOY_KEY }}
         with:
           source-directory: ./tmp/
-          destination-github-username: chen08209
+          destination-github-username: LM-Firefly
           destination-repository-name: FlClash-fdroid-repo
-          user-name: 'chen08029'
-          user-email: 'chen08209@gmail.com'
+          user-name: 'LM-Firefly'
+          user-email: 'firefly.lzh@gmail.com'
           target-branch: main
           commit-message: Update from ${{ github.ref_name }}
           target-directory: /tmp/
 
       # After the packages, so a failed post holds none of them back.
-      - name: Post to Telegram
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: dart tool/publish.dart telegram "$TAG"
+      # - name: Post to Telegram
+      #   env:
+      #     TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      #     TAG: ${{ github.ref_name }}
+      #   run: dart tool/publish.dart telegram "$TAG"
 
       # Runs last, so a failed cleanup holds back no announcement or package.
       - name: Delete superseded prereleases
