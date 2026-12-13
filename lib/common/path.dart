@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/datetime.dart';
 import 'package:fl_clash/common/future.dart';
+import 'package:fl_clash/common/portable.dart';
 import 'package:fl_clash/common/release_asset.dart';
 import 'package:fl_clash/common/snowflake.dart';
 import 'package:fl_clash/common/system.dart';
@@ -20,7 +21,16 @@ class AppPath {
 
   @visibleForTesting
   static Future<Directory> Function() supportDirectory =
-      getApplicationSupportDirectory;
+      resolveSupportDirectory;
+
+  /// Portable mode is read from a marker file beside the executable, not from preferences, so the data root is known before any store opens.
+  static Future<Directory> resolveSupportDirectory() async {
+    if (portableMode.enabled) {
+      await portableMode.ensureLocalData();
+      return portableMode.dataDirectory;
+    }
+    return getApplicationSupportDirectory();
+  }
 
   @visibleForTesting
   static Future<Directory> Function() temporaryDirectory =
