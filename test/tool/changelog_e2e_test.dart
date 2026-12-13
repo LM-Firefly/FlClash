@@ -34,6 +34,9 @@ void main() {
     git(['init', '--quiet', '--initial-branch=main']);
     git(['config', 'user.email', 'changelog-test@example.com']);
     git(['config', 'user.name', 'Changelog test']);
+    // A host with tag.gpgsign would turn the plain `git tag` calls below into
+    // signed tags, which open a message editor and block the run.
+    git(['config', 'tag.gpgsign', 'false']);
 
     commit('feat: initial release');
     git(['tag', 'v1.0.0']);
