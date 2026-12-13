@@ -8859,6 +8859,36 @@ abstract class AppLocalizations {
   /// **'Conditions on one field match any of them, on different fields all.'**
   String get httpConditionTip;
 
+  /// No description provided for @portableMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Portable mode'**
+  String get portableMode;
+
+  /// No description provided for @portableModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep app data in the data/clash folder next to the app so a moved install keeps its profiles. Switching restarts the app.'**
+  String get portableModeDesc;
+
+  /// No description provided for @portableModeEnableConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable portable mode? Data will live in the data/clash folder next to the app. If that folder has no data yet, it is copied from the system directory once. The app restarts to apply this.'**
+  String get portableModeEnableConfirm;
+
+  /// No description provided for @portableModeDisableConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable portable mode? After the restart the app uses the system data directory again. Data already in the app folder is left in place.'**
+  String get portableModeDisableConfirm;
+
+  /// No description provided for @portableModeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t switch portable mode. The app folder may not be writable.'**
+  String get portableModeFailed;
+
   /// No description provided for @meshNetworks.
   ///
   /// In en, this message translates to:

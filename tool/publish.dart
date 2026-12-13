@@ -6,7 +6,7 @@ import 'package:args/args.dart';
 import 'src/publish/prune.dart';
 import 'src/publish/telegram.dart';
 
-const _defaultRepository = 'concord-net/FlClash';
+const _defaultRepository = 'LM-Firefly/FlClash';
 
 ArgParser createPublishArgParser() {
   return ArgParser()
