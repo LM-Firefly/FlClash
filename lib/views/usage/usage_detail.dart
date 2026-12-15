@@ -221,7 +221,7 @@ class _Card extends StatelessWidget {
             sum: detail.sum,
             caption: scope,
             style: AppTextStyle.title1,
-            ringSize: 60,
+            ringSize: 70,
           ),
           if (detail.bars.isNotEmpty)
             UsageBars(

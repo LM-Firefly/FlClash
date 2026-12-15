@@ -53,6 +53,34 @@ void _expectHeader(WidgetTester tester, String first, String second) {
 void main() {
   setUpAll(initializeDateFormatting);
 
+  testWidgets('the ring distinguishes no traffic from direct-only traffic', (
+    tester,
+  ) async {
+    for (final (sum, value, label) in [
+      (const UsageSum(), '—', 'No traffic yet'),
+      (const UsageSum(directDown: 1), '0%', '0% proxied'),
+      (const UsageSum(proxyUp: 1, directDown: 99), '1%', '1% proxied'),
+      (const UsageSum(proxyDown: 1), '100%', '100% proxied'),
+    ]) {
+      await tester.pumpWidget(
+        TestApp(
+          child: Center(
+            child: SizedBox(
+              width: 260,
+              child: UsageFigures(sum: sum, ringSize: 70),
+            ),
+          ),
+        ),
+      );
+      expect(find.text(value), findsOneWidget);
+      expect(
+        find.text('Proxy'),
+        sum.total == 0 ? findsNothing : findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+    }
+  });
+
   for (final (period, offset, first, second) in [
     (UsagePeriod.day, 0, 'Today', 'Mar 14 Thu'),
     (UsagePeriod.day, 1, 'Yesterday', 'Mar 13 Wed'),

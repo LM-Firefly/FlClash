@@ -6,6 +6,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/percent_ring.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -86,7 +87,7 @@ class UsageFigures extends StatelessWidget {
     required this.sum,
     this.caption,
     this.style = AppTextStyle.largeTitle,
-    this.ringSize = 68,
+    this.ringSize = 76,
   });
 
   final UsageSum sum;
@@ -159,27 +160,7 @@ class UsageFigures extends StatelessWidget {
             ],
           ),
         ),
-        Semantics(
-          label: l.usageProxyShare(sum.proxyPercent),
-          child: SizedBox.square(
-            dimension: ringSize,
-            child: CustomPaint(
-              painter: UsageRingPainter(
-                share: sum.proxyPercent / 100,
-                active: context.colorScheme.primary,
-                track: DashboardColors.of(context).series2,
-              ),
-              child: Center(
-                child: Text(
-                  '${sum.proxyPercent}%',
-                  style: AppTextStyle.subheadline
-                      .of(context, emphasized: true)
-                      .toTabular,
-                ),
-              ),
-            ),
-          ),
-        ),
+        _UsageRing(sum: sum, size: ringSize),
       ],
     );
   }
@@ -618,49 +599,58 @@ class _AxisLabel extends StatelessWidget {
   }
 }
 
-class UsageRingPainter extends CustomPainter {
-  const UsageRingPainter({
-    required this.share,
-    required this.active,
-    required this.track,
-  });
+class _UsageRing extends StatelessWidget {
+  const _UsageRing({required this.sum, required this.size});
 
-  static const _stroke = 7.0;
-
-  final double share;
-  final Color active;
-  final Color track;
+  final UsageSum sum;
+  final double size;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final radius = (size.shortestSide - _stroke) / 2;
-    final circle = Rect.fromCircle(
-      center: size.center(Offset.zero),
-      radius: radius,
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = DashboardColors.of(context);
+    final empty = sum.total == 0;
+    final percent = sum.proxyPercent;
+    return Semantics(
+      label: empty ? l.usageNoTraffic : l.usageProxyShare(percent),
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
+          painter: PercentRingPainter(
+            value: percent / 100,
+            strokeScale: 1.12,
+            on: context.colorScheme.primary,
+            off: empty ? colors.track : colors.series2,
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(size * 0.22),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    empty ? '—' : '$percent%',
+                    style: AppTextStyle.headline
+                        .of(context, emphasized: true)
+                        .toTabular,
+                  ),
+                  if (!empty)
+                    Text(
+                      l.usageProxy,
+                      style: AppTextStyle.caption2
+                          .of(context)
+                          .copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _stroke
-      ..strokeCap = StrokeCap.round;
-    final full = share >= 1;
-    canvas.drawOval(circle, paint..color = full ? active : track);
-    if (!full && share > 0) {
-      // The round caps reach half a stroke past each end of an arc.
-      final cap = _stroke / 2 / radius;
-      canvas.drawArc(
-        circle,
-        cap - math.pi / 2,
-        // A share shorter than its caps is a dot, and an empty arc draws none.
-        math.max(0.001, 2 * math.pi * share - 2 * cap),
-        false,
-        paint..color = active,
-      );
-    }
   }
-
-  @override
-  bool shouldRepaint(UsageRingPainter oldDelegate) =>
-      oldDelegate.share != share ||
-      oldDelegate.active != active ||
-      oldDelegate.track != track;
 }

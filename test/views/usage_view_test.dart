@@ -335,6 +335,10 @@ void main() {
         ),
       );
       await _until(tester, () => _shows(find.text(row)));
+      expect(
+        tester.widget<UsageFigures>(find.byType(UsageFigures)).ringSize,
+        76,
+      );
       await tester.tap(find.text(row));
       final sheet = find.byType(UsageDetailSheet);
       Finder inSheet(String text) =>
@@ -344,6 +348,12 @@ void main() {
       expect(sheet, findsOneWidget);
       expect(inSheet(row), findsWidgets);
       expect(inSheet('Today'), findsOneWidget);
+      final figures = find.descendant(
+        of: sheet,
+        matching: find.byType(UsageFigures),
+      );
+      expect(tester.widget<UsageFigures>(figures).ringSize, 70);
+      expect(inSheet('100%'), findsOneWidget);
       expect(inSheet('2 KB'), findsWidgets);
       for (final text in shown) {
         expect(inSheet(text), findsOneWidget, reason: text);
