@@ -286,18 +286,21 @@ class _ConfigStatsState extends ConsumerState<_ConfigStats>
           constraints: BoxConstraints(minWidth: constraints.maxWidth),
           child: IntrinsicWidth(
             child: Row(
-              spacing: 4,
+              spacing: 8,
               children: [
                 Expanded(
-                  child: item(stats?.groups, appLocalizations.proxyGroup),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: constraints.maxWidth / 3,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: item(stats?.groups, appLocalizations.proxyGroup),
                   ),
-                  child: item(stats?.proxies, appLocalizations.proxies),
                 ),
-                Expanded(child: item(stats?.rules, appLocalizations.rules)),
+                item(stats?.proxies, appLocalizations.proxies),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: item(stats?.rules, appLocalizations.rules),
+                  ),
+                ),
               ],
             ),
           ),

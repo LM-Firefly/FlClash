@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -336,19 +337,39 @@ void main() {
       l10n.proxies,
       l10n.rules,
     ].map(find.text).toList();
-    final center = tester.getCenter(card).dx;
+    final density = DashboardDensityScope.of(context);
     final bounds = dashboardCardPadding(
-      DashboardDensityScope.of(context),
+      density,
     ).deflateRect(tester.getRect(card));
+    final blocks = [
+      for (var i = 0; i < labels.length; i++)
+        tester.getRect(labels[i]).expandToInclude(tester.getRect(values[i])),
+    ];
+    expect(blocks.first.left, closeTo(bounds.left, 0.01));
+    expect(blocks[1].center.dx, closeTo(bounds.center.dx, 0.01));
+    expect(blocks.last.right, closeTo(bounds.right, 0.01));
+    final widths = [
+      for (var i = 0; i < labels.length; i++)
+        math.max(
+          tester.getSize(labels[i]).width,
+          tester.getSize(values[i]).width,
+        ),
+    ];
+    final naturalWidth =
+        2 * math.max(widths.first, widths.last) + widths[1] + 16;
+    final scale = math.min(1.0, bounds.width / naturalWidth);
+    if (density == DashboardDensity.mobile) {
+      final row = find.ancestor(
+        of: labels.first,
+        matching: find.byType(FittedBox),
+      );
+      final height =
+          tester.getSize(labels.first).height +
+          tester.getSize(values.first).height;
+      expect(tester.getSize(row).height, closeTo(height * scale, 0.01));
+    }
     for (final row in [labels, values]) {
       final cells = row.map(tester.getRect).toList();
-      expect(cells[1].center.dx, closeTo(center, 0.01));
-      expect(
-        (cells.first.center.dx + cells.last.center.dx) / 2,
-        closeTo(center, 0.01),
-      );
-      expect(cells.first.left, greaterThanOrEqualTo(bounds.left - 0.01));
-      expect(cells.last.right, lessThanOrEqualTo(bounds.right + 0.01));
       expect(cells.first.right, lessThan(cells[1].left));
       expect(cells[1].right, lessThan(cells.last.left));
       double? baseline;
@@ -370,6 +391,7 @@ void main() {
       final label = tester.getRect(labels[i]);
       final value = tester.getRect(values[i]);
       expect(value.center.dx, closeTo(label.center.dx, 0.01));
+      expect(blocks[i].width, closeTo(widths[i] * scale, 0.01));
       expect(value.top, greaterThanOrEqualTo(bounds.top - 0.01));
       expect(value.bottom, lessThanOrEqualTo(label.top + 0.01));
       expect(label.bottom, lessThanOrEqualTo(bounds.bottom + 0.01));
@@ -394,7 +416,7 @@ void main() {
   ]) {
     for (final language in ['en', 'es', 'fr', 'ja', 'ko', 'ru', 'zh']) {
       testWidgets(
-        'centers profile counts in $language at $width and ${scale}x',
+        'spreads profile counts in $language at $width and ${scale}x',
         (tester) async {
           setUpProfiles([_profile(1)]);
           applyCounts((groups: 4, proxies: 98765, rules: 1234567));
