@@ -227,17 +227,6 @@ class _CaptureHostsState extends State<CaptureHosts> {
     final scale = DashboardDensityScope.scaleOf(context);
     final rowHeight = 38 * scale;
     final colors = DashboardColors.of(context);
-    final hint = SizedBox(
-      height: 36 * scale,
-      child: Center(
-        child: Text(
-          l.captureHint,
-          style: DashboardText.label(context),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
     return LayoutBuilder(
       builder: (context, box) {
         final width = box.maxWidth - 2 * _inset;
@@ -254,7 +243,7 @@ class _CaptureHostsState extends State<CaptureHosts> {
         final widths = tableColumnWidths(columns, width);
         final short =
             box.maxHeight <
-            widget.top.height! + 42 + 96 * scale + 3 * rowHeight;
+            widget.top.height! + 42 + 60 * scale + 3 * rowHeight;
         final heading = _heading(
           context,
           columns,
@@ -300,7 +289,6 @@ class _CaptureHostsState extends State<CaptureHosts> {
                   ],
                 ),
               ),
-              SliverToBoxAdapter(child: hint),
             ],
           );
         }
@@ -323,7 +311,6 @@ class _CaptureHostsState extends State<CaptureHosts> {
                 ),
               ),
             ),
-            hint,
           ],
         );
       },

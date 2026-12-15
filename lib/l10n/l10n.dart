@@ -1455,12 +1455,6 @@ abstract class AppLocalizations {
   /// **'By traffic'**
   String get captureByTraffic;
 
-  /// No description provided for @captureHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a record for details or a host to filter the list'**
-  String get captureHint;
-
   /// No description provided for @captureBlocked.
   ///
   /// In en, this message translates to:

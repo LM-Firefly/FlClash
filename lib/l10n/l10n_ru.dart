@@ -721,10 +721,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get captureByTraffic => 'По трафику';
 
   @override
-  String get captureHint =>
-      'Выберите запись для просмотра или хост для фильтрации';
-
-  @override
   String get captureBlocked => 'Блок';
 
   @override

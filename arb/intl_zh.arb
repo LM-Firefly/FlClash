@@ -224,7 +224,6 @@
   "captureCount": "连接",
   "captureByCount": "按连接",
   "captureByTraffic": "按流量",
-  "captureHint": "选择左侧记录查看详情，点击主机筛选当前列表",
   "captureBlocked": "拦截",
   "captureMixed": "多个出口",
   "captureSamples": "最近 {count} 条 HTTP 请求",

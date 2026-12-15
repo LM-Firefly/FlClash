@@ -450,6 +450,53 @@ void main() {
     },
   );
 
+  for (final scale in [1.0, 1.5]) {
+    testWidgets('empty hosts use the full pane at text scale $scale', (
+      t,
+    ) async {
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(t, size: const Size(1260, 1000));
+      final pane = find.byType(CaptureHosts);
+      final empty = find.descendant(
+        of: overview(find.byType(SliverPadding)),
+        matching: find.text('No data'),
+      );
+      final card = find.ancestor(
+        of: inPane('Top hosts'),
+        matching: find.byType(DashboardCard),
+      );
+      final emptyHeight = 3 * 38 * scale;
+      final spare =
+          t.getBottomLeft(pane).dy -
+          t.getCenter(empty).dy -
+          emptyHeight / 2 -
+          12;
+      for (final delta in [0.0, -1.0]) {
+        t.view.physicalSize = Size(1260, 1000 - spare + delta);
+        await t.pumpAndSettle();
+        final position = t
+            .state<ScrollableState>(overview(find.byType(Scrollable)))
+            .position;
+        position.jumpTo(position.maxScrollExtent);
+        await t.pumpAndSettle();
+        expect(inPane('Top hosts'), findsOneWidget);
+        expect(inPane('Host'), findsOneWidget);
+        expect(
+          inPane('Select a record for details or a host to filter the list'),
+          findsNothing,
+        );
+        expect(card, delta == 0 ? findsOneWidget : findsNothing);
+        expect(position.maxScrollExtent, -delta);
+        expect(
+          t.getBottomLeft(pane).dy - t.getCenter(empty).dy,
+          emptyHeight / 2 + 12,
+        );
+      }
+      await close(t);
+    });
+  }
+
   for (final height in [480.0, 800.0]) {
     testWidgets(
       'height $height has one scroll position, lazy rows and a pinned table header',

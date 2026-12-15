@@ -224,7 +224,6 @@
   "captureCount": "Total",
   "captureByCount": "Por cantidad",
   "captureByTraffic": "Por tráfico",
-  "captureHint": "Elige un registro para ver detalles o un host para filtrar",
   "captureBlocked": "Bloqueado",
   "captureMixed": "Varios",
   "captureSamples": "Últimas solicitudes HTTP ({count})",

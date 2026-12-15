@@ -224,7 +224,6 @@
   "captureCount": "연결",
   "captureByCount": "연결순",
   "captureByTraffic": "트래픽순",
-  "captureHint": "기록을 선택해 세부 정보 보기, 호스트를 선택해 목록 필터링",
   "captureBlocked": "차단",
   "captureMixed": "여러 개",
   "captureSamples": "최근 HTTP 요청 {count}개",

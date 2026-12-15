@@ -224,7 +224,6 @@
   "captureCount": "Count",
   "captureByCount": "By count",
   "captureByTraffic": "By traffic",
-  "captureHint": "Select a record for details or a host to filter the list",
   "captureBlocked": "Blocked",
   "captureMixed": "Multiple",
   "captureSamples": "Last {count} HTTP requests",

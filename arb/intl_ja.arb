@@ -224,7 +224,6 @@
   "captureCount": "件数",
   "captureByCount": "接続数順",
   "captureByTraffic": "通信量順",
-  "captureHint": "レコードを選択して詳細を表示、ホストを選択して絞り込み",
   "captureBlocked": "拒否",
   "captureMixed": "複数",
   "captureSamples": "直近の HTTP リクエスト {count} 件",

@@ -224,7 +224,6 @@
   "captureCount": "Число",
   "captureByCount": "По числу",
   "captureByTraffic": "По трафику",
-  "captureHint": "Выберите запись для просмотра или хост для фильтрации",
   "captureBlocked": "Блок",
   "captureMixed": "Несколько",
   "captureSamples": "Последние HTTP-запросы ({count})",

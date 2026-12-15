@@ -224,7 +224,6 @@
   "captureCount": "Nombre",
   "captureByCount": "Par nombre",
   "captureByTraffic": "Par trafic",
-  "captureHint": "Sélectionnez une entrée pour les détails ou un hôte pour filtrer",
   "captureBlocked": "Bloqué",
   "captureMixed": "Plusieurs",
   "captureSamples": "Dernières requêtes HTTP ({count})",

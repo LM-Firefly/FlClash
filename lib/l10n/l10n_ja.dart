@@ -704,9 +704,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get captureByTraffic => '通信量順';
 
   @override
-  String get captureHint => 'レコードを選択して詳細を表示、ホストを選択して絞り込み';
-
-  @override
   String get captureBlocked => '拒否';
 
   @override

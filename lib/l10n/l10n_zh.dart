@@ -701,9 +701,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get captureByTraffic => '按流量';
 
   @override
-  String get captureHint => '选择左侧记录查看详情，点击主机筛选当前列表';
-
-  @override
   String get captureBlocked => '拦截';
 
   @override

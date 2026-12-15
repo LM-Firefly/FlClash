@@ -731,10 +731,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get captureByTraffic => 'Par trafic';
 
   @override
-  String get captureHint =>
-      'Sélectionnez une entrée pour les détails ou un hôte pour filtrer';
-
-  @override
   String get captureBlocked => 'Bloqué';
 
   @override

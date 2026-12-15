@@ -704,9 +704,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get captureByTraffic => '트래픽순';
 
   @override
-  String get captureHint => '기록을 선택해 세부 정보 보기, 호스트를 선택해 목록 필터링';
-
-  @override
   String get captureBlocked => '차단';
 
   @override
