@@ -16,9 +16,8 @@ const _runningGlyphs = [
 const _runningGradients = {'fill': 'face', 'sheen': 'sheen', 'pearl': 'pearl'};
 const _serviceIcon = 'android/service/src/main/res/drawable/ic_service.xml';
 
-// Glyph heights of the icons on main, which every output keeps: the phone
-// adaptive foreground in dp of its 108 dp canvas, the TV foreground and TV
-// launcher rasters likewise, and the Play Store image in px of 512.
+// Phone and TV glyph heights use dp on a 108 dp canvas. The phone glyph must
+// fit inside the 66 dp safe circle. The Play Store height uses px on a 512 px canvas.
 const _bareGlyphHeightShare = 0.982;
 const _phoneGlyphDp = 45.69;
 const _tvGlyphDp = 70.12;
