@@ -21,7 +21,7 @@ import 'card.dart';
 class UsageTodayCard extends ConsumerWidget {
   const UsageTodayCard({super.key});
 
-  static const _bodyHeight = 70.0;
+  static const _bodyHeight = 66.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,20 +30,25 @@ class UsageTodayCard extends ConsumerWidget {
       appSettingProvider.select((state) => state.trafficStatistics),
     );
     final density = DashboardDensityScope.of(context);
+    void open() => showUsageSheet(context);
     if (density.isDesktop) {
       return DashboardCard(
         semanticLabel: l.trafficUsage,
-        onTap: () => showUsageSheet(context),
+        onTap: open,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: density.isCompact ? 8 : 10,
+          spacing: density.isCompact ? 6 : 8,
           children: [
             DashboardCardHeader(
               glyph: AppGlyphs.dataUsage,
               title: l.trafficUsage,
+              scalesDown: true,
               trailing: [
-                if (recording)
-                  Text(l.usageToday, style: DashboardText.label(context)),
+                DashboardIconButton(
+                  glyph: AppGlyphs.chevronForward,
+                  tooltip: l.details(l.trafficUsage),
+                  onPressed: open,
+                ),
               ],
             ),
             Expanded(child: recording ? const _Recent() : const _CellOff()),
@@ -53,9 +58,10 @@ class UsageTodayCard extends ConsumerWidget {
     }
     return DashboardCard(
       semanticLabel: l.trafficUsage,
-      onTap: () => showUsageSheet(context),
+      onTap: open,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         spacing: 12,
         children: [
           DashboardCardHeader(
@@ -187,111 +193,61 @@ class _RecentState extends ConsumerState<_Recent> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: density.isCompact ? 12 : 16,
         children: [
-          _CellSummary(sum: today),
+          _Total(sum: today),
           Expanded(child: _CellBars(days: recent.days)),
         ],
       );
     }
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
       children: [
-        Expanded(child: _Today(sum: today)),
+        Expanded(child: _MobileTotal(sum: today)),
         _Bars(recent: recent),
       ],
     );
   }
 }
 
-class _Today extends StatelessWidget {
-  const _Today({required this.sum});
+class _MobileTotal extends StatelessWidget {
+  const _MobileTotal({required this.sum});
 
   final UsageSum sum;
 
   @override
   Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    final label = DashboardText.label(context);
+    final total = sum.total.traffic;
     return Column(
-      mainAxisAlignment: MainAxisAlignment.end,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l.usageToday, maxLines: 1, style: label),
-        _Total(sum: sum, style: AppTextStyle.title1),
-        Row(
-          spacing: 5,
-          children: [
-            if (sum.total > 0) const _ProxyDot(),
-            Flexible(
-              child: Text(
-                sum.total > 0
-                    ? '${l.usageProxy} ${dashboardTraffic(sum.proxy)}'
-                    : l.usageNoTraffic,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: label,
-              ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text.rich(
+            TextSpan(
+              text: total.value,
+              style: DashboardText.figure(context, AppTextStyle.display),
+              children: [
+                TextSpan(
+                  text: ' ${total.unit}',
+                  style: DashboardText.unit(context),
+                ),
+              ],
             ),
-          ],
+            maxLines: 1,
+          ),
         ),
+        const _TodayTag(),
       ],
     );
   }
 }
 
-class _CellSummary extends StatelessWidget {
-  const _CellSummary({required this.sum});
-
-  static const _noteShare = 0.6;
-
-  final UsageSum sum;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    final compact = DashboardDensityScope.of(context).isCompact;
-    final note = Text(
-      sum.total > 0 ? '${l.usageProxy} ${sum.proxyPercent}%' : l.usageNoTraffic,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: DashboardText.label(context),
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) => Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        spacing: 8,
-        children: [
-          Expanded(
-            child: _Total(
-              sum: sum,
-              style: compact ? AppTextStyle.title2 : AppTextStyle.title1,
-            ),
-          ),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: constraints.maxWidth * _noteShare,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 5,
-              children: [
-                if (sum.total > 0) const _ProxyDot(),
-                Flexible(child: note),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Total extends StatelessWidget {
-  const _Total({required this.sum, required this.style});
+  const _Total({required this.sum});
 
   final UsageSum sum;
-  final AppTextStyle style;
 
   @override
   Widget build(BuildContext context) {
@@ -299,34 +255,55 @@ class _Total extends StatelessWidget {
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: AlignmentDirectional.centerStart,
-      child: Text.rich(
-        TextSpan(
-          text: total.value,
-          style: DashboardText.figure(context, style),
-          children: [
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        spacing: 6,
+        children: [
+          Text.rich(
             TextSpan(
-              text: ' ${total.unit}',
-              style: DashboardText.unit(context, AppTextStyle.footnote),
+              text: total.value,
+              style: DashboardText.figure(context, AppTextStyle.title2),
+              children: [
+                TextSpan(
+                  text: ' ${total.unit}',
+                  style: DashboardText.unit(context, AppTextStyle.footnote),
+                ),
+              ],
             ),
-          ],
-        ),
-        maxLines: 1,
+            maxLines: 1,
+          ),
+          const _TodayTag(),
+        ],
       ),
     );
   }
 }
 
-class _ProxyDot extends StatelessWidget {
-  const _ProxyDot();
+class _TodayTag extends StatelessWidget {
+  const _TodayTag();
+
+  static const verticalPadding = 2.0;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: context.colorScheme.primary,
-        shape: AppShape.circle,
+    final colorScheme = context.colorScheme;
+    final colors = DashboardColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 7,
+        vertical: verticalPadding,
       ),
-      child: const SizedBox.square(dimension: 8),
+      decoration: ShapeDecoration(color: colors.tone, shape: AppShape.full),
+      child: Text(
+        context.appLocalizations.usageToday,
+        maxLines: 1,
+        softWrap: false,
+        style: AppTextStyle.caption2
+            .of(context, emphasized: true)
+            .copyWith(color: colorScheme.onSurfaceVariant),
+      ),
     );
   }
 }
@@ -336,7 +313,8 @@ class _ProxyDot extends StatelessWidget {
 class _CellBars extends StatelessWidget {
   const _CellBars({required this.days});
 
-  static const _spacing = 8.0;
+  static const _spacing = 6.0;
+  static const _maxBarWidth = 28.0;
 
   final List<UsageSum> days;
 
@@ -356,7 +334,7 @@ class _CellBars extends StatelessWidget {
                 sum: day,
                 peak: peak,
                 height: constraints.maxHeight,
-                maxWidth: double.infinity,
+                maxWidth: _maxBarWidth,
                 proxy: proxy,
                 direct: direct,
                 emptyHeight: 3,
@@ -371,9 +349,9 @@ class _CellBars extends StatelessWidget {
 class _Bars extends StatelessWidget {
   const _Bars({required this.recent});
 
-  static const _width = 14.0;
-  static const _spacing = 8.0;
-  static const _height = 52.0;
+  static const _width = 12.0;
+  static const _spacing = 6.0;
+  static const _labelGap = 5.0;
 
   final UsageRecent recent;
 
@@ -386,62 +364,74 @@ class _Bars extends StatelessWidget {
     final scale = DashboardDensityScope.scaleOf(context);
     final colorScheme = context.colorScheme;
     final direct = DashboardColors.of(context).series2;
+    final labelHeight =
+        AppTextStyle.caption2.leading * scale + _TodayTag.verticalPadding * 2;
     final style = AppTextStyle.caption2
         .of(context)
         .copyWith(color: colorScheme.onSurfaceVariant);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: _spacing,
-      children: [
-        for (final (index, day) in days.indexed)
-          SizedBox(
-            width: _width,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 4,
-              children: [
-                UsageBar(
-                  sum: day,
-                  peak: peak,
-                  height: _height,
-                  maxWidth: _width,
-                  proxy: colorScheme.primary,
-                  direct: direct,
-                  emptyHeight: 3,
-                ),
-                SizedBox(
-                  height: 13 * scale,
-                  child: OverflowBox(
-                    minWidth: 0,
-                    maxWidth: _width + _spacing,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: index == days.length - 1
-                          ? Text(
-                              context.appLocalizations.usageTodayNarrow,
-                              style: AppTextStyle.caption2.of(
-                                context,
-                                emphasized: true,
-                              ),
-                            )
-                          : Text(
-                              weekday.format(
-                                DateTime(
-                                  today.year,
-                                  today.month,
-                                  today.day - (days.length - 1 - index),
-                                ),
-                              ),
-                              style: style,
-                            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final barHeight = math.max(
+          0.0,
+          constraints.maxHeight - _labelGap - labelHeight,
+        );
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: _spacing,
+          children: [
+            for (final (index, day) in days.indexed)
+              SizedBox(
+                width: _width,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: _labelGap,
+                  children: [
+                    UsageBar(
+                      sum: day,
+                      peak: peak,
+                      height: barHeight,
+                      maxWidth: _width,
+                      proxy: colorScheme.primary,
+                      direct: direct,
+                      emptyHeight: 3,
                     ),
-                  ),
+                    SizedBox(
+                      height: labelHeight,
+                      child: Center(
+                        child: OverflowBox(
+                          minWidth: 0,
+                          maxWidth: _width + _spacing,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: index == days.length - 1
+                                ? Text(
+                                    context.appLocalizations.usageTodayNarrow,
+                                    style: AppTextStyle.caption2.of(
+                                      context,
+                                      emphasized: true,
+                                    ),
+                                  )
+                                : Text(
+                                    weekday.format(
+                                      DateTime(
+                                        today.year,
+                                        today.month,
+                                        today.day - (days.length - 1 - index),
+                                      ),
+                                    ),
+                                    style: style,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-      ],
+              ),
+          ],
+        );
+      },
     );
   }
 }

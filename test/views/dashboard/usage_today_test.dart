@@ -2,11 +2,15 @@ import 'package:drift/native.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
 import 'package:fl_clash/views/dashboard/widgets/usage_today.dart';
 import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/views/usage/usage_summary.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -102,24 +106,30 @@ void main() {
     await _pumpCard(tester);
     await _until(tester, () => _shows(find.text('4 KB')));
 
-    expect(find.text('Proxy 2 KB'), findsOneWidget);
+    expect(find.textContaining('Proxy'), findsNothing);
     expect(find.byType(UsageBar), findsNWidgets(7));
+    final totalRect = tester.getRect(find.text('4 KB'));
+    final todayRect = tester.getRect(find.text('Today'));
+    final firstBarRect = tester.getRect(find.byType(UsageBar).first);
+    expect(todayRect.top, greaterThanOrEqualTo(totalRect.bottom));
+    expect(firstBarRect.left, greaterThanOrEqualTo(totalRect.right));
 
     await tester.runAsync(
       () => usageDatabase.ingest(2, [_sample(noon, up: 2048)]),
     );
     await _until(tester, () => _shows(find.text('7 KB')));
 
-    expect(find.text('Proxy 5 KB'), findsOneWidget);
+    expect(find.textContaining('Proxy'), findsNothing);
 
     await _close(tester);
   });
 
-  testWidgets('a day without traffic says so', (tester) async {
+  testWidgets('a day without traffic shows zero', (tester) async {
     await _pumpCard(tester, width: 328);
-    await _until(tester, () => _shows(find.text('No traffic yet')));
+    await _until(tester, () => _shows(find.text('0 B')));
 
-    expect(find.text('0 B'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.byType(UsageBar), findsNWidgets(7));
     expect(tester.takeException(), isNull);
 
     await _close(tester);
@@ -147,8 +157,9 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a cell of the desktop grid fits today, the proxied share and '
-      'the week', (tester) async {
+  testWidgets('a cell of the desktop grid fits today and the week', (
+    tester,
+  ) async {
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
     await tester.runAsync(
@@ -164,8 +175,19 @@ void main() {
     );
     await _until(tester, () => _shows(find.text('4 KB')));
 
-    expect(find.text('Proxy 50%'), findsOneWidget);
+    expect(find.textContaining('Proxy'), findsNothing);
     expect(find.byType(UsageBar), findsNWidgets(7));
+    expect(
+      find.descendant(
+        of: find.byType(DashboardCardHeader),
+        matching: find.text('Today'),
+      ),
+      findsNothing,
+    );
+    final totalRect = tester.getRect(find.text('4 KB'));
+    final todayRect = tester.getRect(find.text('Today'));
+    expect(todayRect.left, greaterThanOrEqualTo(totalRect.right));
+    expect(todayRect.top, lessThan(totalRect.bottom));
     final card = tester.getRect(find.byType(UsageTodayCard));
     for (final bar in tester.widgetList(find.byType(UsageBar))) {
       expect(
@@ -201,9 +223,53 @@ void main() {
     await _close(tester);
   });
 
+  for (final recording in [false, true]) {
+    testWidgets('compact details support hover and keyboard with recording '
+        '$recording', (tester) async {
+      await _pumpCard(
+        tester,
+        recording: recording,
+        width: 193,
+        height: 152,
+        density: DashboardDensity.compact,
+      );
+      if (recording) {
+        await _until(tester, () => _shows(find.byType(UsageBar)));
+      }
+      final title = tester.renderObject<RenderParagraph>(
+        find.text('Traffic usage'),
+      );
+      expect(title.didExceedMaxLines, isFalse);
+
+      final details = find.byType(DashboardIconButton);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(
+        tester.getRect(details).centerRight - const Offset(1, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Traffic usage details'), findsOneWidget);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+
+      final glyph = find.descendant(
+        of: details,
+        matching: find.byType(GlyphIcon),
+      );
+      final focus = Focus.of(tester.element(glyph));
+      focus.requestFocus();
+      await tester.pump();
+      expect(focus.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await _until(tester, () => _shows(find.byType(UsageView)));
+      expect(find.byType(UsageView), findsOneWidget);
+      await _close(tester);
+    });
+  }
+
   testWidgets('a tap on the card opens the statistics', (tester) async {
     await _pumpCard(tester);
-    await _until(tester, () => _shows(find.text('No traffic yet')));
+    await _until(tester, () => _shows(find.text('0 B')));
 
     await tester.tap(find.byType(DashboardCardHeader));
     await _until(tester, () => _shows(find.byType(UsageView)));
