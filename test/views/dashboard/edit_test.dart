@@ -256,6 +256,51 @@ void main() {
     await teardown(tester);
   });
 
+  testWidgets('wide memory edit discs leave an 8 dp gap', (tester) async {
+    await pumpEditor(
+      tester,
+      platform: SupportPlatform.MacOS,
+      size: const Size(1220, 900),
+    );
+    final settings = find.byTooltip('Memory card settings');
+    final replace = find.byTooltip('Replace Memory info');
+    final left = discOf(tester, settings);
+    final right = discOf(tester, replace);
+    expectHung(tester, replace, find.byType(MemoryInfo));
+    expect(left.size, const Size.square(26));
+    expect(right.size, left.size);
+    expect(left.top, right.top);
+    expect(right.left - left.right, 8);
+    for (final badge in [settings, replace]) {
+      expect(tester.getSize(badge), const Size.square(44));
+    }
+    expect(tester.getRect(settings).overlaps(tester.getRect(replace)), isFalse);
+    await teardown(tester);
+  });
+
+  testWidgets(
+    'the facing edges of the wide memory discs open their own sheets',
+    (tester) async {
+      await pumpEditor(
+        tester,
+        platform: SupportPlatform.MacOS,
+        size: const Size(1220, 900),
+      );
+      final end =
+          tester.getTopRight(find.byType(MemoryInfo)) + const Offset(6, 7);
+      await tester.tapAt(end - const Offset(34.5, 0));
+      await settle(tester);
+      final preview = find.byType(MemoryStylePreview);
+      expect(preview, findsNWidgets(2));
+      Navigator.of(tester.element(preview.first)).pop();
+      await settle(tester);
+      await tester.tapAt(end - const Offset(25.5, 0));
+      await settle(tester);
+      expect(find.byType(DashboardSlotSheet), findsOneWidget);
+      await teardown(tester);
+    },
+  );
+
   testWidgets('on the wide grid the badges hang past their cards and take a '
       'tap out there', (tester) async {
     standStill(tester);

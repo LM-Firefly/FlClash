@@ -244,6 +244,31 @@ class _DesktopDashboard extends ConsumerWidget {
   }) {
     final badgeStart =
         start + DashboardEditBadge.overhang - DashboardEditBadge.size;
+    Widget slotBadges(int index, DashboardWidget slot) {
+      final paired =
+          slot == DashboardWidget.memoryInfo &&
+          platform != SupportPlatform.Android;
+      final slotStart = badgeStart + (column + gap) * index + column;
+      return PositionedDirectional(
+        top: top - DashboardEditBadge.overhang,
+        start: slotStart - (paired ? DashboardEditBadge.pairedStep : 0),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (paired) const MemorySettingsBadge(),
+            DashboardEditBadge(
+              paired: paired,
+              glyph: AppGlyphs.swap,
+              tooltip: context.appLocalizations.dashboardReplaceCard(
+                slot.label(context),
+              ),
+              onPressed: () => showDashboardSlotSheet(context, slot: index),
+            ),
+          ],
+        ),
+      );
+    }
+
     return [
       // A back press leaves the edit, and the cards keep their places in the
       // tree whether or not one is under way.
@@ -257,30 +282,7 @@ class _DesktopDashboard extends ConsumerWidget {
         start: badgeStart + column * 2 + gap,
         child: const StatusSettingsBadge(),
       ),
-      for (final (index, slot) in slots.indexed) ...[
-        if (slot == DashboardWidget.memoryInfo &&
-            platform != SupportPlatform.Android)
-          PositionedDirectional(
-            top: top - DashboardEditBadge.overhang,
-            start:
-                badgeStart +
-                (column + gap) * index +
-                column -
-                DashboardEditBadge.size,
-            child: const MemorySettingsBadge(),
-          ),
-        PositionedDirectional(
-          top: top - DashboardEditBadge.overhang,
-          start: badgeStart + (column + gap) * index + column,
-          child: DashboardEditBadge(
-            glyph: AppGlyphs.swap,
-            tooltip: context.appLocalizations.dashboardReplaceCard(
-              slot.label(context),
-            ),
-            onPressed: () => showDashboardSlotSheet(context, slot: index),
-          ),
-        ),
-      ],
+      for (final (index, slot) in slots.indexed) slotBadges(index, slot),
     ];
   }
 
