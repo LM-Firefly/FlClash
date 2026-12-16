@@ -56,7 +56,7 @@ Read these only when the task touches their area:
 - Follow `lint_options.yaml`: single quotes, trailing commas, `child:` last, no `print()`, const/final, declared return
   types.
 - Before reporting done, run `flutter pub get`, `flutter analyze --no-fatal-infos`, and the tests the change reaches;
-  the full suite only after a shared-base change or in a branch's last review round. See the
+  the full suite runs only on `dev` before it is squashed into `main`. See the
   [test-scope](.agents/skills/test-scope/SKILL.md) skill. Say which check was skipped when a toolchain the build hook
   needs (`cargo`, the toolchain in `concord/rust-toolchain.toml`, or the Go release and C compiler the Tailscale
   library needs; see Build Dependencies in [project.md](.agents/project.md)) is missing.
