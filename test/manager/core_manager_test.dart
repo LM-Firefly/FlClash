@@ -2383,7 +2383,9 @@ void main() {
           ],
         ],
       );
-      when(() => api.validateConfig(any())).thenAnswer((_) async => const []);
+      when(
+        () => api.readConfig(any()),
+      ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
       when(() => api.inspectProfile(any())).thenAnswer(
         (_) async => const ProfileInspect(
           config: {},

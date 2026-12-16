@@ -25,6 +25,45 @@ const _applied = CoreLifecycleResult(
   outcome: CoreLifecycleOutcome.applied,
 );
 
+const _shareLinks = 'vmess://abc';
+const _unreadable = 'cannot unmarshal a non-mapping node into config.RawConfig';
+const _missingGroup = 'proxies: []\nrules:\n  - MATCH,Proxies\n';
+
+/// Both Core checks of a config file, answering from its text as the Core
+/// does: `config.read` refuses only text that is no config, `config.validate`
+/// also a rule that names a group the file lacks. Returns what each check saw.
+List<({String path, String text})> _stubConfigChecks(MockCoreApi api) {
+  final checked = <({String path, String text})>[];
+  String read(Invocation call) {
+    final path = call.positionalArguments.single as String;
+    final text = File(path).readAsStringSync();
+    checked.add((path: path, text: text));
+    return text;
+  }
+
+  when(() => api.readConfig(any())).thenAnswer((call) async {
+    if (read(call) == _shareLinks) {
+      throw const CoreMethodException(code: 'rejected', message: _unreadable);
+    }
+    return const ConfigReadOutput(config: {});
+  });
+  when(() => api.validateConfig(any())).thenAnswer((call) async {
+    final text = read(call);
+    if (text == _shareLinks) {
+      return const [IssueInfo(message: _unreadable)];
+    }
+    if (text == _missingGroup) {
+      return const [
+        IssueInfo(
+          message: 'rules[0] [MATCH,Proxies] error: proxy [Proxies] not found',
+        ),
+      ];
+    }
+    return const [];
+  });
+  return checked;
+}
+
 void main() {
   late CoreMocks mocks;
   late CoreController controller;
@@ -110,35 +149,59 @@ void main() {
   });
 
   group('config methods', () {
-    test('validateConfig reports the first issue', () async {
-      when(() => api.validateConfig('/path')).thenAnswer(
-        (_) async => const [
-          IssueInfo(message: 'bad'),
-          IssueInfo(message: 'worse'),
-        ],
-      );
+    late Directory dir;
+    late List<({String path, String text})> checked;
 
-      expect(await controller.validateConfig('/path'), 'bad');
-      verify(() => api.validateConfig('/path')).called(1);
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('validate_config_test');
+      checked = _stubConfigChecks(api);
     });
 
-    test('validateConfig is null for a valid config', () async {
-      when(() => api.validateConfig('/path')).thenAnswer((_) async => const []);
+    tearDown(() => dir.deleteSync(recursive: true));
 
-      expect(await controller.validateConfig('/path'), isNull);
+    String written(String text) {
+      final path = '${dir.path}/profile.yaml';
+      File(path).writeAsStringSync(text);
+      return path;
+    }
+
+    test('validateConfig reports what the Core cannot read', () async {
+      final path = written(_shareLinks);
+
+      expect(await controller.validateConfig(path), _unreadable);
+    });
+
+    test('validateConfig is null for a config the Core reads', () async {
+      final path = written('proxies: []');
+
+      expect(await controller.validateConfig(path), isNull);
+    });
+
+    test('validateConfig leaves whether the config applies to the apply, '
+        'which runs after the scripts and overrides', () async {
+      final path = written(_missingGroup);
+
+      expect(await controller.validateConfig(path), isNull);
+    });
+
+    test('validateConfig passes on the error of a Core that cannot answer', () {
+      const unavailable = CoreMethodException(
+        code: 'core_unavailable',
+        message: 'Core is not connected',
+      );
+      when(() => api.readConfig(any())).thenThrow(unavailable);
+      when(() => api.validateConfig(any())).thenThrow(unavailable);
+
+      return expectLater(
+        controller.validateConfig(written('proxies: []')),
+        throwsA(same(unavailable)),
+      );
     });
 
     group('validateProfile', () {
-      late Directory dir;
       late String path;
 
-      setUp(() {
-        dir = Directory.systemTemp.createTempSync('validate_profile_test');
-        path = '${dir.path}/profile.yaml';
-        when(() => api.validateConfig(path)).thenAnswer((_) async => const []);
-      });
-
-      tearDown(() => dir.deleteSync(recursive: true));
+      setUp(() => path = '${dir.path}/profile.yaml');
 
       test('decrypts an age-encrypted config in place', () async {
         File(
@@ -179,28 +242,35 @@ void main() {
         expect(File(path).readAsStringSync(), 'proxies: []');
       });
 
-      group('a config the Core rejects', () {
+      test('takes a subscription whose rules name a group only its script '
+          'adds', () async {
+        File(path).writeAsStringSync(_missingGroup);
+        when(
+          () => api.convertSubscription(path),
+        ).thenAnswer((_) async => const []);
+
+        expect(await controller.validateProfile(path), isNull);
+        expect(File(path).readAsStringSync(), _missingGroup);
+      });
+
+      group('a config the Core cannot read', () {
         setUp(() {
-          File(path).writeAsStringSync('vmess://abc');
-          var rewritten = false;
-          when(() => api.validateConfig(path)).thenAnswer(
-            (_) async => rewritten
-                ? const []
-                : const [IssueInfo(message: 'not a config')],
-          );
-          when(() => api.convertSubscription(path)).thenAnswer((_) async {
-            rewritten = true;
-            return [
+          File(path).writeAsStringSync(_shareLinks);
+          when(() => api.convertSubscription(path)).thenAnswer(
+            (_) async => [
               {'name': 'a', 'type': 'ss'},
-            ];
-          });
+            ],
+          );
         });
 
-        test('is rewritten from the share links it holds', () async {
+        test('is rewritten from the share links it holds, and the rewrite is '
+            'what is checked again', () async {
           expect(await controller.validateProfile(path), isNull);
 
-          expect(File(path).readAsStringSync(), contains('proxies'));
-          expect(File(path).readAsStringSync(), contains('name: "a"'));
+          final text = File(path).readAsStringSync();
+          expect(text, contains('proxies'));
+          expect(text, contains('name: "a"'));
+          expect(checked.map((check) => check.text), [_shareLinks, text]);
         });
 
         test('keeps its first issue when it holds no proxies', () async {
@@ -208,8 +278,8 @@ void main() {
             () => api.convertSubscription(path),
           ).thenAnswer((_) async => const []);
 
-          expect(await controller.validateProfile(path), 'not a config');
-          expect(File(path).readAsStringSync(), 'vmess://abc');
+          expect(await controller.validateProfile(path), _unreadable);
+          expect(File(path).readAsStringSync(), _shareLinks);
         });
 
         test('keeps its first issue when conversion fails', () async {
@@ -217,8 +287,8 @@ void main() {
             const CoreMethodException(code: 'rejected', message: 'no'),
           );
 
-          expect(await controller.validateProfile(path), 'not a config');
-          expect(File(path).readAsStringSync(), 'vmess://abc');
+          expect(await controller.validateProfile(path), _unreadable);
+          expect(File(path).readAsStringSync(), _shareLinks);
         });
       });
     });
@@ -227,15 +297,13 @@ void main() {
       final home = Directory.systemTemp.createTempSync('validate_data_test');
       addTearDown(() => home.deleteSync(recursive: true));
       await useAppPaths(home);
-      String? validated;
-      when(() => api.validateConfig(any())).thenAnswer((invocation) async {
-        validated = invocation.positionalArguments.single as String;
-        expect(File(validated!).readAsStringSync(), 'a: 1');
-        return const [IssueInfo(message: 'bad')];
-      });
 
-      expect(await controller.validateConfigWithData('a: 1'.codeUnits), 'bad');
-      expect(File(validated!).existsSync(), isFalse);
+      expect(
+        await controller.validateConfigWithData(_shareLinks.codeUnits),
+        _unreadable,
+      );
+      expect(checked.single.text, _shareLinks);
+      expect(File(checked.single.path).existsSync(), isFalse);
     });
 
     test('validateConfigWithData keeps its copy inside the home directory, '
@@ -247,15 +315,10 @@ void main() {
         system.deleteSync(recursive: true);
       });
       await useAppPaths(home, temp: system);
-      String? validated;
-      when(() => api.validateConfig(any())).thenAnswer((invocation) async {
-        validated = invocation.positionalArguments.single as String;
-        return const [];
-      });
 
       await controller.validateConfigWithData('a: 1'.codeUnits);
 
-      expect(isWithin(home.path, validated!), isTrue);
+      expect(isWithin(home.path, checked.single.path), isTrue);
     });
 
     test('updateConfig hands the patch to the Core', () async {

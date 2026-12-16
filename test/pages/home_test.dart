@@ -6,6 +6,7 @@ import 'package:code_forge/code_forge.dart';
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/common/path.dart';
+import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/nested_form_sheet.dart';
 import 'package:fl_clash/features/form/quick_edit.dart';
@@ -2268,10 +2269,10 @@ void main() {
         final pending = Completer<void>();
         final mocks = coreMocks();
         var calls = 0;
-        when(() => mocks.api.validateConfig(any())).thenAnswer((_) async {
+        when(() => mocks.api.readConfig(any())).thenAnswer((_) async {
           calls++;
           await pending.future;
-          return const [];
+          return const ConfigReadOutput(config: {});
         });
         await stageFile(tester, mocks);
         final l = currentAppLocalizations;
@@ -2304,10 +2305,10 @@ void main() {
         final pending = Completer<void>();
         final mocks = coreMocks();
         var calls = 0;
-        when(() => mocks.api.validateConfig(any())).thenAnswer((_) async {
+        when(() => mocks.api.readConfig(any())).thenAnswer((_) async {
           calls++;
           await pending.future;
-          return const [];
+          return const ConfigReadOutput(config: {});
         });
         await stageFile(tester, mocks);
         await tester.binding.handlePopRoute();
@@ -2333,9 +2334,9 @@ void main() {
       ) async {
         final mocks = coreMocks();
         var calls = 0;
-        when(() => mocks.api.validateConfig(any())).thenAnswer((_) async {
+        when(() => mocks.api.readConfig(any())).thenAnswer((_) async {
           if (++calls == 1) throw const FormatException('invalid');
-          return const [];
+          return const ConfigReadOutput(config: {});
         });
         await stageFile(tester, mocks);
         final save = find.byTooltip(currentAppLocalizations.save);

@@ -410,7 +410,9 @@ void main() {
     late TestProfiles profiles;
 
     setUp(() async {
-      when(() => mocks.api.validateConfig(any())).thenAnswer((_) async => []);
+      when(
+        () => mocks.api.readConfig(any()),
+      ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
       remote = Profile.normal(url: url('u')).copyWith(lastUpdateDate: old);
       profiles = container.read(profilesProvider.notifier) as TestProfiles;
       profiles.put(remote);
@@ -426,11 +428,13 @@ void main() {
       final previous = mocks;
       await during(batch(), () async {
         mocks = coreMocks();
-        when(() => mocks.api.validateConfig(any())).thenAnswer((_) async => []);
+        when(
+          () => mocks.api.readConfig(any()),
+        ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
         container.invalidate(coreHandlerProvider);
       });
-      verifyNever(() => previous.api.validateConfig(any()));
-      verify(() => mocks.api.validateConfig(any())).called(1);
+      verifyNever(() => previous.api.readConfig(any()));
+      verify(() => mocks.api.readConfig(any())).called(1);
       expect(await file.readAsString(), 'stale');
     });
 
@@ -455,15 +459,15 @@ void main() {
     for (final edit in ['saved', 'refused']) {
       test('F2207 a download that outlasts a $edit edit '
           '${edit == 'saved' ? 'leaves it' : 'still lands'}', () async {
-        when(() => mocks.api.validateConfig(any())).thenAnswer(
-          (call) async =>
-              File(
-                    call.positionalArguments.single as String,
-                  ).readAsStringSync() ==
-                  'bad'
-              ? const [IssueInfo(message: 'bad')]
-              : const [],
-        );
+        when(() => mocks.api.readConfig(any())).thenAnswer((call) async {
+          if (File(
+                call.positionalArguments.single as String,
+              ).readAsStringSync() ==
+              'bad') {
+            throw const CoreMethodException(code: 'rejected', message: 'bad');
+          }
+          return const ConfigReadOutput(config: {});
+        });
         when(() => mocks.api.convertSubscription(any())).thenThrow(Exception());
         final edited = remote.copyWith(autoUpdate: false);
         await during(batch(), () async {

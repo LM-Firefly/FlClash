@@ -4095,8 +4095,8 @@ void main() {
       final mocks = coreMocks();
       when(() => _applied(mocks.api)).thenAnswer((_) async => const []);
       when(
-        () => mocks.api.validateConfig(any()),
-      ).thenAnswer((_) async => const []);
+        () => mocks.api.readConfig(any()),
+      ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -4145,8 +4145,8 @@ void main() {
         final mocks = coreMocks();
         when(() => _applied(mocks.api)).thenAnswer((_) async => const []);
         when(
-          () => mocks.api.validateConfig(any()),
-        ).thenAnswer((_) async => const []);
+          () => mocks.api.readConfig(any()),
+        ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
         when(() => mocks.api.clearEffect(any())).thenAnswer((_) async {});
         final scoped = ProviderContainer(
           overrides: [

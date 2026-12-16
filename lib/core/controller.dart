@@ -107,9 +107,16 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
     return _firstIssue(path);
   }
 
+  /// Only whether the Core reads it as a config: scripts and overrides run on
+  /// a saved profile before it applies, so whether it applies is the apply's.
   Future<String?> _firstIssue(String path) async {
-    final issues = await api.validateConfig(path);
-    return issues.firstOrNull?.message;
+    try {
+      await api.readConfig(path);
+      return null;
+    } on CoreMethodException catch (error) {
+      if (error.kind != 'rejected') rethrow;
+      return error.message;
+    }
   }
 
   Future<String?> validateConfig(String path) => _firstIssue(path);
