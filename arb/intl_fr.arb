@@ -1460,6 +1460,7 @@
   "portableModeEnableConfirm": "Activer le mode portable ? Les données seront dans le dossier data/clash à côté de l’application. Si ce dossier n’a pas encore de données, elles sont copiées une fois depuis le répertoire système. L’application redémarre.",
   "portableModeDisableConfirm": "Désactiver le mode portable ? Après le redémarrage, l’application utilise de nouveau le répertoire de données système. Le dossier data/clash reste en place.",
   "portableModeFailed": "Impossible de changer le mode portable. Le dossier de l’application est peut-être en lecture seule.",
+  "notificationLiveUpdate": "Notification en direct",
   "meshNetworks": "Réseau maillé",
   "enableTailscale": "Activer Tailscale",
   "tailnetProxy": "Proxy en amont",

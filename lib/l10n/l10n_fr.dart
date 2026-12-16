@@ -5096,6 +5096,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de changer le mode portable. Le dossier de l’application est peut-être en lecture seule.';
 
   @override
+  String get notificationLiveUpdate => 'Notification en direct';
+
+  @override
   String get meshNetworks => 'Réseau maillé';
 
   @override

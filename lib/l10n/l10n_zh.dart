@@ -4772,6 +4772,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get portableModeFailed => '无法切换便携模式，应用目录可能不可写。';
 
   @override
+  String get notificationLiveUpdate => '实时通知';
+
+  @override
   String get meshNetworks => '组网';
 
   @override

@@ -64,4 +64,11 @@ class TrafficTest {
         assertTrue(text.indexOf("↑") < text.indexOf("↓"))
         assertEquals("1B/s↑  2B/s↓", text)
     }
+
+    @Test
+    fun `chip text combines both directions into a short rate`() {
+        assertEquals("0B/s", Traffic(up = 0, down = 0).chipSpeedText)
+        assertEquals("3K/s", Traffic(up = 1024, down = 2048).chipSpeedText)
+        assertEquals("2M/s", Traffic(up = 1024L * 1024, down = 1024L * 1024).chipSpeedText)
+    }
 }

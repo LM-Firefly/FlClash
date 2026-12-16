@@ -5094,6 +5094,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo cambiar el modo portátil. Puede que la carpeta de la aplicación no sea escribible.';
 
   @override
+  String get notificationLiveUpdate => 'Notificación en directo';
+
+  @override
   String get meshNetworks => 'Red en malla';
 
   @override

@@ -104,6 +104,16 @@ class Preferences {
     await preferences?.setString('sharedState', json.encode(shareState));
   }
 
+  Future<bool> getNotificationLiveUpdate() async {
+    final preferences = await _store.value;
+    return preferences?.getBool('notification_live_update') ?? false;
+  }
+
+  Future<void> setNotificationLiveUpdate(bool value) async {
+    final preferences = await _store.value;
+    await preferences?.setBool('notification_live_update', value);
+  }
+
   /// The state of the config.yaml the Core last accepted, which is also what
   /// the Android service applies when it starts without Flutter.
   Future<AppliedConfigMark> getAppliedConfigMark() async {

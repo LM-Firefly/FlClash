@@ -42,4 +42,15 @@ class ServiceConfigTest {
         assertSame(second, ServiceConfig.notificationParams.value)
         assertNotSame(first, ServiceConfig.notificationParams.value)
     }
+
+    @Test
+    fun `notification live update emits through the state flow`() = runTest {
+        ServiceConfig.updateNotificationLiveUpdate(true)
+
+        assertEquals(true, ServiceConfig.notificationLiveUpdate.value)
+
+        ServiceConfig.updateNotificationLiveUpdate(false)
+
+        assertEquals(false, ServiceConfig.notificationLiveUpdate.value)
+    }
 }

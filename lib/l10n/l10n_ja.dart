@@ -4818,6 +4818,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'ポータブルモードを切り替えられませんでした。アプリフォルダーが書き込みできない可能性があります。';
 
   @override
+  String get notificationLiveUpdate => 'ライブ更新通知';
+
+  @override
   String get meshNetworks => 'メッシュネットワーク';
 
   @override

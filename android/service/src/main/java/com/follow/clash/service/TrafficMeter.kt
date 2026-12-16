@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 private const val REOPEN_DELAY_MILLIS = 1_000L
 
-internal val idleSpeedText = Traffic(up = 0, down = 0).speedText
+internal val idleTraffic = Traffic(up = 0, down = 0)
 
 private class WatchLost : Exception()
 
@@ -22,12 +22,13 @@ private class WatchLost : Exception()
 internal fun speedTexts(
     onlyStatisticsProxy: Boolean,
     watchTraffic: (Boolean, () -> Unit, (Long, Long) -> Unit) -> AutoCloseable = Core::watchTraffic,
-): Flow<String> =
+): Flow<Traffic> =
     callbackFlow {
         val shown = AtomicReference<String?>(null)
         val watch = watchTraffic(onlyStatisticsProxy, { close(WatchLost()) }) { up, down ->
-            val text = Traffic(up, down).speedText
-            if (shown.getAndSet(text) != text) trySend(text)
+            val traffic = Traffic(up, down)
+            val text = traffic.speedText
+            if (shown.getAndSet(text) != text) trySend(traffic)
         }
         awaitClose { watch.close() }
     }.retryWhen { error, _ ->
@@ -35,5 +36,5 @@ internal fun speedTexts(
         delay(REOPEN_DELAY_MILLIS)
         true
     }.onStart {
-        emit(idleSpeedText)
+        emit(idleTraffic)
     }
