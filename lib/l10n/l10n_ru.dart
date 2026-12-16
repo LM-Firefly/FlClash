@@ -5054,6 +5054,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось переключить портативный режим. Возможно, папка приложения недоступна для записи.';
 
   @override
+  String get notificationLiveUpdate => 'Уведомление в реальном времени';
+
+  @override
   String get meshNetworks => 'Mesh-сеть';
 
   @override

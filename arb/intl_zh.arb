@@ -1463,6 +1463,7 @@
   "portableModeEnableConfirm": "开启便携模式？数据将保存到应用目录下的 data/clash 文件夹。若该文件夹尚无数据，会从系统目录复制一次。切换后会自动重启应用。",
   "portableModeDisableConfirm": "关闭便携模式？重启后将恢复使用系统目录中的数据。应用目录下的 data/clash 文件夹会保留不动。",
   "portableModeFailed": "无法切换便携模式，应用目录可能不可写。",
+  "notificationLiveUpdate": "实时通知",
   "meshNetworks": "组网",
   "enableTailscale": "启用 Tailscale",
   "tailnetProxy": "前置代理",

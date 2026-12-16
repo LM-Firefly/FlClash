@@ -1662,6 +1662,7 @@
   "portableModeEnableConfirm": "Enable portable mode? Data will live in the data/clash folder next to the app. If that folder has no data yet, it is copied from the system directory once. The app restarts to apply this.",
   "portableModeDisableConfirm": "Disable portable mode? After the restart the app uses the system data directory again. Data already in the app folder is left in place.",
   "portableModeFailed": "Couldn't switch portable mode. The app folder may not be writable.",
+  "notificationLiveUpdate": "Live update notification",
   "meshNetworks": "Mesh network",
   "enableTailscale": "Enable Tailscale",
   "tailnetProxy": "Upstream proxy",

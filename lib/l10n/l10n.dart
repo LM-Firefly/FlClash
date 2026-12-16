@@ -8889,6 +8889,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t switch portable mode. The app folder may not be writable.'**
   String get portableModeFailed;
 
+  /// No description provided for @notificationLiveUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Live update notification'**
+  String get notificationLiveUpdate;
+
   /// No description provided for @meshNetworks.
   ///
   /// In en, this message translates to:
