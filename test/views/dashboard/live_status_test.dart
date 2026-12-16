@@ -907,6 +907,53 @@ void main() {
       });
     }
 
+    final rings = <String, ({CoreStatus core, bool update, bool primary})>{
+      'stopped': (core: CoreStatus.disconnected, update: false, primary: false),
+      'running': (core: CoreStatus.connected, update: false, primary: false),
+      'starting alone': (
+        core: CoreStatus.connecting,
+        update: false,
+        primary: false,
+      ),
+      'starting with a count': (
+        core: CoreStatus.connecting,
+        update: true,
+        primary: true,
+      ),
+    };
+    for (final glass in [false, true]) {
+      for (final MapEntry(key: name, value: pill) in rings.entries) {
+        final ring = pill.primary ? 'onSurface' : 'primary';
+        testWidgets('rings the $name button in $ring (glass $glass)', (
+          tester,
+        ) async {
+          container.read(coreStatusProvider.notifier).value = pill.core;
+          if (pill.update) {
+            container.read(appUpdateStateProvider.notifier).value =
+                const UpdateReady('v0.9.4', '/tmp/update');
+          }
+          await pumpButton(tester, separateCore: true, glass: glass);
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await settle(tester);
+
+          final surface = tester.widget<CardSurface>(
+            find.descendant(
+              of: find.byType(FilledButton),
+              matching: find.byType(CardSurface),
+            ),
+          );
+          final scheme = tester.element(find.byType(FilledButton)).colorScheme;
+          expect(surface.side.width, 2);
+          expect(
+            surface.side.color,
+            pill.primary ? scheme.onSurface : scheme.primary,
+          );
+          await tester.pump(HeldCoreStatus.minimumStart);
+        });
+      }
+    }
+
     testWidgets('uses the bar icon colors while starting', (tester) async {
       container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
       await pumpButton(tester, separateCore: true);

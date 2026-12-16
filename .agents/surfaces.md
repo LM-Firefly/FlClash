@@ -164,8 +164,9 @@ Color marks the one item that differs, never the structure around it.
 
 ## Borders That Stay
 
-- **Focus**: a 2 dp primary stroke while a surface has keyboard or remote focus. TV navigation depends on it, and a
-  fill change alone is too faint to follow from a couch. A card, a grouped row above all, rings only focus a key moved
+- **Focus**: a 2 dp primary stroke while a surface has keyboard or remote focus, `onSurface` on a primary-filled button
+  (the start button, a `FilledButton`, a selected toggle), where a primary ring reads as the button grown. TV navigation depends on it, and a fill change alone is too
+  faint to follow from a couch. A card, a grouped row above all, rings only focus a key moved
   there (`FocusMovedByKey`), or any focus while a remote drives the app: a tap or a click puts focus where the reader
   is already looking, a field's caret already marks it, and the ring then read as a selection box around the row.
 - **Inputs**: a form's field is a bare `FormRowTextField` at the end of a grouped `FormRow` whose title labels it, as
