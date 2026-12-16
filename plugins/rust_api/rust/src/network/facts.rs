@@ -16,7 +16,9 @@ pub fn routable(address: IpAddr, prefix: u8, temporary: bool) -> Option<(IpAddr,
             .then_some((address, prefix)),
         IpAddr::V6(v6) => {
             let link_local = v6.segments()[0] & 0xffc0 == 0xfe80;
-            if v6.is_loopback() || v6.is_unspecified() || link_local {
+            // Teredo embeds its NAT mapping (RFC 4380 §4), which a connection reset moves.
+            let teredo = v6.segments()[..2] == [0x2001, 0];
+            if v6.is_loopback() || v6.is_unspecified() || link_local || teredo {
                 return None;
             }
             if !temporary {
@@ -142,6 +144,31 @@ mod tests {
         assert_ne!(reading("10.1.2.3", 24), reading("10.1.2.3", 16));
         assert_ne!(reading("10.1.2.3", 24), reading("10.1.2.4", 24));
         assert_ne!(reading("2001:db8:1::10", 64), reading("2001:db8:1::20", 64));
+    }
+
+    #[test]
+    fn a_teredo_address_refresh_is_not_a_network_change() {
+        let read = |lan: &str, teredo: Option<&str>| {
+            let held = [(1, Some(lan)), (2, teredo)];
+            let addresses = held
+                .into_iter()
+                .filter_map(|(interface, address)| {
+                    let (address, prefix) = reading(address?, 64)?;
+                    Some((interface, address, prefix))
+                })
+                .collect();
+            Some(Reading::new(&[], &[], addresses))
+        };
+        let lan = "2001:db8:1::10";
+        let mut known = read(lan, Some("2001:0:c000:201:8000:63bf:3fff:fdd2"));
+
+        assert!(!moved(
+            &mut known,
+            read(lan, Some("2001:0:c000:201:8000:4a51:3fff:fdd2"))
+        ));
+        assert!(!moved(&mut known, read(lan, None)));
+        assert!(moved(&mut known, read("2001:db8:2::10", None)));
+        assert!(reading("2001:1::1", 64).is_some());
     }
 
     #[test]
