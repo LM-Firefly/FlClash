@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:fl_clash/core/api/channels/ffi_channel.dart';
+import 'package:fl_clash/core/api/errors.dart';
 import 'package:fl_clash/core/api/frame_channel.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -147,7 +148,16 @@ void main() {
     expect(channel.generation, isNull);
     expect(library.closed, [1]);
     final ended = events.whereType<ChannelDisconnected>().single;
-    expect(ended.error, isA<StateError>());
+    expect(
+      ended.error,
+      isA<CoreMethodException>()
+          .having((e) => e.code, 'code', 'transport_disconnected')
+          .having(
+            (e) => e.details.toString(),
+            'cause',
+            'Bad state: The Core ended the session',
+          ),
+    );
   });
 
   test('a Core that refuses a session leaves the channel closed', () {

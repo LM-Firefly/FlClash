@@ -64,7 +64,7 @@ void main() {
 
     crashes.add(
       const DesktopCoreFailure(
-        code: 'unexpected_disconnect',
+        code: 'transport_failed',
         phase: DesktopCorePhase.running,
         revision: 2,
         cause: 'pipe closed',
@@ -85,8 +85,8 @@ void main() {
     await subscription.cancel();
 
     expect(messages, [
-      'The app lost its connection to the core: pipe closed',
-      'The app lost its connection to the core',
+      'The app lost its connection to the core: pipe closed [transport_failed]',
+      'The app lost its connection to the core [unexpected_disconnect]',
     ]);
     expect(
       logs.last,

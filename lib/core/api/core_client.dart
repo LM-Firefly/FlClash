@@ -176,6 +176,7 @@ final class CoreClient {
   }
 
   Future<HelloResult> _sayHello(int generation) async {
+    final timer = Stopwatch()..start();
     try {
       final call = _begin<HelloResult>(
         'core.hello',
@@ -197,6 +198,8 @@ final class CoreClient {
         _hello = null;
       }
       rethrow;
+    } finally {
+      commonPrint.log('Core RPC core.hello ${timer.elapsedMicroseconds} us');
     }
   }
 
@@ -296,7 +299,18 @@ final class CoreClient {
     Duration? timeout,
   }) async {
     final wait = timeout ?? _defaultTimeout;
-    await ready(wait < connectTimeout ? wait : connectTimeout);
+    final handshake = wait < connectTimeout ? wait : connectTimeout;
+    await ready(handshake);
+    if (readyGeneration == null) {
+      await ready(handshake);
+      if (readyGeneration == null) {
+        throw _unavailable(
+          'Core connection was replaced',
+          'session_superseded',
+        );
+      }
+    }
+    final timer = Stopwatch()..start();
     final call = _begin<_Opened<S>>(method, params, (result) {
       final body = result as JsonMap;
       return (sub: body['sub'] as int, snapshot: decode(body['snapshot']));
@@ -305,7 +319,9 @@ final class CoreClient {
       final opened = await call.result;
       return opened.snapshot as S;
     } finally {
+      timer.stop();
       _notify('\$/cancel', {'id': call.id});
+      commonPrint.log('Core RPC $method ${timer.elapsedMicroseconds} us');
     }
   }
 
@@ -655,15 +671,15 @@ final class CoreClient {
         if (generation != _helloGeneration) {
           return;
         }
-        _retire(
-          error == null
-              ? _unavailable('Core transport disconnected')
-              : CoreMethodException(
-                  code: 'transport_error',
-                  message: 'Core transport failed',
-                  details: error.toString(),
-                ),
-        );
+        _retire(switch (error) {
+          null => _unavailable('Core transport disconnected'),
+          CoreMethodException() => error,
+          _ => CoreMethodException(
+            code: 'transport_error',
+            message: 'Core transport failed',
+            details: error.toString(),
+          ),
+        });
     }
   }
 

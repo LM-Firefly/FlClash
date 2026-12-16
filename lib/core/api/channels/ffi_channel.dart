@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import 'package:fl_clash/core/api/errors.dart';
 import 'package:fl_clash/core/api/frame_channel.dart';
 
 /// The C ABI of `libconcord.so` that sessions go through.
@@ -168,7 +169,13 @@ final class FfiFrameChannel implements SessionFrameChannel {
     }
     final data = frame is Uint8List ? frame : Uint8List.fromList(frame);
     if (!_library!.send(session, data)) {
-      disconnect(StateError('The Core ended the session'));
+      disconnect(
+        CoreMethodException(
+          code: 'transport_disconnected',
+          message: 'Core transport disconnected',
+          details: StateError('The Core ended the session'),
+        ),
+      );
     }
   }
 

@@ -77,9 +77,7 @@ class GlobalState {
   };
 
   void addLog(Log log) {
-    if (isAttach) {
-      container.read(logsProvider.notifier).add(log);
-    }
+    container.read(logsProvider.notifier).add(log);
   }
 
   String get ua => container

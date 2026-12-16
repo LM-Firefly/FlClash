@@ -132,6 +132,21 @@ void main() {
       await second;
     });
 
+    test('keeps an unclassified disconnect as a transport error', () async {
+      await connect();
+      final hello = client.ready();
+      await settle();
+      channel.disconnect(error: StateError('pipe closed'));
+      await expectLater(
+        hello,
+        throwsA(
+          isA<CoreMethodException>()
+              .having((e) => e.code, 'code', 'transport_error')
+              .having((e) => e.details, 'details', 'Bad state: pipe closed'),
+        ),
+      );
+    });
+
     test('reports a Core that never connects as unavailable', () async {
       final slow = CoreClient(channel, connectTimeout: Duration.zero);
       await expectLater(

@@ -89,13 +89,10 @@ final class RpcCoreApi implements CoreApi {
   Future<void> debugCrash() => _command('debug.crash');
 
   @override
-  Future<EngineStatus> engineStatus() async {
-    await client.ready();
-    return client.snapshot(
-      'engine.state',
-      decode: (r) => EngineStatus.fromJson(_object(r)),
-    );
-  }
+  Future<EngineStatus> engineStatus() => client.snapshot(
+    'engine.state',
+    decode: (r) => EngineStatus.fromJson(_object(r)),
+  );
 
   @override
   Stream<EngineStatus> watchEngineStatus() {

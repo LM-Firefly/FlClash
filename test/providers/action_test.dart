@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fl_clash/bootstrap.dart';
 import 'package:fl_clash/common/app_localizations.dart';
+import 'package:fl_clash/common/constant.dart';
+import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart' as db;
 import 'package:fl_clash/enum/enum.dart';
@@ -12,6 +15,7 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
+import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -20,6 +24,8 @@ import 'package:riverpod/riverpod.dart';
 import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
 import '../helpers/database.dart';
+import '../helpers/fake_desktop_window.dart';
+import '../helpers/preferences.dart';
 import '../helpers/test_profiles.dart';
 
 void main() {
@@ -368,6 +374,65 @@ void main() {
         'Bad state: launch refused',
       );
     });
+
+    test(
+      'keeps the startup error in app logs before attach completes',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        loadAppLocalizations(const Locale('en'));
+        await mockPreferences();
+        FakeDesktopWindow().install();
+        final mocks = coreMocks();
+        final container = ProviderContainer(
+          overrides: [
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            setupActionProvider.overrideWith(_BootSetup.new),
+            updateActionProvider.overrideWith(_BootUpdate.new),
+            resourcesActionProvider.overrideWith(_BootResources.new),
+            safeModeProvider.overrideWithValue(true),
+          ],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(appSettingProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                acceptedDisclaimerVersion: disclaimerVersion,
+                autoCheckUpdate: false,
+              ),
+            );
+        final previous = logPort;
+        final attached = globalState.isAttach;
+        addTearDown(() {
+          logPort = previous;
+          globalState.isAttach = attached;
+        });
+        globalState.container = container;
+        globalState.isAttach = false;
+        logPort = null;
+        const error = CoreMethodException(
+          code: 'transport_error',
+          message: 'Unable to send core.hello',
+          details: {'cause': 'closed'},
+        );
+        when(() => mocks.controller.start()).thenThrow(error);
+
+        await bootstrap.attach();
+
+        expect(
+          container.read(coreStopReasonProvider),
+          '${currentAppLocalizations.coreUnavailableTip} [transport_error]',
+        );
+        final log = container
+            .read(logsProvider)
+            .list
+            .singleWhere(
+              (entry) => entry.payload.contains('Core start failed'),
+            );
+        expect(log.logLevel, LogLevel.warning);
+        expect(log.payload, contains(error.toString()));
+      },
+    );
 
     test('applies the profile after restarting a stopped core', () async {
       final container = ProviderContainer(
@@ -1056,6 +1121,21 @@ void main() {
       expect(setupAction.authorizationRequestCount, 1);
     });
   });
+}
+
+class _BootSetup extends SetupAction {
+  @override
+  Future<void> initStatus() async {}
+}
+
+class _BootUpdate extends UpdateAction {
+  @override
+  Future<void> settle() async {}
+}
+
+class _BootResources extends ResourcesAction {
+  @override
+  Future<void> autoUpdate() async {}
 }
 
 class _TestCoreAction extends CoreAction {

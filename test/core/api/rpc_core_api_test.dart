@@ -1,4 +1,6 @@
+import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/core/api/core_client.dart';
+import 'package:fl_clash/core/api/errors.dart';
 import 'package:fl_clash/core/api/model_api.dart';
 import 'package:fl_clash/core/api/rpc_core_api.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -18,6 +20,12 @@ void main() {
       switch (message['method']) {
         case 'core.hello':
           channel.answerHello();
+        case 'engine.state':
+          channel.fail(message['id'], {
+            'code': -32000,
+            'message': 'unavailable',
+            'data': {'kind': 'core_unavailable'},
+          });
         case 'mitm.exchange':
           channel.answer(message['id'], {
             'result': {'id': 7},
@@ -134,6 +142,89 @@ void main() {
       await client.close();
       await channel.close();
     });
+  });
+
+  for (final replace in [false, true]) {
+    test(
+      'does not time engine status when ${replace ? 'replacement' : 'initial'} hello fails',
+      () async {
+        final logs = <String>[];
+        final previous = logPort;
+        addTearDown(() => logPort = previous);
+        logPort = (log) => logs.add(log.payload);
+        channel.sentListener = (message) {
+          if (replace &&
+              channel.calls('core.hello').length == 1 &&
+              message['method'] == 'core.hello') {
+            channel.answerHello();
+            channel.replaceSilently();
+            return;
+          }
+          channel.fail(message['id'], {
+            'code': -32000,
+            'message': 'incompatible',
+            'data': {'kind': 'unsupported', 'capability': 'protocol'},
+          });
+        };
+
+        await expectLater(
+          api.engineStatus(),
+          throwsA(
+            isA<CoreMethodException>().having(
+              (e) => e.code,
+              'code',
+              'unsupported',
+            ),
+          ),
+        );
+
+        expect(channel.calls('core.hello'), hasLength(replace ? 2 : 1));
+        expect(channel.calls('engine.state'), isEmpty);
+        expect(
+          logs.where((line) => line.contains('core.hello')),
+          hasLength(replace ? 2 : 1),
+        );
+        expect(logs, isNot(contains(contains('engine.state'))));
+      },
+    );
+  }
+
+  test('a second replacement cannot send a snapshot before hello', () async {
+    channel.sentListener = (message) {
+      if (message['method'] == 'core.hello') {
+        channel.answerHello();
+        channel.replaceSilently();
+      }
+    };
+    await expectLater(
+      api.engineStatus(),
+      throwsA(
+        isA<CoreMethodException>().having(
+          (e) => e.code,
+          'code',
+          'session_superseded',
+        ),
+      ),
+    );
+    expect(channel.calls('core.hello'), hasLength(2));
+    expect(channel.calls('engine.state'), isEmpty);
+  });
+
+  test('times hello and a failed engine status separately', () async {
+    final logs = <String>[];
+    final previous = logPort;
+    addTearDown(() => logPort = previous);
+    logPort = (log) => logs.add(log.payload);
+
+    await expectLater(api.engineStatus(), throwsA(isA<CoreMethodException>()));
+
+    expect(
+      logs,
+      containsAllInOrder([
+        matches(r'core\.hello [0-9]+ us'),
+        matches(r'engine\.state [0-9]+ us'),
+      ]),
+    );
   });
 
   test('an MITM answer reaches the caller without its envelope', () async {
