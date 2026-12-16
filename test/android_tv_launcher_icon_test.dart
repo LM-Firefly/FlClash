@@ -110,7 +110,8 @@ Future<(ui.Rect, double)> _foregroundGlyph(String drawable) async {
       final dy =
           ((y + 0.5 - image.height / 2).abs() + 0.5) * size / image.height;
       maxRadiusSquared = math.max(maxRadiusSquared, dx * dx + dy * dy);
-      if (alpha < 128) continue;
+      // The glyph is opaque; its shadow and glow in app.svg stay translucent.
+      if (alpha < 250) continue;
       if (x < left) left = x;
       if (y < top) top = y;
       if (x + 1 > right) right = x + 1;

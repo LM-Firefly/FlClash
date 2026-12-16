@@ -159,8 +159,9 @@ dart run tool/generate_status_icons.dart  # tray icons only, after editing statu
 
 `app.svg` is the app icon: `#base` is the plate, an Apple continuous-corner square whose 234 units map to the
 824 px plate of the macOS template; `#plate-fill` is its color over the whole square; `#art` is the glyph with its
-shadows, scaled by the `#mask` factor so it stands 596/824 of the plate; `#body` is the glyph's own colors, the part
-of `#art` that needs no plate under it. `generate_app_icons.dart` renders every app icon from those layers.
+shadows, scaled by the `#mask` factor so it stands 596/824 of the plate; `#body` is the glyph's own colors, `#face`
+across the glyph and each shape's own light-to-dark gradient (`#relief1`–`#relief3`), the part of `#art` that needs
+no plate under it. `generate_app_icons.dart` renders every app icon from those layers.
 
 | Output | Layout |
 | --- | --- |
@@ -177,13 +178,15 @@ of `#art` that needs no plate under it. `generate_app_icons.dart` renders every 
 macOS shapes, lights and shadows the plate itself, differently on each release, so `AppIcon.icon` carries no frame
 either; `actool` renders the bitmaps for systems before macOS 26 from the same layers, which needs Xcode 26 or later.
 Launchers on Android 8 and later shape and shadow the adaptive layers themselves, so the layers carry no frame.
-The splash screen draws `ic_launcher_foreground` on `ic_launcher_background`, the plate's middle color.
+The splash screen draws `ic_launcher_foreground` on `ic_launcher_background`, the middle stop of `#basecolor`, which
+the script writes to `values/ic_launcher_background.xml`.
 
-The running state uses the app icon's colors: the script copies the three gradients of `#body` in `app.svg` (`#face`
-as `fill`, `#sheen` and `#pearl`), with their geometry mapped from the scaled glyph back to the lattice, into
-`status_2.svg` and `glyph.svg`, so the running tray icon matches the Windows and Linux app icon beside it; the Android
-`ic_service.xml` takes `#face` alone. Edit the running gradients in `app.svg` only. `status_1` (stopped) and
-`status_3` (TUN) keep their own hand-set colors and the same two lights, tinted to their hue.
+The running state uses the app icon's colors: the script copies `#face` from `app.svg` as `fill`, with its geometry
+mapped from the scaled glyph back to the lattice, into `status_2.svg` and `glyph.svg`, so the running tray icon
+matches the Windows and Linux app icon beside it; the Android `ic_service.xml` takes `#face` too. Edit the running
+gradient in `app.svg` only. Every tray icon carries the same two hand-set lights, `#sheen` and `#pearl`, tinted to its
+hue; `status_1` (stopped) and `status_3` (TUN) keep their own hand-set fills, and TUN is violet so it never reads as
+the running coral.
 
 `generate_status_icons.dart` writes the tray PNGs with Flutter `2.0x/`–`4.0x/` resolution variants to
 `assets/images/tray/unix/` and multi-size tray `.ico` files to `assets/images/tray/windows/`. `status_1`–`status_3` are the logo glyph alone and tell stopped, running and TUN

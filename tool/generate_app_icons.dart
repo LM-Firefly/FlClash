@@ -13,13 +13,15 @@ const _runningGlyphs = [
   'assets_source/images/icon/glyph.svg',
   'assets_source/images/icon/status_2.svg',
 ];
-const _runningGradients = {'fill': 'face', 'sheen': 'sheen', 'pearl': 'pearl'};
+const _runningGradients = {'fill': 'face'};
 const _serviceIcon = 'android/service/src/main/res/drawable/ic_service.xml';
 
 // Phone and TV glyph heights use dp on a 108 dp canvas. The phone glyph must
 // fit inside the 66 dp safe circle. The Play Store height uses px on a 512 px canvas.
 const _bareGlyphHeightShare = 0.982;
 const _phoneGlyphDp = 45.69;
+const _safeRadiusDp = 33.0;
+const _glowFadeDp = 29.0;
 const _tvGlyphDp = 70.12;
 const _playGlyphPx = 336.0;
 
@@ -82,6 +84,7 @@ Future<void> main() async {
     );
 
     _writePlate('$_res/drawable/ic_launcher_plate.xml', icon);
+    _writeSplashColor('$_res/values/ic_launcher_background.xml', icon);
     await out.webp(
       '$_res/drawable-xxxhdpi/ic_launcher_art.webp',
       icon.artDocument(_artPx),
@@ -239,6 +242,21 @@ void _writePlate(String path, _AppIcon icon) {
     '    android:viewportHeight="240">\n'
     '${icon.plateGradients.map(_platePath).join()}'
     '</vector>\n',
+  );
+  stdout.writeln('Generated $path');
+}
+
+void _writeSplashColor(String path, _AppIcon icon) {
+  final base = _gradient('basecolor').firstMatch(icon.defs)![0]!;
+  final stops = RegExp(r'<stop [^>]*>').allMatches(base).toList();
+  final color = RegExp(
+    'stop-color="#([0-9a-fA-F]{6})"',
+  ).firstMatch(stops[stops.length ~/ 2][0]!)![1]!.toUpperCase();
+  File(path).writeAsStringSync(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<resources>\n'
+    '    <color name="ic_launcher_background">#$color</color>\n'
+    '</resources>\n',
   );
   stdout.writeln('Generated $path');
 }
@@ -521,13 +539,28 @@ final class _AppIcon {
       'width="$width" height="$height" viewBox="0 0 $width $height">'
       '<defs>${this.defs}$defs</defs>$body</svg>';
 
+  /// Launcher masks cut at the 66 dp safe circle, so the glow fades out
+  /// before it rather than ending in an edge.
   String artDocument(int size) {
     final center = glyphCenter;
+    final unitsPerDp = glyphHeight / _phoneGlyphDp;
+    final x = center.x - 120;
+    final y = center.y - 120;
     return '<svg xmlns="http://www.w3.org/2000/svg" '
         'xmlns:xlink="http://www.w3.org/1999/xlink" '
         'width="$size" height="$size" '
-        'viewBox="${center.x - 120} ${center.y - 120} 240 240">'
-        '<defs>$defs</defs><use xlink:href="#art"/></svg>';
+        'viewBox="$x $y 240 240">'
+        '<defs>$defs'
+        '<radialGradient id="safe" cx="${center.x}" cy="${center.y}" '
+        'r="${_safeRadiusDp * unitsPerDp}" gradientUnits="userSpaceOnUse">'
+        '<stop offset="${_glowFadeDp / _safeRadiusDp}" stop-color="#fff"/>'
+        '<stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        '</radialGradient>'
+        '<mask id="safe-circle" maskUnits="userSpaceOnUse" '
+        'x="$x" y="$y" width="240" height="240">'
+        '<rect x="$x" y="$y" width="240" height="240" fill="url(#safe)"/>'
+        '</mask></defs>'
+        '<use xlink:href="#art" mask="url(#safe-circle)"/></svg>';
   }
 
   String art(double height, double centerX, double centerY) =>
