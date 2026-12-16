@@ -141,6 +141,7 @@ const systemDnsRecordKey = 'system_dns_record';
 const bootRecordKey = 'boot_record';
 const appliedConfigMd5Key = 'applied_config_md5';
 const hostCredentialKey = 'host_credential';
+const notificationLiveUpdateKey = 'notification_live_update';
 const repository = 'LM-Firefly/FlClash';
 const maxMobileWidth = 600;
 const maxLaptopWidth = 840;

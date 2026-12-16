@@ -4905,6 +4905,9 @@ class AppLocalizationsKo extends AppLocalizations {
       '포터블 모드를 전환하지 못했습니다. 앱 폴더에 쓰기 권한이 없을 수 있습니다.';
 
   @override
+  String get notificationLiveUpdate => '실시간 알림';
+
+  @override
   String get meshNetworks => '메시 네트워크';
 
   @override

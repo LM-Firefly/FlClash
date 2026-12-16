@@ -108,6 +108,7 @@ class Bootstrap {
       await preferences.saveConfig(config);
     }
     final hostCredential = await preferences.getHostCredential();
+    await notificationLiveUpdate.load();
     final appState = AppState(
       brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
       version: version,

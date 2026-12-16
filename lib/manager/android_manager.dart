@@ -57,7 +57,21 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     );
     ref.read(setupActionProvider.notifier).observeService();
     service?.addListener(this);
+    notificationLiveUpdate.enabled.addListener(_applyNotificationLiveUpdate);
+    _applyNotificationLiveUpdate();
     app?.onPackagesChanged = _reloadPackages;
+  }
+
+  void _applyNotificationLiveUpdate() {
+    service
+        ?.setNotificationLiveUpdate(notificationLiveUpdate.enabled.value)
+        .then(
+          (_) {},
+          onError: (Object error) => commonPrint.log(
+            'notification live update not switched: ${compactError(error)}',
+            logLevel: LogLevel.warning,
+          ),
+        );
   }
 
   /// What a close kept is stored once the service has answered it.
@@ -91,6 +105,7 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
   @override
   void dispose() {
     debouncer.cancel(FunctionTag.reloadPackages);
+    notificationLiveUpdate.enabled.removeListener(_applyNotificationLiveUpdate);
     if (app?.onPackagesChanged == _reloadPackages) {
       app?.onPackagesChanged = null;
     }

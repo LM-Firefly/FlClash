@@ -320,10 +320,33 @@ class _PortableModeItemState extends ConsumerState<PortableModeItem> {
   }
 }
 
+class NotificationLiveUpdateItem extends StatelessWidget {
+  const NotificationLiveUpdateItem({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: notificationLiveUpdate.enabled,
+      builder: (context, enabled, _) {
+        return ListItem.toggle(
+          title: Text(context.appLocalizations.notificationLiveUpdate),
+          value: enabled,
+          onChanged: (value) {
+            unawaited(notificationLiveUpdate.set(value));
+          },
+        );
+      },
+    );
+  }
+}
+
 class GeneralView extends ConsumerWidget {
   const GeneralView({super.key});
 
-  List<Widget> _startupItems(AppLocalizations appLocalizations) {
+  List<Widget> _startupItems(
+    AppLocalizations appLocalizations, {
+    required int version,
+  }) {
     return [
       if (system.isDesktop || system.isAndroid)
         _appSettingToggle(
@@ -364,6 +387,8 @@ class GeneralView extends ConsumerWidget {
           update: (state, value) =>
               state.copyWith(showNotificationStopAction: value),
         ),
+        if (version >= notificationLiveUpdateMinSdk)
+          const NotificationLiveUpdateItem(),
       ],
     ];
   }
@@ -488,7 +513,10 @@ class GeneralView extends ConsumerWidget {
         children: [
           generateSection(
             title: appLocalizations.startupAndBackground,
-            items: _startupItems(appLocalizations),
+            items: _startupItems(
+              appLocalizations,
+              version: ref.watch(versionProvider),
+            ),
             footer: [
               if (system.isWindows) appLocalizations.portableModeDesc,
               appLocalizations.autoRunDesc,

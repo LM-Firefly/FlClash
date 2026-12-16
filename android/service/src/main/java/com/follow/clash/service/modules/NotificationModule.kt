@@ -36,14 +36,17 @@ private data class ExtendedNotificationParams(
     val stopText: String,
     val showStopAction: Boolean,
     val contentText: String,
+    val liveUpdate: Boolean,
 )
 
-private fun NotificationParams.extended(speedText: String) = ExtendedNotificationParams(
-    title,
-    stopText,
-    showStopAction,
-    speedText,
-)
+private fun NotificationParams.extended(speedText: String, liveUpdate: Boolean) =
+    ExtendedNotificationParams(
+        title,
+        stopText,
+        showStopAction,
+        speedText,
+        liveUpdate,
+    )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class NotificationModule(
@@ -52,7 +55,12 @@ internal class NotificationModule(
 ) : ServiceModule {
     override fun start() {
         service.ensureNotificationChannel()
-        update(ServiceConfig.notificationParams.value.extended(idleSpeedText))
+        update(
+            ServiceConfig.notificationParams.value.extended(
+                idleSpeedText,
+                ServiceConfig.notificationLiveUpdate.value,
+            ),
+        )
         scope.launch {
             // Some ROMs, vivo's among them, drop updates posted behind the
             // keyguard, so unlocking restarts the loop to post once more.
@@ -69,12 +77,12 @@ internal class NotificationModule(
             }.collectLatest { screenOn ->
                 if (!screenOn) return@collectLatest
                 val params = ServiceConfig.notificationParams
-                params.map { it.onlyStatisticsProxy }
+                val speed = params.map { it.onlyStatisticsProxy }
                     .distinctUntilChanged()
                     .flatMapLatest(::speedTexts)
-                    .combine(params) { speedText, current -> current.extended(speedText) }
-                    .distinctUntilChanged()
-                    .collect(::update)
+                combine(speed, params, ServiceConfig.notificationLiveUpdate) { speedText, current, liveUpdate ->
+                    current.extended(speedText, liveUpdate)
+                }.distinctUntilChanged().collect(::update)
             }
         }
     }
@@ -110,6 +118,9 @@ internal class NotificationModule(
             with(notificationBuilder) {
                 setContentTitle(params.title)
                 setContentText(params.contentText)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                    setRequestPromotedOngoing(params.liveUpdate)
+                }
                 clearActions()
                 if (params.showStopAction) {
                     addAction(0, params.stopText, stopIntent)

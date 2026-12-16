@@ -5046,6 +5046,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t switch portable mode. The app folder may not be writable.';
 
   @override
+  String get notificationLiveUpdate => 'Live update notification';
+
+  @override
   String get meshNetworks => 'Mesh network';
 
   @override
