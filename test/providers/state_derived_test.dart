@@ -896,6 +896,12 @@ void main() {
     expect(tray.tunEnable, isTrue);
     expect(tray.isStart, isTrue);
 
+    container
+        .read(tunAuthorizationStateProvider.notifier)
+        .update((_) => const TunDisabled());
+    expect(container.read(trayStateProvider).tunEnable, isFalse);
+    expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
+
     final vpn = await container.read(vpnOptionsProvider.future);
     expect(vpn.port, 8899);
     expect(vpn.bypassDomain, ['localhost']);

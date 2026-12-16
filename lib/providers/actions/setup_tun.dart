@@ -6,6 +6,8 @@ mixin _SetupTunAuthorization on _$SetupAction {
 
   static final _unauthorizedHelper = Object();
 
+  var _authorizing = false;
+
   TunAuthorization get _tun => ref.read(tunAuthorizationStateProvider);
 
   set _tun(TunAuthorization next) =>
@@ -86,6 +88,17 @@ mixin _SetupTunAuthorization on _$SetupAction {
     disableTunThisRun(currentAppLocalizations.tunAuthorizationFailed);
   }
 
+  /// Every TUN switch writes here. Turning one on that this run disabled asks
+  /// again, so each attempt that fails says so.
+  void setTun(bool enable) {
+    if (enable && _tun is TunDisabled) {
+      _tun = _authorizing ? const TunAsking() : const TunUnasked();
+    }
+    ref
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith.tun(enable: enable));
+  }
+
   void disableTunThisRun(String message) {
     if (_tun is TunDisabled) {
       return;
@@ -118,6 +131,7 @@ mixin _SetupTunAuthorization on _$SetupAction {
     _tun = const TunAsking();
 
     final AuthorizeCode code;
+    _authorizing = true;
     try {
       code = await authorizeCore();
     } catch (_) {
@@ -125,6 +139,8 @@ mixin _SetupTunAuthorization on _$SetupAction {
         _tun = const TunUnasked();
       }
       rethrow;
+    } finally {
+      _authorizing = false;
     }
     // A Core TUN fault or _refuseUnprivilegedTun may have disabled it meanwhile.
     if (_tun is! TunAsking) {

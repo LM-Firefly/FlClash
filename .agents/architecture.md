@@ -272,9 +272,13 @@ callers must not try to reuse a closed platform implementation.
   that connection only (`generation`, which the native outbox checks as it queues the frame; a replaced one fails
   `session_superseded` unsent). On desktop, with no session committed, nothing is written:
   the config waits for a restart in progress, or fails when there is none. Once disabled,
-  `requestAdmin` passes without asking again, and the failure banner shows once, when it flips. Turning TUN off and on
-  again does not clear it; a restart of the app retries. The copy says TUN is not used this run, never that the
-  switch was turned off.
+  `requestAdmin` passes without asking again, and the failure banner shows when it flips. Only one request is out at a
+  time: TUN turned on again while one is out, even after a fault disabled it, waits on that request, whose answer or
+  exception is settled once, by its own caller. The dashboard, settings and tray switches show
+  `effectiveTunProvider`, the saved setting unless this run disabled it, the tray and the hotkey toggle from it, and
+  all of them write through `SetupAction.setTun`: turning on a TUN this run disabled clears that and asks again, so
+  each attempt that fails shows its banner and the switch reads off again. A restart of the app retries too. The copy
+  says TUN is not used this run, never that the switch was turned off.
 - `SetupAction.restartCore()`, which `CoreAction.restartCore()` forwards to, coalesces overlapping callers behind one
   worker and one `CoreRestart`; every caller waits for its final result. `CoreAction` takes part only to replace the
   Core (`_relaunch`) and to show a restart that threw as stopped (`_markStopped`). What is pending is one step:
@@ -294,8 +298,11 @@ callers must not try to reuse a closed platform implementation.
   `initStatus` waits for that. A restart applies the run under way or begins its own, which it ends before it
   reports.
 - When the TUN is on and the Helper grants it (authorized this run, or its service registered: the unit file on
-  Linux, the service key on Windows unless it is disabled or marked for deletion), a launch waits for the Helper within
-  `waitForHelperService`'s deadline, which also bounds each probe's read of the Core manifest. The
+  Linux, the service key on Windows unless it is disabled, marked for deletion, or not the command line `install`
+  writes: the Program Files copy with `--owner-sid`, which an older Helper registered from the app folder lacks; an
+  ImagePath or Program Files it cannot read keeps the key counted), a
+  launch waits for the Helper within `waitForHelperService`'s deadline, which also bounds each probe's read of the
+  Core manifest. The
   launch asks `SetupAction.helperDemand` once and its session keeps the answer: the grant, or the installed Helper. A
   session that needed the Helper and runs direct fails the TUN authorization the usual way and runs on without it,
   unless what it needed the Helper for has changed since.

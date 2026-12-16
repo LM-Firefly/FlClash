@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/print.dart';
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:path/path.dart' as p;
 import 'package:rust_api/rust_api.dart' as rust_api;
@@ -144,20 +145,11 @@ final class HelperClient {
     );
   }
 
-  /// The Windows service runs from a copy the elevated install made under Program
-  /// Files, named after the service like the Helper names it.
   static String _defaultHelperPath() {
     if (!Platform.isWindows) {
       return _packagedHelper();
     }
-    final programFiles = rust_api.programFilesDir();
-    return programFiles == null
-        ? ''
-        : _pathContext.join(
-            programFiles,
-            appHelperService,
-            '$appHelperService.exe',
-          );
+    return windowsHelperCopyPath() ?? '';
   }
 
   Future<bool> _installedCopyIsCurrent(String installedPath) async {

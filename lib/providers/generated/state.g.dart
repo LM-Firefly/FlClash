@@ -419,6 +419,51 @@ final class OverlayTopOffsetProvider
 
 String _$overlayTopOffsetHash() => r'65469afec2a8ea45bddf916c8e61c7d6cbfc3c85';
 
+/// What every TUN switch shows: the saved setting, unless this run disabled it.
+
+@ProviderFor(effectiveTun)
+final effectiveTunProvider = EffectiveTunProvider._();
+
+/// What every TUN switch shows: the saved setting, unless this run disabled it.
+
+final class EffectiveTunProvider extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// What every TUN switch shows: the saved setting, unless this run disabled it.
+  EffectiveTunProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'effectiveTunProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$effectiveTunHash();
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    return effectiveTun(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$effectiveTunHash() => r'04d1cfa04790f67a4f757e6b151c679d5edf6ee3';
+
 @ProviderFor(updateParams)
 final updateParamsProvider = UpdateParamsProvider._();
 
@@ -622,7 +667,7 @@ final class TrayStateProvider
   }
 }
 
-String _$trayStateHash() => r'cfc4c37f25a5bfefa995cb5fae7b45c190d793c9';
+String _$trayStateHash() => r'f4b689848317a7e70f71d0f2f852b0293a74cb6d';
 
 @ProviderFor(trayDelays)
 final trayDelaysProvider = TrayDelaysProvider._();

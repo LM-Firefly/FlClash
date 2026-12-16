@@ -2378,6 +2378,35 @@ void main() {
       },
     );
 
+    test('TUN turned on again while a request is out waits on it, and only '
+        'its caller hears it throw', () async {
+      final first = Completer<AuthorizeCode>();
+      final scopedAction = _ScriptedGrantSetupAction([
+        () => first.future,
+        () async => AuthorizeCode.none,
+      ]);
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          setupActionProvider.overrideWith(() => scopedAction),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped.read(setupActionProvider.notifier);
+
+      final earlier = scopedAction.requestAdmin(true);
+      scopedAction.disableTunThisRun('fault');
+      scopedAction.setTun(true);
+      final later = scopedAction.requestAdmin(true);
+      expect(scopedAction.authorizeCalls, 1);
+
+      first.completeError(StateError('dialog gone'));
+      await expectLater(earlier, throwsStateError);
+      expect(await later, isNull);
+      expect(scopedAction.authorizeCalls, 1);
+      expect(scoped.read(tunAuthorizationStateProvider), isA<TunUnasked>());
+    });
+
     test('does not ask again once the state left unasked', () async {
       container.read(tunAuthorizationStateProvider.notifier).value = TunGrant(
         null,
@@ -2437,6 +2466,49 @@ void main() {
       final restarted = ProviderContainer();
       addTearDown(restarted.dispose);
       expect(restarted.read(tunAuthorizationStateProvider), isA<TunUnasked>());
+    });
+
+    test('a switch turned on again after a failed authorization asks again, '
+        'shows each failure and reads off', () async {
+      loadAppLocalizations(const Locale('en'));
+      final printed = <String>[];
+      final previousPrint = debugPrint;
+      debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+      addTearDown(() => debugPrint = previousPrint);
+      final mocks = coreMocks();
+      when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
+      final scopedAction = TestSetupAction()
+        ..authorizeResult = AuthorizeCode.error;
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          setupActionProvider.overrideWith(() => scopedAction),
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped.read(setupActionProvider.notifier);
+      Iterable<String> banners() =>
+          printed.where((line) => line.contains('banner:'));
+
+      scopedAction.setTun(true);
+      await scopedAction.updateConfig();
+      expect(scoped.read(effectiveTunProvider), isFalse);
+      expect(banners(), hasLength(1));
+
+      scopedAction.setTun(true);
+      await scopedAction.updateConfig();
+      expect(scopedAction.authorizeCalls, 2);
+      expect(banners(), hasLength(2));
+      expect(scoped.read(effectiveTunProvider), isFalse);
+      expect(scoped.read(patchClashConfigProvider).tun.enable, isTrue);
+
+      expect(
+        verify(
+          () => mocks.api.patchConfig(captureAny()),
+        ).captured.cast<ConfigPatch>().map((patch) => patch.tun?.enable),
+        [false, false],
+      );
     });
   });
 

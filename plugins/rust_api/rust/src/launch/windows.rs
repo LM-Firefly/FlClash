@@ -7,8 +7,8 @@ use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegGetValueW, RegOpenKeyExW, RegSetValueExW,
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_BINARY,
-    REG_OPTION_NON_VOLATILE, REG_ROUTINE_FLAGS, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_BINARY,
-    RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+    REG_OPTION_NON_VOLATILE, REG_ROUTINE_FLAGS, REG_SZ, REG_VALUE_TYPE, RRF_NOEXPAND,
+    RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
 };
 
 use windows_sys::Win32::UI::Shell::{FOLDERID_ProgramFiles, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
@@ -55,6 +55,11 @@ pub fn register_url_scheme(scheme: &str, executable: &str) -> bool {
 
 pub fn read_local_machine_dword(key: &str, value: &str) -> Option<u32> {
     Key::open(HKEY_LOCAL_MACHINE, key)?.dword(value)
+}
+
+pub fn read_local_machine_string(key: &str, value: &str) -> Option<String> {
+    Key::open(HKEY_LOCAL_MACHINE, key)?
+        .string_of(value, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND)
 }
 
 pub fn program_files_dir() -> Option<String> {
@@ -162,7 +167,11 @@ impl Key {
     }
 
     fn string(&self, name: &str) -> Option<String> {
-        let bytes = self.read(name, RRF_RT_REG_SZ)?;
+        self.string_of(name, RRF_RT_REG_SZ)
+    }
+
+    fn string_of(&self, name: &str, flags: REG_ROUTINE_FLAGS) -> Option<String> {
+        let bytes = self.read(name, flags)?;
         let units: Vec<u16> = bytes
             .as_chunks::<2>()
             .0

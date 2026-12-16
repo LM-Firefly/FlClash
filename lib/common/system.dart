@@ -6,6 +6,7 @@ import 'package:fl_clash/common/system_dns.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 import 'package:rust_api/rust_api.dart' as rust_api;
 
 typedef ProcessRunner =
@@ -69,14 +70,46 @@ class System {
       return File(helperUnitPath).existsSync();
     }
     if (Platform.isWindows) {
-      int? read(String value) =>
-          rust_api.readLocalMachineDword(key: helperServiceKey, value: value);
-      final start = read('Start');
-      return start != null &&
-          start != _serviceDisabled &&
-          read('DeleteFlag') != 1;
+      return windowsHelperRegistered(
+        dword: (value) =>
+            rust_api.readLocalMachineDword(key: helperServiceKey, value: value),
+        string: (value) => rust_api.readLocalMachineString(
+          key: helperServiceKey,
+          value: value,
+        ),
+        helperCopy: windowsHelperCopyPath(),
+      );
     }
     return false;
+  }
+
+  @visibleForTesting
+  static bool windowsHelperRegistered({
+    required int? Function(String value) dword,
+    required String? Function(String value) string,
+    required String? helperCopy,
+  }) {
+    final start = dword('Start');
+    if (start == null ||
+        start == _serviceDisabled ||
+        dword('DeleteFlag') == 1) {
+      return false;
+    }
+    final command = string('ImagePath');
+    return command == null ||
+        helperCopy == null ||
+        isCurrentHelperCommand(command, helperCopy);
+  }
+
+  @visibleForTesting
+  static bool isCurrentHelperCommand(String command, String helperCopy) {
+    final match = RegExp(
+      r'^\s*(?:"([^"]+)"|([^\s"]+))\s+--owner-sid\s+(\S+)\s*$',
+    ).firstMatch(command);
+    if (match == null) {
+      return false;
+    }
+    return p.windows.equals(match[1] ?? match[2]!, helperCopy);
   }
 
   static const _inheritedAclPermissions =
@@ -128,6 +161,13 @@ class System {
 }
 
 final system = System();
+
+String? windowsHelperCopyPath() {
+  final programFiles = rust_api.programFilesDir();
+  return programFiles == null
+      ? null
+      : p.windows.join(programFiles, appHelperService, '$appHelperService.exe');
+}
 
 class MacOS implements SystemDnsPort {
   static MacOS? _instance;

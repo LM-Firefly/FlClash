@@ -60,6 +60,16 @@ pub fn read_local_machine_dword(key: &str, value: &str) -> Option<u32> {
     }
 }
 
+pub fn read_local_machine_string(key: &str, value: &str) -> Option<String> {
+    #[cfg(windows)]
+    return windows::read_local_machine_string(key, value);
+    #[cfg(not(windows))]
+    {
+        let _ = (key, value);
+        None
+    }
+}
+
 pub fn program_files_dir() -> Option<String> {
     #[cfg(windows)]
     return windows::program_files_dir();
