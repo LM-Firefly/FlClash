@@ -588,6 +588,7 @@ Map<String, dynamic> _$OutboundIpParamsToJson(_OutboundIpParams instance) =>
 
 _OutboundIpResult _$OutboundIpResultFromJson(Map<String, dynamic> json) =>
     _OutboundIpResult(
+      targetRouteStamp: json['targetRouteStamp'] as String? ?? '',
       url: json['url'] as String? ?? '',
       body: json['body'] as String? ?? '',
       delay: (json['delay'] as num?)?.toInt() ?? 0,
@@ -603,6 +604,7 @@ _OutboundIpResult _$OutboundIpResultFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$OutboundIpResultToJson(_OutboundIpResult instance) =>
     <String, dynamic>{
+      'targetRouteStamp': instance.targetRouteStamp,
       'url': instance.url,
       'body': instance.body,
       'delay': instance.delay,

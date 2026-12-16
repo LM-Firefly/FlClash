@@ -159,6 +159,7 @@ final Map<String, _Call> _calls = {
       .watchEvents(delays: true, state: true)
       .first
       .timeout(const Duration(seconds: 2)),
+  'probe.routeStamps': (api) => api.routeStamps(['', 'p'], ['http://u']),
   'probe.outboundIp': (api) => api.outboundIp(
     'p',
     ['http://u'],

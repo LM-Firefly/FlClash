@@ -96,11 +96,11 @@ class RouteState {
   );
 }
 
-/// The route a probe answer was produced under: the Core's counters when it
-/// started and the host's when it was sent.
+/// The epochs at launch and the latest route version verified for this answer.
 @immutable
 class RouteStamp {
   const RouteStamp({
+    this.targetRouteStamp = '',
     required this.coreEpoch,
     required this.routeVersion,
     required this.hostEpoch,
@@ -111,17 +111,33 @@ class RouteStamp {
   final int routeVersion;
   final int hostEpoch;
   final bool proxied;
+  final String targetRouteStamp;
+
+  RouteStamp atVersion(int version) => RouteStamp(
+    coreEpoch: coreEpoch,
+    routeVersion: version,
+    hostEpoch: hostEpoch,
+    proxied: proxied,
+    targetRouteStamp: targetRouteStamp,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is RouteStamp &&
+      other.targetRouteStamp == targetRouteStamp &&
       other.coreEpoch == coreEpoch &&
       other.routeVersion == routeVersion &&
       other.hostEpoch == hostEpoch &&
       other.proxied == proxied;
 
   @override
-  int get hashCode => Object.hash(coreEpoch, routeVersion, hostEpoch, proxied);
+  int get hashCode => Object.hash(
+    coreEpoch,
+    routeVersion,
+    hostEpoch,
+    proxied,
+    targetRouteStamp,
+  );
 }
 
 @Riverpod(keepAlive: true)

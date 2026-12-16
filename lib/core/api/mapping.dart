@@ -268,6 +268,7 @@ models.RouteSnapshot routeSnapshotOf(RouteStampDto stamp) =>
 
 models.OutboundIpResult outboundIpResultOf(OutboundIp result) =>
     models.OutboundIpResult(
+      targetRouteStamp: result.targetRouteStamp,
       url: result.url,
       body: result.body,
       delay: result.delay,

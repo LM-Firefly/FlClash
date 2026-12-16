@@ -780,6 +780,7 @@ class RouteStampDto {
 
 @immutable
 class OutboundIp {
+  final String targetRouteStamp;
   final String url;
   final String body;
   final int delay;
@@ -788,6 +789,7 @@ class OutboundIp {
   final RouteStampDto stamp;
 
   const OutboundIp({
+    this.targetRouteStamp = '',
     required this.url,
     required this.body,
     required this.delay,
@@ -797,6 +799,7 @@ class OutboundIp {
   });
 
   factory OutboundIp.fromJson(JsonMap json) => OutboundIp(
+    targetRouteStamp: json['targetRouteStamp'] as String? ?? '',
     url: json['url'] as String,
     body: json['body'] as String,
     delay: json['delay'] as int,

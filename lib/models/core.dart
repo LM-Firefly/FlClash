@@ -430,6 +430,7 @@ abstract class OutboundIpParams with _$OutboundIpParams {
 @freezed
 abstract class OutboundIpResult with _$OutboundIpResult {
   const factory OutboundIpResult({
+    @Default('') String targetRouteStamp,
     @Default('') String url,
     @Default('') String body,
     @Default(0) int delay,
