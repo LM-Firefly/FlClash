@@ -21,4 +21,10 @@ class FakeConcordLibrary implements ConcordLibrary {
 
   @override
   void close(int session) {}
+
+  @override
+  int get vmPostCObjectAddress => 0;
+
+  @override
+  bool vmAcceptsNativePost(SendPort port) => true;
 }
