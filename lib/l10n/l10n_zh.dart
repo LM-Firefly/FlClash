@@ -5143,4 +5143,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => '未生成';
+
+  @override
+  String get notificationLiveUpdate => '实时通知';
 }

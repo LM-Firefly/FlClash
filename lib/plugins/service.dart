@@ -269,6 +269,9 @@ class Service {
     return sent;
   }
 
+  Future<void> setNotificationLiveUpdate(bool on) =>
+      methodChannel.invokeMethod<void>('setNotificationLiveUpdate', on);
+
   Future<void> collectUsage() =>
       methodChannel.invokeMethod<void>('collectUsage');
 

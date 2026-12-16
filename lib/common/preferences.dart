@@ -80,6 +80,16 @@ class Preferences {
     await preferences.setString(sharedStateKey, json.encode(state));
   }
 
+  Future<bool> getNotificationLiveUpdate() async {
+    final preferences = await _store.value;
+    return preferences?.getBool('notification_live_update') ?? false;
+  }
+
+  Future<void> setNotificationLiveUpdate(bool value) async {
+    final preferences = await _store.value;
+    await preferences?.setBool('notification_live_update', value);
+  }
+
   /// Stored apart from the config, so a backup never carries it and a
   /// restored install makes its own.
   Future<String> getHostCredential() async {

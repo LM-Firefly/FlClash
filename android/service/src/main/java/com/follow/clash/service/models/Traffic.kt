@@ -23,3 +23,21 @@ private val Long.formatBytes: String
 
 val Traffic.speedText: String
     get() = "${up.formatBytes}/s↑  ${down.formatBytes}/s↓"
+
+// The status chip holds only a few characters, so it drops the trailing "B".
+private val chipUnits = arrayOf("B", "K", "M", "G", "T")
+
+private val Long.chipBytes: String
+    get() {
+        var value = toDouble()
+        var unit = 0
+        while (value >= 1024 && unit < chipUnits.lastIndex) {
+            value /= 1024
+            unit++
+        }
+        val text = if (unit == 0) value.toLong().toString() else "%.0f".format(value)
+        return "$text${chipUnits[unit]}"
+    }
+
+val Traffic.chipSpeedText: String
+    get() = "${(up + down).chipBytes}/s"

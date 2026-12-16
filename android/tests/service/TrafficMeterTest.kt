@@ -1,7 +1,6 @@
 package com.follow.clash.service
 
 import com.follow.clash.service.models.Traffic
-import com.follow.clash.service.models.speedText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -35,8 +34,8 @@ class TrafficMeterTest {
     fun `only a changed speed reaches the notification`() =
         runTest {
             val watch = FakeWatch()
-            val texts = mutableListOf<String>()
-            val collecting = launch { speedTexts(false, watch::open).toList(texts) }
+            val samples = mutableListOf<Traffic>()
+            val collecting = launch { speedTexts(false, watch::open).toList(samples) }
             runCurrent()
 
             repeat(3) { watch.sample!!(0, 0) }
@@ -46,8 +45,8 @@ class TrafficMeterTest {
             runCurrent()
 
             assertEquals(
-                listOf(idleSpeedText, idleSpeedText, Traffic(2048, 0).speedText, idleSpeedText),
-                texts,
+                listOf(idleTraffic, idleTraffic, Traffic(2048, 0), idleTraffic),
+                samples,
             )
             collecting.cancel()
             runCurrent()
@@ -58,8 +57,8 @@ class TrafficMeterTest {
     fun `a reopened watch shows the speed it starts from, not the one before the loss`() =
         runTest {
             val watch = FakeWatch()
-            val texts = mutableListOf<String>()
-            val collecting = launch { speedTexts(false, watch::open).toList(texts) }
+            val samples = mutableListOf<Traffic>()
+            val collecting = launch { speedTexts(false, watch::open).toList(samples) }
             runCurrent()
             watch.sample!!(2048, 0)
             runCurrent()
@@ -70,7 +69,7 @@ class TrafficMeterTest {
             watch.sample!!(0, 0)
             runCurrent()
 
-            assertEquals(listOf(idleSpeedText, Traffic(2048, 0).speedText, idleSpeedText), texts)
+            assertEquals(listOf(idleTraffic, Traffic(2048, 0), idleTraffic), samples)
             collecting.cancel()
         }
 

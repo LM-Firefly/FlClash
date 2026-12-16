@@ -5441,4 +5441,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => 'Не создан';
+
+  @override
+  String get notificationLiveUpdate => 'Уведомление в реальном времени';
 }

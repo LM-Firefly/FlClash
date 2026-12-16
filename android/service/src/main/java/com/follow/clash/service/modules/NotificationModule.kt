@@ -18,9 +18,12 @@ import com.follow.clash.common.startForeground
 import com.follow.clash.common.toPendingIntent
 import com.follow.clash.service.R
 import com.follow.clash.service.ServiceConfig
-import com.follow.clash.service.idleSpeedText
+import com.follow.clash.service.idleTraffic
 import com.follow.clash.service.speedTexts
 import com.follow.clash.service.models.NotificationParams
+import com.follow.clash.service.models.Traffic
+import com.follow.clash.service.models.chipSpeedText
+import com.follow.clash.service.models.speedText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
@@ -35,14 +38,18 @@ private data class ExtendedNotificationParams(
     val title: String,
     val stopText: String,
     val showStopAction: Boolean,
-    val contentText: String,
+    val speedText: String,
+    val chipText: String,
+    val liveUpdate: Boolean,
 )
 
-private fun NotificationParams.extended(speedText: String) = ExtendedNotificationParams(
+private fun NotificationParams.extended(traffic: Traffic, liveUpdate: Boolean) = ExtendedNotificationParams(
     title,
     stopText,
     showStopAction,
-    speedText,
+    traffic.speedText,
+    traffic.chipSpeedText,
+    liveUpdate,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,7 +59,7 @@ internal class NotificationModule(
 ) : ServiceModule {
     override fun start() {
         service.ensureNotificationChannel()
-        update(ServiceConfig.notificationParams.value.extended(idleSpeedText))
+        update(ServiceConfig.notificationParams.value.extended(idleTraffic, ServiceConfig.notificationLiveUpdate.value))
         scope.launch {
             // Some ROMs, vivo's among them, drop updates posted behind the
             // keyguard, so unlocking restarts the loop to post once more.
@@ -69,12 +76,12 @@ internal class NotificationModule(
             }.collectLatest { screenOn ->
                 if (!screenOn) return@collectLatest
                 val params = ServiceConfig.notificationParams
-                params.map { it.onlyStatisticsProxy }
+                val speed = params.map { it.onlyStatisticsProxy }
                     .distinctUntilChanged()
                     .flatMapLatest(::speedTexts)
-                    .combine(params) { speedText, current -> current.extended(speedText) }
-                    .distinctUntilChanged()
-                    .collect(::update)
+                combine(speed, params, ServiceConfig.notificationLiveUpdate) { traffic, current, liveUpdate -> current.extended(traffic, liveUpdate) }
+                .distinctUntilChanged()
+                .collect(::update)
             }
         }
     }
@@ -109,7 +116,12 @@ internal class NotificationModule(
         service.startForeground(
             with(notificationBuilder) {
                 setContentTitle(params.title)
-                setContentText(params.contentText)
+                setContentText(params.speedText)
+                setStyle(NotificationCompat.BigTextStyle().bigText(params.speedText))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                    setRequestPromotedOngoing(params.liveUpdate)
+                    setShortCriticalText(params.chipText)
+                }
                 clearActions()
                 if (params.showStopAction) {
                     addAction(0, params.stopText, stopIntent)

@@ -1569,5 +1569,6 @@
   "certificate": "인증서",
   "mitmNoCertificateTip": "HTTPS를 복호화하려면 FlClash가 이 기기에서 생성하는 루트 인증서가 필요합니다.",
   "generate": "생성",
-  "mitmTrustNotGenerated": "생성되지 않음"
+  "mitmTrustNotGenerated": "생성되지 않음",
+  "notificationLiveUpdate": "실시간 알림"
 }
