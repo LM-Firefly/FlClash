@@ -2607,6 +2607,11 @@ The helper owns its Windows Service Control Manager lifecycle through two elevat
   the app was unpacked to is the user's to choose and other accounts may write it, so the SYSTEM service and the Core
   it starts never run from there; `verify_install_dir` checks the copy, which Program Files passes by inheritance,
   and nothing writes a custom ACL. A service started without an owner exits instead of serving anyone.
+- `install` also replaces the inbound Windows Firewall rule named after the service with one for the copied Core, and
+  `uninstall` deletes it: a Core in session 0 gets no firewall prompt, so LAN clients could not reach its listeners
+  otherwise. Both deletions match name, direction and the copied Core's path, so another program's rule of that name
+  stays. The Helper is the only owner of that rule; a failure is printed and does not fail the command. The rule
+  does not follow allow-LAN, which the Core's listen address already enforces.
 - `FlClashHelperService.exe uninstall` stops the service, waits for shutdown, removes its registration and the copy
   under Program Files, and is also used by the Windows package installer and uninstaller. An update therefore
   unregisters the service and deletes the copy, and the next TUN authorization installs a fresh one; a portable copy
