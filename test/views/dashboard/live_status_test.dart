@@ -1482,6 +1482,113 @@ void main() {
     expect(find.text('The app lost its connection to the core'), findsNothing);
   });
 
+  group('a focused button that leaves', () {
+    Finder neighbor() => find.text('Neighbor');
+    Finder earlier() => find.text('Earlier');
+
+    bool holdsFocus(WidgetTester tester, Finder finder) =>
+        Focus.of(tester.element(finder)).hasPrimaryFocus;
+
+    Future<void> pumpBar(WidgetTester tester, {required bool remote}) async {
+      container.read(coreStatusProvider.notifier).value =
+          CoreStatus.disconnected;
+      tester.view.physicalSize = const Size(960, 540);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            locale: const Locale('en'),
+            remoteFocus: remote,
+            child: HostScaffold(
+              body: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 44, child: LiveStatusButton()),
+                      TextButton(
+                        onPressed: () {},
+                        child: const Text('Neighbor'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 300),
+                  TextButton(onPressed: () {}, child: const Text('Earlier')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      Focus.of(tester.element(earlier())).requestFocus();
+      await tester.pump();
+    }
+
+    Future<void> clear(WidgetTester tester) async {
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(LiveStatusDeck), findsNothing);
+      expect(find.byTooltip('Live status'), findsNothing);
+    }
+
+    for (final remote in [false, true]) {
+      final device = remote ? ' on a TV' : '';
+
+      testWidgets(
+        'for its closing deck hands focus to the next control$device',
+        (tester) async {
+          await pumpBar(tester, remote: remote);
+          await openByKey(tester);
+          expect(find.byType(LiveStatusDeck), findsOneWidget);
+
+          await clear(tester);
+
+          expect(holdsFocus(tester, neighbor()), isTrue);
+          expect(holdsFocus(tester, earlier()), isFalse);
+        },
+      );
+
+      testWidgets(
+        'with its last status hands focus to the next control$device',
+        (tester) async {
+          await pumpBar(tester, remote: remote);
+          final inner = find.descendant(
+            of: find.byType(LiveStatusButton),
+            matching: find.byType(Row),
+          );
+          final button = Focus.of(tester.element(inner.first));
+          button.requestFocus();
+          await tester.pump();
+          expect(button.hasPrimaryFocus, isTrue);
+
+          container.read(coreStatusProvider.notifier).value =
+              CoreStatus.connected;
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(find.byTooltip('Live status'), findsOneWidget);
+          expect(holdsFocus(tester, neighbor()), isTrue);
+
+          await clear(tester);
+          expect(holdsFocus(tester, neighbor()), isTrue);
+        },
+      );
+    }
+
+    testWidgets('takes no focus it did not hold', (tester) async {
+      await pumpBar(tester, remote: false);
+
+      await clear(tester);
+
+      expect(holdsFocus(tester, earlier()), isTrue);
+    });
+  });
+
   testWidgets('a tap outside the deck closes it', (tester) async {
     container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
     await pumpButton(tester);

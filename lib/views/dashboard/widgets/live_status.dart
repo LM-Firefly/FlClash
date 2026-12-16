@@ -195,18 +195,67 @@ class LiveStatusButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final statuses = watchLiveStatuses(ref);
     final top = statuses.firstOrNull;
-    return FadeScaleBox(
-      alignment: Alignment.centerRight,
-      child: top == null
-          ? const SizedBox.shrink()
-          : _LiveStatusPill(
-              key: const ValueKey(_LiveStatusPill),
-              status: top,
-              count: statuses.where((it) => !_isRunningCore(it)).length,
-              onPressed: () => _open(context),
-            ),
+    return _FocusHandOff(
+      leaving: top == null,
+      child: FadeScaleBox(
+        alignment: Alignment.centerRight,
+        child: top == null
+            ? const SizedBox.shrink()
+            : _LiveStatusPill(
+                key: const ValueKey(_LiveStatusPill),
+                status: top,
+                count: statuses.where((it) => !_isRunningCore(it)).length,
+                onPressed: () => _open(context),
+              ),
+      ),
     );
   }
+}
+
+// A closing deck hands focus back to the button while it fades out, and once a
+// focused node unmounts Flutter picks whichever node held focus before it.
+class _FocusHandOff extends StatefulWidget {
+  const _FocusHandOff({required this.leaving, required this.child});
+
+  final bool leaving;
+  final Widget child;
+
+  @override
+  State<_FocusHandOff> createState() => _FocusHandOffState();
+}
+
+class _FocusHandOffState extends State<_FocusHandOff> {
+  final _node = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  @override
+  void didUpdateWidget(_FocusHandOff oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.leaving && !oldWidget.leaving) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _handOff());
+    }
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  void _handOff() {
+    if (!mounted || !widget.leaving) return;
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused == null || !focused.ancestors.contains(_node)) return;
+    focused.nextFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: _node,
+    includeSemantics: false,
+    descendantsAreTraversable: !widget.leaving,
+    onFocusChange: (_) => _handOff(),
+    child: widget.child,
+  );
 }
 
 Widget _fillLayout(Widget? current, List<Widget> previous) => Stack(
