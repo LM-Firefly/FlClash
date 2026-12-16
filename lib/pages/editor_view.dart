@@ -136,9 +136,13 @@ class EditorViewState extends ConsumerState<EditorView> {
     ..load(document)
     ..selection = const TextSelection.collapsed(offset: 0);
 
-  void search({bool replace = false}) {
-    _findController?.show(replace: replace && !widget.readOnly);
+  bool get isSearching => _findController?.isActive ?? false;
+
+  void search({bool replace = false, String? query}) {
+    _findController?.show(replace: replace && !widget.readOnly, query: query);
   }
+
+  void closeSearch() => _findController?.hide();
 
   @override
   Widget build(BuildContext context) {

@@ -53,30 +53,20 @@ void main() {
     return (controller, finder, undo);
   }
 
-  testWidgets('Ctrl+F and Ctrl+H open the finder', (tester) async {
+  testWidgets('Escape leaves an open finder to the page', (tester) async {
     final (_, finder, _) = await pump(tester);
+    finder.show();
+    await settle(tester, 2);
+    await focusEditor(tester);
 
-    await _chord(tester, LogicalKeyboardKey.keyF, control: true);
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.escape), isFalse);
     expect(finder.isActive, isTrue);
-    expect(finder.isReplaceMode, isFalse);
-
-    await _chord(tester, LogicalKeyboardKey.keyH, control: true);
-    expect(finder.isReplaceMode, isTrue);
-
-    await _chord(tester, LogicalKeyboardKey.escape);
-    expect(finder.isActive, isFalse);
   });
 
-  testWidgets('read-only opens only the plain finder and blocks edits', (
-    tester,
-  ) async {
-    final (controller, finder, _) = await pump(tester, readOnly: true);
+  testWidgets('read-only blocks edits', (tester) async {
+    final (controller, _, _) = await pump(tester, readOnly: true);
     final clipboard = mockClipboard(tester);
     clipboard.text = 'x';
-
-    await _chord(tester, LogicalKeyboardKey.keyH, control: true);
-    expect(finder.isActive, isTrue);
-    expect(finder.isReplaceMode, isFalse);
 
     controller.selection = TextSelection.collapsed(
       offset: controller.getLineStartOffset(1) + 4,
@@ -178,11 +168,7 @@ void main() {
   });
 
   testWidgets('Apple platforms use Cmd and Option', (tester) async {
-    final (controller, finder, _) = await pump(tester);
-
-    await _chord(tester, LogicalKeyboardKey.keyF, meta: true, alt: true);
-    expect(finder.isReplaceMode, isTrue);
-    await _chord(tester, LogicalKeyboardKey.escape);
+    final (controller, _, _) = await pump(tester);
 
     controller.selection = TextSelection.collapsed(
       offset: controller.getLineStartOffset(1) + '  - name'.length,
