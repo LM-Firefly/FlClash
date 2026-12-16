@@ -1569,5 +1569,6 @@
   "certificate": "証明書",
   "mitmNoCertificateTip": "HTTPS の復号には、FlClash がこの端末で生成するルート証明書が必要です。",
   "generate": "生成",
-  "mitmTrustNotGenerated": "未生成"
+  "mitmTrustNotGenerated": "未生成",
+  "notificationLiveUpdate": "ライブ更新通知"
 }

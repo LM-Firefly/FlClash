@@ -5437,4 +5437,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => 'Not generated';
+
+  @override
+  String get notificationLiveUpdate => 'Live update notification';
 }

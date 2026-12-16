@@ -1569,5 +1569,6 @@
   "certificate": "Certificado",
   "mitmNoCertificateTip": "Descifrar HTTPS requiere un certificado raíz que FlClash genera en este dispositivo.",
   "generate": "Generar",
-  "mitmTrustNotGenerated": "No generado"
+  "mitmTrustNotGenerated": "No generado",
+  "notificationLiveUpdate": "Notificación en directo"
 }

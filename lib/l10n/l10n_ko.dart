@@ -5279,4 +5279,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => '생성되지 않음';
+
+  @override
+  String get notificationLiveUpdate => '실시간 알림';
 }

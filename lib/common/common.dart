@@ -29,6 +29,7 @@ export 'log_payload.dart';
 export 'lock.dart';
 export 'mixin.dart';
 export 'network.dart';
+export 'notification_live_update.dart';
 export 'num.dart';
 export 'package.dart';
 export 'path.dart';

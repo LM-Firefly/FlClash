@@ -9530,6 +9530,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not generated'**
   String get mitmTrustNotGenerated;
+
+  /// No description provided for @notificationLiveUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Live update notification'**
+  String get notificationLiveUpdate;
 }
 
 class _AppLocalizationsDelegate

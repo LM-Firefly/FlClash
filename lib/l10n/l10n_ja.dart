@@ -5192,4 +5192,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => '未生成';
+
+  @override
+  String get notificationLiveUpdate => 'ライブ更新通知';
 }

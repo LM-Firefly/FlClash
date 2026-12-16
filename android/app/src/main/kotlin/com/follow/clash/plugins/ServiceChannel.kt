@@ -4,6 +4,7 @@ import com.follow.clash.ServiceStateMachine
 import com.follow.clash.common.Components
 import com.follow.clash.common.RunId
 import com.follow.clash.models.SharedState
+import com.follow.clash.service.ServiceConfig
 import com.google.gson.Gson
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -109,6 +110,10 @@ internal class ServiceChannel(
             "pause" -> result.taken(machine.pause(this, revision(), call.argument("expected")))
             "resume" -> result.taken(machine.resume(this, revision(), call.argument("expected")))
             "setUsageRecording" -> setUsageRecording(call, result)
+            "setNotificationLiveUpdate" -> {
+                ServiceConfig.updateNotificationLiveUpdate(call.arguments == true)
+                result.success(null)
+            }
             "collectUsage" -> usageCall(result) {
                 machine.spool.collect()
                 null

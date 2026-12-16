@@ -6,14 +6,21 @@ import kotlinx.coroutines.flow.asStateFlow
 
 object ServiceConfig {
     private val mutableNotificationParams = MutableStateFlow(NotificationParams())
+    private val mutableNotificationLiveUpdate = MutableStateFlow(false)
     private val mutableMitm = MutableStateFlow(false)
 
     val notificationParams = mutableNotificationParams.asStateFlow()
+
+    val notificationLiveUpdate = mutableNotificationLiveUpdate.asStateFlow()
 
     val mitm = mutableMitm.asStateFlow()
 
     fun updateNotificationParams(params: NotificationParams) {
         mutableNotificationParams.value = params
+    }
+
+    fun updateNotificationLiveUpdate(enabled: Boolean) {
+        mutableNotificationLiveUpdate.value = enabled
     }
 
     fun updateMitm(enabled: Boolean) {
