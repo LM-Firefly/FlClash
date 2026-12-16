@@ -63,6 +63,32 @@ void main() {
     expect(finder.isActive, isTrue);
   });
 
+  testWidgets('a word composing leaves the input method only the press of '
+      'Escape', (tester) async {
+    final (controller, _, _) = await pump(tester);
+    final value = controller.currentTextEditingValue;
+    final caret = value.selection.extentOffset;
+    await sendDeltas(tester, [
+      {
+        ...textDelta(value.text, 'n', caret, caret),
+        'composingBase': caret,
+        'composingExtent': caret + 1,
+      },
+    ]);
+    expect(controller.isComposingActive, isTrue);
+
+    const escape = LogicalKeyboardKey.escape;
+    expect(await tester.sendKeyDownEvent(escape), isFalse);
+    expect(await tester.sendKeyRepeatEvent(escape), isTrue);
+    expect(await tester.sendKeyRepeatEvent(escape), isTrue);
+    expect(await tester.sendKeyUpEvent(escape), isFalse);
+
+    const backspace = LogicalKeyboardKey.backspace;
+    expect(await tester.sendKeyDownEvent(backspace), isFalse);
+    expect(await tester.sendKeyRepeatEvent(backspace), isFalse);
+    expect(await tester.sendKeyUpEvent(backspace), isFalse);
+  });
+
   testWidgets('read-only blocks edits', (tester) async {
     final (controller, _, _) = await pump(tester, readOnly: true);
     final clipboard = mockClipboard(tester);

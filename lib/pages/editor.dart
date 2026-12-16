@@ -333,12 +333,6 @@ class _EditorPageState extends ConsumerState<EditorPage>
     );
   }
 
-  // A held Escape acts once, on its press, and goes no further while held.
-  KeyEventResult _holdEscape(FocusNode node, KeyEvent event) =>
-      event is KeyRepeatEvent && event.logicalKey == LogicalKeyboardKey.escape
-      ? KeyEventResult.handled
-      : KeyEventResult.ignored;
-
   void _commitComposing() {
     _editor?.controller?.commitComposition();
   }
@@ -434,90 +428,83 @@ class _EditorPageState extends ConsumerState<EditorPage>
           },
           child: Actions(
             actions: {_CloseFindIntent: _dismiss, DismissIntent: _dismiss},
-            child: Focus(
-              canRequestFocus: false,
-              skipTraversal: true,
-              onKeyEvent: _holdEscape,
-              child: FocusScope(
-                autofocus: true,
-                child: Scaffold(
-                  titleWidget: _EditorTitleField(
-                    controller: _titleController,
-                    enabled: widget.titleEditable && !_saving,
+            child: FocusScope(
+              autofocus: true,
+              child: Scaffold(
+                titleWidget: _EditorTitleField(
+                  controller: _titleController,
+                  enabled: widget.titleEditable && !_saving,
+                ),
+                iconActions: [
+                  IconButtonData(
+                    glyph: AppGlyphs.search,
+                    tooltip: appLocalizations.search,
+                    onPressed: isReady ? _handleSearch : null,
                   ),
-                  iconActions: [
-                    IconButtonData(
-                      glyph: AppGlyphs.search,
-                      tooltip: appLocalizations.search,
-                      onPressed: isReady ? _handleSearch : null,
-                    ),
-                  ],
-                  confirmationAction: widget.onSave == null
-                      ? null
-                      : IconButtonData(
-                          glyph: AppGlyphs.check,
-                          tooltip: appLocalizations.save,
-                          onPressed: _barState.isDirty && !_saving
-                              ? _handleSave
-                              : null,
+                ],
+                confirmationAction: widget.onSave == null
+                    ? null
+                    : IconButtonData(
+                        glyph: AppGlyphs.check,
+                        tooltip: appLocalizations.save,
+                        onPressed: _barState.isDirty && !_saving
+                            ? _handleSave
+                            : null,
+                      ),
+                menuItems: [
+                  PopupMenuItem(
+                    glyph: AppGlyphs.undo,
+                    label: appLocalizations.undo,
+                    onPressed: canUndo ? _undoController.undo : null,
+                  ),
+                  PopupMenuItem(
+                    glyph: AppGlyphs.redo,
+                    label: appLocalizations.redo,
+                    onPressed: canRedo ? _undoController.redo : null,
+                  ),
+                  PopupMenuItem(
+                    glyph: AppGlyphs.textSize,
+                    label: appLocalizations.fontSize,
+                    subItems: [
+                      for (final size in EditorFontSize.values)
+                        PopupMenuItem(
+                          label: switch (size) {
+                            EditorFontSize.standard =>
+                              appLocalizations.standard,
+                            EditorFontSize.large => appLocalizations.large,
+                            EditorFontSize.extraLarge =>
+                              appLocalizations.extraLarge,
+                          },
+                          checked: size == fontSize,
+                          onPressed: () => container
+                              .read(appSettingProvider.notifier)
+                              .update(
+                                (state) => state.copyWith(editorFontSize: size),
+                              ),
                         ),
-                  menuItems: [
-                    PopupMenuItem(
-                      glyph: AppGlyphs.undo,
-                      label: appLocalizations.undo,
-                      onPressed: canUndo ? _undoController.undo : null,
-                    ),
-                    PopupMenuItem(
-                      glyph: AppGlyphs.redo,
-                      label: appLocalizations.redo,
-                      onPressed: canRedo ? _undoController.redo : null,
-                    ),
-                    PopupMenuItem(
-                      glyph: AppGlyphs.textSize,
-                      label: appLocalizations.fontSize,
-                      subItems: [
-                        for (final size in EditorFontSize.values)
-                          PopupMenuItem(
-                            label: switch (size) {
-                              EditorFontSize.standard =>
-                                appLocalizations.standard,
-                              EditorFontSize.large => appLocalizations.large,
-                              EditorFontSize.extraLarge =>
-                                appLocalizations.extraLarge,
-                            },
-                            checked: size == fontSize,
-                            onPressed: () => container
-                                .read(appSettingProvider.notifier)
-                                .update(
-                                  (state) =>
-                                      state.copyWith(editorFontSize: size),
-                                ),
-                          ),
-                      ],
-                    ),
-                    PopupMenuItem(
-                      glyph: AppGlyphs.wrap,
-                      label: appLocalizations.lineWrap,
-                      checked: lineWrap,
-                      onPressed: () => container
-                          .read(appSettingProvider.notifier)
-                          .update(
-                            (state) =>
-                                state.copyWith(editorLineWrap: !lineWrap),
-                          ),
-                    ),
-                  ],
-                  body: AbsorbPointer(
-                    absorbing: _saving,
-                    child: EditorView(
-                      key: _editorKey,
-                      document: _document,
-                      language: widget.language,
-                      schema: widget.schema,
-                      readOnly: readOnly || _saving,
-                      undoController: _undoController,
-                      onReady: _handleReady,
-                    ),
+                    ],
+                  ),
+                  PopupMenuItem(
+                    glyph: AppGlyphs.wrap,
+                    label: appLocalizations.lineWrap,
+                    checked: lineWrap,
+                    onPressed: () => container
+                        .read(appSettingProvider.notifier)
+                        .update(
+                          (state) => state.copyWith(editorLineWrap: !lineWrap),
+                        ),
+                  ),
+                ],
+                body: AbsorbPointer(
+                  absorbing: _saving,
+                  child: EditorView(
+                    key: _editorKey,
+                    document: _document,
+                    language: widget.language,
+                    schema: widget.schema,
+                    readOnly: readOnly || _saving,
+                    undoController: _undoController,
+                    onReady: _handleReady,
                   ),
                 ),
               ),

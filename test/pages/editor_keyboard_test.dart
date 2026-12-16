@@ -4,6 +4,7 @@ import 'package:code_forge/code_forge.dart'
         CodeForgeController,
         CodeForgeControllerEditing,
         FindController;
+import 'package:fl_clash/manager/held_escape_guard.dart';
 import 'package:fl_clash/manager/hotkey_manager.dart';
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/pages/editor_find_panel.dart';
@@ -22,7 +23,7 @@ import 'package:fl_clash/state.dart';
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../plugins/code_forge/support.dart'
-    show initEditorNative, sendDeltas, settle, textDelta;
+    show initEditorNative, sendDeltas, sendToInputClient, settle, textDelta;
 
 final _viewSizeOverride = viewSizeProvider.overrideWithBuild(
   (_, _) => const Size(1200, 1000),
@@ -170,15 +171,17 @@ Future<_Page> _pump(WidgetTester tester, {bool readOnly = false}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [_viewSizeOverride],
-      child: HotKeyManager(
-        registerHotKeys: ({required specs}) => const [],
-        hotKeyEventSource: () => const Stream.empty(),
-        child: TestApp(
-          child: Builder(
-            builder: (context) {
-              home = context;
-              return const SizedBox.expand();
-            },
+      child: HeldEscapeGuard(
+        child: HotKeyManager(
+          registerHotKeys: ({required specs}) => const [],
+          hotKeyEventSource: () => const Stream.empty(),
+          child: TestApp(
+            child: Builder(
+              builder: (context) {
+                home = context;
+                return const SizedBox.expand();
+              },
+            ),
           ),
         ),
       ),
@@ -603,6 +606,63 @@ void main() {
       await page.settleRoutes();
       expect(page.isOpen, isTrue);
     }, variant: _desktop);
+
+    testWidgets('a held Escape leaves the save prompt it opened', (
+      tester,
+    ) async {
+      final page = await _pump(tester);
+      await page.clickText();
+      await page.typeIntoEditor('x');
+
+      const escape = LogicalKeyboardKey.escape;
+      await tester.sendKeyDownEvent(escape);
+      await page.settleRoutes();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        expect(await tester.sendKeyRepeatEvent(escape), isTrue);
+      }
+      await tester.sendKeyUpEvent(escape);
+      await page.settleRoutes();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(page.isOpen, isTrue);
+    }, variant: _desktop);
+
+    testWidgets(
+      'a held Escape that closes a dialog leaves find open under it',
+      (tester) async {
+        final page = await _pump(tester);
+        await page.openFind();
+        final finder = page.finder!;
+        expect(page.primary, finder.findInputFocusNode);
+        showDialog<void>(
+          context: tester.element(find.byType(EditorView)),
+          builder: (_) =>
+              const Center(child: Focus(autofocus: true, child: Text('over'))),
+        ).ignore();
+        await page.settleRoutes();
+
+        const escape = LogicalKeyboardKey.escape;
+        await tester.sendKeyDownEvent(escape);
+        await page.settleRoutes();
+        expect(find.text('over'), findsNothing);
+        expect(page.primary, finder.findInputFocusNode);
+        for (var i = 0; i < 3; i++) {
+          // macOS gives an unhandled Escape to the find field as this selector.
+          if (!await tester.sendKeyRepeatEvent(escape)) {
+            await sendToInputClient(
+              tester,
+              'TextInputClient.performSelectors',
+              ['cancelOperation:'],
+            );
+          }
+          await settle(tester, 2);
+        }
+        await tester.sendKeyUpEvent(escape);
+        expect(page.finder?.isActive, isTrue);
+        expect(page.isOpen, isTrue);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
 
     testWidgets('a word composing in the title keeps Escape', (tester) async {
       final page = await _pump(tester);

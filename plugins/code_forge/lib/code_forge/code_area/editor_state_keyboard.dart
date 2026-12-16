@@ -207,8 +207,13 @@ extension _EditorStateKeyboard on _CodeForgeState {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (_controller.isComposingActive ||
-        (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
+    if (_controller.isComposingActive) {
+      return event is KeyRepeatEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
     final keyboard = HardwareKeyboard.instance;

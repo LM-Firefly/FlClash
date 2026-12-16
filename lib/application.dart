@@ -46,7 +46,9 @@ Widget buildManagerStack({
         )
       : AndroidManager(child: state);
   return AppEnvManager(
-    child: LocaleManager(child: ThemeManager(child: platformState)),
+    child: LocaleManager(
+      child: ThemeManager(child: HeldEscapeGuard(child: platformState)),
+    ),
   );
 }
 
