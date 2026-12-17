@@ -35,6 +35,7 @@ class RuleItem extends StatelessWidget {
   final void Function()? onSelected;
   final void Function(Rule rule)? onEdit;
   final String? Function(Rule rule)? invalidMessageOf;
+  final List<String> meshOutbounds;
 
   const RuleItem({
     super.key,
@@ -43,6 +44,7 @@ class RuleItem extends StatelessWidget {
     this.onSelected,
     this.onEdit,
     this.invalidMessageOf,
+    this.meshOutbounds = const [],
     this.isEditing = false,
   });
 
@@ -63,6 +65,8 @@ class RuleItem extends StatelessWidget {
         'DIRECT' || 'COMPATIBLE' => context.colorScheme.success,
         'REJECT' || 'REJECT-DROP' => context.colorScheme.warning,
         'PASS' || 'PASS-RULE' || 'GLOBAL' => context.colorScheme.tertiary,
+        _ when meshOutbounds.contains(rule.ruleTarget) =>
+          context.colorScheme.tertiary,
         _ => null,
       };
       if (color != null) {

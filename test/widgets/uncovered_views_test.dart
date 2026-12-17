@@ -866,6 +866,24 @@ void main() {
       expect(tester.takeException(), null);
     });
 
+    testWidgets('the TAILSCALE policy is valid only while Tailscale is on', (
+      tester,
+    ) async {
+      final container = await pumpExits(
+        tester,
+        profile: Profile.normal(),
+        own: [Rule.parse('DOMAIN-SUFFIX,ts.net,TAILSCALE', id: 1)],
+      );
+      final invalid = find.byTooltip(currentAppLocalizations.tip);
+      expect(invalid, findsOneWidget);
+
+      container.read(tailscaleSettingProvider.notifier).value = const Tailscale(
+        enable: true,
+      );
+      await tester.pump();
+      expect(invalid, findsNothing);
+    });
+
     testWidgets('a profile with no exit shows no section', (tester) async {
       await pumpExits(
         tester,

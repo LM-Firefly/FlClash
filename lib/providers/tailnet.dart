@@ -28,7 +28,7 @@ bool tailnetEnabled(Ref ref) {
 /// The outbounds the Core adds for the joined networks.
 @riverpod
 List<String> meshOutbounds(Ref ref) {
-  return [if (ref.watch(tailnetEnabledProvider)) tailscaleOutbound];
+  return meshOutboundsOf(ref.watch(tailnetEnabledProvider));
 }
 
 @riverpod

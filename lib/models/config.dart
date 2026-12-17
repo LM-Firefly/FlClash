@@ -643,7 +643,13 @@ abstract class Tailscale with _$Tailscale {
 
 const tailscaleOutbound = 'TAILSCALE';
 
+List<String> meshOutboundsOf(bool tailscale) => [
+  if (tailscale) tailscaleOutbound,
+];
+
 extension TailscaleExt on Tailscale {
+  List<String> get outbounds => meshOutboundsOf(enable);
+
   Future<Tailscale> withDefaultHostname(
     Future<String> Function() defaultHostname,
   ) async {

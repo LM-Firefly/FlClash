@@ -97,7 +97,12 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
     _profileId = ProfileIdProvider.of(context)!.profileId;
   }
 
-  Widget _buildRuleItem(List<Rule> rules, int index, Set<dynamic> selected) {
+  Widget _buildRuleItem(
+    List<Rule> rules,
+    int index,
+    Set<dynamic> selected,
+    List<String> meshOutbounds,
+  ) {
     final rule = rules[index];
     return ReorderDragStartListener(
       key: ObjectKey(rule),
@@ -110,6 +115,7 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
             isEditing: selected.isNotEmpty,
             isSelected: selected.contains(rule.id),
             rule: rule,
+            meshOutbounds: meshOutbounds,
             onSelected: () {
               _handleSelected(rule.id);
             },
@@ -128,6 +134,7 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
     _profileId = ProfileIdProvider.of(context)!.profileId;
     final addedRules = ref.watch(profileRulesProvider(_profileId)).value ?? [];
     final selectedRules = ref.watch(itemsProvider(_key));
+    final meshOutbounds = ref.watch(meshOutboundsProvider);
     return PopGuard(
       onPop: selectedRules.isEmpty
           ? null
@@ -174,9 +181,9 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
           SliverPrismReorderableList(
             itemCount: addedRules.length,
             itemBuilder: (_, index) =>
-                _buildRuleItem(addedRules, index, selectedRules),
+                _buildRuleItem(addedRules, index, selectedRules, meshOutbounds),
             proxyDecorator: (child, index, animation) => commonProxyDecorator(
-              _buildRuleItem(addedRules, index, selectedRules),
+              _buildRuleItem(addedRules, index, selectedRules, meshOutbounds),
               index,
               animation,
             ),
