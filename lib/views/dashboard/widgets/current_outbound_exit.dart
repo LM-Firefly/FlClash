@@ -45,7 +45,7 @@ class AwaitedFlag extends ExitFlag {
 }
 
 class CountryFlag extends ExitFlag {
-  const CountryFlag(this.code);
+  CountryFlag(String code) : code = code.toLowerCase();
 
   final String code;
 }
@@ -271,9 +271,149 @@ class _CountryBadge extends StatefulWidget {
   State<_CountryBadge> createState() => _CountryBadgeState();
 }
 
-class _CountryBadgeState extends State<_CountryBadge> {
+class _CountryBadgeState extends State<_CountryBadge>
+    with SingleTickerProviderStateMixin {
+  static final _outOpacity = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 0.0,
+      ).chain(CurveTween(curve: const Cubic(0.4, 0, 1, 1))),
+      weight: 6,
+    ),
+    TweenSequenceItem(tween: ConstantTween(0.0), weight: 14),
+  ]);
+  static final _inCurve = CurveTween(
+    curve: const Interval(0.3, 1, curve: Cubic(0, 0, 0.2, 1)),
+  );
+  static final _inScale = Tween(begin: 0.92, end: 1.0).chain(_inCurve);
+  // Above zero, or the incoming flag is not painted and so not rasterized.
+  static const _primed = AlwaysStoppedAnimation(1 / 255);
+
   var _hovered = false;
   var _focused = false;
+  late final AnimationController _swap =
+      AnimationController(vsync: this, duration: commonDuration)
+        ..addStatusListener((status) {
+          if (status.isCompleted) {
+            setState(_land);
+          }
+        });
+  String? _shown;
+  String? _incoming;
+  var _drawn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.flag case CountryFlag(:final code)) {
+      _shown = code;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.disableAnimations && _swap.isAnimating) {
+      _land();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_CountryBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    switch (widget.flag) {
+      case AwaitedFlag():
+        break;
+      case UnknownFlag():
+        _swap.reset();
+        _shown = null;
+        _incoming = null;
+        _drawn = false;
+      case CountryFlag(:final code):
+        // A swap under way runs out first, or its half faded flag would jump.
+        if (!_swap.isAnimating) {
+          _take(code);
+        }
+    }
+  }
+
+  void _take(String code) {
+    if (code == _shown) {
+      _incoming = null;
+    } else if (_shown == null || !_drawn) {
+      _shown = code;
+      _incoming = null;
+      _drawn = false;
+    } else {
+      _incoming = code;
+    }
+  }
+
+  void _land() {
+    _shown = _incoming;
+    _incoming = null;
+    _swap.reset();
+    if (widget.flag case CountryFlag(:final code)) {
+      _take(code);
+    }
+  }
+
+  @override
+  void dispose() {
+    _swap.dispose();
+    super.dispose();
+  }
+
+  void _onReady(String code) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      if (code == _shown) {
+        _drawn = true;
+      } else if (code == _incoming && !_swap.isAnimating) {
+        setState(() {
+          if (context.disableAnimations) {
+            _land();
+          } else {
+            _swap.forward(from: 0);
+          }
+        });
+      }
+    });
+  }
+
+  Widget _buildFlag(String code, Widget fallback) {
+    final incoming = code == _incoming;
+    final swapping = _swap.isAnimating;
+    final (Animation<double> opacity, Animation<double> scale) = switch ((
+      incoming,
+      swapping,
+    )) {
+      (true, false) => (_primed, kAlwaysCompleteAnimation),
+      (true, true) => (_swap.drive(_inCurve), _swap.drive(_inScale)),
+      (false, true) => (_swap.drive(_outOpacity), kAlwaysCompleteAnimation),
+      (false, false) => (kAlwaysCompleteAnimation, kAlwaysCompleteAnimation),
+    };
+    return ExcludeSemantics(
+      key: ValueKey(code),
+      excluding: incoming,
+      child: FadeTransition(
+        opacity: opacity,
+        child: ScaleTransition(
+          scale: scale,
+          child: _CircleFlag(
+            code: code,
+            size: widget.size,
+            fallback: fallback,
+            placeholder: !incoming,
+            onReady: () => _onReady(code),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -284,6 +424,7 @@ class _CountryBadgeState extends State<_CountryBadge> {
     final enabled = !widget.checking;
     final size = widget.size;
     final flag = widget.flag;
+    final skeleton = flag is AwaitedFlag && (_shown == null || !_drawn);
     final tooltip = context.appLocalizations.retry;
     final unknown = _UnknownCountry(size: size, color: foreground);
     // ActivityIndicator's 4 wide ring fills 20/24 of it; the 2 clears the flag.
@@ -313,22 +454,29 @@ class _CountryBadgeState extends State<_CountryBadge> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  switch (flag) {
-                    AwaitedFlag() => SkeletonPill(width: size, height: size),
-                    CountryFlag(:final code) => _CircleFlag(
-                      key: ValueKey(code),
-                      code: code,
-                      size: size,
-                      fallback: unknown,
+                  if (flag is UnknownFlag)
+                    _MarkShadow(child: unknown)
+                  else if (skeleton)
+                    SkeletonPill(width: size, height: size)
+                  else
+                    SizedBox.square(
+                      dimension: size,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          if (_incoming case final code?)
+                            _buildFlag(code, unknown),
+                          if (_shown case final code?)
+                            _buildFlag(code, unknown),
+                        ],
+                      ),
                     ),
-                    UnknownFlag() => _MarkShadow(child: unknown),
-                  },
                   Positioned.fill(
                     child: OverflowBox(
                       maxWidth: ringSize,
                       maxHeight: ringSize,
                       child: FadeBox(
-                        child: widget.checking && flag is! AwaitedFlag
+                        child: widget.checking && !skeleton
                             ? ActivityIndicator(size: ringSize)
                             : const SizedBox.shrink(),
                       ),
@@ -346,15 +494,18 @@ class _CountryBadgeState extends State<_CountryBadge> {
 
 class _CircleFlag extends StatelessWidget {
   const _CircleFlag({
-    super.key,
     required this.code,
     required this.size,
     required this.fallback,
+    required this.placeholder,
+    required this.onReady,
   });
 
   final String code;
   final double size;
   final Widget fallback;
+  final bool placeholder;
+  final VoidCallback onReady;
 
   @override
   Widget build(BuildContext context) {
@@ -366,9 +517,17 @@ class _CircleFlag extends StatelessWidget {
       height: size,
       renderingStrategy: RenderingStrategy.raster,
       semanticsLabel: code.toUpperCase(),
-      placeholderBuilder: (_) => SkeletonPill(width: size, height: size),
-      imageBuilder: (_, flag) => _MarkShadow(child: flag),
-      errorBuilder: (_, _, _) => _MarkShadow(child: fallback),
+      placeholderBuilder: (_) => placeholder
+          ? SkeletonPill(width: size, height: size)
+          : SizedBox.square(dimension: size),
+      imageBuilder: (_, flag) {
+        onReady();
+        return _MarkShadow(child: flag);
+      },
+      errorBuilder: (_, _, _) {
+        onReady();
+        return _MarkShadow(child: fallback);
+      },
     );
   }
 }
@@ -392,11 +551,8 @@ class _MarkShadow extends StatelessWidget {
 
 // vector_graphics drops a mask's alpha, which leaves the round flag's rim jagged.
 class _CircleFlagLoader extends SvgAssetLoader {
-  _CircleFlagLoader(String code)
-    : super(
-        'assets/svg/${code.toLowerCase()}.svg',
-        packageName: 'circle_flags',
-      );
+  const _CircleFlagLoader(String code)
+    : super('assets/svg/$code.svg', packageName: 'circle_flags');
 
   @override
   String provideSvg(ByteData? message) =>

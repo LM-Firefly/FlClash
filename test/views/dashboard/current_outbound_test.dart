@@ -69,7 +69,7 @@ class _RecordingSetupAction extends SetupAction {
 }
 
 class _HeldFlags extends CachingAssetBundle {
-  final release = Completer<void>();
+  var release = Completer<void>();
 
   @override
   Future<ByteData> load(String key) async {
@@ -79,13 +79,18 @@ class _HeldFlags extends CachingAssetBundle {
 }
 
 class _Ips extends OutboundIpProbe {
-  @override
-  RoutedProbeState<String, IpInfo> build() => const RoutedProbeState({
-    routedOutbound: ProbeEntry(
+  _Ips([
+    this._entry = const ProbeEntry(
       phase: ProbePhase.fresh,
       value: IpInfo(ip: _ip, countryCode: 'GB'),
     ),
-  });
+  ]);
+
+  final ProbeEntry<IpInfo> _entry;
+
+  @override
+  RoutedProbeState<String, IpInfo> build() =>
+      RoutedProbeState({routedOutbound: _entry});
 
   @override
   void watch(String target) {}
@@ -233,6 +238,27 @@ Finder _badge() => find.descendant(
 Finder _flag(String code) => find.byWidgetPredicate(
   (widget) => widget is SvgPicture && widget.semanticsLabel == code,
 );
+
+Finder _flags() =>
+    find.descendant(of: _badge(), matching: find.byType(SvgPicture));
+
+double _flagOpacity(WidgetTester tester, String code) => tester
+    .widget<FadeTransition>(
+      find
+          .ancestor(of: _flag(code), matching: find.byType(FadeTransition))
+          .first,
+    )
+    .opacity
+    .value;
+
+double _flagScale(WidgetTester tester, String code) => tester
+    .widget<ScaleTransition>(
+      find
+          .ancestor(of: _flag(code), matching: find.byType(ScaleTransition))
+          .first,
+    )
+    .scale
+    .value;
 
 Finder _checkingRing() =>
     find.descendant(of: _badge(), matching: find.byType(ActivityIndicator));
@@ -644,12 +670,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    Widget movableApp() => TestApp(
+    Widget movableApp([_Ips Function() ips = _Ips.new]) => TestApp(
       locale: const Locale('en'),
       overrides: [
         profilesProvider.overrideWithValue(const [_profile]),
         suspendProvider.overrideWithValue(false),
-        outboundIpProbeProvider.overrideWith(_Ips.new),
+        outboundIpProbeProvider.overrideWith(ips),
         ipQualityProvider.overrideWith((_, _) async => _residential),
       ],
       child: _card(),
@@ -731,10 +757,9 @@ void main() {
     testWidgets('holds the place of its flag until a country is known', (
       tester,
     ) async {
-      await tester.pumpWidget(movableApp());
-      await tester.pump();
-
-      ipsOf(tester).search();
+      await tester.pumpWidget(
+        movableApp(() => _Ips(const ProbeEntry(phase: ProbePhase.probing))),
+      );
       await tester.pump();
 
       expect(
@@ -745,6 +770,149 @@ void main() {
         find.descendant(of: _badge(), matching: find.byType(SvgPicture)),
         findsNothing,
       );
+    });
+
+    testWidgets('keeps its flag while the next exit is looked up', (
+      tester,
+    ) async {
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      ipsOf(tester).search();
+      await tester.pump();
+      await tester.pump(commonDuration);
+
+      expect(_flagOpacity(tester, 'GB'), 1);
+      expect(_badgeSkeleton(), findsNothing);
+      expect(_checkingRing(), findsOneWidget);
+    });
+
+    testWidgets('keeps its flag still for the same country', (tester) async {
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      ipsOf(tester).moveTo('GB');
+      await load(tester);
+      await tester.pump(commonDuration ~/ 6);
+
+      expect(_flags(), findsOneWidget);
+      expect(_flagOpacity(tester, 'GB'), 1);
+    });
+
+    testWidgets('keeps its flag still for its country in another case', (
+      tester,
+    ) async {
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      ipsOf(tester).moveTo('gb');
+      await load(tester);
+
+      expect(_flags(), findsOneWidget);
+      expect(_flagOpacity(tester, 'GB'), 1);
+    });
+
+    testWidgets('fades through to a drawn flag of another country', (
+      tester,
+    ) async {
+      final flags = _HeldFlags()..release.complete();
+      await tester.pumpWidget(
+        DefaultAssetBundle(bundle: flags, child: movableApp()),
+      );
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      final next = flags.release = Completer<void>();
+      ipsOf(tester).moveTo('KR');
+      await load(tester);
+      await tester.pump(commonDuration);
+      expect(_flagOpacity(tester, 'GB'), 1);
+      expect(_flagOpacity(tester, 'KR'), lessThan(0.01));
+
+      next.complete();
+      await load(tester);
+      await tester.pump();
+      await tester.pump(commonDuration ~/ 6);
+      expect(_flagOpacity(tester, 'GB'), inExclusiveRange(0, 1));
+      expect(_flagOpacity(tester, 'KR'), 0);
+
+      await tester.pump(commonDuration ~/ 2);
+      expect(_flagOpacity(tester, 'GB'), 0);
+      expect(_flagOpacity(tester, 'KR'), inExclusiveRange(0, 1));
+      expect(_flagScale(tester, 'KR'), inExclusiveRange(0.92, 1));
+
+      await tester.pumpAndSettle();
+      expect(_flags(), findsOneWidget);
+      expect(_flagOpacity(tester, 'KR'), 1);
+    });
+
+    testWidgets('finishes a fade before it starts the next', (tester) async {
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      ipsOf(tester).moveTo('DE');
+      await load(tester);
+      await tester.pump();
+      await tester.pump(commonDuration * 2 ~/ 3);
+      final reached = _flagOpacity(tester, 'DE');
+      expect(reached, inExclusiveRange(0, 1));
+
+      ipsOf(tester).moveTo('FR');
+      await tester.pump();
+      expect(_flagOpacity(tester, 'DE'), reached);
+      expect(_flag('FR'), findsNothing);
+
+      await tester.pump(commonDuration);
+      await load(tester);
+      await tester.pumpAndSettle();
+      expect(_flags(), findsOneWidget);
+      expect(_flagOpacity(tester, 'FR'), 1);
+    });
+
+    testWidgets('lands a fade once animations are turned off', (tester) async {
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      ipsOf(tester).moveTo('IT');
+      await load(tester);
+      await tester.pump();
+      await tester.pump(commonDuration * 2 ~/ 3);
+      expect(_flagOpacity(tester, 'IT'), inExclusiveRange(0, 1));
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await tester.pump();
+
+      expect(_flags(), findsOneWidget);
+      expect(_flagOpacity(tester, 'IT'), 1);
+      expect(_flagScale(tester, 'IT'), 1);
+    });
+
+    testWidgets('cuts to another country without animations', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pump();
+
+      ipsOf(tester).moveTo('SE');
+      await load(tester);
+      await tester.pump();
+      await tester.pump();
+
+      expect(_flags(), findsOneWidget);
+      expect(_flagOpacity(tester, 'SE'), 1);
     });
 
     testWidgets('shows a globe without a country code', (tester) async {
@@ -783,6 +951,7 @@ void main() {
         find.descendant(of: _flag('JP'), matching: find.byType(FittedBox)),
         findsOneWidget,
       );
+      await tester.pumpAndSettle();
 
       ipsOf(tester).moveTo('T1');
       await load(tester);
