@@ -146,9 +146,9 @@ class MeshStatus {
     if (dns.isEmpty) return peer.name;
     final local = _trimDot(own?.dnsName ?? '');
     final dot = local.indexOf('.');
-    if (dot < 0) return dns.split('.').first;
+    if (dot < 0) return dns;
     final suffix = local.substring(dot);
-    return dns.toLowerCase().endsWith(suffix.toLowerCase())
+    return dns.length > suffix.length && dns.endsWith(suffix)
         ? dns.substring(0, dns.length - suffix.length)
         : dns;
   }

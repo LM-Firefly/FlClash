@@ -274,7 +274,7 @@ void main() {
         MeshPeer(
           id: 'r',
           name: 'OpenWrt',
-          dnsName: 'attic.Tail.Example.',
+          dnsName: 'attic.tail.example.',
           online: true,
           exitOption: true,
           addrs: ['100.64.0.2'],
@@ -305,9 +305,41 @@ void main() {
     expect(find.text('OpenWrt'), findsNothing);
   });
 
-  test('without this device in the status a name is the first label', () {
-    const peer = MeshPeer(id: 'r', name: 'OpenWrt', dnsName: 'attic.t.example');
-    expect(const MeshStatus(state: MeshState.running).nameOf(peer), 'attic');
+  group('a device name', () {
+    String named(String dnsName, {String? own = 'study.tail.example'}) =>
+        MeshStatus(
+          state: MeshState.running,
+          own: own == null
+              ? null
+              : MeshPeer(id: 'me', name: 'DESKTOP-OWN', dnsName: own),
+        ).nameOf(MeshPeer(id: 'r', name: 'OpenWrt.local', dnsName: dnsName));
+
+    test('drops the suffix of this tailnet', () {
+      expect(named('attic.tail.example.'), 'attic');
+      expect(named('attic.tail.example', own: 'study.tail.example.'), 'attic');
+    });
+
+    test('keeps the suffix of another tailnet', () {
+      expect(named('box.other.example.'), 'box.other.example');
+    });
+
+    test('stays whole when the suffix differs in case', () {
+      expect(named('attic.Tail.Example.'), 'attic.Tail.Example');
+    });
+
+    test('stays whole without this device in the status', () {
+      expect(named('box.other.example.', own: null), 'box.other.example');
+    });
+
+    test('stays whole when this device has no suffix', () {
+      expect(named('box.other.example.', own: ''), 'box.other.example');
+      expect(named('box.other.example.', own: 'study'), 'box.other.example');
+    });
+
+    test('is the hostname only without a DNS name', () {
+      expect(named(''), 'OpenWrt.local');
+      expect(named('.'), 'OpenWrt.local');
+    });
   });
 
   testWidgets(
