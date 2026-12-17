@@ -22,7 +22,15 @@
       "layers": [
         {
           "glass": false,
-          "image-name": "plate.png",
+          "image-name-specializations": [
+            {
+              "value": "plate.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "plate_dark.png"
+            }
+          ],
           "name": "plate"
         }
       ],
