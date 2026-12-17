@@ -331,9 +331,17 @@ void main() {
       expect(named('box.other.example.', own: null), 'box.other.example');
     });
 
-    test('stays whole when this device has no suffix', () {
+    test('stays whole when this device has no DNS name', () {
       expect(named('box.other.example.', own: ''), 'box.other.example');
+    });
+
+    test('takes a single-label DNS name of this device as the suffix', () {
+      expect(named('box.study.', own: 'study'), 'box');
       expect(named('box.other.example.', own: 'study'), 'box.other.example');
+    });
+
+    test('drops a suffix only on a label boundary', () {
+      expect(named('box.notstudy.', own: 'study'), 'box.notstudy');
     });
 
     test('is the hostname only without a DNS name', () {
