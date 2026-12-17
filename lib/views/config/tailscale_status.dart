@@ -299,7 +299,8 @@ class _Summary extends ConsumerWidget {
           generateSection(
             title: l.tailnetThisDevice,
             items: [
-              if (own.name.isNotEmpty) copy(l.deviceName, own.name),
+              if (status.nameOf(own) case final name when name.isNotEmpty)
+                copy(l.deviceName, name),
               for (final address in own.addrs)
                 copy(address.contains(':') ? 'IPv6' : 'IPv4', address),
             ],
@@ -326,7 +327,7 @@ class _ExitNodeItem extends ConsumerWidget {
     final names = <String>{};
     final duplicate = {
       for (final p in byId.values)
-        if (!names.add(p.name)) p.name,
+        if (!names.add(status.nameOf(p))) status.nameOf(p),
     };
     final mismatch =
         saved.isNotEmpty &&
@@ -340,10 +341,11 @@ class _ExitNodeItem extends ConsumerWidget {
     String label(String? id) {
       if (id == '') return l.tailnetNoExit;
       final p = byId[id];
-      if (p == null) return actual?.name ?? l.tailnetUnavailable;
-      return duplicate.contains(p.name)
-          ? '${p.name} (${p.addrs.first})'
-          : p.name;
+      if (p == null) {
+        return actual == null ? l.tailnetUnavailable : status.nameOf(actual);
+      }
+      final name = status.nameOf(p);
+      return duplicate.contains(name) ? '$name (${p.addrs.first})' : name;
     }
 
     final title = Text(l.exitNode);

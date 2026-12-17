@@ -138,6 +138,24 @@ class MeshStatus {
     peers: _list(json['peers'], MeshPeer.fromJson),
   );
 
+  /// The `ComputedName` of Tailscale's `tailcfg.Node.InitDisplayNames`, which
+  /// its own clients show: a device shared in from another tailnet keeps its
+  /// full name.
+  String nameOf(MeshPeer peer) {
+    final dns = _trimDot(peer.dnsName);
+    if (dns.isEmpty) return peer.name;
+    final local = _trimDot(own?.dnsName ?? '');
+    final dot = local.indexOf('.');
+    if (dot < 0) return dns.split('.').first;
+    final suffix = local.substring(dot);
+    return dns.toLowerCase().endsWith(suffix.toLowerCase())
+        ? dns.substring(0, dns.length - suffix.length)
+        : dns;
+  }
+
+  static String _trimDot(String name) =>
+      name.endsWith('.') ? name.substring(0, name.length - 1) : name;
+
   String get loginUrl => switch (login) {
     MeshLoginReady(:final url) => url,
     _ => '',

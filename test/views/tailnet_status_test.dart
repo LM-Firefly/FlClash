@@ -257,6 +257,59 @@ void main() {
     expect(find.text('This device is no longer available.'), findsOneWidget);
   });
 
+  testWidgets('devices go by their MagicDNS name, not the OS hostname', (
+    tester,
+  ) async {
+    const status = MeshStatus(
+      state: MeshState.running,
+      name: 'example.net',
+      exitNode: 'r',
+      own: MeshPeer(
+        id: 'me',
+        name: 'DESKTOP-OWN',
+        dnsName: 'study.tail.example',
+        addrs: ['100.64.0.1'],
+      ),
+      peers: [
+        MeshPeer(
+          id: 'r',
+          name: 'OpenWrt',
+          dnsName: 'attic.Tail.Example.',
+          online: true,
+          exitOption: true,
+          addrs: ['100.64.0.2'],
+        ),
+        MeshPeer(
+          id: 's',
+          name: 'box',
+          dnsName: 'box.other.example',
+          online: true,
+        ),
+        MeshPeer(id: 'n', name: 'unnamed', online: true),
+      ],
+    );
+    await pump(tester, const Size(390, 2000), status);
+    expect(find.text('study'), findsOneWidget);
+    expect(find.text('DESKTOP-OWN'), findsNothing);
+    expect(find.text('box.other.example'), findsOneWidget);
+    expect(find.text('unnamed'), findsOneWidget);
+    expect(find.text('OpenWrt'), findsNothing);
+    expect(find.text('attic'), findsNWidgets(2), reason: 'exit node and row');
+    expect(
+      tester.getTopLeft(find.text('attic').last).dy,
+      lessThan(tester.getTopLeft(find.text('box.other.example')).dy),
+    );
+    await tester.tap(find.text('attic').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Device name'), findsWidgets);
+    expect(find.text('OpenWrt'), findsNothing);
+  });
+
+  test('without this device in the status a name is the first label', () {
+    const peer = MeshPeer(id: 'r', name: 'OpenWrt', dnsName: 'attic.t.example');
+    expect(const MeshStatus(state: MeshState.running).nameOf(peer), 'attic');
+  });
+
   testWidgets(
     'an empty network does not poll, and a large one builds only visible rows',
     (tester) async {

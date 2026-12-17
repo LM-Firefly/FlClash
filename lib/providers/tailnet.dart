@@ -167,7 +167,9 @@ class TailnetExit extends _$TailnetExit {
 
   Future<void> select(MeshPeer? peer) async {
     if (state != null) return;
-    state = peer?.name ?? '';
+    state = peer == null
+        ? ''
+        : ref.read(tailnetStatusProvider).current?.nameOf(peer) ?? peer.name;
     try {
       final applied = await ref
           .read(setupActionProvider.notifier)

@@ -64,7 +64,7 @@ final class TailnetLiveStatus extends LiveStatus {
       TailnetPhase.connected => [
         if (status != null && status.name.isNotEmpty) status.name,
         if (status?.exitPeer case final exit?)
-          appLocalizations.exitNodeNamed(exit.name),
+          appLocalizations.exitNodeNamed(status!.nameOf(exit)),
       ].join('\n'),
       TailnetPhase.failed => status?.error ?? '',
       TailnetPhase.off ||
