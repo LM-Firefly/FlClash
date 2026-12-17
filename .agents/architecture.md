@@ -415,6 +415,11 @@ Android publishes the service state to Flutter on the service observation EventC
   `runtime`, settles the request it satisfied and publishes before it returns; releasing what the run held waits for
   the transition in flight. The tile collects the state on
   `Dispatchers.Main`, never inline, so its `updateTile` call runs after the lock is left.
+- While a VPN run is published, `ServiceState` watches `engine.state` through the service's Core session. The
+  snapshot covers a TUN stack that failed before subscription. A lost session reopens the watch. Only a TUN
+  fault for the still-held run takes the revoke path, which withdraws the run and lets the normal stop release
+  the service and its notification. Flutter displays the reason from the matching service observation. A raw
+  engine event has no Android run ID and cannot decide which service to stop.
 - Both services keep their run in `ManagedRuns`. `end()` (a stop, a revoke, `onDestroy`) ends the run at once,
   without waiting for a start in flight, and then releases only what that run took: its modules and the tunnel the
   Core holds. A tunnel opened for a run ended or no longer wanted meanwhile is discarded, never handed to the Core.
@@ -2209,7 +2214,8 @@ gone, and ending one cancels every subscription it started. Two clients hold one
   undefined behavior, and the VPN service outlives the engine.
 - The service's own, `CoreClient` in `:core` over `NativeCore`, opened on first use. The VPN service, `NetworkObserver`,
   the notification (a `traffic.watch`) and the memory callbacks reach the Core through `Core.kt`'s typed calls on it, so none
-  needs a Flutter engine. Its callbacks run on the Core's threads and must not block.
+  needs a Flutter engine. Its callbacks run on the Core's threads and must not block. When the Core releases the receiver,
+  JNI notifies that session so pending calls fail and watches can reopen even if no further frame is sent.
 
 `PlatformHost` (`protect`, `resolveUid`, `resolvePackage`) is no session: it is registered through JNI beside `tun.start`,
 whose `inherited` source names the descriptor `concord_adopt_fd` took over. `Core.startTun` registers the host before the call

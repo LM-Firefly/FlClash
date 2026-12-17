@@ -459,12 +459,12 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
 
   void _onEngineStatus(EngineStatus status) {
     ref.read(serviceFaultsProvider.notifier).value = status.faults;
+    // Android attributes a failure to a run in the service observation. A raw engine event has no run ID.
+    if (!system.isDesktop) return;
     final tunFault = status.faults
         .where((fault) => fault.service == FaultService.tun)
         .firstOrNull;
-    if (tunFault == null ||
-        system.isAndroid ||
-        !ref.read(patchClashConfigProvider).tun.enable) {
+    if (tunFault == null || !ref.read(patchClashConfigProvider).tun.enable) {
       return;
     }
     ref

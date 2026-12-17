@@ -254,7 +254,7 @@ class CoreClient(
         future.whenComplete { _, _ -> live.pending.remove(id) }
         if (live.ended.get() || !transport.send(live.handle, frame)) {
             lost(live)
-            if (future.isCompletedExceptionally) return Call(id, null, future)
+            return Call(id, null, future)
         }
         return Call(id, live, future)
     }
@@ -293,7 +293,16 @@ class CoreClient(
             val opening = Session()
             val opened =
                 try {
-                    transport.open { frame -> onFrame(opening, frame) }
+                    transport.open(
+                        object : FrameReceiver {
+                            override fun onFrame(frame: ByteArray) = this@CoreClient.onFrame(opening, frame)
+
+                            override fun onClosed() {
+                                // Native release owns the close, even if open has not returned yet.
+                                if (!opening.ended.getAndSet(true)) lost(opening)
+                            }
+                        },
+                    )
                 } catch (error: Exception) {
                     throw CoreCallException("unavailable", "the core did not open a session: ${error.message}", error)
                 }
@@ -308,7 +317,9 @@ class CoreClient(
                     "client" to mapOf("name" to clientName, "version" to clientVersion),
                 )
             try {
-                check(transport.send(opened, envelope(id, "core.hello", greeting))) { "the core refused the session" }
+                check(!opening.ended.get() && transport.send(opened, envelope(id, "core.hello", greeting))) {
+                    "the core refused the session"
+                }
                 val greeted = hello.get(timeoutMillis, TimeUnit.MILLISECONDS) as? JsonObject
                 val limit = greeted?.getAsJsonObject("limits")?.get("maxMessage")
                 opening.maxMessage = checkNotNull(limit) { "the hello names no message limit" }.asLong

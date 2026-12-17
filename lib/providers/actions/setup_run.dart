@@ -150,7 +150,11 @@ final class _AndroidRun extends _RunDispatch {
             return;
           }
           _lastFailure = next.intent;
-          dialogs.showBanner(next.failure!.label, level: BannerLevel.error);
+          final message = [
+            next.failure!.label,
+            ?next.failureMessage,
+          ].join('\n');
+          dialogs.showBanner(message, level: BannerLevel.error);
         }),
       );
     }

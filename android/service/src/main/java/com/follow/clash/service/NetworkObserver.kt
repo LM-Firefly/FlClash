@@ -12,6 +12,7 @@ import android.system.OsConstants
 import androidx.core.content.getSystemService
 import com.follow.clash.common.GlobalState
 import com.follow.clash.core.Core
+import com.follow.clash.core.SESSION_REOPEN_DELAY_MILLIS
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -141,7 +142,7 @@ object NetworkObserver {
         val changed = network != null && sentNetwork != null && network != sentNetwork
         if (dns != sentDns || changed) {
             if (!Core.updateNetwork(dns.takeIf { it != sentDns }, changed)) {
-                schedule(REOPEN_DELAY_MILLIS)
+                schedule(SESSION_REOPEN_DELAY_MILLIS)
                 return
             }
             sentDns = dns
@@ -150,7 +151,6 @@ object NetworkObserver {
     }
 }
 
-private const val REOPEN_DELAY_MILLIS = 1_000L
 private const val DNS_PORT = 53
 private const val DNS_UPDATE_DELAY_MILLIS = 200L
 

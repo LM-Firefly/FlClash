@@ -102,6 +102,9 @@ object Core {
         }
     }
 
+    fun watchTunFault(onLost: () -> Unit, onFault: (String) -> Unit): AutoCloseable =
+        client.watchTunFault(onLost, onFault)
+
     fun watchTraffic(
         onlyProxy: Boolean,
         onLost: () -> Unit,

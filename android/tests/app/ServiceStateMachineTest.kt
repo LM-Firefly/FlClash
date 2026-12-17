@@ -599,7 +599,7 @@ class ServiceStateMachineTest {
         assertEquals(RunState.STOPPED, machine.runState.value)
         assertFalse(machine.isRunRequested)
         assertEquals(1, host.stoppedNotifications)
-        assertEquals(StartFailure.SERVICE.code, machine.changes.value!!.failure)
+        assertEquals(ServiceFailure.Start.code, machine.changes.value!!.failure)
     }
 
     @Test
@@ -660,7 +660,7 @@ class ServiceStateMachineTest {
         machine.startAsFlutter().await()
         assertEquals(0, host.startCalls)
         assertEquals(1, host.stoppedNotifications)
-        assertEquals(StartFailure.VPN_PERMISSION.code, machine.changes.value!!.failure)
+        assertEquals(ServiceFailure.VpnPermission.code, machine.changes.value!!.failure)
     }
 
     /** Flutter opened the Core's listeners before asking, and may be gone before it hears back. */
@@ -1398,7 +1398,7 @@ class ServiceStateMachineTest {
             assertEquals(1, host.service.discarded)
             assertEquals(0, host.service.attached)
             assertEquals(1, host.stoppedNotifications)
-            assertEquals(StartFailure.SERVICE.code, machine.changes.value!!.failure)
+            assertEquals(ServiceFailure.Start.code, machine.changes.value!!.failure)
         }
 
     /** Barrier: the first restart's commit, while a second restart is already the newest. */
@@ -1849,7 +1849,7 @@ class ServiceStateMachineTest {
             assertFalse(states.contains(RunState.STARTED))
             assertEquals(RunState.STOPPED, machine.runState.value)
             assertEquals(1, host.stoppedNotifications)
-            assertEquals(StartFailure.SERVICE.code, machine.changes.value!!.failure)
+            assertEquals(ServiceFailure.Start.code, machine.changes.value!!.failure)
             assertEquals(0, host.service.tunnelsHeld)
         }
 
@@ -1971,7 +1971,7 @@ class ServiceStateMachineTest {
         assertFalse(states.contains(RunState.STARTED))
         assertEquals(RunState.STOPPED, machine.runState.value)
         assertEquals(1, host.stoppedNotifications)
-        assertEquals(StartFailure.SERVICE.code, machine.changes.value!!.failure)
+        assertEquals(ServiceFailure.Start.code, machine.changes.value!!.failure)
     }
 
     @Test
@@ -2006,7 +2006,7 @@ class ServiceStateMachineTest {
 
         assertEquals(RunState.STOPPED, machine.runState.value)
         assertEquals(1, host.stoppedNotifications)
-        assertEquals(StartFailure.SERVICE.code, machine.changes.value!!.failure)
+        assertEquals(ServiceFailure.Start.code, machine.changes.value!!.failure)
     }
 
     @Test
@@ -2224,7 +2224,7 @@ class ServiceStateMachineTest {
         host.drainMainQueue()
 
         assertEquals(listOf(2), host.deliveredStops)
-        assertEquals(StartFailure.SERVICE.code, machine.changes.value!!.failure)
+        assertEquals(ServiceFailure.Start.code, machine.changes.value!!.failure)
         assertEquals(2, machine.changes.value!!.failedOperation)
         assertEquals(RunState.STOPPED, machine.runState.value)
     }
@@ -2248,7 +2248,7 @@ class ServiceStateMachineTest {
             requireNotNull(later).await()
 
             assertEquals(listOf(2), host.deliveredStops)
-            assertEquals(StartFailure.SERVICE.code, machine.changes.value!!.failure)
+            assertEquals(ServiceFailure.Start.code, machine.changes.value!!.failure)
             assertEquals(2, machine.changes.value!!.failedOperation)
             assertEquals(RunState.STOPPED, machine.runState.value)
         }
@@ -2271,9 +2271,121 @@ class ServiceStateMachineTest {
             requireNotNull(later).await()
 
             assertEquals(listOf(2), host.deliveredStops)
-            assertEquals(StartFailure.SERVICE.code, machine.changes.value!!.failure)
+            assertEquals(ServiceFailure.Start.code, machine.changes.value!!.failure)
             assertEquals(2, machine.changes.value!!.failedOperation)
         }
+
+    @Test
+    fun `a current TUN fault retires the adopted VPN once with its latest owner and reason`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.channel = host.commands
+        val machine = host.machine
+        machine.sync(configuredState())
+        machine.requestStart(vpnOptions(), 1).await()
+        val run = requireNotNull(host.runtime).run
+        machine.requestStart(vpnOptions(), 5).await()
+        machine.handleTunFault(run, "device read failed").await()
+        machine.handleTunFault(run, "late").await()
+        host.assertDown()
+        assertEquals(1, host.startCalls)
+        assertEquals(1, host.service.detached)
+        assertEquals(0, host.service.modulesUp)
+        assertEquals(listOf(5), host.deliveredStops)
+        val stopped = requireNotNull(machine.changes.value)
+        assertEquals("tun", stopped.failure)
+        assertEquals(5, stopped.failedOperation)
+        assertEquals("device read failed", stopped.failureMessage)
+        assertTrue(stopped.settled)
+        assertTrue(host.toasts.isEmpty())
+    }
+
+    @Test
+    fun `neither an old TUN failure nor a fault during explicit stop fails the next run`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = host.machine
+        machine.sync(configuredState())
+        machine.startAsFlutter().await()
+        val old = requireNotNull(host.runtime).run
+        assertTrue(machine.restartAsFlutter().await())
+        val current = requireNotNull(host.runtime).run
+        assertTrue(old != current)
+        machine.handleTunFault(old, "stale").await()
+        assertEquals(current, host.runtime?.run)
+        assertEquals(RunState.STARTED, machine.runState.value)
+        host.service.beforeStop = { machine.handleTunFault(current, "stopping") }
+        machine.requestStop().await()
+        host.assertDown()
+        assertNull(machine.changes.value?.failure)
+        assertTrue(host.toasts.isEmpty())
+    }
+
+    @Test
+    fun `a VPN without Flutter consumes an opening fault and stops without restarting`() = runTest {
+        val host = FakeHost(backgroundScope)
+        var opened = 0
+        var closed = 0
+        backgroundScope.launch {
+            host.machine.observeTunFaults { _, fail ->
+                opened++
+                fail("poller failed")
+                AutoCloseable { closed++ }
+            }
+        }
+        host.machine.deliverSystemStart()
+        testScheduler.runCurrent()
+        host.assertDown()
+        assertEquals(1, opened)
+        assertEquals(1, closed)
+        assertEquals(1, host.startCalls)
+        assertEquals(0, host.service.modulesUp)
+        assertEquals(1, host.toasts.count { it == "poller failed" })
+    }
+
+    @Test
+    fun `a newly attached Flutter without a claim cannot swallow a native VPN fault`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = host.machine
+        machine.deliverSystemStart()
+        val run = requireNotNull(host.runtime).run
+        machine.changeAttachment { host.channel = host.commands }
+        machine.handleTunFault(run, "read failed").await()
+        host.assertDown()
+        assertEquals(1, host.toasts.count { it == "read failed" })
+        assertNull(machine.changes.value?.failedOperation)
+    }
+
+    @Test
+    fun `a lost watch resubscribes for the VPN only and closes when that run ends`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = host.machine
+        var opened = 0
+        var closed = 0
+        lateinit var fail: (String) -> Unit
+        backgroundScope.launch {
+            machine.observeTunFaults { lost, report ->
+                opened++
+                if (opened == 1) lost() else fail = report
+                AutoCloseable { closed++ }
+            }
+        }
+        machine.sync(configuredState())
+        machine.startAsFlutter().await()
+        testScheduler.runCurrent()
+        assertEquals(1, closed)
+        assertEquals(RunState.STARTED, machine.runState.value)
+        testScheduler.advanceTimeBy(1_001)
+        testScheduler.runCurrent()
+        assertEquals(2, opened)
+        machine.requestStop().await()
+        testScheduler.runCurrent()
+        assertEquals(2, closed)
+        machine.requestStart(vpnOptions(false), 2).await()
+        fail("late")
+        testScheduler.runCurrent()
+        assertEquals(2, opened)
+        assertEquals(RunState.STARTED, machine.runState.value)
+        assertNull(machine.changes.value?.failure)
+    }
 
     @Test
     fun `an adopted run reports its latest Flutter command revision on revoke`() = runTest {

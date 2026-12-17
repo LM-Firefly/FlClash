@@ -408,6 +408,7 @@ class _Observations {
     int? through,
     int? subscription,
     String? failure,
+    String? failureMessage,
     int? failed,
   }) async {
     await messenger.handlePlatformMessage(
@@ -423,6 +424,7 @@ class _Observations {
           'settled': settled,
           'owner': owner,
           'failure': failure,
+          'failureMessage': failureMessage,
           'failedOperation': failed,
           'run': actual == null ? null : {'generation': 44, 'serial': serial},
           'actual': actual,
@@ -1724,47 +1726,56 @@ void main() {
       },
     );
 
-    testWidgets(
-      'only the current observed failure appears and replay is silent',
-      (tester) async {
+    for (final (title, failure, reason) in [
+      (
+        'only the current observed failure appears and replay is silent',
+        'vpn_permission',
+        null,
+      ),
+      (
+        'a service TUN failure shows the current run reason once',
+        'tun',
+        'tun poller failed',
+      ),
+    ]) {
+      testWidgets(title, (tester) async {
         loadAppLocalizations(const Locale('en'));
-        await tester.pumpWidget(
+        Future<void> showApp() => tester.pumpWidget(
           UncontrolledProviderScope(
             container: container,
             child: const TestApp(child: SizedBox()),
           ),
         );
+        Future<void> report(int revision) => observations.emit(
+          failure: failure,
+          failureMessage: reason,
+          failed: revision,
+        );
+        await showApp();
         await tester.runAsync(() async {
           await action.setRunning(true);
           observations.actual = null;
-          await observations.emit(failure: 'vpn_permission', failed: 0);
+          await report(0);
         });
-        await tester.pump();
         final message = find.text(
-          currentAppLocalizations.vpnPermissionNotGranted,
+          reason == null
+              ? currentAppLocalizations.vpnPermissionNotGranted
+              : '${currentAppLocalizations.disconnected}\n$reason',
         );
+        await tester.pump();
         expect(message, findsNothing);
-        await tester.runAsync(
-          () => observations.emit(failure: 'vpn_permission', failed: latest()),
-        );
+        await tester.runAsync(() => report(latest()));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(message, findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: const TestApp(child: SizedBox()),
-          ),
-        );
-        await tester.runAsync(
-          () => observations.emit(failure: 'vpn_permission', failed: latest()),
-        );
+        await showApp();
+        await tester.runAsync(() => report(latest()));
         await tester.pump();
         expect(message, findsNothing);
         await tester.pumpWidget(const SizedBox.shrink());
-      },
-    );
+      });
+    }
 
     test(
       'a late failed preload cannot roll back a reconnect on the same run',
