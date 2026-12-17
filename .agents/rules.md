@@ -310,11 +310,9 @@ which is a subscription.
   every other lookup through it fails at once. The Core tests delays and updates providers with no
   service running, so the observer lives for the process from the first `init` or native `quickSetup` and never sends
   an empty list on a service stop.
-- The delayed DNS re-check `NetworkObserver.onLosing` posts is deliberately left un-deduplicated. The runnable
-  re-reads `networkInfos` and does nothing when `onLost` already dropped the network, and `updateDns` calls into the
-  Core only when the resolved list or the preferred network changed, so a network that reports `onLosing` repeatedly
-  costs two comparisons per event. Holding the pending `Runnable` to `removeCallbacks` it changes no behaviour and adds
-  state that has to stay in sync with the map.
+- The service follows Android's default physical network even under its own VPN. Only a change of that network
+  after the callback burst closes connections. A losing hint, another candidate or a DNS change alone leaves them
+  open. Retry the latest update only if the transport did not take it; a lost reply can follow a completed reset.
 
 ## UI Frame Budget
 

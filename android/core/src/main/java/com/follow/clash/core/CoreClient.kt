@@ -84,10 +84,12 @@ class CoreClient(
     fun callAsync(
         method: String,
         params: Any? = null,
-    ): CompletableFuture<JsonElement?> {
+    ): CompletableFuture<JsonElement?> = beginAsync(method, params).result
+
+    private fun beginAsync(method: String, params: Any?): Call {
         val call = begin(method, params)
         expire(call, method, asyncTimeoutMillis)
-        return call.result
+        return call
     }
 
     fun call(
@@ -155,12 +157,11 @@ class CoreClient(
         call.session?.let { notify(it, "\$/cancel", mapOf("id" to call.id)) }
     }
 
-    /** Calls for the effect alone; a failure is logged. */
-    fun send(
-        method: String,
-        params: Any? = null,
-    ) {
-        callAsync(method, params).whenComplete { _, error -> reportFailure(method, error) }
+    /** Only a frame the session never took is safe to retry. A lost answer can follow a completed call. */
+    fun send(method: String, params: Any? = null): Boolean {
+        val call = beginAsync(method, params)
+        call.result.whenComplete { _, error -> reportFailure(method, error) }
+        return call.session != null
     }
 
     /**
@@ -251,7 +252,10 @@ class CoreClient(
         live.pending[id] = Pending(future, onResult)
         onLost?.let { live.endings[id] = it }
         future.whenComplete { _, _ -> live.pending.remove(id) }
-        if (live.ended.get() || !transport.send(live.handle, frame)) lost(live)
+        if (live.ended.get() || !transport.send(live.handle, frame)) {
+            lost(live)
+            if (future.isCompletedExceptionally) return Call(id, null, future)
+        }
         return Call(id, live, future)
     }
 

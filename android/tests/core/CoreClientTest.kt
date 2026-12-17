@@ -97,6 +97,21 @@ private class FakeCore(
 
 class CoreClientTest {
     @Test
+    fun `only unsent frames can be retried even if the session ends during send`() {
+        val core = FakeCore { method, _ -> if (method == "unanswered") null else RESULT }
+        val client = CoreClient(core)
+        core.refuseOpen = true
+        assertFalse(client.send("noSession"))
+        core.refuseOpen = false
+        assertTrue(client.send("unanswered"))
+        core.refuseSend = true
+        assertFalse(client.send("refused"))
+        core.refuseSend = false
+        core.loseAfterAnswering = "answered"
+        assertTrue(client.send("answered"))
+    }
+
+    @Test
     fun `a session greets before the first request and keeps the answer`() {
         val core = FakeCore { _, _ -> """"result":{"x":1}""" }
         val client = CoreClient(core)

@@ -40,7 +40,9 @@ object Core {
         client.callAsync("core.releaseMemory").whenComplete { _, _ -> releasing.set(false) }
     }
 
-    fun setMitmPressure(level: Int) = client.send("core.setPressure", mapOf("level" to level))
+    fun setMitmPressure(level: Int) {
+        client.send("core.setPressure", mapOf("level" to level))
+    }
 
     /** The batch the Core holds, as the Core answered it; it comes again until acked. */
     fun takeUsage(): String = client.call("usage.take").toString()
@@ -52,9 +54,14 @@ object Core {
     /** Ends the Core's recording and drops what it holds; no Core running holds nothing. */
     fun stopUsage() = client.callIfRunning("usage.stop")
 
-    fun updateDns(servers: List<String>) = client.send("network.update", mapOf("dnsServers" to servers))
-
-    fun resetNetwork() = client.send("network.update", mapOf("interfaceChanged" to true))
+    fun updateNetwork(dns: List<String>?, interfaceChanged: Boolean): Boolean =
+        client.send(
+            "network.update",
+            buildMap<String, Any> {
+                if (dns != null) put("dnsServers", dns)
+                if (interfaceChanged) put("interfaceChanged", true)
+            },
+        )
 
     // The descriptor is the Core's from the adoption on, whatever the start does.
     fun startTun(
