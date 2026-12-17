@@ -8,7 +8,9 @@ import 'package:fl_clash/models/models.dart'
         ProfileOverrides,
         SetupState,
         SetupParams,
-        CoreOptions;
+        CoreOptions,
+        TunDisabled;
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/ui/scaffold/scaffold.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -101,6 +103,29 @@ void main() {
 
   String? hintOfDialog(WidgetTester tester) =>
       tester.widget<InputDialog>(find.byType(InputDialog)).hintText;
+
+  testWidgets('a TUN this run disabled shows the TUN off note', (tester) async {
+    final container = await pumpView(
+      tester,
+      view: const TailscaleView(isAndroid: false),
+    );
+    final note = find.text(
+      tester
+          .element(find.byType(TailscaleView))
+          .appLocalizations
+          .meshTunOffNote,
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith.tun(enable: true));
+    await tester.pumpAndSettle();
+    expect(note, findsNothing);
+
+    container.read(tunAuthorizationStateProvider.notifier).value =
+        const TunDisabled();
+    await tester.pumpAndSettle();
+    expect(note, findsOneWidget);
+  });
 
   testWidgets('Tailscale upstream is disabled without a profile', (
     tester,
