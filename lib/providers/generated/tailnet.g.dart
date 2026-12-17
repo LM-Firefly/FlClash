@@ -93,7 +93,7 @@ final class MeshOutboundsProvider
   }
 }
 
-String _$meshOutboundsHash() => r'43b023bb0644c33fdfb02ad099ee7060b007c311';
+String _$meshOutboundsHash() => r'7ae4e74db20df21346d051caa0a97d397444b15d';
 
 @ProviderFor(ruleBaseTargets)
 final ruleBaseTargetsProvider = RuleBaseTargetsProvider._();
@@ -333,7 +333,7 @@ final class TailnetExitProvider
   }
 }
 
-String _$tailnetExitHash() => r'38dee425049892b3d1389abe40ee4bd9e80db582';
+String _$tailnetExitHash() => r'9004c639b698316061b199f6e9e89199cfefd7bf';
 
 abstract class _$TailnetExit extends $Notifier<String?> {
   String? build();
