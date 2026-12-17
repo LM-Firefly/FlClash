@@ -302,10 +302,11 @@ export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
 ./gradlew :app:compileDebugKotlin
 ```
 
-Run the JVM unit tests of `:common`, `:service`, `:app` and `:core` as the CI `android` job does. No test loads the
-Core or the Flutter build, but `:core` builds the Concord library, so `cargo`, the pinned toolchain and the NDK are
-needed and one ABI is built. `android/gradlew` and `android/local.properties` are ignored by git; CI copies the
-wrapper from Flutter's cache and writes the SDK paths, and a checkout without them needs the same:
+Run the JVM unit tests as the CI `android` job does. The `:observer` module replays network callbacks in a separate
+JVM for each Android API level it covers. No test loads the Core or the Flutter build. The `:core` module builds
+the Concord library for one ABI and needs `cargo`, the pinned toolchain and the NDK. Git ignores `android/gradlew`
+and `android/local.properties`. CI copies the wrapper from Flutter's cache and writes the SDK paths. A checkout
+without them needs the same setup.
 
 ```bash
 cd android
@@ -313,7 +314,7 @@ flutter_root="$(flutter --version --machine | jq -r .flutterRoot)"
 test -f gradlew || { cp -R "$flutter_root/bin/cache/artifacts/gradle_wrapper/." . && chmod +x gradlew; }
 test -f local.properties ||
   printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$flutter_root" "${ANDROID_HOME:?the Android SDK}" > local.properties
-./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest :core:testDebugUnitTest \
+./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest :core:testDebugUnitTest :observer:testDebugUnitTest \
   -Ptarget-platform=android-arm64 -x :app:compileFlutterBuildDebug -x :app:copyFlutterAssetsDebug
 ```
 
