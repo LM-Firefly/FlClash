@@ -19,6 +19,19 @@ void main() {
     expect(svg, endsWith('</defs><use xlink:href="#plate-fill"/></svg>'));
     expect(svg, contains('stop-color="#4a5684"'));
     expect(svg, isNot(contains('#edf2ff')));
+    String? opacityOf(String id, String offset) {
+      final gradient = RegExp(
+        '<radialGradient id="$id"[\\s\\S]*?</radialGradient>',
+      ).firstMatch(svg)![0]!;
+      return RegExp(
+        '<stop offset="${RegExp.escape(offset)}" [^>]*stop-opacity="([^"]+)"',
+      ).firstMatch(gradient)?[1];
+    }
+
+    expect(opacityOf('warm', '0'), '0.2');
+    expect(opacityOf('warm', '0.45'), '0.13');
+    expect(opacityOf('cool', '0'), '0.15');
+    expect(opacityOf('cool', '0.45'), '0.1');
   });
 
   test('the dark art changes only the shadow and lights of app.svg', () {
@@ -26,8 +39,13 @@ void main() {
 
     final svg = darkArtDocument(source, 1024);
 
-    for (final color in ['#ff6a5c', '#2a0709', '#ffb09c', '#ffc2ae']) {
-      expect(svg, contains('fill="$color"'));
+    for (final light in [
+      'fill="#ff6a5c" transform="translate(0 19.72)" filter="url(#glow)" opacity="0.28"',
+      'fill="#120204" transform="translate(0 4.28)" filter="url(#drop)" opacity="0.7"',
+      'fill="#ffffff" mask="url(#innerlight)" opacity="0.15"',
+      'fill="#ffc2ae" mask="url(#toplight)" opacity="0.28"',
+    ]) {
+      expect(svg, contains(light));
     }
     final body = RegExp(r'<g id="body">[\s\S]*?\n    </g>');
     expect(body.firstMatch(svg)![0], body.firstMatch(source)![0]);

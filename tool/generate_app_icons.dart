@@ -21,16 +21,20 @@ const _darkPlateColors = {
   '#f7f7f9': '#1d1b23',
   '#edf2ff': '#4a5684',
   '#ffe9e6': '#7a4a4a',
+  'stop-opacity="0.329"': 'stop-opacity="0.2"',
+  'stop-opacity="0.214"': 'stop-opacity="0.13"',
+  'stop-opacity="0.251"': 'stop-opacity="0.15"',
+  'stop-opacity="0.163"': 'stop-opacity="0.1"',
 };
 const _darkArtLights = {
   'fill="#ffb29a" transform="translate(0 19.72)" filter="url(#glow)" opacity="0.217"':
-      'fill="#ff6a5c" transform="translate(0 19.72)" filter="url(#glow)" opacity="0.22"',
+      'fill="#ff6a5c" transform="translate(0 19.72)" filter="url(#glow)" opacity="0.28"',
   'fill="#ff9789" transform="translate(0 4.28)" filter="url(#drop)" opacity="0.652"':
-      'fill="#2a0709" transform="translate(0 4.28)" filter="url(#drop)" opacity="0.6"',
+      'fill="#120204" transform="translate(0 4.28)" filter="url(#drop)" opacity="0.7"',
   'fill="#ffffff" mask="url(#innerlight)" opacity="0.447"':
-      'fill="#ffb09c" mask="url(#innerlight)" opacity="0.25"',
-  'fill="#ffffff" mask="url(#toplight)" opacity="0.95"':
-      'fill="#ffc2ae" mask="url(#toplight)" opacity="0.35"',
+      'fill="#ffffff" mask="url(#innerlight)" opacity="0.15"',
+  'fill="#ffffff" mask="url(#toplight)" opacity="0"':
+      'fill="#ffc2ae" mask="url(#toplight)" opacity="0.28"',
 };
 
 // Phone and TV glyph heights use dp on a 108 dp canvas. The phone glyph must
