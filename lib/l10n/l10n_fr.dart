@@ -4830,6 +4830,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d\'installer la mise à jour. Vous pouvez la télécharger depuis la page de publication.';
 
   @override
+  String get updateInstallPermissionRequired => 'Autorisation requise';
+
+  @override
+  String get updateInstallPermissionDesc =>
+      'FlClash n’est pas encore autorisé à installer des applications, Android bloquerait donc cette mise à jour. Activez « Installer des applis inconnues » pour FlClash dans les réglages système, puis revenez installer la mise à jour.';
+
+  @override
   String get updateNotVerified =>
       'La mise à jour téléchargée n\'a pas pu être vérifiée.';
 

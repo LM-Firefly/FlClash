@@ -1394,6 +1394,8 @@
   "stopUpdateDownloadDesc": "ダウンロード済みの部分は削除されます",
   "stopDownload": "中止",
   "updateInstallFailed": "更新をインストールできませんでした。リリースページからダウンロードできます。",
+  "updateInstallPermissionRequired": "権限が必要です",
+  "updateInstallPermissionDesc": "FlClash にはまだアプリをインストールする権限がないため、Android はこのアップデートをブロックします。システム設定で FlClash の「不明なアプリのインストール」をオンにしてから、戻ってアップデートをインストールしてください。",
   "updateNotVerified": "ダウンロードした更新を検証できませんでした。",
   "updateRestartTip": "更新をインストールするため FlClash を終了し、完了後に再び起動します。",
   "updateDownloadFailed": "更新をダウンロードできませんでした。",

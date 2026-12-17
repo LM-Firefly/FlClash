@@ -278,6 +278,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 downloads.clear()
                 true
             }
+            "canRequestPackageInstalls" -> result.success(systemActions.canRequestPackageInstalls())
+            "openInstallPermissionSettings" -> result.success(systemActions.openInstallPermissionSettings())
             "installPackage" -> {
                 val path = call.argument<String>("path")
                 if (path == null) {

@@ -4527,6 +4527,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateInstallFailed => '无法安装更新，可以前往发布页手动下载。';
 
   @override
+  String get updateInstallPermissionRequired => '需要授权';
+
+  @override
+  String get updateInstallPermissionDesc =>
+      'FlClash 还没有安装应用的权限，系统会拦下这次更新。请在系统设置中为 FlClash 打开“安装未知应用”，然后回来安装更新。';
+
+  @override
   String get updateNotVerified => '下载的更新未通过校验。';
 
   @override

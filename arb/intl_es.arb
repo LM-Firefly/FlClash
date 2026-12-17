@@ -1394,6 +1394,8 @@
   "stopUpdateDownloadDesc": "Se borra lo ya descargado",
   "stopDownload": "Detener",
   "updateInstallFailed": "No se pudo instalar la actualización. Puedes descargarla desde la página de la versión.",
+  "updateInstallPermissionRequired": "Se necesita un permiso",
+  "updateInstallPermissionDesc": "FlClash aún no tiene permiso para instalar aplicaciones, así que Android bloquearía esta actualización. Activa «Instalar aplicaciones desconocidas» para FlClash en los ajustes del sistema y vuelve para instalar la actualización.",
   "updateNotVerified": "No se pudo verificar la actualización descargada.",
   "updateRestartTip": "FlClash se cerrará para instalar la actualización y se volverá a abrir al terminar.",
   "updateDownloadFailed": "No se pudo descargar la actualización.",

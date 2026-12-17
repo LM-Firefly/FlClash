@@ -4653,6 +4653,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '업데이트를 설치할 수 없습니다. 릴리스 페이지에서 직접 다운로드할 수 있습니다.';
 
   @override
+  String get updateInstallPermissionRequired => '권한이 필요합니다';
+
+  @override
+  String get updateInstallPermissionDesc =>
+      'FlClash에 아직 앱 설치 권한이 없어 Android가 이 업데이트를 차단합니다. 시스템 설정에서 FlClash의 “출처를 알 수 없는 앱 설치”를 켠 다음 돌아와서 업데이트를 설치하세요.';
+
+  @override
   String get updateNotVerified => '다운로드한 업데이트를 확인할 수 없습니다.';
 
   @override

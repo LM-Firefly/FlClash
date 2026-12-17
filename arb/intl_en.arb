@@ -1567,6 +1567,8 @@
   "stopUpdateDownloadDesc": "What has downloaded is deleted",
   "stopDownload": "Stop",
   "updateInstallFailed": "The update could not be installed. You can download it from the release page instead.",
+  "updateInstallPermissionRequired": "Permission needed",
+  "updateInstallPermissionDesc": "FlClash is not allowed to install apps yet, so Android would block this update. Turn on \"Install unknown apps\" for FlClash in system settings, then come back and install the update.",
   "updateNotVerified": "The downloaded update could not be verified.",
   "updateRestartTip": "FlClash closes to install the update and opens again when it is done.",
   "updateDownloadFailed": "The update could not be downloaded.",

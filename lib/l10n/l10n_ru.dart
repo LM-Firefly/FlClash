@@ -4778,6 +4778,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось установить обновление. Его можно скачать на странице релиза.';
 
   @override
+  String get updateInstallPermissionRequired => 'Требуется разрешение';
+
+  @override
+  String get updateInstallPermissionDesc =>
+      'У FlClash ещё нет разрешения на установку приложений, поэтому Android заблокирует это обновление. Включите «Установка неизвестных приложений» для FlClash в настройках системы, затем вернитесь и установите обновление.';
+
+  @override
   String get updateNotVerified =>
       'Не удалось проверить загруженное обновление.';
 
