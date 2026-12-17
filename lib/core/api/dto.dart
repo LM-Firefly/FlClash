@@ -760,31 +760,34 @@ class RouteStampDto {
 
 @immutable
 class OutboundIp {
-  final String targetRouteStamp;
   final String url;
   final String body;
   final int delay;
   final List<String> chains;
   final String? error;
+  final String? route;
+  final bool reused;
   final RouteStampDto stamp;
 
   const OutboundIp({
-    this.targetRouteStamp = '',
     required this.url,
     required this.body,
     required this.delay,
     required this.chains,
     this.error,
+    this.route,
+    this.reused = false,
     required this.stamp,
   });
 
   factory OutboundIp.fromJson(JsonMap json) => OutboundIp(
-    targetRouteStamp: json['targetRouteStamp'] as String? ?? '',
     url: json['url'] as String,
     body: json['body'] as String,
     delay: json['delay'] as int,
     chains: _strings(json['chains']),
     error: json['error'] as String?,
+    route: json['route'] as String?,
+    reused: json['reused'] as bool? ?? false,
     stamp: RouteStampDto.fromJson(json),
   );
 }

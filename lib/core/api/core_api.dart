@@ -349,11 +349,10 @@ abstract interface class CoreApi {
     bool state = false,
   });
 
-  Future<List<String>> routeStamps(List<String> proxies, List<String> urls);
-
   Future<OutboundIp> outboundIp(
     String proxy,
     List<String> urls, {
+    String? reuse,
     required int timeout,
     Duration? guard,
   });

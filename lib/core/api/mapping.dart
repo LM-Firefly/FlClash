@@ -268,12 +268,13 @@ models.RouteSnapshot routeSnapshotOf(RouteStampDto stamp) =>
 
 models.OutboundIpResult outboundIpResultOf(OutboundIp result) =>
     models.OutboundIpResult(
-      targetRouteStamp: result.targetRouteStamp,
       url: result.url,
       body: result.body,
       delay: result.delay,
       chains: result.chains,
       error: result.error,
+      route: result.route,
+      reused: result.reused,
       coreEpoch: result.stamp.epoch,
       routeVersion: result.stamp.version,
     );

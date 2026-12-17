@@ -418,6 +418,7 @@ abstract class Delay with _$Delay {
 @freezed
 abstract class OutboundIpParams with _$OutboundIpParams {
   const factory OutboundIpParams({
+    String? reuse,
     @JsonKey(name: 'proxy-name') @Default('') String proxyName,
     @Default([]) List<String> urls,
     required int timeout,
@@ -430,12 +431,13 @@ abstract class OutboundIpParams with _$OutboundIpParams {
 @freezed
 abstract class OutboundIpResult with _$OutboundIpResult {
   const factory OutboundIpResult({
-    @Default('') String targetRouteStamp,
     @Default('') String url,
     @Default('') String body,
     @Default(0) int delay,
     @Default([]) List<String> chains,
     String? error,
+    String? route,
+    @Default(false) bool reused,
     @JsonKey(name: 'core-epoch') @Default(0) int coreEpoch,
     @JsonKey(name: 'route-version') @Default(0) int routeVersion,
   }) = _OutboundIpResult;

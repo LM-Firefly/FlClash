@@ -682,7 +682,9 @@ force or is being asked again. The mechanism has three parts.
   come in bursts: a network switch reports more than once, and a launch applies the config and starts the
   listeners back to back. A new route version may have moved any exit, so every watched answer made under an
   earlier one shows as checking and is asked again, and an answer that lands under another version than the state
-  is not shown but asked again. These asks wait out the same `probeMoveSettleDuration`, a fixed window the first
+  is not shown but asked again. An outbound IP asked for that reason alone sends back the `route` its accepted answer
+  came with, held on that entry, and the Core decides whether the answer still stands (`reused`); the app never infers
+  it from groups or chains, and only a full measurement fills another target's entry. These asks wait out the same `probeMoveSettleDuration`, a fixed window the first
   change opens and later ones join, so a burst of moves is asked once at the version it ends on. An ask
   that is not the user's or a reset's waits out `probeThrottleDuration` since the target's last probe, so a config
   load whose providers, rule sets and url-test picks land over a few seconds costs a target one probe per

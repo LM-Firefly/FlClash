@@ -11,17 +11,16 @@ import 'route_state.dart';
 
 enum ProbePhase { empty, probing, fresh, failed }
 
+typedef ProbeKept<V> = ({V value, String route});
+
 @immutable
 class ProbeEntry<V> {
-  const ProbeEntry({required this.phase, V? value, this.stamp})
-    : _value = value;
+  const ProbeEntry({required this.phase, this.value, this.stamp, this.kept});
 
   final ProbePhase phase;
-  final V? _value;
+  final V? value;
   final RouteStamp? stamp;
-
-  bool get _checking => isLoading && stamp != null;
-  V? get value => _checking ? null : _value;
+  final ProbeKept<V>? kept;
 
   bool get isLoading => phase == ProbePhase.probing;
 
@@ -29,11 +28,12 @@ class ProbeEntry<V> {
   bool operator ==(Object other) =>
       other is ProbeEntry<V> &&
       other.phase == phase &&
-      other._value == _value &&
-      other.stamp == stamp;
+      other.value == value &&
+      other.stamp == stamp &&
+      other.kept == kept;
 
   @override
-  int get hashCode => Object.hash(phase, _value, stamp);
+  int get hashCode => Object.hash(phase, value, stamp, kept);
 }
 
 @immutable
@@ -66,15 +66,15 @@ class ProbeAnswer<V> {
     this.value,
     this.coreEpoch,
     this.routeVersion,
+    this.route,
     this.timedOut = false,
-    this.targetRouteStamp = '',
   });
 
   final V? value;
+  final String? route;
   final int? coreEpoch;
   final int? routeVersion;
   final bool timedOut;
-  final String targetRouteStamp;
 }
 
 /// Keeps one answer per target and only ever shows one that still describes
@@ -106,10 +106,6 @@ mixin RoutedProbe<K, V>
   /// taken in place of its own lookup.
   @protected
   Future<Map<K, ProbeAnswer<V>>> probe(K target, RouteState route);
-
-  @protected
-  Future<List<String>> targetStamps(List<K> targets, RouteState route) async =>
-      [];
 
   @protected
   bool isFailure(V value) => false;
@@ -167,8 +163,7 @@ mixin RoutedProbe<K, V>
     if (_watchers.length == 1) {
       ref.read(routeTrackerProvider.notifier).attach();
     }
-    final entry = _entryOf(target);
-    if (entry.phase != ProbePhase.fresh && !entry._checking) {
+    if (_entryOf(target).phase != ProbePhase.fresh) {
       _mark(target, _Ask.watch);
     }
   }
@@ -273,10 +268,18 @@ mixin RoutedProbe<K, V>
       _retries.remove(target)?.cancel();
       _launchPicks[target] = route.picks;
       if (due != _Ask.confirm) cooled.add(target);
+      final entry = entries[target];
       if (!due.keepsEntry) {
         entries[target] = ProbeEntry(
           phase: ProbePhase.probing,
-          value: due.keepsValue ? entries[target]?.value : null,
+          value: due.keepsValue ? entry?.value : null,
+          kept: due == _Ask.move ? entry?.kept : null,
+        );
+      } else if (entry?.kept != null) {
+        entries[target] = ProbeEntry(
+          phase: entry!.phase,
+          value: entry.value,
+          stamp: entry.stamp,
         );
       }
     }
@@ -326,12 +329,11 @@ mixin RoutedProbe<K, V>
     if (!ref.mounted || _inFlight[target] != run) {
       return;
     }
-    final answer = answers[target] ?? const ProbeAnswer();
-    final stamp = _stampOf(answer, route);
-    final checks = <K, RouteStamp>{};
     _inFlight.remove(target);
     final current = _route;
     final entries = Map<K, ProbeEntry<V>>.of(state.entries);
+    final answer = answers[target] ?? const ProbeAnswer();
+    final stamp = _stampOf(answer, route);
     if (!current.synced || current.hasMovedSince(stamp)) {
       // Stale twice under one route: the Core and host disagree.
       if (_staleUnder[target] != current) {
@@ -348,16 +350,10 @@ mixin RoutedProbe<K, V>
         entries.remove(target);
       }
     } else if (stamp.routeVersion != current.routeVersion) {
-      _checkOrReprobe(
-        target,
-        _settledEntry(answer.value, stamp),
-        current,
-        entries,
-        checks,
-      );
+      _reprobe(target, entries);
     } else {
       _staleUnder.remove(target);
-      final settled = _settledEntry(answer.value, stamp);
+      final settled = _settledEntry(answer, stamp);
       _show(target, settled, entries, timedOut: answer.timedOut);
     }
     for (final MapEntry(key: other, value: answer) in answers.entries) {
@@ -378,7 +374,6 @@ mixin RoutedProbe<K, V>
       );
     }
     state = RoutedProbeState(entries);
-    if (checks.isNotEmpty) unawaited(_checkEntries(checks, current));
     if (current.isBehind(stamp)) {
       ref.read(routeTrackerProvider.notifier).resync();
     }
@@ -387,12 +382,16 @@ mixin RoutedProbe<K, V>
     }
   }
 
-  ProbeEntry<V> _settledEntry(V? value, RouteStamp stamp) {
-    final failed = value == null || isFailure(value);
+  ProbeEntry<V> _settledEntry(ProbeAnswer<V> answer, RouteStamp stamp) {
+    final ProbeAnswer(:value, :route) = answer;
+    if (value == null || isFailure(value)) {
+      return ProbeEntry(phase: ProbePhase.failed, value: value, stamp: stamp);
+    }
     return ProbeEntry(
-      phase: failed ? ProbePhase.failed : ProbePhase.fresh,
+      phase: ProbePhase.fresh,
       value: value,
       stamp: stamp,
+      kept: route == null ? null : (value: value, route: route),
     );
   }
 
@@ -456,95 +455,13 @@ mixin RoutedProbe<K, V>
   }
 
   RouteStamp _stampOf(ProbeAnswer<V> answer, RouteState route) => RouteStamp(
-    targetRouteStamp: answer.targetRouteStamp,
     coreEpoch: answer.coreEpoch ?? route.coreEpoch,
     routeVersion: answer.routeVersion ?? route.routeVersion,
     hostEpoch: route.hostEpoch,
     proxied: route.proxied,
   );
 
-  void _checkOrReprobe(
-    K target,
-    ProbeEntry<V> entry,
-    RouteState route,
-    Map<K, ProbeEntry<V>> entries,
-    Map<K, RouteStamp> checks,
-  ) {
-    final stamp = entry.stamp!;
-    if ((entry.phase != ProbePhase.fresh && !entry._checking) ||
-        stamp.targetRouteStamp.isEmpty ||
-        !route.synced ||
-        route.hasMovedSince(stamp) ||
-        stamp.routeVersion >= route.routeVersion) {
-      _reprobe(target, entries);
-      return;
-    }
-    entries[target] = ProbeEntry(
-      phase: ProbePhase.probing,
-      value: entry._value,
-      stamp: stamp,
-    );
-    checks[target] = stamp;
-  }
-
-  Future<Set<K>> _matching(Map<K, RouteStamp> stamps, RouteState route) async {
-    final targets = stamps.keys.toList();
-    try {
-      final current = await targetStamps(targets, route);
-      if (current.length == targets.length) {
-        return {
-          for (final (i, target) in targets.indexed)
-            if (current[i] == stamps[target]!.targetRouteStamp) target,
-        };
-      }
-    } catch (error) {
-      commonPrint.log(
-        'route stamp check failed: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
-    }
-    return {};
-  }
-
-  Future<void> _checkEntries(
-    Map<K, RouteStamp> stamps,
-    RouteState route,
-  ) async {
-    final matches = await _matching(stamps, route);
-    if (!ref.mounted ||
-        !_route.synced ||
-        _route.routeVersion != route.routeVersion) {
-      return;
-    }
-    final entries = Map<K, ProbeEntry<V>>.of(state.entries);
-    for (final MapEntry(key: target, value: stamp) in stamps.entries) {
-      final entry = entries[target];
-      if (entry == null ||
-          !identical(entry.stamp, stamp) ||
-          _route.hasMovedSince(stamp)) {
-        continue;
-      }
-      if (matches.contains(target)) {
-        _staleUnder.remove(target);
-        _show(
-          target,
-          ProbeEntry(
-            phase: ProbePhase.fresh,
-            value: entry._value,
-            stamp: stamp.atVersion(route.routeVersion),
-          ),
-          entries,
-        );
-      } else {
-        _reprobe(target, entries);
-      }
-    }
-    if (!mapEquals(entries, state.entries)) state = RoutedProbeState(entries);
-    if (_due.isNotEmpty) _schedule();
-  }
-
   void _onRoute(RouteState? previous, RouteState next) {
-    final checks = <K, RouteStamp>{};
     _route = next;
     final entries = Map<K, ProbeEntry<V>>.of(state.entries);
     final resumed = previous != null && next.resumes != previous.resumes;
@@ -580,12 +497,7 @@ mixin RoutedProbe<K, V>
           continue;
         }
         if (stamp.routeVersion != next.routeVersion) {
-          if (!_watchers.containsKey(target)) {
-            _reprobe(target, entries);
-          } else if (!entry._checking ||
-              previous?.routeVersion != next.routeVersion) {
-            _checkOrReprobe(target, entry, next, entries, checks);
-          }
+          _reprobe(target, entries);
         } else if (resumed &&
             entry.phase == ProbePhase.failed &&
             _watchers.containsKey(target)) {
@@ -593,7 +505,6 @@ mixin RoutedProbe<K, V>
         }
       }
     }
-    if (checks.isNotEmpty) unawaited(_checkEntries(checks, next));
     if (!mapEquals(entries, state.entries)) {
       state = RoutedProbeState(entries);
     }
@@ -619,7 +530,10 @@ mixin RoutedProbe<K, V>
   void _reprobe(K target, Map<K, ProbeEntry<V>> entries) {
     _forgetFailures(target);
     if (_watchers.containsKey(target)) {
-      entries[target] = ProbeEntry(phase: ProbePhase.probing);
+      entries[target] = ProbeEntry(
+        phase: ProbePhase.probing,
+        kept: entries[target]?.kept,
+      );
       _queue(target, _Ask.move);
       _settle ??= Timer(moveSettleDuration, _settled);
     } else {

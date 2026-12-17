@@ -16,32 +16,38 @@ class OutboundIpProbe extends _$OutboundIpProbe
   @override
   RoutedProbeState<String, IpInfo> build() => buildProbe();
 
-  String _proxy(String target, RouteState route) =>
-      target == routedOutbound && !route.proxied ? directOutbound : target;
-
-  @override
-  Future<List<String>> targetStamps(List<String> targets, RouteState route) =>
-      ref.read(coreHandlerProvider).api.routeStamps([
-        for (final target in targets) _proxy(target, route),
-      ], ipInfoSources.keys.toList());
-
   @override
   Future<Map<String, ProbeAnswer<IpInfo>>> probe(
     String target,
     RouteState route,
   ) async {
+    final proxyName = target == routedOutbound && !route.proxied
+        ? directOutbound
+        : target;
+    final kept = state.entryOf(target).kept;
     final result = await lookupOutboundIp(
       ref.read(coreHandlerProvider),
-      _proxy(target, route),
+      proxyName,
+      reuse: kept?.route,
     );
+    if (result.reused && kept != null) {
+      return {
+        target: ProbeAnswer(
+          value: kept.value,
+          route: kept.route,
+          coreEpoch: result.coreEpoch,
+          routeVersion: result.routeVersion,
+        ),
+      };
+    }
     final value = parseOutboundIp(result);
     final exit = result.chains.firstOrNull;
     return {
       target: ProbeAnswer(
         value: value,
+        route: result.route,
         coreEpoch: result.coreEpoch,
         routeVersion: result.routeVersion,
-        targetRouteStamp: result.targetRouteStamp,
         timedOut: result.error == probeErrorTimeout,
       ),
       // A node leaves through the same address whatever it is asked for.

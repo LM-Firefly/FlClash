@@ -509,27 +509,16 @@ final class RpcCoreApi implements CoreApi {
   }
 
   @override
-  Future<List<String>> routeStamps(List<String> proxies, List<String> urls) =>
-      _call(
-        'probe.routeStamps',
-        (r) => List<String>.from(_object(r)['stamps'] as List),
-        params: {
-          'targets': [
-            for (final proxy in proxies) {'proxy': proxy, 'urls': urls},
-          ],
-        },
-      );
-
-  @override
   Future<OutboundIp> outboundIp(
     String proxy,
     List<String> urls, {
+    String? reuse,
     required int timeout,
     Duration? guard,
   }) => _call(
     'probe.outboundIp',
     (r) => OutboundIp.fromJson(_object(r)),
-    params: {'proxy': proxy, 'urls': urls, 'timeout': timeout},
+    params: {'proxy': proxy, 'urls': urls, 'timeout': timeout, 'reuse': ?reuse},
     timeout: guard,
   );
 
