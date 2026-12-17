@@ -3760,6 +3760,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get usedShort => '已用';
 
   @override
+  String get proxyGroupsShort => '策略组';
+
+  @override
   String profileUpdatedAt(Object time) {
     return '更新于 $time';
   }

@@ -1170,6 +1170,7 @@
   "groupCount": "{count, plural, =1{1 groupe} other{{count} groupes}}",
   "proxyGroupsAfterStart": "Les groupes s’affichent ici une fois le cœur démarré",
   "usedShort": "utilisé",
+  "proxyGroupsShort": "Groupes",
   "profileUpdatedAt": "Mis à jour {time}",
   "profileExpiresIn": "Expire le {date}, {days, plural, =1{1 jour restant} other{{days} jours restants}}",
   "profileDaysLeft": "{days, plural, =1{1 jour restant} other{{days} jours restants}}",

@@ -1310,6 +1310,7 @@
   "groupCount": "{count, plural, =1{1 group} other{{count} groups}}",
   "proxyGroupsAfterStart": "Groups show up here once the core starts",
   "usedShort": "used",
+  "proxyGroupsShort": "Groups",
   "profileUpdatedAt": "Updated {time}",
   "profileExpiresIn": "Expires {date}, {days, plural, =1{1 day} other{{days} days}} left",
   "@profileExpiresIn": {

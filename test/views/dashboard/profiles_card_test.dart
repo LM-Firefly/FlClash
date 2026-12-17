@@ -333,7 +333,7 @@ void main() {
     final context = tester.element(card);
     final l10n = context.appLocalizations;
     final labels = [
-      l10n.proxyGroup,
+      l10n.proxyGroupsShort,
       l10n.proxies,
       l10n.rules,
     ].map(find.text).toList();
@@ -390,7 +390,8 @@ void main() {
     for (var i = 0; i < labels.length; i++) {
       final label = tester.getRect(labels[i]);
       final value = tester.getRect(values[i]);
-      expect(value.center.dx, closeTo(label.center.dx, 0.01));
+      double edge(Rect rect) => [rect.left, rect.center.dx, rect.right][i];
+      expect(edge(value), closeTo(edge(label), 0.01));
       expect(blocks[i].width, closeTo(widths[i] * scale, 0.01));
       expect(value.top, greaterThanOrEqualTo(bounds.top - 0.01));
       expect(value.bottom, lessThanOrEqualTo(label.top + 0.01));
@@ -470,14 +471,14 @@ void main() {
         .where((label) => label.isNotEmpty);
 
     await pumpDesktopCard(tester, settle: false);
-    expect(spokenStats(), ['Proxy group', 'Proxies', 'Rules']);
+    expect(spokenStats(), ['Groups', 'Proxies', 'Rules']);
     expectAlignedStats(tester, [
       for (var i = 0; i < 3; i++) find.byType(SkeletonText).at(i),
     ]);
     await settleCounts(tester);
     expect(find.byType(SkeletonText), findsNothing);
     expect(find.text('—'), findsNWidgets(3));
-    expect(spokenStats(), ['—', 'Proxy group', '—', 'Proxies', '—', 'Rules']);
+    expect(spokenStats(), ['—', 'Groups', '—', 'Proxies', '—', 'Rules']);
     expectAlignedStats(tester, [
       for (var i = 0; i < 3; i++) find.text('—').at(i),
     ]);
@@ -493,14 +494,7 @@ void main() {
       find.text(dashboardCount(2048)),
       find.text('9'),
     ]);
-    expect(spokenStats(), [
-      '4',
-      'Proxy group',
-      '2,048',
-      'Proxies',
-      '9',
-      'Rules',
-    ]);
+    expect(spokenStats(), ['4', 'Groups', '2,048', 'Proxies', '9', 'Rules']);
     expect(find.text(dashboardCount(2048)), findsOneWidget);
     expect(find.text('9'), findsOneWidget);
     expect(find.byType(SkeletonText), findsNothing);
@@ -523,7 +517,7 @@ void main() {
     await settleCounts(tester, until: find.text('3'));
 
     for (final (title, value) in [
-      ('Proxy group', '1'),
+      ('Groups', '1'),
       ('Proxies', '7'),
       ('Rules', '3'),
     ]) {
@@ -648,7 +642,7 @@ void main() {
     );
     expect(find.byTooltip('Update'), findsOneWidget);
     for (final (title, value) in [
-      ('Proxy group', '1'),
+      ('Groups', '1'),
       ('Proxies', '7'),
       ('Rules', '3'),
     ]) {

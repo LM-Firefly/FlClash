@@ -267,8 +267,13 @@ class _ConfigStatsState extends ConsumerState<_ConfigStats>
       widget.figure,
     ).copyWith(letterSpacing: 0);
     final label = DashboardText.label(context);
-    Widget item(int? value, String name) => Column(
+    Widget item(
+      int? value,
+      String name, [
+      CrossAxisAlignment alignment = CrossAxisAlignment.center,
+    ]) => Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: alignment,
       children: [
         if (value != null)
           Text(dashboardCount(value), maxLines: 1, style: figure)
@@ -291,14 +296,22 @@ class _ConfigStatsState extends ConsumerState<_ConfigStats>
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: item(stats?.groups, appLocalizations.proxyGroup),
+                    child: item(
+                      stats?.groups,
+                      appLocalizations.proxyGroupsShort,
+                      CrossAxisAlignment.start,
+                    ),
                   ),
                 ),
                 item(stats?.proxies, appLocalizations.proxies),
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: item(stats?.rules, appLocalizations.rules),
+                    child: item(
+                      stats?.rules,
+                      appLocalizations.rules,
+                      CrossAxisAlignment.end,
+                    ),
                   ),
                 ),
               ],

@@ -3864,6 +3864,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get usedShort => '사용';
 
   @override
+  String get proxyGroupsShort => '그룹';
+
+  @override
   String profileUpdatedAt(Object time) {
     return '$time 업데이트';
   }

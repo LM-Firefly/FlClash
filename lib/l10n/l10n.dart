@@ -7131,6 +7131,12 @@ abstract class AppLocalizations {
   /// **'used'**
   String get usedShort;
 
+  /// No description provided for @proxyGroupsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get proxyGroupsShort;
+
   /// No description provided for @profileUpdatedAt.
   ///
   /// In en, this message translates to:

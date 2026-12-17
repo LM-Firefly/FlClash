@@ -1170,6 +1170,7 @@
   "groupCount": "{count} 個",
   "proxyGroupsAfterStart": "起動するとここにグループが表示されます",
   "usedShort": "使用済み",
+  "proxyGroupsShort": "グループ",
   "profileUpdatedAt": "{time}に更新",
   "profileExpiresIn": "{date} に期限切れ、残り {days} 日",
   "profileDaysLeft": "残り {days} 日",

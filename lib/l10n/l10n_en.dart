@@ -3954,6 +3954,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usedShort => 'used';
 
   @override
+  String get proxyGroupsShort => 'Groups';
+
+  @override
   String profileUpdatedAt(Object time) {
     return 'Updated $time';
   }

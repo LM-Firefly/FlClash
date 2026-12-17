@@ -3962,6 +3962,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get usedShort => 'использовано';
 
   @override
+  String get proxyGroupsShort => 'Группы';
+
+  @override
   String profileUpdatedAt(Object time) {
     return 'Обновлено $time';
   }

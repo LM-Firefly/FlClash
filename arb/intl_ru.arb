@@ -1170,6 +1170,7 @@
   "groupCount": "Групп: {count}",
   "proxyGroupsAfterStart": "Группы появятся здесь после запуска ядра",
   "usedShort": "использовано",
+  "proxyGroupsShort": "Группы",
   "profileUpdatedAt": "Обновлено {time}",
   "profileExpiresIn": "Истекает {date}, осталось дней: {days}",
   "profileDaysLeft": "Осталось дней: {days}",

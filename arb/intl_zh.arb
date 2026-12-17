@@ -1170,6 +1170,7 @@
   "groupCount": "{count} 个",
   "proxyGroupsAfterStart": "启动后在这里显示策略组",
   "usedShort": "已用",
+  "proxyGroupsShort": "策略组",
   "profileUpdatedAt": "更新于 {time}",
   "profileExpiresIn": "{date} 到期，剩余 {days} 天",
   "profileDaysLeft": "剩余 {days} 天",

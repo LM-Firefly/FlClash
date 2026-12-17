@@ -1170,6 +1170,7 @@
   "groupCount": "{count, plural, other{그룹 {count}개}}",
   "proxyGroupsAfterStart": "코어가 시작되면 그룹이 여기에 표시됩니다",
   "usedShort": "사용",
+  "proxyGroupsShort": "그룹",
   "profileUpdatedAt": "{time} 업데이트",
   "profileExpiresIn": "{date} 만료, {days, plural, other{{days}일}} 남음",
   "profileDaysLeft": "{days, plural, other{{days}일 남음}}",
