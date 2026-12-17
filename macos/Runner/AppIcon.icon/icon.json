@@ -4,7 +4,15 @@
       "layers": [
         {
           "glass": false,
-          "image-name": "art.png",
+          "image-name-specializations": [
+            {
+              "value": "art.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "art_dark.png"
+            }
+          ],
           "name": "art"
         }
       ],

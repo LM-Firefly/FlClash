@@ -18,10 +18,26 @@ void main() {
     expect(layer.firstMatch(svg)![0], layer.firstMatch(edited)![0]);
     expect(svg, endsWith('</defs><use xlink:href="#plate-fill"/></svg>'));
     expect(svg, contains('stop-color="#4a5684"'));
-    expect(svg, isNot(contains('#d9e3ff')));
+    expect(svg, isNot(contains('#edf2ff')));
   });
 
-  test('the macOS icon swaps only its plate under the dark icon style', () {
+  test('the dark art changes only the shadow and lights of app.svg', () {
+    final source = File('assets_source/images/icon/app.svg').readAsStringSync();
+
+    final svg = darkArtDocument(source, 1024);
+
+    for (final color in ['#ff6a5c', '#2a0709', '#ffb09c', '#ffc2ae']) {
+      expect(svg, contains('fill="$color"'));
+    }
+    final body = RegExp(r'<g id="body">[\s\S]*?\n    </g>');
+    expect(body.firstMatch(svg)![0], body.firstMatch(source)![0]);
+    expect(
+      () => darkArtDocument(source.replaceFirst('#ff9789', '#ff9788'), 1024),
+      throwsStateError,
+    );
+  });
+
+  test('the macOS icon swaps both layers under the dark icon style', () {
     const icon = 'macos/Runner/AppIcon.icon';
     final document =
         jsonDecode(File('$icon/icon.json').readAsStringSync())
@@ -33,14 +49,19 @@ void main() {
     };
 
     expect(layers.keys, ['art', 'plate']);
-    expect(layers['art'], containsPair('image-name', 'art.png'));
-    expect(layers['art'], isNot(contains('image-name-specializations')));
-    expect(layers['plate'], isNot(contains('image-name')));
-    expect(layers['plate']!['image-name-specializations'], [
-      {'value': 'plate.png'},
-      {'appearance': 'dark', 'value': 'plate_dark.png'},
-    ]);
-    for (final name in ['art.png', 'plate.png', 'plate_dark.png']) {
+    for (final name in ['art', 'plate']) {
+      expect(layers[name], isNot(contains('image-name')));
+      expect(layers[name]!['image-name-specializations'], [
+        {'value': '$name.png'},
+        {'appearance': 'dark', 'value': '${name}_dark.png'},
+      ]);
+    }
+    for (final name in [
+      'art.png',
+      'art_dark.png',
+      'plate.png',
+      'plate_dark.png',
+    ]) {
       expect(File('$icon/Assets/$name').existsSync(), isTrue, reason: name);
     }
   });

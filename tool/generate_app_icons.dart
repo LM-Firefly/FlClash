@@ -16,11 +16,21 @@ const _runningGlyphs = [
 const _runningGradients = {'fill': 'face'};
 const _serviceIcon = 'android/service/src/main/res/drawable/ic_service.xml';
 const _darkPlateColors = {
-  '#fff6f3': '#34303a',
-  '#f2ecef': '#26232c',
-  '#ecebef': '#1d1b23',
-  '#d9e3ff': '#4a5684',
-  '#ffd2cb': '#7a4a4a',
+  '#fffefd': '#34303a',
+  '#fdfcfc': '#26232c',
+  '#f7f7f9': '#1d1b23',
+  '#edf2ff': '#4a5684',
+  '#ffe9e6': '#7a4a4a',
+};
+const _darkArtLights = {
+  'fill="#ffb29a" transform="translate(0 19.72)" filter="url(#glow)" opacity="0.217"':
+      'fill="#ff6a5c" transform="translate(0 19.72)" filter="url(#glow)" opacity="0.22"',
+  'fill="#ff9789" transform="translate(0 4.28)" filter="url(#drop)" opacity="0.652"':
+      'fill="#2a0709" transform="translate(0 4.28)" filter="url(#drop)" opacity="0.6"',
+  'fill="#ffffff" mask="url(#innerlight)" opacity="0.447"':
+      'fill="#ffb09c" mask="url(#innerlight)" opacity="0.25"',
+  'fill="#ffffff" mask="url(#toplight)" opacity="0.95"':
+      'fill="#ffc2ae" mask="url(#toplight)" opacity="0.35"',
 };
 
 // Phone and TV glyph heights use dp on a 108 dp canvas. The phone glyph must
@@ -195,6 +205,18 @@ String darkPlateDocument(String source, int size) {
       '<defs>$defs</defs><use xlink:href="#plate-fill"/></svg>';
 }
 
+/// The macOS `#art` layer of [source] with its shadow and lights in the dark colors.
+String darkArtDocument(String source, int size) {
+  final dark = _darkArtLights.entries.fold(source, (text, light) {
+    if (!text.contains(light.key)) {
+      throw StateError('#art no longer draws ${light.key}');
+    }
+    return text.replaceFirst(light.key, light.value);
+  });
+  final icon = _AppIcon.parse(dark);
+  return icon.document(size, size, icon.layer('art', size.toDouble()));
+}
+
 Future<void> _writeMacIcon(String source, _AppIcon icon, _Output out) async {
   Directory('$_macIcon/Assets').createSync(recursive: true);
   const layers = {'art': 'art', 'plate': 'plate-fill'};
@@ -204,6 +226,7 @@ Future<void> _writeMacIcon(String source, _AppIcon icon, _Output out) async {
       icon.document(1024, 1024, icon.layer(id, 1024)),
     );
   }
+  await out.png('$_macIcon/Assets/art_dark.png', darkArtDocument(source, 1024));
   await out.png(
     '$_macIcon/Assets/plate_dark.png',
     darkPlateDocument(source, 1024),
@@ -215,10 +238,10 @@ Future<void> _writeMacIcon(String source, _AppIcon icon, _Output out) async {
             'layers': [
               {
                 'glass': false,
-                if (name == 'plate') 'image-name-specializations': [
-                    {'value': 'plate.png'},
-                    {'appearance': 'dark', 'value': 'plate_dark.png'},
-                  ] else 'image-name': '$name.png',
+                'image-name-specializations': [
+                  {'value': '$name.png'},
+                  {'appearance': 'dark', 'value': '${name}_dark.png'},
+                ],
                 'name': name,
               },
             ],
