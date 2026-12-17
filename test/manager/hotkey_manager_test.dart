@@ -9,8 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rust_api/rust_api.dart';
 
-import '../helpers/test_app.dart';
-
 void main() {
   group('KeyboardModifierExt', () {
     test('maps keyboard modifiers to hotkey modifiers', () {
@@ -167,46 +165,6 @@ void main() {
 
       expect(registrations, hasLength(3));
       expect(registrations.last.single.id, HotAction.view.index);
-    });
-
-    testWidgets('a held Escape goes back once', (tester) async {
-      late BuildContext home;
-      await tester.pumpWidget(
-        ProviderScope(
-          child: HotKeyManager(
-            registerHotKeys: ({required specs}) => const [],
-            hotKeyEventSource: () => const Stream<int>.empty(),
-            child: TestApp(
-              child: Builder(
-                builder: (context) {
-                  home = context;
-                  return const SizedBox.expand();
-                },
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      for (final name in ['first', 'second']) {
-        Navigator.of(home)
-            .push(
-              PageRouteBuilder<void>(
-                pageBuilder: (_, _, _) =>
-                    Focus(autofocus: true, child: Text(name)),
-              ),
-            )
-            .ignore();
-        await tester.pumpAndSettle();
-      }
-
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.text('second'), findsNothing);
-      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
-      expect(find.text('first'), findsOneWidget);
     });
   });
 }

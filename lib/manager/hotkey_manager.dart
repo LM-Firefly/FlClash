@@ -205,7 +205,7 @@ class _HotKeyManagerState extends ConsumerState<HotKeyManager> {
       shortcuts: {
         controlSingleActivator(LogicalKeyboardKey.keyW):
             const CloseWindowIntent(),
-        const SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false):
+        const SingleActivator(LogicalKeyboardKey.escape):
             const EscapeBackIntent(),
       },
       child: Actions(

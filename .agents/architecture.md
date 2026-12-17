@@ -1913,7 +1913,7 @@ fails startup or a whole restore.
 Managers are nested `InheritedWidget`/`StatefulWidget` components built by `buildManagerStack()` in `lib/application.dart`:
 
 ```text
-AppEnvManager > LocaleManager > ThemeManager > HeldEscapeGuard
+AppEnvManager > LocaleManager > ThemeManager
   > [Desktop: WindowManager > TrayManager > HotKeyManager > ProxyManager]
     [Mobile:  AndroidManager]
   > AppStateManager > CoreManager > ConnectivityManager

@@ -459,26 +459,6 @@ class WarningInfo {
 List<WarningInfo> warningsOf(JsonMap json) =>
     _list(json['warnings'], WarningInfo.fromJson);
 
-@immutable
-class IssueInfo {
-  final String? path;
-  final int? line;
-  final int? column;
-  final String message;
-
-  const IssueInfo({this.path, this.line, this.column, required this.message});
-
-  factory IssueInfo.fromJson(JsonMap json) => IssueInfo(
-    path: json['path'] as String?,
-    line: json['line'] as int?,
-    column: json['column'] as int?,
-    message: json['message'] as String,
-  );
-}
-
-List<IssueInfo> issuesOf(JsonMap json) =>
-    _list(json['issues'], IssueInfo.fromJson);
-
 Map<int, String> indexedIssuesOf(JsonMap json) => {
   for (final item in json['issues'] as List? ?? const [])
     (item as Map)['index'] as int: item['message'] as String,

@@ -63,8 +63,8 @@ void main() {
     expect(finder.isActive, isTrue);
   });
 
-  testWidgets('a word composing leaves the input method only the press of '
-      'Escape', (tester) async {
+  testWidgets('a word composing leaves Escape and Backspace to the input '
+      'method', (tester) async {
     final (controller, _, _) = await pump(tester);
     final value = controller.currentTextEditingValue;
     final caret = value.selection.extentOffset;
@@ -79,8 +79,6 @@ void main() {
 
     const escape = LogicalKeyboardKey.escape;
     expect(await tester.sendKeyDownEvent(escape), isFalse);
-    expect(await tester.sendKeyRepeatEvent(escape), isTrue);
-    expect(await tester.sendKeyRepeatEvent(escape), isTrue);
     expect(await tester.sendKeyUpEvent(escape), isFalse);
 
     const backspace = LogicalKeyboardKey.backspace;

@@ -188,13 +188,6 @@ final class RpcCoreApi implements CoreApi {
       _call('config.general', (r) => GeneralStateDto.fromJson(_object(r)));
 
   @override
-  Future<List<IssueInfo>> validateConfig(String profilePath) => _call(
-    'config.validate',
-    (r) => issuesOf(_object(r)),
-    params: {'profile': _profile(profilePath)},
-  );
-
-  @override
   Future<TextOutput> decryptConfig(
     String profilePath,
     String key, {

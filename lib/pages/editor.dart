@@ -423,8 +423,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
         bindings: _shortcuts,
         child: Shortcuts(
           shortcuts: const {
-            SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false):
-                _CloseFindIntent(),
+            SingleActivator(LogicalKeyboardKey.escape): _CloseFindIntent(),
           },
           child: Actions(
             actions: {_CloseFindIntent: _dismiss, DismissIntent: _dismiss},

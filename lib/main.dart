@@ -18,6 +18,7 @@ import 'providers/app_data.dart';
 import 'common/common.dart';
 import 'common/preferences_store.dart';
 import 'common/window.dart';
+import 'manager/held_escape_guard.dart';
 import 'providers/http.dart';
 import 'state.dart';
 
@@ -48,9 +49,9 @@ void main() {
           proxyFor: (uri) => FlClashHttpOverrides.findProxyFor(container, uri),
           userAgent: () => globalState.ua,
         );
-        runApp(buildAppRoot(container));
+        runApp(guardedRoot(buildAppRoot(container)));
       } catch (e, s) {
-        runApp(initFailureApp(e, s));
+        runApp(guardedRoot(initFailureApp(e, s)));
         unawaited(window?.showInitFailure(onExit: _exitAfterInitFailure));
       }
     },
@@ -61,6 +62,9 @@ void main() {
     },
   );
 }
+
+@visibleForTesting
+Widget guardedRoot(Widget app) => HeldEscapeGuard(child: app);
 
 @visibleForTesting
 Widget buildAppRoot(ProviderContainer container) {

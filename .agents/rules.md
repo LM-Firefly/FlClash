@@ -33,8 +33,8 @@ default left is `tapTargetSize`, which sets a tap target's extent and nothing dr
 ### Corner Radius
 
 Rounded corners are superellipses (continuous corners) everywhere, never circular arcs; when a component offers
-both, pick the superellipse. `test/lint/superellipse_corners_test.dart` fails on the circular APIs below in `lib/`. Use
-the superellipse API at each layer:
+both, pick the superellipse. `test/lint/superellipse_corners_test.dart` fails on the circular APIs below in `lib/` and
+`prism_ui`. Use the superellipse API at each layer:
 
 - Shapes: `RoundedSuperellipseBorder` instead of `RoundedRectangleBorder`.
 - Clips: `ClipRSuperellipse` instead of `ClipRRect`.
@@ -108,8 +108,8 @@ Flutter lengths are logical pixels, the unit Android calls dp. Comments, test na
 as in `48 dp`, never px: a reader takes px for physical pixels and misjudges the size by the device pixel ratio. Write
 "physical pixel" in full where the code really works in them, as the hairline snapping in
 `prism_ui/lib/list_row_separator.dart` and the Win32 frame metrics in `plugins/rust_api/rust/src/window/windows` do; raster image sizes in
-`tool/` and CSS under `site/` keep px. `test/lint/length_unit_test.dart` fails on a number followed by px in `lib/`
-and `test/`.
+`tool/` and CSS under `site/` keep px. `test/lint/length_unit_test.dart` fails on a number followed by px in `lib/`,
+`prism_ui` and `test/`.
 
 CI gates formatting: `dart format --output=none --set-exit-if-changed lib test
 tool plugins` runs before `flutter analyze`.

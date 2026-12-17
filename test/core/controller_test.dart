@@ -29,9 +29,8 @@ const _shareLinks = 'vmess://abc';
 const _unreadable = 'cannot unmarshal a non-mapping node into config.RawConfig';
 const _missingGroup = 'proxies: []\nrules:\n  - MATCH,Proxies\n';
 
-/// Both Core checks of a config file, answering from its text as the Core
-/// does: `config.read` refuses only text that is no config, `config.validate`
-/// also a rule that names a group the file lacks. Returns what each check saw.
+/// Answers `config.read` from the file's text as the Core does, refusing only
+/// text that is no config. Returns what each call saw.
 List<({String path, String text})> _stubConfigChecks(MockCoreApi api) {
   final checked = <({String path, String text})>[];
   String read(Invocation call) {
@@ -46,20 +45,6 @@ List<({String path, String text})> _stubConfigChecks(MockCoreApi api) {
       throw const CoreMethodException(code: 'rejected', message: _unreadable);
     }
     return const ConfigReadOutput(config: {});
-  });
-  when(() => api.validateConfig(any())).thenAnswer((call) async {
-    final text = read(call);
-    if (text == _shareLinks) {
-      return const [IssueInfo(message: _unreadable)];
-    }
-    if (text == _missingGroup) {
-      return const [
-        IssueInfo(
-          message: 'rules[0] [MATCH,Proxies] error: proxy [Proxies] not found',
-        ),
-      ];
-    }
-    return const [];
   });
   return checked;
 }
@@ -190,7 +175,6 @@ void main() {
         message: 'Core is not connected',
       );
       when(() => api.readConfig(any())).thenThrow(unavailable);
-      when(() => api.validateConfig(any())).thenThrow(unavailable);
 
       return expectLater(
         controller.validateConfig(written('proxies: []')),

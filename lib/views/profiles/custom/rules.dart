@@ -160,6 +160,7 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
               isEditing: isEditing,
               isSelected: isSelected,
               rule: rule,
+              meshOutbounds: ref.watch(meshOutboundsProvider),
               onSelected: onToggleSelected,
               onEdit: (rule) {
                 _handleAddOrUpdate(rule: rule);

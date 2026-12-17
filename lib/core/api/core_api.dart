@@ -239,8 +239,6 @@ abstract interface class CoreApi {
 
   Future<GeneralStateDto> general();
 
-  Future<List<IssueInfo>> validateConfig(String profilePath);
-
   Future<TextOutput> decryptConfig(
     String profilePath,
     String key, {

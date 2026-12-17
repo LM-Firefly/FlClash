@@ -44,7 +44,7 @@ class RuleItem extends StatelessWidget {
     this.onSelected,
     this.onEdit,
     this.invalidMessageOf,
-    this.meshOutbounds = const [],
+    required this.meshOutbounds,
     this.isEditing = false,
   });
 
