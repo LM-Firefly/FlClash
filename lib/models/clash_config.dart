@@ -528,6 +528,10 @@ extension CustomProxyExt on CustomProxy {
     'masque' => const {'server', 'port', 'private-key', 'public-key'},
     'openvpn' => const {'server', 'port', 'ca'},
     'zerotier' => const {'network'},
+    'easytier' => {
+      'network-name',
+      if (!definition.containsKey('listeners')) 'peers',
+    },
     'socks5' ||
     'http' ||
     'tuic' ||

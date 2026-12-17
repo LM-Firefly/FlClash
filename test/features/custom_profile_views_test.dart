@@ -1530,7 +1530,7 @@ void main() {
     expect(row(l10n.server), findsNothing);
     expect(row(l10n.port), findsNothing);
     expect(
-      find.descendant(of: row(l10n.peers), matching: find.text(l10n.none)),
+      find.descendant(of: row(l10n.peers), matching: find.text(l10n.required)),
       findsOneWidget,
     );
 

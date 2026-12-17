@@ -568,7 +568,7 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
           key: 'network-name',
           value: definition['network-name']?.toString(),
           maxLength: TextInputLimits.name,
-          hintText: appLocalizations.networkName,
+          hintText: _requiredHint(proxy, 'network-name'),
         ),
         _buildSecretItem(
           title: appLocalizations.networkSecret,
@@ -580,6 +580,7 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
           title: appLocalizations.peers,
           path: const ['peers'],
           itemMaxLength: TextInputLimits.uri,
+          emptyText: _requiredHint(proxy, 'peers'),
         ),
         _buildTextItem(
           title: appLocalizations.virtualIpv4,
