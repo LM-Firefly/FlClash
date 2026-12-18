@@ -389,6 +389,12 @@ before committing or reporting a change done (the `verify` skill); before a revi
 the change touches.
 
 Release builds run only for `v*` tag pushes; pull requests trigger nothing.
+A push to `main` in the public repository, or a manual dispatch of `build.yaml` on it, also runs them: the `version`
+job cuts the next prerelease tag there (`vX.Y.Z-pre.N+1` from the pubspec line and the tags already on GitHub) and tags
+the built commit through the API, and `upload` publishes that tag's prerelease. The tag is a push made with
+`GITHUB_TOKEN`, which starts no workflow, so the run it belongs to is the one that cut it. `submodule-update.yaml`
+runs this weekly: every Monday at 00:00 UTC it moves the `concord` and `prism_ui` submodules to their upstream branch
+tips, commits and pushes to `main`, and dispatches `build.yaml`, since that push starts no workflow either.
 Root analysis excludes `plugins/**`, and root tests do not discover nested
 plugin packages, so parallel jobs validate the rest from their own package
 directories: `plugins` (local Flutter packages and the setup build tool), `android` (JVM unit tests

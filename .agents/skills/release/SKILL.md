@@ -218,5 +218,7 @@ timelines stuttered in Android WebView; the emblem starts on `#spot` in the hero
 `data-part` on the root tells the stylesheet which section the column names.
 
 `.github/workflows/pages.yaml` deploys it after every successful stable tag build and on pushes to `main` that touch the
-site, in the public repository only; its Pages source has to be set to GitHub Actions once. The file names come from the
+site, in the public repository only; its Pages source has to be set to GitHub Actions once. A tag has no branch to
+filter on, since a prerelease tag cut from `main` inside a run is not the run's `head_branch`, so the workflow finds the
+tag at the built commit with `git ls-remote` and deploys only a stable one. The file names come from the
 release matrix in `build.yaml`, so a renamed artifact needs the same change in `buildsFor` in `site/assets/app.js`.

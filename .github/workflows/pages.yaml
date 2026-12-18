@@ -28,12 +28,11 @@ concurrency:
 jobs:
   tag:
     # head_branch also names a branch push's branch, so only a tag at the built commit counts as a release.
+    # A tag cut inside the run (a prerelease from main) is not in head_branch, so the tag lookup below decides.
     if: >-
       github.repository == 'LM-Firefly/FlClash' &&
       github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      startsWith(github.event.workflow_run.head_branch, 'v') &&
-      !contains(github.event.workflow_run.head_branch, '-')
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
       stable: ${{ steps.lookup.outputs.stable }}
@@ -41,11 +40,13 @@ jobs:
       - name: Look up the tag
         id: lookup
         env:
-          NAME: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           REMOTE: ${{ github.server_url }}/${{ github.repository }}
         run: |
-          if git ls-remote --tags "$REMOTE" "refs/tags/$NAME" "refs/tags/$NAME^{}" | grep -q "^$SHA"; then
+          tag="$(git ls-remote --tags "$REMOTE" |
+            sed -n "s|^$SHA\s*refs/tags/\(v[^^]*\)$|\1|p" | sort -V | tail -1)"
+          echo "$SHA was tagged ${tag:-nothing}"
+          if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo 'stable=true' >> "$GITHUB_OUTPUT"
           fi
 
@@ -61,7 +62,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Assemble site
         env:
@@ -69,13 +70,13 @@ jobs:
         run: bash tool/build_site.sh _site
 
       - name: Configure Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
