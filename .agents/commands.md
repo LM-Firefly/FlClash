@@ -567,7 +567,9 @@ timelines stuttered in Android WebView; the emblem starts on `#spot` in the hero
 `data-part` on the root tells the stylesheet which section the column names.
 
 `.github/workflows/pages.yaml` deploys it after every successful stable tag build and on pushes to `main` that touch the
-site, in the public repository only; its Pages source has to be set to GitHub Actions once. The file names come from the
+site, in the public repository only; its Pages source has to be set to GitHub Actions once. A tag has no branch to
+filter on, since a prerelease tag cut from `main` inside a run is not the run's `head_branch`, so the workflow finds the
+tag at the built commit with `git ls-remote` and deploys only a stable one. The file names come from the
 release matrix in `build.yaml`, so a renamed artifact needs the same change in `buildsFor` in `site/assets/app.js`.
 
 ## Verify
@@ -592,6 +594,12 @@ new hook script needs only its test file next to it, not a workflow step.
 Run `flutter analyze --no-fatal-infos` before committing; CI runs the same command and fails on a warning or error.
 
 Release builds run only for `v*` tag pushes; pull requests trigger nothing.
+A push to `main` in the public repository, or a manual dispatch of `build.yaml` on it, also runs them: the `version`
+job cuts the next prerelease tag there (`vX.Y.Z-pre.N+1` from the pubspec line and the tags already on GitHub) and tags
+the built commit through the API, and `upload` publishes that tag's prerelease. The tag is a push made with
+`GITHUB_TOKEN`, which starts no workflow, so the run it belongs to is the one that cut it. `submodule-update.yaml`
+runs this weekly: every Monday at 00:00 UTC it moves the `concord` and `prism_ui` submodules to their upstream branch
+tips, commits and pushes to `main`, and dispatches `build.yaml`, since that push starts no workflow either.
 Root analysis excludes `plugins/**`, and root tests do not discover nested
 plugin packages, so parallel jobs validate the rest from their own package
 directories: `plugins` (local Flutter packages and the setup build tool), `android` (JVM unit tests
