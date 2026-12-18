@@ -167,17 +167,19 @@ String rpmSpec(PackageContext context, Map<String, dynamic> config) {
   };
   final body = <String, String>{
     '%description': context.description,
+    // RPM 4.20's %mkbuilddir cd's into a versioned BUILD directory, so the
+    // staged tree is named by absolute macros rather than relative paths.
     '%install': [
       'mkdir -p %{buildroot}%{_bindir}',
       'mkdir -p %{buildroot}%{_datadir}/%{name}',
       'mkdir -p %{buildroot}%{_datadir}/applications',
       'mkdir -p %{buildroot}%{_datadir}/metainfo',
       'mkdir -p %{buildroot}%{_datadir}/pixmaps',
-      'cp -r $binary/* %{buildroot}%{_datadir}/%{name}',
+      'cp -r %{_builddir}/$binary/* %{buildroot}%{_datadir}/%{name}',
       'ln -s %{_datadir}/%{name}/$binary %{buildroot}%{_bindir}/%{name}',
-      'cp -r $binary.desktop %{buildroot}%{_datadir}/applications/${context.linuxApplicationId}.desktop',
-      'cp -r $binary.png %{buildroot}%{_datadir}/pixmaps/%{name}.png',
-      'cp -r $binary*.xml %{buildroot}%{_datadir}/metainfo/%{name}.appdata.xml || :',
+      'cp -r %{_builddir}/$binary.desktop %{buildroot}%{_datadir}/applications/${context.linuxApplicationId}.desktop',
+      'cp -r %{_builddir}/$binary.png %{buildroot}%{_datadir}/pixmaps/%{name}.png',
+      'cp -r %{_builddir}/$binary*.xml %{buildroot}%{_datadir}/metainfo/%{name}.appdata.xml || :',
     ].join('\n'),
     '%post': [
       'update-mime-database %{_datadir}/mime &> /dev/null || :',
