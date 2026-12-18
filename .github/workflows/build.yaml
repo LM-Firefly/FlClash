@@ -420,7 +420,9 @@ jobs:
             echo "::error::pubspec.yaml has no X.Y.Z version to cut a prerelease of"
             exit 1
           fi
-          git fetch --force --tags origin "refs/heads/main:refs/remotes/origin/main"
+          # The sparse checkout has no submodule content, and fetching tags would
+          # otherwise recurse into the submodules they point at and fail.
+          git fetch --force --no-recurse-submodules --tags origin "refs/heads/main:refs/remotes/origin/main"
           if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
             echo "::error::main moved during the run; dispatch a new build on its tip"
             exit 1
