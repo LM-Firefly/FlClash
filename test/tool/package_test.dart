@@ -365,6 +365,14 @@ hooks:
     expect(spec, contains('%attr(0644, root, root) %{_datadir}/pixmaps/'));
   });
 
+  test('the rpm install reads the staged tree by absolute macro', () {
+    final context = _context(ReleaseOs.linux);
+    final spec = rpmSpec(context, context.makeConfig('rpm'));
+
+    expect(spec, contains('cp -r %{_topdir}/BUILD/FlClash/* '));
+    expect(spec, isNot(contains('cp -r FlClash/')));
+  });
+
   test('the deb postrm removes the launcher link even when it is gone', () {
     final context = _context(ReleaseOs.linux);
     final binary = context.linuxBinaryName;
