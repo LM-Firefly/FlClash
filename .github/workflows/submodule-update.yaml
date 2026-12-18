@@ -1,0 +1,61 @@
+name: submodule update
+
+on:
+  schedule:
+    # Every Monday at 00:00 UTC.
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: submodule-update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  # The submodules whose upstream branches this keeps current.
+  SUBMODULES: concord plugins/prism_ui
+  # The workflow publishing a prerelease for a new commit of main.
+  RELEASE_WORKFLOW: build.yaml
+
+jobs:
+  update:
+    if: github.repository == 'LM-Firefly/FlClash'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Update submodules
+        id: update
+        run: |
+          for path in $SUBMODULES; do
+            git submodule update --remote --init "$path"
+          done
+          git add $SUBMODULES
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --cached --submodule=short
+          fi
+
+      - name: Commit and push
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: update submodules'
+          git push origin HEAD:main
+
+      # A push made with GITHUB_TOKEN starts no workflow, so the build is dispatched here; it cuts the next prerelease and publishes it.
+      - name: Dispatch the build
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run "$RELEASE_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main
