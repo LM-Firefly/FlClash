@@ -21,7 +21,7 @@ class TileService : android.service.quicksettings.TileService() {
         // Not Main.immediate: the state is published under the run lock, and updateTile calls the system.
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope ->
             scope.launch {
-                ServiceState.runState.collect(::updateTile)
+                ServiceState.tileState.collect(::updateTile)
             }
         }
     }

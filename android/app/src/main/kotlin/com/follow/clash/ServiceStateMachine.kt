@@ -76,6 +76,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     val changes = publications.asStateFlow()
 
     private val mutableRunState = MutableStateFlow(RunState.STOPPED)
+    private val mutableTileState = MutableStateFlow(RunState.STOPPED)
     private val transitionLock = Mutex()
     private val startPreparationLock = Mutex()
     private val sharedStateLock = Any()
@@ -99,6 +100,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     private var transition: RunState? = null
 
     val runState = mutableRunState.asStateFlow()
+
+    /** An unavailable tile takes no taps, so a start stays tappable while it waits on a permission dialog. */
+    val tileState = mutableTileState.asStateFlow()
 
     val isRunRequested: Boolean
         get() = arbiter.isRunningRequested
@@ -668,6 +672,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             (problem as? ServiceFailure.Tun)?.message,
         )
         mutableRunState.value = state
+        mutableTileState.value = transition ?: when {
+            runtime == null -> RunState.STOPPED
+            current.running -> RunState.STARTED
+            else -> RunState.STOPPING
+        }
     }
 
     private suspend fun prepareVpn(request: RunRequest, mode: ServiceMode): Boolean {

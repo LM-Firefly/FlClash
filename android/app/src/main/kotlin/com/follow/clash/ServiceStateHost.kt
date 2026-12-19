@@ -55,16 +55,30 @@ internal interface AppGateway {
 internal class VpnConsentRequest(private val answer: (Boolean) -> Unit) {
     private val settled = AtomicBoolean()
 
+    @Volatile
+    private var onOver: () -> Unit = {}
+
     val isLive: Boolean
         get() = !settled.get()
 
+    /** [action] runs when the request ends, on the ending thread, and may run twice. */
+    fun whenOver(action: () -> Unit) {
+        onOver = action
+        if (!isLive) action()
+    }
+
     fun settle(granted: Boolean) {
-        if (withdraw()) answer(granted)
+        if (withdraw()) conclude(granted)
     }
 
     fun withdraw(): Boolean = settled.compareAndSet(false, true)
 
-    fun refuse() = answer(false)
+    fun refuse() = conclude(false)
+
+    private fun conclude(granted: Boolean) {
+        onOver()
+        answer(granted)
+    }
 }
 
 internal object AndroidServiceStateHost : ServiceStateHost {

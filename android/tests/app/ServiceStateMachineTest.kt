@@ -111,10 +111,16 @@ private class FakeApp(
 private class MainThreadApp : AppGateway {
     val queue = ArrayDeque<() -> Unit>()
     var dialogs = 0
-    val consent = VpnConsent {
-        dialogs++
-        VpnPreparation.SHOWN
-    }
+    var dismissed = 0
+    var requestCode = 0
+    val consent = VpnConsent(
+        onMainThread = { it() },
+        show = {
+            requestCode = it
+            dialogs++
+            VpnPreparation.Shown { dismissed++ }
+        },
+    )
 
     override fun requestNotificationPermission(callback: (Boolean) -> Unit) = callback(true)
 
@@ -2095,6 +2101,92 @@ class ServiceStateMachineTest {
             first.await()
             assertEquals(RunState.STARTED, machine.runState.value)
         }
+
+    @Test
+    fun `a tap during the consent wait closes the dialog and the next tap asks again`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val app = MainThreadApp()
+        host.app = app
+        val machine = host.machine
+        machine.sync(configuredState())
+        val first = machine.startAsFlutter()
+        testScheduler.runCurrent()
+        app.runPosted()
+        assertEquals(1, app.dialogs)
+
+        machine.requestStop()
+        testScheduler.runCurrent()
+        first.await()
+
+        assertEquals(1, app.dismissed)
+        host.assertDown()
+
+        machine.startAsFlutter()
+        testScheduler.runCurrent()
+        app.runPosted()
+
+        assertEquals(2, app.dialogs)
+        assertEquals(1, app.dismissed)
+    }
+
+    @Test
+    fun `the tile takes taps while a start waits for consent`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val app = MainThreadApp()
+        host.app = app
+        val machine = host.machine
+        machine.sync(configuredState())
+        val start = machine.startAsFlutter()
+        testScheduler.runCurrent()
+        app.runPosted()
+
+        assertEquals(RunState.STOPPED, machine.tileState.value)
+        assertEquals(RunState.STARTING, machine.runState.value)
+
+        app.consent.onResult(app.requestCode, true)
+        start.await()
+
+        assertEquals(RunState.STARTED, machine.tileState.value)
+    }
+
+    @Test
+    fun `the tile is unavailable while the service starts`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val app = MainThreadApp()
+        host.app = app
+        val machine = host.machine
+        machine.sync(configuredState())
+        var duringStart: RunState? = null
+        host.service.beforeStart = { duringStart = machine.tileState.value }
+        val start = machine.startAsFlutter()
+        testScheduler.runCurrent()
+        app.runPosted()
+
+        app.consent.onResult(app.requestCode, true)
+        start.await()
+
+        assertEquals(RunState.STARTING, duringStart)
+    }
+
+    @Test
+    fun `the tile stays on while a restart of a running service waits for consent`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = host.machine
+        machine.sync(configuredState())
+        machine.startAsFlutter().await()
+        val app = MainThreadApp()
+        host.app = app
+        val restart = machine.restartAsFlutter()
+        testScheduler.runCurrent()
+
+        app.runPosted()
+
+        assertEquals(RunState.STARTED, machine.tileState.value)
+        assertEquals(RunState.STARTING, machine.runState.value)
+
+        app.consent.onResult(app.requestCode, true)
+        assertTrue(restart.await())
+    }
 
     /** Barrier: the restart is accepted and waits for consent, not yet in a transition, when A is revoked. */
     @Test
