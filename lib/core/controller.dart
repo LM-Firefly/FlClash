@@ -167,44 +167,41 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
     return warnings.map(warningOf).toList();
   }
 
-  Future<void> setupConfig({
-    required SetupParams params,
+  /// Throws what the apply threw. A preload that failed beside an apply that
+  /// took is returned instead, so the caller settles the apply first.
+  Future<(Object, StackTrace)?> setupConfig({
+    required ApplyProfile profile,
+    required Map<String, String> selection,
+    required CoreOptions options,
+    required HostSettings host,
+    required TailscaleInbound tailscaleInbound,
     Future<void> Function()? preloadInvoke,
-    void Function()? onApplied,
     int? generation,
   }) async {
-    final base = params.base;
     final apply = api.applyConfig(
-      profilePath: base?.path,
-      overlay: base?.overlay,
-      selection: params.selectedMap,
-      options: coreOptionsArgOf(params.options),
-      host: params.host,
-      tailscaleInbound: params.tailscaleInbound.toJson(),
+      profile: profile,
+      selection: selection,
+      options: coreOptionsArgOf(options),
+      host: host,
+      tailscaleInbound: tailscaleInbound.toJson(),
       generation: generation,
     );
-    if (preloadInvoke == null) {
-      await apply;
-      onApplied?.call();
-      return;
-    }
     try {
-      await (apply, preloadInvoke()).wait;
-      onApplied?.call();
+      await (apply, preloadInvoke?.call() ?? Future<void>.value()).wait;
     } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (error) {
-      final applyError = error.errors.$1;
-      final preloadError = error.errors.$2;
+      final (applyError, preloadError) = error.errors;
       if (applyError == null) {
-        onApplied?.call();
-      } else if (preloadError != null) {
+        return (preloadError!.error, preloadError.stackTrace);
+      }
+      if (preloadError != null) {
         commonPrint.log(
           'preload failed alongside config apply: ${compactError(preloadError.error)}',
           logLevel: coreFailureLogLevel(preloadError.error),
         );
       }
-      final failure = applyError ?? preloadError!;
-      Error.throwWithStackTrace(failure.error, failure.stackTrace);
+      Error.throwWithStackTrace(applyError.error, applyError.stackTrace);
     }
+    return null;
   }
 
   Future<int> updateConfig(ConfigPatch patch, {int? generation}) =>

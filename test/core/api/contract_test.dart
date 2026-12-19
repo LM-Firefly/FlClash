@@ -12,7 +12,8 @@ import 'schema_core.dart';
 /// first three, the next four serve the views of a dashboard on the external
 /// controller, the app follows `proxy.watch` rather than ask for
 /// `proxy.groups`, a config is checked by `config.read` and then by applying
-/// it, and rule sets load from their source, so none is compiled.
+/// it, rule sets load from their source, so none is compiled, and an exit node
+/// changes with the apply that carries it.
 const _notCalledByDart = {
   'config.validate',
   'core.setPressure',
@@ -25,6 +26,7 @@ const _notCalledByDart = {
   'proxy.states',
   'proxy.groups',
   'ruleSet.compile',
+  'mesh.setExitNode',
 };
 
 /// Listed by a Core older than its removal and by none after it.
@@ -60,15 +62,16 @@ final Map<String, _Call> _calls = {
   'engine.start': (api) => api.startEngine(),
   'mesh.status': (api) => api.tailnetStatus(),
   'mesh.watch': (api) => _first(api.watchTailnet()),
-  'mesh.setExitNode': (api) => api.setExitNode('router'),
   'mesh.logout': (api) => api.logoutTailnet(),
   'mesh.login': (api) => api.loginTailnet(),
   'mesh.ping': (api) =>
       api.pingPeer('100.64.0.1', timeout: const Duration(seconds: 5)),
   'engine.stop': (api) => api.stopEngine(),
   'config.apply': (api) => api.applyConfig(
-    profilePath: '/profile.yaml',
-    overlay: const {'rules': <Object?>[]},
+    profile: const MergedProfile(
+      '/profile.yaml',
+      overlay: {'rules': <Object?>[]},
+    ),
     selection: const {'g': 'p'},
     options: const CoreOptionsArg(
       testUrl: 'http://t',
@@ -76,15 +79,15 @@ final Map<String, _Call> _calls = {
       delayTestTimeout: 3000,
       mitmCapture: true,
     ),
-    host: const {
-      'externalController': '127.0.0.1:9090',
-      'secret': 's',
-      'externalControllerCors': {
-        'allowOrigins': ['*'],
-        'allowPrivateNetwork': true,
-      },
-      'hostCredential': 'h:s',
-    },
+    host: const HostSettings(
+      externalController: '127.0.0.1:9090',
+      secret: 's',
+      externalControllerCors: ControllerCorsArg(
+        allowOrigins: ['*'],
+        allowPrivateNetwork: true,
+      ),
+      hostCredential: 'h:s',
+    ),
     tailscaleInbound: const {
       'tcp': [22],
       'udp': [53],

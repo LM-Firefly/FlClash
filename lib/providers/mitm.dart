@@ -328,6 +328,7 @@ typedef MitmModuleLine = ({
 typedef MitmModuleDetails = ({
   MitmModuleRead read,
   Map<MitmList, List<MitmModuleLine>> lists,
+  String source,
 });
 
 typedef MitmHostRow = ({String host, bool exclude, String? issue});
@@ -438,6 +439,7 @@ MitmModuleDetails mitmModuleDetailsOf(
   final lines = source.split(RegExp(r'\r\n|\r|\n'));
   return (
     read: read,
+    source: source,
     lists: {
       for (final list in MitmList.values)
         list: [

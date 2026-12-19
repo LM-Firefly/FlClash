@@ -119,11 +119,6 @@ class AppPath {
     return join(homeDirPath, 'FlClash.lock');
   }
 
-  Future<String> get configFilePath async {
-    final mHomeDirPath = await homeDirPath;
-    return join(mHomeDirPath, 'config.yaml');
-  }
-
   Future<String> get sharedPreferencesPath async {
     final directory = await _dataDir.value;
     return join(directory.path, 'shared_preferences.json');

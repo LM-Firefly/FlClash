@@ -2,6 +2,7 @@ package com.follow.clash.core
 
 import android.util.Log
 import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -111,21 +112,20 @@ object Core {
         onTraffic: (up: Long, down: Long) -> Unit,
     ): AutoCloseable = client.watchTraffic(onlyProxy, onLost, onTraffic)
 
+    /** Starts the Core on its home and replays what it saved there; [callback] gets the failure, or null. */
     fun quickSetup(
         initParams: String,
-        setupParams: String,
+        replay: String,
         trustsCa: (String) -> Boolean,
-        callback: (String) -> Unit,
+        callback: (Throwable?) -> Unit,
     ) {
         val steps: CompletableFuture<JsonElement?> =
             try {
-                client.quickSetup(JsonParser.parseString(initParams), JsonParser.parseString(setupParams), trustsCa)
+                client.quickSetup(JsonParser.parseString(initParams), JsonParser.parseString(replay), trustsCa)
             } catch (error: Exception) {
                 CompletableFuture.failedFuture(error)
             }
-        steps.whenComplete { _, error ->
-            callback(error?.let { (it.cause ?: it).message.orEmpty().ifEmpty { "unknown error" } }.orEmpty())
-        }
+        steps.whenComplete { _, error -> callback(error?.let { it.cause ?: it }) }
     }
 
     private class Host(
@@ -160,10 +160,13 @@ object Core {
 // The certificate's answer completes on the Core's frame thread, and the trust check reads the device's key store.
 internal fun CoreClient.quickSetup(
     init: JsonElement,
-    setup: JsonElement,
+    replay: JsonElement,
     trustsCa: (String) -> Boolean,
 ): CompletableFuture<JsonElement?> =
     callAsync("core.init", init)
         .thenCompose { callAsync("mitm.certificate").exceptionally { null } }
-        .thenApplyAsync { answer -> withTrustedCa(setup, answer, trustsCa) }
-        .thenCompose { params -> callAsync("config.apply", params) }
+        .thenApplyAsync { answer -> withTrustedCa(replay, answer, trustsCa) }
+        .thenCompose { replay ->
+            val source = JsonObject().apply { add("replay", replay) }
+            callAsync("config.apply", JsonObject().apply { add("source", source) })
+        }

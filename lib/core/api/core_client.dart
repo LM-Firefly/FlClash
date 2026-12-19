@@ -147,7 +147,12 @@ final class CoreClient {
   /// The last hello of the live session, null while there is none.
   HelloResult? get session => _session;
 
-  Future<HelloResult> ready([Duration? timeout]) async {
+  Future<HelloResult> ready([Duration? timeout]) async =>
+      (await _ready(timeout)).hello;
+
+  Future<({int generation, HelloResult hello})> _ready(
+    Duration? timeout,
+  ) async {
     if (_closed) {
       throw _unavailable('Core client is closed', 'transport_disconnected');
     }
@@ -172,7 +177,7 @@ final class CoreClient {
       _helloGeneration = generation;
       _hello = _sayHello(generation);
     }
-    return _hello!;
+    return (generation: generation, hello: await _hello!);
   }
 
   Future<HelloResult> _sayHello(int generation) async {
@@ -299,29 +304,33 @@ final class CoreClient {
     Duration? timeout,
   }) async {
     final wait = timeout ?? _defaultTimeout;
-    final handshake = wait < connectTimeout ? wait : connectTimeout;
-    await ready(handshake);
-    if (readyGeneration == null) {
-      await ready(handshake);
-      if (readyGeneration == null) {
-        throw _unavailable(
-          'Core connection was replaced',
-          'session_superseded',
-        );
-      }
-    }
-    final timer = Stopwatch()..start();
-    final call = _begin<_Opened<S>>(method, params, (result) {
-      final body = result as JsonMap;
-      return (sub: body['sub'] as int, snapshot: decode(body['snapshot']));
-    }, wait);
+    final (:generation, hello: _) = await _ready(
+      wait < connectTimeout ? wait : connectTimeout,
+    );
+    final send = _targetedWriter(generation);
+    Stopwatch? timer;
+    final call = _begin<_Opened<S>>(
+      method,
+      params,
+      (result) {
+        final body = result as JsonMap;
+        return (sub: body['sub'] as int, snapshot: decode(body['snapshot']));
+      },
+      wait,
+      write: (frame) {
+        send(frame);
+        timer = Stopwatch()..start();
+      },
+    );
     try {
       final opened = await call.result;
       return opened.snapshot as S;
     } finally {
-      timer.stop();
+      final elapsed = timer?.elapsedMicroseconds;
       _notify('\$/cancel', {'id': call.id});
-      commonPrint.log('Core RPC $method ${timer.elapsedMicroseconds} us');
+      if (elapsed != null) {
+        commonPrint.log('Core RPC $method $elapsed us');
+      }
     }
   }
 

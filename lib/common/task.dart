@@ -334,8 +334,12 @@ void _applySnifferAndMitm(
         for (final module in modules)
           {
             'name': module.name,
-            'path': module.path,
-            if (!module.enabled) 'enabled': false,
+            if (module.text case final text?)
+              'text': text
+            else ...{
+              'path': module.path,
+              'enabled': false,
+            },
             if (module.arguments.isNotEmpty) 'arguments': module.arguments,
             if (module.attachments.isNotEmpty)
               'attachments': module.attachments,
@@ -346,7 +350,7 @@ void _applySnifferAndMitm(
   };
   MitmNetwork.merge(
     modules
-        .where((module) => module.enabled)
+        .where((module) => module.text != null)
         .map((module) => MitmNetwork.fromCoreJson(module.network)),
   ).applyToTun(tun);
 }

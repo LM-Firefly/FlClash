@@ -144,58 +144,45 @@ void main() {
     });
   });
 
-  for (final replace in [false, true]) {
-    test(
-      'does not time engine status when ${replace ? 'replacement' : 'initial'} hello fails',
-      () async {
-        final logs = <String>[];
-        final previous = logPort;
-        addTearDown(() => logPort = previous);
-        logPort = (log) => logs.add(log.payload);
-        channel.sentListener = (message) {
-          if (replace &&
-              channel.calls('core.hello').length == 1 &&
-              message['method'] == 'core.hello') {
-            channel.answerHello();
-            channel.replaceSilently();
-            return;
-          }
-          channel.fail(message['id'], {
-            'code': -32000,
-            'message': 'incompatible',
-            'data': {'kind': 'unsupported', 'capability': 'protocol'},
-          });
-        };
+  test('does not time engine status when hello fails', () async {
+    final logs = <String>[];
+    final previous = logPort;
+    addTearDown(() => logPort = previous);
+    logPort = (log) => logs.add(log.payload);
+    channel.sentListener = (message) {
+      channel.fail(message['id'], {
+        'code': -32000,
+        'message': 'incompatible',
+        'data': {'kind': 'unsupported', 'capability': 'protocol'},
+      });
+    };
 
-        await expectLater(
-          api.engineStatus(),
-          throwsA(
-            isA<CoreMethodException>().having(
-              (e) => e.code,
-              'code',
-              'unsupported',
-            ),
-          ),
-        );
-
-        expect(channel.calls('core.hello'), hasLength(replace ? 2 : 1));
-        expect(channel.calls('engine.state'), isEmpty);
-        expect(
-          logs.where((line) => line.contains('core.hello')),
-          hasLength(replace ? 2 : 1),
-        );
-        expect(logs, isNot(contains(contains('engine.state'))));
-      },
+    await expectLater(
+      api.engineStatus(),
+      throwsA(
+        isA<CoreMethodException>().having((e) => e.code, 'code', 'unsupported'),
+      ),
     );
-  }
 
-  test('a second replacement cannot send a snapshot before hello', () async {
+    expect(channel.calls('core.hello'), hasLength(1));
+    expect(channel.calls('engine.state'), isEmpty);
+    expect(logs.where((line) => line.contains('core.hello')), hasLength(1));
+    expect(logs, isNot(contains(contains('engine.state'))));
+  });
+
+  test('neither sends nor times engine status on a connection replaced after '
+      'its hello', () async {
+    final logs = <String>[];
+    final previous = logPort;
+    addTearDown(() => logPort = previous);
+    logPort = (log) => logs.add(log.payload);
     channel.sentListener = (message) {
       if (message['method'] == 'core.hello') {
         channel.answerHello();
         channel.replaceSilently();
       }
     };
+
     await expectLater(
       api.engineStatus(),
       throwsA(
@@ -206,8 +193,10 @@ void main() {
         ),
       ),
     );
-    expect(channel.calls('core.hello'), hasLength(2));
+
+    expect(channel.calls('core.hello'), hasLength(1));
     expect(channel.calls('engine.state'), isEmpty);
+    expect(logs, isNot(contains(contains('engine.state'))));
   });
 
   test('times hello and a failed engine status separately', () async {

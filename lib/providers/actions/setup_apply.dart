@@ -7,6 +7,23 @@ sealed class SetupResult {
   static const failed = _Failed();
 }
 
+sealed class _Build {
+  const _Build();
+}
+
+final class _Built extends _Build {
+  const _Built(this.state, this.profile);
+
+  final SetupState state;
+  final BuiltProfile profile;
+}
+
+final class _Unbuilt extends _Build {
+  const _Unbuilt(this.failure);
+
+  final String failure;
+}
+
 final class _Applied extends SetupResult {
   const _Applied();
 }
@@ -75,12 +92,6 @@ class _SetupConfigApplier {
 
   Ref get _ref => _readRef();
 
-  // The selection reaches the Core through changeProxy and the host settings
-  // through a patch, not through an apply.
-  SetupParams get _appliedParams => _ref
-      .read(setupParamsProvider)
-      .copyWith(selectedMap: const {}, host: null);
-
   /// What [session] is to run; a write of it goes to that session only.
   PatchClashConfig effectivePatchConfig(
     PatchClashConfig config,
@@ -101,7 +112,7 @@ class _SetupConfigApplier {
 
   Future<bool> inputsApplied() async {
     final applied = switch (globalState.appliedConfig) {
-      AppliedRunning(:final built?) => built.inputs,
+      AppliedRunning(:final built) => built.inputs,
       _ => null,
     };
     if (applied == null) {
@@ -115,7 +126,11 @@ class _SetupConfigApplier {
       return false;
     }
     return applied ==
-        (setupState, _effectiveInputs(_core().session), _appliedParams);
+        (
+          setupState,
+          _effectiveInputs(_core().session),
+          _ref.read(coreOptionsProvider),
+        );
   }
 
   void _reportIgnoredInbounds(int? profileId, int count) {
@@ -138,10 +153,8 @@ class _SetupConfigApplier {
     }
   }
 
-  /// An apply carries the host settings; a resume that applies nothing sends
-  /// them too, for a Core that started from params saved before they did, and
-  /// the options, which hand the CA trust a native start checked back to the
-  /// app's own check.
+  /// An unchanged config applies nothing, so what an apply carries beside it
+  /// goes as a patch.
   Future<void> _patchHostSettings(
     PatchClashConfig config,
     DesktopCoreSession? session,
@@ -179,18 +192,17 @@ class _SetupConfigApplier {
     return current();
   }
 
-  Future<void> _pushToCore({
+  /// Returns a preload that failed beside an apply the Core took.
+  Future<(Object, StackTrace)?> _pushToCore({
     required Profile? profile,
-    required BuiltProfile? realProfile,
-    required SetupParams setupParams,
+    required _Build build,
+    required CoreOptions options,
+    required TailscaleInbound tailscaleInbound,
     required DesktopCoreSession? session,
-    required Future<void> Function() keep,
+    required void Function() keep,
     required Future<void> Function()? preloadInvoke,
-    required FutureOr Function()? onUpdated,
+    required FutureOr Function() onUpdated,
   }) async {
-    final restoreConfigFile = setupParams.base == null
-        ? await _writeConfigFile(realProfile?.yaml ?? '')
-        : null;
     final profileId = profile?.id;
     if (profileId != null) {
       // A Core that ran elevated may have left these root-owned; it
@@ -204,64 +216,59 @@ class _SetupConfigApplier {
         );
       }
     }
+    final ApplyProfile source;
+    ({File file, String yaml})? whole;
+    switch (build) {
+      case _Built(profile: BuiltProfile(:final base?)):
+        source = MergedProfile(base.path, overlay: base.overlay);
+      case _Built(:final profile):
+        final file = File(await appPath.coreTempFilePath);
+        whole = (file: file, yaml: profile.yaml);
+        source = WholeProfile(file.path);
+      case _Unbuilt(:final failure):
+        source = FallbackProfile(failure);
+    }
     final sync = _ref.read(coreStateSyncProvider);
     var outcome = ApplyOutcome.failed;
     sync.applyStarted();
     try {
-      await _core().setupConfig(
-        params: setupParams,
+      await whole?.file.safeWriteAsString(whole.yaml);
+      final preloadFailure = await _core().setupConfig(
+        profile: source,
+        selection: _ref.read(selectedMapProvider),
+        options: options,
+        host: hostSettingsOf(
+          _ref.read(patchClashConfigProvider),
+          credential: _ref.read(hostCredentialProvider),
+          safeMode: _ref.read(safeModeProvider),
+        ),
+        tailscaleInbound: tailscaleInbound,
         generation: session?.connectionGeneration,
         preloadInvoke: preloadInvoke,
-        onApplied: () {
-          outcome = realProfile == null
-              ? ApplyOutcome.rejected
-              : ApplyOutcome.applied;
-        },
       );
+      outcome = build is _Unbuilt
+          ? ApplyOutcome.rejected
+          : ApplyOutcome.applied;
+      return preloadFailure;
     } on CoreMethodException catch (error) {
       if (error.kind != 'rejected') {
         rethrow;
       }
       if (error.details case {'fellBack': true}) {
       } else {
-        await restoreConfigFile?.call();
-        await keep();
+        keep();
         throw MessageException(error.message);
       }
       outcome = ApplyOutcome.rejected;
       await loadConfigWarnings();
       _ref.invalidate(activeRulesProvider);
       recordConfig(const AppliedFallback());
-      await globalState.safeRun(() => onUpdated?.call());
+      await globalState.safeRun(onUpdated);
       throw MessageException(error.message);
     } finally {
       sync.applyEnded(profileId, outcome: outcome);
-      if (realProfile == null && outcome == ApplyOutcome.rejected) {
-        try {
-          await preferences.saveAppliedConfigMark(
-            const AppliedConfigMark.emptyFallback(),
-          );
-        } catch (error) {
-          commonPrint.log(
-            'save applied config mark: ${compactError(error)}',
-            logLevel: LogLevel.warning,
-          );
-        }
-      }
+      await whole?.file.safeDelete();
     }
-  }
-
-  Future<Future<void> Function()> _writeConfigFile(String yaml) async {
-    final file = File(await appPath.configFilePath);
-    final previous = await file.exists() ? await file.readAsString() : null;
-    await file.writeAsStringAtomically(yaml);
-    return () async {
-      if (previous == null) {
-        await file.safeDelete();
-      } else {
-        await file.writeAsStringAtomically(previous);
-      }
-    };
   }
 
   void recordConfig(AppliedConfig value) {
@@ -271,58 +278,48 @@ class _SetupConfigApplier {
 
   /// Nothing is known until the push ends. The returned callback puts the record
   /// back for a Core that refused the config and kept running its own.
-  Future<Future<void> Function()> _markUnknown(
-    DesktopCoreSession? session,
-  ) async {
+  void Function() _markUnknown(DesktopCoreSession? session) {
     final config = globalState.appliedConfig;
-    final mark = await preferences.getAppliedConfigMark();
-    final accepted = _ref.read(acceptedInboundProvider.notifier);
-    final inbound = accepted.value;
     final sameCore = session == _pushedTo;
     _pushedTo = session;
-    accepted.value = const TailscaleInbound();
     recordConfig(const AppliedUnknown());
-    await preferences.saveAppliedConfigMark(const AppliedConfigMark.none());
-    if (system.isAndroid) {
-      await _ref.read(vpnOptionsProvider.future);
-      await preferences.saveShareState(_ref.read(sharedStateProvider));
-    }
-    return () async {
-      // With config.yaml put back, so are the ports that go with it.
-      await _accept(inbound);
-      if (!sameCore) return;
-      recordConfig(config);
-      await preferences.saveAppliedConfigMark(mark);
+    return () {
+      if (sameCore) recordConfig(config);
     };
   }
 
-  /// Ahead of any mark that lets a later apply be skipped.
-  Future<void> _accept(TailscaleInbound inbound) async {
-    _ref.read(acceptedInboundProvider.notifier).value = inbound;
-    await preferences.saveSharedInbound(inbound);
-  }
-
   Future<void> _recordApplied(
-    AppliedConfig applied,
-    TailscaleInbound inbound, {
-    required FutureOr Function()? onUpdated,
+    AppliedConfig applied, {
+    required FutureOr Function() onUpdated,
   }) async {
     await loadConfigWarnings();
     recordConfig(applied);
     _ref.invalidate(activeRulesProvider);
-    if (applied case AppliedRunning(:final md5)) {
-      await _accept(inbound);
-      await preferences.saveAppliedConfigMark(AppliedConfigMark.valid(md5));
-    }
-    await onUpdated?.call();
+    await onUpdated();
+  }
+
+  Future<_Build> _build(Profile? profile, ConfigInputs inputs) async {
+    _Unbuilt? failed;
+    final built = await globalState.safeRun<_Build>(() async {
+      try {
+        final state = await _ref.read(setupStateProvider(profile?.id).future);
+        final built = await _buildProfile(setupState: state, inputs: inputs);
+        _reportIgnoredInbounds(state.profileId, built.ignoredInbounds);
+        return _Built(state, built);
+      } catch (error) {
+        failed = _Unbuilt('build profile: ${compactError(error)}');
+        rethrow;
+      }
+    }, title: 'build profile');
+    return built ?? failed!;
   }
 
   Future<SetupResult> apply({
     bool force = false,
     bool silence = false,
     Future<void> Function()? preloadInvoke,
-    FutureOr Function()? onUpdated,
-    FutureOr Function()? onUnchanged,
+    required FutureOr Function() onUpdated,
+    required FutureOr Function() onUnchanged,
     CoreRestart? restart,
   }) async {
     final profile = await _refreshCurrentProfile();
@@ -345,35 +342,27 @@ class _SetupConfigApplier {
     AppliedConfig? unchanged;
     await globalState.loadingRun(
       () async {
-        SetupState? setupState;
-        final realProfile = await globalState.safeRun(() async {
-          final state = await _ref.read(setupStateProvider(profile?.id).future);
-          setupState = state;
-          final built = await _buildProfile(setupState: state, inputs: inputs);
-          _reportIgnoredInbounds(state.profileId, built.ignoredInbounds);
-          return built;
-        }, title: 'build profile');
-        profileFailed = realProfile == null;
-        final SetupParams setupParams;
+        final build = await _build(profile, inputs);
+        profileFailed = build is _Unbuilt;
+        final CoreOptions options;
+        final TailscaleInbound tailscaleInbound;
         final AppliedConfig onceApplied;
-        final Future<void> Function() keep;
+        final void Function() keep;
         try {
-          setupParams = _ref
-              .read(setupParamsProvider)
-              .copyWith(
-                base: realProfile?.base,
-                tailscaleInbound: realProfile == null
-                    ? const TailscaleInbound()
-                    : inputs.tailscale.openInbound(
-                        safeMode: _ref.read(safeModeProvider),
-                      ),
-              );
-          onceApplied = switch ((setupState, realProfile)) {
-            (final state?, final built?) => AppliedRunning(built.md5, (
-              counts: built.counts,
-              inputs: (state, inputs, _appliedParams),
-            ), built.via),
-            _ => const AppliedFallback(),
+          options = _ref.read(coreOptionsProvider);
+          tailscaleInbound = switch (build) {
+            _Built() => inputs.tailscale.openInbound(
+              safeMode: _ref.read(safeModeProvider),
+            ),
+            _Unbuilt() => const TailscaleInbound(),
+          };
+          onceApplied = switch (build) {
+            _Built(:final state, profile: final built) => AppliedRunning(
+              built.md5,
+              (counts: built.counts, inputs: (state, inputs, options)),
+              built.via,
+            ),
+            _Unbuilt() => const AppliedFallback(),
           };
           if (onceApplied case AppliedRunning(
             :final md5,
@@ -381,16 +370,18 @@ class _SetupConfigApplier {
             unchanged = onceApplied;
             return;
           }
-          keep = await _markUnknown(session);
+          keep = _markUnknown(session);
         } catch (e, s) {
           prepareFailure = (e, s);
           return;
         }
+        final (Object, StackTrace)? preloadFailure;
         try {
-          await _pushToCore(
+          preloadFailure = await _pushToCore(
             profile: profile,
-            realProfile: realProfile,
-            setupParams: setupParams,
+            build: build,
+            options: options,
+            tailscaleInbound: tailscaleInbound,
             session: session,
             keep: keep,
             preloadInvoke: preloadInvoke,
@@ -403,11 +394,9 @@ class _SetupConfigApplier {
           }
           rethrow;
         }
-        await _recordApplied(
-          onceApplied,
-          setupParams.tailscaleInbound,
-          onUpdated: onUpdated,
-        );
+        // Kept first: what runs after the apply may fail and end the closure.
+        handoffFailure = preloadFailure;
+        await _recordApplied(onceApplied, onUpdated: onUpdated);
       },
       silence: true,
       tag: !silence ? LoadingTag.proxies : null,
@@ -417,10 +406,9 @@ class _SetupConfigApplier {
     }
     if (unchanged != null) {
       recordConfig(unchanged!);
-      await preloadInvoke?.call();
       await loadConfigWarnings();
       await _patchHostSettings(inputs.patchConfig, session);
-      await onUnchanged?.call();
+      await onUnchanged();
       return SetupResult.applied;
     }
     lastPushDuration = pushWatch.elapsed;
@@ -437,11 +425,11 @@ class _SetupConfigApplier {
 typedef TailnetPick = ({Profile profile, String? name, bool Function() valid});
 
 mixin _SetupTailnet on _$SetupAction {
-  _SetupConfigApplier get _applier;
   SerialTaskScheduler get _setupScheduler;
   _RunMark get _runMark;
   void applyProfileDebounce({bool silence, bool force});
   CoreController get _core;
+  Future<SetupResult> _applyQueued({bool silence});
 
   bool _accepts(TailnetPick pick) {
     final (:profile, :name, :valid) = pick;
@@ -618,31 +606,18 @@ mixin _SetupTailnet on _$SetupAction {
     try {
       return await _setupScheduler.run(() async {
         if (!eligible()) return false;
-        // A host taking over between the RPC and the next apply must push even the old YAML.
-        await preferences.saveAppliedConfigMark(const AppliedConfigMark.none());
-        if (!eligible()) return false;
-        var uncertain = true;
-        try {
-          await ref.read(coreHandlerProvider).api.setExitNode(address);
-          if (!eligible()) return false;
-          ref
-              .read(tailscaleSettingProvider.notifier)
-              .update((current) => current.copyWith(exitNode: address));
-          return true;
-        } on CoreMethodException catch (error) {
-          if (!isUnansweredCoreError(error) && error.code != 'cancelled') {
-            uncertain = false;
-            rethrow;
-          }
-          return false;
-        } on TimeoutException {
-          return false;
-        } finally {
-          if (ref.mounted && uncertain) {
-            _applier.recordConfig(const AppliedUnknown());
-            applyProfileDebounce(force: true, silence: true);
-          }
+        final settings = ref.read(tailscaleSettingProvider.notifier);
+        settings.update((current) => current.copyWith(exitNode: address));
+        if (await _applyQueued(silence: true) is _Applied) return true;
+        // A Core that never answered may have taken it.
+        if (globalState.appliedConfig is! AppliedUnknown) {
+          settings.update(
+            (current) => current.exitNode == address
+                ? current.copyWith(exitNode: wanted.exitNode)
+                : current,
+          );
         }
+        return false;
       });
     } finally {
       watch.close();

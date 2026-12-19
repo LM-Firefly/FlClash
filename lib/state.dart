@@ -13,7 +13,7 @@ import 'common/common.dart';
 import 'enum/enum.dart';
 import 'models/models.dart';
 
-typedef AppliedInputs = (SetupState, ConfigInputs, SetupParams);
+typedef AppliedInputs = (SetupState, ConfigInputs, CoreOptions);
 
 sealed class AppliedConfig {
   const AppliedConfig();
@@ -29,13 +29,11 @@ final class AppliedFallback extends AppliedConfig {
 }
 
 final class AppliedRunning extends AppliedConfig {
-  const AppliedRunning(this.md5, [this.built, this.via]);
+  const AppliedRunning(this.md5, this.built, [this.via]);
 
   final String md5;
   final String? via;
-
-  /// Absent for a run taken over by its saved md5.
-  final ({ConfigCounts counts, AppliedInputs inputs})? built;
+  final ({ConfigCounts counts, AppliedInputs inputs}) built;
 }
 
 class GlobalState {
@@ -71,7 +69,7 @@ class GlobalState {
   };
 
   ConfigCounts? get lastConfigCounts => switch (appliedConfig) {
-    AppliedRunning(:final built) => built?.counts,
+    AppliedRunning(:final built) => built.counts,
     AppliedFallback() => configCountsOf(const {}),
     AppliedUnknown() => null,
   };

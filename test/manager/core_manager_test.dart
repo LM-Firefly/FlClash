@@ -71,7 +71,6 @@ ProxyGroupsDto _proxyListing(String name) => ProxyGroupsDto(
 class _ApplyRecordingSetupAction extends SetupAction {
   int updates = 0;
   int applies = 0;
-  int forcedApplies = 0;
   int globalRulesApplies = 0;
 
   @override
@@ -85,7 +84,6 @@ class _ApplyRecordingSetupAction extends SetupAction {
   @override
   void applyProfileDebounce({bool silence = false, bool force = false}) {
     applies++;
-    if (force) forcedApplies++;
   }
 }
 
@@ -296,8 +294,7 @@ Future<void> _waitForSetupToSettle(
 }
 
 Future<List<WarningInfo>> _applied(MockCoreApi api) => api.applyConfig(
-  profilePath: any(named: 'profilePath'),
-  overlay: any(named: 'overlay'),
+  profile: any(named: 'profile'),
   selection: any(named: 'selection'),
   options: any(named: 'options'),
   host: any(named: 'host'),
@@ -309,8 +306,20 @@ void main() {
 
   setUpAll(() async {
     registerFallbackValue(const CoreOptionsArg(testUrl: ''));
+    registerFallbackValue(const WholeProfile('/'));
     registerFallbackValue(const ConfigPatch());
     registerFallbackValue(LogLevel.info);
+    registerFallbackValue(
+      const HostSettings(
+        externalController: '',
+        secret: '',
+        externalControllerCors: ControllerCorsArg(
+          allowOrigins: [],
+          allowPrivateNetwork: false,
+        ),
+        hostCredential: '',
+      ),
+    );
     loadAppLocalizations(const Locale('en'));
     await mockPreferences();
     profileSwitchTempDir = Directory.systemTemp.createTempSync(
@@ -2279,13 +2288,13 @@ void main() {
           const PatchClashConfig(mitm: Mitm(enable: true));
       await tester.pumpAndSettle();
       expect(await container.read(enabledMitmModulesProvider.future), isEmpty);
-      final before = setup.forcedApplies;
+      final before = setup.applies;
 
       fails = false;
       container.invalidate(mitmModuleContentProvider(7));
       await tester.pumpAndSettle();
 
-      expect(setup.forcedApplies - before, asks ? 0 : 1);
+      expect(setup.applies - before, asks ? 0 : 1);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -2945,6 +2954,7 @@ void main() {
               mode: 'rule',
               allowLan: false,
             ),
+            fellBack: true,
           );
         });
         when(
@@ -3042,10 +3052,6 @@ void main() {
         await tester.pump();
         expect(generalCalls, 2);
         expect(secondContainer.read(coreStateSyncProvider).rejected, isFalse);
-        final recoveredMark = await tester.runAsync(
-          preferences.getAppliedConfigMark,
-        );
-        expect(recoveredMark!.kind, AppliedConfigKind.valid);
         debouncer.cancel(FunctionTag.updateConfig);
         debouncer.cancel(FunctionTag.updateGroups);
         await tester.pumpWidget(const SizedBox.shrink());

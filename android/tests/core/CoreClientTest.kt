@@ -259,7 +259,7 @@ class CoreClientTest {
         var checkedWhileDelivering: Boolean? = null
 
         val setup =
-            CoreClient(core).quickSetup(JsonObject(), JsonParser.parseString("""{"options":{}}""")) { pem ->
+            CoreClient(core).quickSetup(JsonObject(), JsonParser.parseString("""{"platform":{}}""")) { pem ->
                 checkedWhileDelivering = core.delivering.get()
                 pem == "P"
             }
@@ -269,7 +269,8 @@ class CoreClientTest {
 
         assertEquals(false, checkedWhileDelivering)
         val apply = core.sent.single { it.get("method").asString == "config.apply" }
-        assertEquals("F", apply.getAsJsonObject("params").getAsJsonObject("options").get("mitmTrustedCa").asString)
+        val replay = apply.getAsJsonObject("params").getAsJsonObject("source").getAsJsonObject("replay")
+        assertEquals("F", replay.getAsJsonObject("platform").get("mitmTrustedCa").asString)
         assertEquals("config.apply", core.methods().last())
         assertFalse("engine.start" in core.methods())
     }

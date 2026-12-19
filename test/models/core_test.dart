@@ -1,39 +1,8 @@
-import 'dart:convert';
-
-import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('SetupParams', () {
-    test('fromJson reads the selection and camel-case options', () {
-      final json = {
-        'selection': {'G1': 'P1'},
-        'options': {'testUrl': 'http://test.com', 'skipCertVerify': true},
-      };
-      final params = SetupParams.fromJson(json);
-      expect(params.selectedMap, {'G1': 'P1'});
-      expect(params.options.testUrl, 'http://test.com');
-      expect(params.options.skipCertVerify, isTrue);
-    });
-
-    test('toJson writes the selection and camel-case options', () {
-      const params = SetupParams(
-        selectedMap: {'G1': 'P1'},
-        options: CoreOptions(testUrl: 'http://t.com'),
-      );
-      final json = jsonDecode(jsonEncode(params)) as Map<String, Object?>;
-      expect(json['selection'], {'G1': 'P1'});
-      expect(json['options'], {
-        'testUrl': 'http://t.com',
-        'skipCertVerify': false,
-        'delayTestTimeout': defaultDelayTestTimeout,
-        'mitmCapture': false,
-      });
-    });
-  });
-
   group('VpnOptions.effective', () {
     const options = VpnOptions(
       enable: true,

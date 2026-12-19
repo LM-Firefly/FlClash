@@ -10,8 +10,6 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/android_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -29,6 +27,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' show join;
 import 'package:riverpod/misc.dart' show Override, ProviderException;
 import 'package:riverpod/riverpod.dart';
 import 'package:yaml/yaml.dart';
@@ -63,6 +62,17 @@ class _ListenerHandoffFailureSetupAction extends SetupAction {
     if (running) {
       throw StateError('listener handoff failed');
     }
+  }
+}
+
+class _ListeningSetupAction extends SetupAction {
+  final List<bool> listening = [];
+  StateError? handoffFailure;
+
+  @override
+  Future<void> setListening(bool running) async {
+    listening.add(running);
+    if (handoffFailure case final failure? when running) throw failure;
   }
 }
 
@@ -318,8 +328,7 @@ ConfigInputs _inputs([
 );
 
 Future<List<WarningInfo>> _applied(MockCoreApi api) => api.applyConfig(
-  profilePath: any(named: 'profilePath'),
-  overlay: any(named: 'overlay'),
+  profile: any(named: 'profile'),
   selection: any(named: 'selection'),
   options: any(named: 'options'),
   host: any(named: 'host'),
@@ -366,15 +375,6 @@ GroupInfo _groupInfo(
   icon: '',
   emptyFallback: '',
 );
-
-class _PendingPreferences extends InMemorySharedPreferencesStore {
-  _PendingPreferences() : super.empty();
-
-  final opening = Completer<Map<String, Object>>();
-
-  @override
-  Future<Map<String, Object>> getAll() => opening.future;
-}
 
 class _Observations {
   static const channel = MethodChannel('$packageName/service/observation');
@@ -474,6 +474,18 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const CoreOptionsArg(testUrl: ''));
     registerFallbackValue(const ConfigPatch());
+    registerFallbackValue(const WholeProfile('/'));
+    registerFallbackValue(
+      const HostSettings(
+        externalController: '',
+        secret: '',
+        externalControllerCors: ControllerCorsArg(
+          allowOrigins: [],
+          allowPrivateNetwork: false,
+        ),
+        hostCredential: '',
+      ),
+    );
   });
 
   late TestSetupAction action;
@@ -2326,18 +2338,16 @@ void main() {
       expect(action.applyProfileCalls, 1);
     });
 
-    test('takes over a run the service already has without pushing the config '
-        'it runs again, which would make url-test groups re-pick', () async {
+    test('takes over a run the service already has and pushes its config '
+        'again', () async {
       final appliedConfig = globalState.appliedConfig;
       addTearDown(() => globalState.appliedConfig = appliedConfig);
-      await mockPreferences({appliedConfigMd5Key: 'running'});
       action.serviceStart = DateTime.now().subtract(const Duration(minutes: 1));
 
       await container.read(setupActionProvider.notifier).initStatus();
 
       expect(action.coreRunningCalls, [true]);
-      expect(action.appliedForce, [false]);
-      expect(globalState.lastConfigMd5, 'running');
+      expect(action.appliedForce, [true]);
       expect(container.read(isStartProvider), isTrue);
     });
   });
@@ -3792,34 +3802,6 @@ void main() {
         );
       }
 
-      test(
-        'a replacement while the applied mark loads keeps its own target',
-        () async {
-          snapshot = 1000;
-          final store = _PendingPreferences();
-          SharedPreferences.setMockInitialValues({});
-          SharedPreferencesStorePlatform.instance = store;
-          final opening = preferences.rebind();
-          addTearDown(() => mockPreferences());
-          globalState.appliedConfig = const AppliedRunning('new');
-          final result = setup.initStatus();
-          await pumpEventQueue();
-          expect(names(), ['restore']);
-          expect(building.isCompleted, isFalse);
-          await setup.setRunning(true);
-          store.opening.complete({'flutter.$appliedConfigMd5Key': 'old'});
-          await opening;
-          await building.future;
-          expect(names(), ['restore', 'claim']);
-          expect(globalState.lastConfigMd5, 'new');
-          build.complete(nullProfileSetupState);
-          apply.complete(const []);
-          await result;
-          expect(names(), ['restore', 'claim', 'start']);
-          expect(number(messages.last), number(messages[1]));
-        },
-      );
-
       for (final entry in ['auto', 'adopt', 'relaunch', 'click']) {
         test('rollback on $entry follows the resumed receipt', () async {
           scoped.read(currentSSIDProvider.notifier).value = 'Office';
@@ -4130,36 +4112,64 @@ void main() {
     });
 
     test(
-      'a refresh failure still runs core.setupConfig and preloadInvoke',
+      'a refresh failure still applies and hands the start its listeners',
       () async {
         final profile = Profile.normal(label: 'p', url: 'http://127.0.0.1:9/');
         final mocks = coreMocks();
+        when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
         when(() => _applied(mocks.api)).thenAnswer((_) async => const []);
-        var preloadRan = false;
         final scoped = ProviderContainer(
           overrides: [
             profilesProvider.overrideWith(() => TestProfiles([profile])),
             currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
             setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
             coreHandlerProvider.overrideWithValue(mocks.controller),
-            setupActionProvider.overrideWith(SetupAction.new),
+            setupActionProvider.overrideWith(_ListeningSetupAction.new),
           ],
         );
         addTearDown(scoped.dispose);
 
-        await scoped
-            .read(setupActionProvider.notifier)
-            .applyProfile(
-              force: true,
-              preloadInvoke: () async {
-                preloadRan = true;
-              },
-            );
+        final action =
+            scoped.read(setupActionProvider.notifier) as _ListeningSetupAction;
 
-        expect(preloadRan, isTrue);
+        expect(await action.setRunning(true, initialize: true), isTrue);
+
+        expect(action.listening, [true]);
         verify(() => _applied(mocks.api)).called(1);
       },
     );
+
+    test('D1 an apply the core took is settled though the start fails to '
+        'hand its listeners over, and the start still fails', () async {
+      final profile = Profile.normal(label: 'p', url: 'http://127.0.0.1:9/');
+      final mocks = coreMocks();
+      when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
+      when(() => _applied(mocks.api)).thenAnswer((_) async => const []);
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          setupActionProvider.overrideWith(_ListeningSetupAction.new),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      final appliedConfig = globalState.appliedConfig;
+      addTearDown(() => globalState.appliedConfig = appliedConfig);
+      globalState.appliedConfig = const AppliedUnknown();
+
+      final action =
+          scoped.read(setupActionProvider.notifier) as _ListeningSetupAction
+            ..handoffFailure = StateError('handoff failed');
+
+      expect(await action.setRunning(true, initialize: true), isFalse);
+
+      verify(() => _applied(mocks.api)).called(1);
+      expect(globalState.appliedConfig, isA<AppliedRunning>());
+      expect(action.listening, [true, false]);
+      expect(scoped.read(runTimeProvider), isNull);
+    });
 
     test('F2209 a missing config is still fetched after its details were '
         'read', () async {
@@ -4343,18 +4353,17 @@ void main() {
         final host =
             verify(
                   () => mocks.api.applyConfig(
-                    profilePath: any(named: 'profilePath'),
-                    overlay: any(named: 'overlay'),
+                    profile: any(named: 'profile'),
                     selection: any(named: 'selection'),
                     options: any(named: 'options'),
                     host: captureAny(named: 'host'),
                     tailscaleInbound: any(named: 'tailscaleInbound'),
                   ),
                 ).captured.single
-                as Map<String, Object?>;
-        expect(host['externalController'], '127.0.0.1:9090');
-        expect(host['secret'], 's');
-        expect(host['hostCredential'], 'h:s');
+                as HostSettings;
+        expect(host.externalController, '127.0.0.1:9090');
+        expect(host.secret, 's');
+        expect(host.hostCredential, 'h:s');
         verifyNever(() => mocks.api.patchConfig(any()));
       },
     );
@@ -4469,10 +4478,14 @@ void main() {
       );
     });
 
-    test('a rejected config with preloadInvoke clears stale warnings, marks '
+    test('a rejected config on a start clears stale warnings, marks '
         'sync rejected, and shows the rejection message', () async {
       final profile = Profile.normal(label: 'p', url: 'http://127.0.0.1:9/');
       final mocks = coreMocks();
+      when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
+      when(
+        () => mocks.api.watchTraffic(intervalMs: any(named: 'intervalMs')),
+      ).thenAnswer((_) => const Stream.empty());
       const warningInfo = WarningInfo(
         level: 'warning',
         path: 'inbound-tfo',
@@ -4509,12 +4522,13 @@ void main() {
           currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
           setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
           coreHandlerProvider.overrideWithValue(mocks.controller),
-          setupActionProvider.overrideWith(SetupAction.new),
+          setupActionProvider.overrideWith(_ListeningSetupAction.new),
         ],
       );
       addTearDown(scoped.dispose);
       scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      final setupAction = scoped.read(setupActionProvider.notifier);
+      final setupAction =
+          scoped.read(setupActionProvider.notifier) as _ListeningSetupAction;
 
       expect(await setupAction.applyProfile(force: true), isTrue);
       expect(scoped.read(configWarningsStateProvider), [warning]);
@@ -4526,21 +4540,8 @@ void main() {
 
       rejecting = true;
       currentWarnings = const [];
-      var preloaded = false;
-      await expectLater(
-        setupAction.applyProfile(
-          force: true,
-          preloadInvoke: () async => preloaded = true,
-        ),
-        throwsA(
-          isA<MessageException>().having(
-            (e) => e.message,
-            'message',
-            'rules[0] error: proxy [Missing] not found',
-          ),
-        ),
-      );
-      expect(preloaded, isTrue);
+      expect(await setupAction.setRunning(true, initialize: true), isFalse);
+      expect(setupAction.listening.first, isTrue);
       expect(scoped.read(coreStateSyncProvider).rejected, isTrue);
       expect(scoped.read(configWarningsStateProvider), isEmpty);
       expect(
@@ -4553,66 +4554,68 @@ void main() {
       );
     });
 
-    test('an apply that succeeds while preloadInvoke fails clears rejected and '
-        'resumes state sync', () async {
-      final profile = Profile.normal(label: 'p', url: 'http://127.0.0.1:9/');
-      final mocks = coreMocks();
-      var rejecting = true;
-      when(() => _applied(mocks.api)).thenAnswer((_) async {
-        if (rejecting) {
-          throw CoreMethodException.fromError({
-            'message': 'rules[0] error: proxy [Missing] not found',
-            'data': {
-              'kind': 'rejected',
-              'issues': [
-                {'message': 'rules[0] error: proxy [Missing] not found'},
-              ],
-              'fellBack': true,
-            },
-          });
-        }
-        return const [];
-      });
-      when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
-      final scoped = ProviderContainer(
-        overrides: [
-          profilesProvider.overrideWith(() => TestProfiles([profile])),
-          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-          setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
-          coreHandlerProvider.overrideWithValue(mocks.controller),
-          setupActionProvider.overrideWith(SetupAction.new),
-        ],
-      );
-      addTearDown(scoped.dispose);
-      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      final setupAction = scoped.read(setupActionProvider.notifier);
-      final sync = scoped.read(coreStateSyncProvider);
+    test(
+      'an apply that succeeds while the start handoff fails clears rejected and '
+      'resumes state sync',
+      () async {
+        final profile = Profile.normal(label: 'p', url: 'http://127.0.0.1:9/');
+        final mocks = coreMocks();
+        when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
+        when(
+          () => mocks.api.watchTraffic(intervalMs: any(named: 'intervalMs')),
+        ).thenAnswer((_) => const Stream.empty());
+        var rejecting = true;
+        when(() => _applied(mocks.api)).thenAnswer((_) async {
+          if (rejecting) {
+            throw CoreMethodException.fromError({
+              'message': 'rules[0] error: proxy [Missing] not found',
+              'data': {
+                'kind': 'rejected',
+                'issues': [
+                  {'message': 'rules[0] error: proxy [Missing] not found'},
+                ],
+                'fellBack': true,
+              },
+            });
+          }
+          return const [];
+        });
+        when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            setupActionProvider.overrideWith(_ListeningSetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        final setupAction =
+            scoped.read(setupActionProvider.notifier) as _ListeningSetupAction;
+        final sync = scoped.read(coreStateSyncProvider);
 
-      expect(await setupAction.applyProfile(force: true), isFalse);
-      expect(sync.rejected, isTrue);
-      expect(sync.resync(), isNull);
+        expect(await setupAction.applyProfile(force: true), isFalse);
+        expect(sync.rejected, isTrue);
+        expect(sync.resync(), isNull);
 
-      rejecting = false;
-      await expectLater(
-        setupAction.applyProfile(
-          force: true,
-          preloadInvoke: () async => throw StateError('vpn refused'),
-        ),
-        throwsA(
-          isA<StateError>().having((e) => e.message, 'message', 'vpn refused'),
-        ),
-      );
-      expect(sync.rejected, isFalse);
-      expect(sync.profileId, profile.id);
-      expect(sync.resync(), isNotNull);
-    });
+        rejecting = false;
+        setupAction.handoffFailure = StateError('vpn refused');
+        expect(await setupAction.setRunning(true, initialize: true), isFalse);
+        expect(sync.rejected, isFalse);
+        expect(sync.profileId, profile.id);
+        expect(sync.resync(), isNotNull);
+      },
+    );
 
     test('a profile build failure that applies empty config while '
-        'preloadInvoke fails marks sync rejected', () async {
+        'the start\'s handoff fails marks sync rejected', () async {
       await mockPreferences();
       addTearDown(() => mockPreferences());
       final profile = Profile.normal(label: 'broken');
       final mocks = coreMocks();
+      when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
       when(
         () => mocks.api.inspectProfile(any()),
       ).thenThrow(Exception('broken yaml'));
@@ -4626,73 +4629,57 @@ void main() {
                 nullProfileSetupState.copyWith(profileId: profileId),
           ),
           coreHandlerProvider.overrideWithValue(mocks.controller),
-          setupActionProvider.overrideWith(SetupAction.new),
+          setupActionProvider.overrideWith(_ListeningSetupAction.new),
         ],
       );
       addTearDown(scoped.dispose);
       final sync = scoped.read(coreStateSyncProvider);
 
-      await expectLater(
-        scoped
-            .read(setupActionProvider.notifier)
-            .applyProfile(
-              force: true,
-              preloadInvoke: () async => throw StateError('vpn refused'),
-            ),
-        throwsA(
-          isA<StateError>().having((e) => e.message, 'message', 'vpn refused'),
-        ),
-      );
+      final action =
+          scoped.read(setupActionProvider.notifier) as _ListeningSetupAction
+            ..handoffFailure = StateError('vpn refused');
+      expect(await action.setRunning(true, initialize: true), isFalse);
       expect(sync.rejected, isTrue);
       expect(sync.profileId, isNull);
       expect(sync.resync(), isNull);
-      expect(
-        await preferences.getAppliedConfigMark(),
-        const AppliedConfigMark.emptyFallback(),
-      );
     });
 
-    test('an empty config the Core took while preloadInvoke fails marks the '
-        'fallback but records nothing as applied', () async {
-      await mockPreferences();
-      addTearDown(() => mockPreferences());
-      final profile = Profile.normal(label: 'broken');
-      final mocks = coreMocks();
-      when(
-        () => mocks.api.inspectProfile(any()),
-      ).thenThrow(Exception('broken yaml'));
-      when(() => _applied(mocks.api)).thenAnswer((_) async => const []);
-      final scoped = ProviderContainer(
-        overrides: [
-          profilesProvider.overrideWith(() => TestProfiles([profile])),
-          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-          setupStateProvider.overrideWith(
-            (_, profileId) =>
-                nullProfileSetupState.copyWith(profileId: profileId),
-          ),
-          coreHandlerProvider.overrideWithValue(mocks.controller),
-          setupActionProvider.overrideWith(SetupAction.new),
-        ],
-      );
-      addTearDown(scoped.dispose);
-
-      await expectLater(
-        scoped
-            .read(setupActionProvider.notifier)
-            .applyProfile(
-              force: true,
-              preloadInvoke: () async => throw StateError('vpn refused'),
+    test(
+      'a fallback the Core took while the start handoff fails is recorded as '
+      'a fallback',
+      () async {
+        await mockPreferences();
+        addTearDown(() => mockPreferences());
+        final profile = Profile.normal(label: 'broken');
+        final mocks = coreMocks();
+        when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
+        when(
+          () => mocks.api.inspectProfile(any()),
+        ).thenThrow(Exception('broken yaml'));
+        when(() => _applied(mocks.api)).thenAnswer((_) async => const []);
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            setupStateProvider.overrideWith(
+              (_, profileId) =>
+                  nullProfileSetupState.copyWith(profileId: profileId),
             ),
-        throwsStateError,
-      );
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            setupActionProvider.overrideWith(_ListeningSetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
 
-      expect(globalState.lastConfigCounts, isNull);
-      expect(globalState.lastConfigMd5, isNull);
-      expect(
-        await preferences.getAppliedConfigMark(),
-        const AppliedConfigMark.emptyFallback(),
-      );
-    });
+        final action =
+            scoped.read(setupActionProvider.notifier) as _ListeningSetupAction
+              ..handoffFailure = StateError('vpn refused');
+        expect(await action.setRunning(true, initialize: true), isFalse);
+
+        expect(globalState.appliedConfig, isA<AppliedFallback>());
+        expect(globalState.lastConfigMd5, isNull);
+      },
+    );
 
     test('a resume that finds the config already applied still shows the '
         'warnings the Core kept from it', () async {
@@ -4793,7 +4780,7 @@ void main() {
     );
 
     test(
-      'a profile that fails to build still pushes the empty config to core',
+      'a profile that fails to build has the Core install its fallback',
       () async {
         await mockPreferences();
         addTearDown(() => mockPreferences());
@@ -4802,11 +4789,9 @@ void main() {
         when(
           () => mocks.api.inspectProfile(any()),
         ).thenThrow(Exception('broken yaml'));
-        String? pushedConfig;
-        when(() => _applied(mocks.api)).thenAnswer((_) async {
-          pushedConfig = await File(
-            await appPath.configFilePath,
-          ).readAsString();
+        ApplyProfile? pushed;
+        when(() => _applied(mocks.api)).thenAnswer((call) async {
+          pushed = call.namedArguments[#profile] as ApplyProfile;
           return const [];
         });
         final scoped = ProviderContainer(
@@ -4835,119 +4820,18 @@ void main() {
             .applyProfile(force: true);
 
         expect(succeeded, isFalse);
-        expect(pushedConfig, isEmpty);
+        expect(
+          pushed,
+          isA<FallbackProfile>().having(
+            (profile) => profile.reason,
+            'reason',
+            contains('broken yaml'),
+          ),
+        );
         expect(scoped.read(currentProfileIdProvider), profile.id);
         expect(sync.rejected, isTrue);
         expect(sync.resync(), isNull);
         expect(resyncs, 0);
-        expect(
-          await preferences.getAppliedConfigMark(),
-          const AppliedConfigMark.emptyFallback(),
-        );
-      },
-    );
-
-    test(
-      'applied config mark updates from emptyFallback to valid and clears on '
-      'Core rejection',
-      () async {
-        await mockPreferences();
-        addTearDown(() => mockPreferences());
-        final profile = Profile.normal(label: 'p');
-        final mocks = coreMocks();
-        var failBuild = true;
-        var coreRejects = false;
-        when(() => mocks.api.inspectProfile(any())).thenAnswer((_) async {
-          if (failBuild) {
-            throw Exception('broken script');
-          }
-          return _inspected();
-        });
-        when(() => _applied(mocks.api)).thenAnswer((_) async {
-          if (coreRejects) {
-            throw CoreMethodException.fromError({
-              'message': 'rejected',
-              'data': {
-                'kind': 'rejected',
-                'issues': [
-                  {'message': 'rejected'},
-                ],
-                'fellBack': true,
-              },
-            });
-          }
-          return const [];
-        });
-        when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
-        final scoped = ProviderContainer(
-          overrides: [
-            profilesProvider.overrideWith(() => TestProfiles([profile])),
-            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-            setupStateProvider.overrideWith(
-              (_, profileId) =>
-                  nullProfileSetupState.copyWith(profileId: profileId),
-            ),
-            coreHandlerProvider.overrideWithValue(mocks.controller),
-            setupActionProvider.overrideWith(SetupAction.new),
-          ],
-        );
-        addTearDown(scoped.dispose);
-        final setup = scoped.read(setupActionProvider.notifier);
-
-        expect(await setup.applyProfile(force: true), isFalse);
-        expect(
-          await preferences.getAppliedConfigMark(),
-          const AppliedConfigMark.emptyFallback(),
-        );
-
-        failBuild = false;
-        expect(await setup.applyProfile(force: true), isTrue);
-        final validMark = await preferences.getAppliedConfigMark();
-        expect(validMark.kind, AppliedConfigKind.valid);
-        expect(validMark.md5, isNotEmpty);
-
-        coreRejects = true;
-        expect(await setup.applyProfile(force: true), isFalse);
-        expect(
-          await preferences.getAppliedConfigMark(),
-          const AppliedConfigMark.none(),
-        );
-      },
-    );
-
-    test(
-      'a config write failure reports setup as failed without calling core',
-      () async {
-        final configPath = await appPath.configFilePath;
-        final configFile = File(configPath);
-        if (await configFile.exists()) {
-          await configFile.delete();
-        }
-        final configAsDirectory = Directory(configPath);
-        await configAsDirectory.create(recursive: true);
-
-        final mocks = coreMocks();
-        when(() => _applied(mocks.api)).thenAnswer((_) async => const []);
-        final scoped = ProviderContainer(
-          overrides: [
-            currentProfileProvider.overrideWithValue(null),
-            setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
-            coreHandlerProvider.overrideWithValue(mocks.controller),
-            setupActionProvider.overrideWith(SetupAction.new),
-          ],
-        );
-        addTearDown(scoped.dispose);
-
-        try {
-          final succeeded = await scoped
-              .read(setupActionProvider.notifier)
-              .applyProfile(force: true);
-
-          expect(succeeded, isFalse);
-          verifyNever(() => _applied(mocks.api));
-        } finally {
-          await configAsDirectory.delete(recursive: true);
-        }
       },
     );
 
@@ -4962,7 +4846,7 @@ void main() {
         Map<String, dynamic>? pushedOverlay;
         when(() => _applied(mocks.api)).thenAnswer((invocation) async {
           pushedOverlay =
-              invocation.namedArguments[#overlay] as Map<String, dynamic>?;
+              (invocation.namedArguments[#profile] as MergedProfile).overlay;
           return const [];
         });
         final scoped = ProviderContainer(
@@ -5014,7 +4898,7 @@ void main() {
       final overlays = <Map<String, dynamic>?>[];
       when(() => _applied(mocks.api)).thenAnswer((invocation) async {
         overlays.add(
-          invocation.namedArguments[#overlay] as Map<String, dynamic>?,
+          (invocation.namedArguments[#profile] as MergedProfile).overlay,
         );
         return const [];
       });
@@ -5178,8 +5062,7 @@ void main() {
       await setupAction.applyProfile();
     });
 
-    test('a config the Core already runs is not pushed again, while the start '
-        'riding on it still opens the listeners', () async {
+    test('a config the Core already runs is not pushed again', () async {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
       when(
@@ -5202,17 +5085,8 @@ void main() {
       await setupAction.applyProfile(force: true);
       final counts = globalState.lastConfigCounts;
       expect(counts, isNotNull);
-      globalState.appliedConfig = AppliedRunning(globalState.lastConfigMd5!);
 
-      var listenersOpened = false;
-      final applied = await setupAction.applyProfile(
-        preloadInvoke: () async {
-          listenersOpened = true;
-        },
-      );
-
-      expect(applied, isTrue);
-      expect(listenersOpened, isTrue);
+      expect(await setupAction.applyProfile(), isTrue);
       expect(globalState.lastConfigCounts, counts);
       verify(() => _applied(mocks.api)).called(1);
     });
@@ -5422,9 +5296,10 @@ void main() {
           (_) => Stream.value(const MeshStatus(state: MeshState.needsLogin)),
         );
         when(() => _applied(core.api)).thenAnswer((call) async {
-          expect(call.namedArguments[#profilePath], isNull);
-          expect(call.namedArguments[#overlay], isNull);
-          pushes.add(await File(await appPath.configFilePath).readAsString());
+          pushes.add(switch (call.namedArguments[#profile]) {
+            WholeProfile(:final path) => await File(path).readAsString(),
+            _ => '',
+          });
           return const [];
         });
         when(
@@ -5468,6 +5343,21 @@ void main() {
           MeshState.needsLogin,
         );
       }
+
+      test('a profile write failure reports setup as failed', () async {
+        await start(type: ProfileType.custom);
+        final temp = Directory(
+          await appPath.homeDirPath,
+        ).uri.resolve(coreTempDirectoryName);
+        if (Directory.fromUri(temp).existsSync()) {
+          Directory.fromUri(temp).deleteSync(recursive: true);
+        }
+        File.fromUri(temp).createSync();
+        addTearDown(() => File.fromUri(temp).deleteSync());
+
+        expect(await setup.applyProfile(force: true), isFalse);
+        expect(pushes, hasLength(1));
+      });
 
       test('custom groups only expose their own named nodes', () async {
         await start(type: ProfileType.custom);
@@ -5611,6 +5501,8 @@ void main() {
       final pushed = <Object?>[];
       late Completer<void> sent;
       late Completer<void> reply;
+      Exception? refusal;
+      var gated = false;
 
       Future<void> start({
         String exit = '',
@@ -5620,6 +5512,8 @@ void main() {
         sent = Completer<void>();
         reply = Completer<void>();
         pushed.clear();
+        refusal = null;
+        gated = false;
         mocks = coreMocks();
         when(
           () => mocks.api.inspectProfile(any()),
@@ -5628,13 +5522,16 @@ void main() {
         when(() => mocks.api.providers()).thenAnswer((_) async => const []);
         when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
         when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-          final overlay = invocation.namedArguments[#overlay] as Map;
+          final overlay =
+              (invocation.namedArguments[#profile] as MergedProfile).overlay
+                  as Map;
+          if (gated) {
+            sent.complete();
+            await reply.future;
+          }
+          if (refusal case final refusal?) throw refusal;
           pushed.add(overlay['mesh']?['tailscale']?['exit-node']);
           return const [];
-        });
-        when(() => mocks.api.setExitNode(any())).thenAnswer((_) async {
-          sent.complete();
-          await reply.future;
         });
         when(() => mocks.api.watchTailnet()).thenAnswer(
           (_) =>
@@ -5680,27 +5577,6 @@ void main() {
           MeshState.running,
         );
       }
-
-      test(
-        'the status and exit eligibility are withdrawn together until the next apply',
-        () async {
-          await start();
-          reply.complete();
-          expect(await action.selectTailnetExit(peer), isTrue);
-          await scoped.pump();
-          expect(scoped.read(tailnetStatusProvider).current, isNull);
-          expect(await action.selectTailnetExit(null), isFalse);
-          expect(await action.applyProfile(), isTrue);
-          expect(
-            (await scoped.read(tailnetStatusProvider.future))?.state,
-            MeshState.running,
-          );
-          when(() => mocks.api.setExitNode('')).thenAnswer((_) async {});
-          expect(await action.selectTailnetExit(null), isTrue);
-          await scoped.pump();
-          expect(scoped.read(tailnetStatusProvider).current, isNull);
-        },
-      );
 
       test(
         'inbound ports waiting for their apply leave the node as it is',
@@ -5948,35 +5824,29 @@ void main() {
           },
         );
 
-        test(
-          'neither an adopted hash nor a lost channel proves an idle node',
-          () async {
-            await start();
-            final applied = globalState.appliedConfig;
-            accept = false;
-            for (final mark in [
-              AppliedRunning(globalState.lastConfigMd5!),
-              const AppliedFallback(),
-              const AppliedUnknown(),
-            ]) {
-              globalState.appliedConfig = mark;
-              await edit(
-                (s) => s.acceptRoutes,
-                (s) => s.copyWith(acceptRoutes: true),
-              );
-            }
-            globalState.appliedConfig = applied;
-            scoped.read(coreStatusProvider.notifier).value =
-                CoreStatus.disconnected;
+        test('neither an apply without a record nor a lost channel proves an '
+            'idle node', () async {
+          await start();
+          final applied = globalState.appliedConfig;
+          accept = false;
+          for (final mark in const [AppliedFallback(), AppliedUnknown()]) {
+            globalState.appliedConfig = mark;
             await edit(
               (s) => s.acceptRoutes,
               (s) => s.copyWith(acceptRoutes: true),
             );
-            expect(prompts, hasLength(4));
-            expect(prompts.map((p) => p.$1), everyElement(isNull));
-            expect(saved().acceptRoutes, isFalse);
-          },
-        );
+          }
+          globalState.appliedConfig = applied;
+          scoped.read(coreStatusProvider.notifier).value =
+              CoreStatus.disconnected;
+          await edit(
+            (s) => s.acceptRoutes,
+            (s) => s.copyWith(acceptRoutes: true),
+          );
+          expect(prompts, hasLength(3));
+          expect(prompts.map((p) => p.$1), everyElement(isNull));
+          expect(saved().acceptRoutes, isFalse);
+        });
 
         test(
           'only an established stop permits editing without disruption',
@@ -6027,78 +5897,54 @@ void main() {
             await edit((s) => s.exitNode, (s) => s.copyWith(exitNode: ''));
             expect(prompts, hasLength(1));
             expect(saved().exitNode, peer.addrs.first);
-            verifyNever(() => mocks.api.setExitNode(any()));
           },
         );
       });
 
       for (final clearing in [false, true]) {
         test(
-          'an online ${clearing ? "clear" : "pick"} must push when an offline edit restores the old YAML',
+          'an online ${clearing ? "clear" : "pick"} is applied, and an offline edit back is pushed again',
           () async {
             final original = clearing ? peer.addrs.first : '';
+            final picked = clearing ? '' : peer.addrs.first;
             await start(exit: original);
-            final operation = action.selectTailnetExit(clearing ? null : peer);
-            await sent.future;
-            expect((await preferences.getAppliedConfigMark()).md5, isNull);
-            reply.complete();
-            expect(await operation, isTrue);
             expect(
-              scoped.read(tailscaleSettingProvider).exitNode,
-              clearing ? '' : peer.addrs.first,
+              await action.selectTailnetExit(clearing ? null : peer),
+              isTrue,
             );
+            expect(scoped.read(tailscaleSettingProvider).exitNode, picked);
             settings.update((s) => s.copyWith(exitNode: original));
             expect(await action.inputsApplied(), isFalse);
             expect(await action.applyProfile(), isTrue);
-            expect(pushed, List.filled(2, original.isEmpty ? null : original));
-            globalState.appliedConfig = AppliedRunning(
-              globalState.lastConfigMd5!,
-            );
-            expect(await action.applyProfile(), isTrue);
-            expect(pushed, hasLength(2));
+            String? sent(String exit) => exit.isEmpty ? null : exit;
+            expect(pushed, [sent(original), sent(picked), sent(original)]);
             expect(appliedTailnet?.exitNode, original);
           },
         );
       }
 
-      test(
-        'the pending force survives adoption of the original hash',
-        () async {
-          await start();
-          final md5 = globalState.lastConfigMd5!;
-          reply.complete();
-          expect(await action.selectTailnetExit(peer), isTrue);
-          settings.update((s) => s.copyWith(exitNode: ''));
-          globalState.appliedConfig = AppliedRunning(md5);
-          action.applyProfileDebounce();
-          debouncer.flush(FunctionTag.applyProfile);
-          expect(await action.applyProfile(), isTrue);
-          expect(pushed, [null, null]);
-        },
-      );
+      test('a refusal puts the exit back', () async {
+        await start();
+        refusal = const CoreMethodException(
+          code: 'rejected',
+          message: 'not an exit',
+        );
+        expect(await action.selectTailnetExit(peer), isFalse);
+        expect(scoped.read(tailscaleSettingProvider).exitNode, isEmpty);
+        expect(pushed, [null]);
+      });
 
-      test(
-        'a refusal permits retry, a lost reply does not establish the exit',
-        () async {
-          await start();
-          when(() => mocks.api.setExitNode(any())).thenThrow(
-            const CoreMethodException(code: 'invalid', message: 'not an exit'),
-          );
-          await expectLater(
-            action.selectTailnetExit(peer),
-            throwsA(isA<CoreMethodException>()),
-          );
-          expect(scoped.read(tailscaleSettingProvider).exitNode, isEmpty);
-          when(
-            () => mocks.api.setExitNode(any()),
-          ).thenThrow(TimeoutException('lost'));
-          expect(await action.selectTailnetExit(peer), isFalse);
-          verify(() => mocks.api.setExitNode(any())).called(2);
-          expect(scoped.read(tailscaleSettingProvider).exitNode, isEmpty);
-          expect(await action.applyProfile(), isTrue);
-          expect(pushed, [null, null]);
-        },
-      );
+      test('a lost reply leaves the exit as asked', () async {
+        await start();
+        refusal = TimeoutException('lost');
+        expect(await action.selectTailnetExit(peer), isFalse);
+        expect(
+          scoped.read(tailscaleSettingProvider).exitNode,
+          peer.addrs.first,
+        );
+        expect(globalState.appliedConfig, isA<AppliedUnknown>());
+        expect(pushed, [null]);
+      });
 
       test(
         'stale candidates cannot become another device by address',
@@ -6110,7 +5956,6 @@ void main() {
             ),
             isFalse,
           );
-          verifyNever(() => mocks.api.setExitNode(any()));
         },
       );
 
@@ -6118,11 +5963,13 @@ void main() {
         'a queued apply builds with the acknowledged exit after the initiating page leaves',
         () async {
           await start();
+          gated = true;
           final listener = scoped.listen(tailnetExitProvider, (_, _) {});
           final operation = scoped
               .read(tailnetExitProvider.notifier)
               .select(peer);
           await sent.future;
+          gated = false;
           listener.close();
           final apply = action.applyProfile();
           await scoped.pump();
@@ -6134,43 +5981,6 @@ void main() {
         },
       );
 
-      test('an exit reply cannot cross a local node change', () async {
-        final events = StreamController<MeshStatus>();
-        addTearDown(events.close);
-        MeshStatus running(String id) => MeshStatus(
-          state: MeshState.running,
-          own: MeshPeer(id: id, name: 'local'),
-          peers: const [peer],
-        );
-        events.add(running('a'));
-        await start(events: events.stream);
-        final operation = action.selectTailnetExit(peer);
-        await sent.future;
-        events.add(running('b'));
-        await scoped.pump();
-        reply.complete();
-        expect(await operation, isFalse);
-        expect(scoped.read(tailscaleSettingProvider).exitNode, isEmpty);
-      });
-
-      test(
-        'a reply from a previous network never commits its exit or proves the old hash',
-        () async {
-          await start();
-          final operation = action.selectTailnetExit(peer);
-          await sent.future;
-          settings.update(
-            (s) => s.copyWith(controlUrl: 'https://other.example'),
-          );
-          reply.complete();
-          expect(await operation, isFalse);
-          expect(scoped.read(tailscaleSettingProvider).exitNode, isEmpty);
-          settings.update((s) => s.copyWith(controlUrl: ''));
-          expect(await action.applyProfile(), isTrue);
-          expect(pushed, [null, null]);
-        },
-      );
-
       test(
         'an old menu cannot submit after the network changes before dispatch',
         () async {
@@ -6178,7 +5988,6 @@ void main() {
           final operation = action.selectTailnetExit(peer);
           settings.update((s) => s.copyWith(ephemeral: true));
           expect(await operation, isFalse);
-          verifyNever(() => mocks.api.setExitNode(any()));
         },
       );
     });
@@ -6192,7 +6001,8 @@ void main() {
       ).thenAnswer((_) async => _inspected());
       Map<String, dynamic>? overlay;
       when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-        overlay = invocation.namedArguments[#overlay] as Map<String, dynamic>?;
+        overlay =
+            (invocation.namedArguments[#profile] as MergedProfile).overlay;
         return const [];
       });
       final scoped = ProviderContainer(
@@ -6218,6 +6028,64 @@ void main() {
       final mesh = overlay!['mesh'] as Map;
       expect((mesh['tailscale'] as Map)['hostname'], 'desk');
     });
+
+    test(
+      'an edit to an enabled module is applied with the text read',
+      () async {
+        final profile = Profile.normal(label: 'p');
+        final mocks = coreMocks();
+        when(
+          () => mocks.api.inspectProfile(any()),
+        ).thenAnswer((_) async => _inspected());
+        final sent = <Object?>[];
+        when(() => _applied(mocks.api)).thenAnswer((invocation) async {
+          final overlay =
+              (invocation.namedArguments[#profile] as MergedProfile).overlay;
+          final modules = (overlay['mitm'] as Map)['modules'] as List?;
+          sent.add([for (final module in modules ?? []) module['text']]);
+          return const [];
+        });
+        when(() => mocks.api.providers()).thenAnswer((_) async => const []);
+        when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
+        var text = '#!name=a';
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            setupStateProvider.overrideWith(
+              (_, profileId) => nullProfileSetupState.copyWith(
+                profileId: profileId,
+                mitmModules: [
+                  MitmModuleSource(
+                    name: '7',
+                    path: 'modules/7.txt',
+                    text: text,
+                  ),
+                ],
+              ),
+            ),
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        addTearDown(() => globalState.appliedConfig = const AppliedUnknown());
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.read(patchClashConfigProvider.notifier).value =
+            const PatchClashConfig(mitm: Mitm(enable: true));
+        final setup = scoped.read(setupActionProvider.notifier);
+        expect(await setup.applyProfile(force: true), isTrue);
+
+        text = '#!name=b';
+        scoped.invalidate(setupStateProvider);
+        expect(await setup.applyProfile(), isTrue);
+
+        expect(sent, [
+          ['#!name=a'],
+          ['#!name=b'],
+        ]);
+      },
+    );
 
     test('every apply carries the inbound ports, and a change of them alone '
         'is applied', () async {
@@ -6346,10 +6214,8 @@ void main() {
         expect(await action.applyProfile(force: true), isTrue);
       });
 
-      test('keeps the applied config and its md5, and is shown', () async {
+      test('keeps the applied config, and is shown', () async {
         final applied = globalState.appliedConfig;
-        final mark = await preferences.getAppliedConfigMark();
-        expect(mark.md5, isNotNull);
         final banners = <String>[];
         final print = debugPrint;
         debugPrint = (message, {wrapWidth}) => banners.add(message ?? '');
@@ -6365,7 +6231,6 @@ void main() {
           contains('[APP] banner: port 7890 is where this core listens'),
         );
         expect(globalState.appliedConfig, same(applied));
-        expect(await preferences.getAppliedConfigMark(), mark);
         expect(scoped.read(coreStateSyncProvider).rejected, isFalse);
         ports([]);
         expect(await action.applyProfile(), isTrue);
@@ -6377,147 +6242,6 @@ void main() {
         ports([7890]);
         expect(await action.applyProfile(), isFalse);
         expect(globalState.appliedConfig, isA<AppliedUnknown>());
-        expect(
-          await preferences.getAppliedConfigMark(),
-          const AppliedConfigMark.none(),
-        );
-      });
-
-      test('puts back the config file the Core is still running', () async {
-        final bare = ProviderContainer(
-          overrides: [
-            currentProfileProvider.overrideWithValue(null),
-            setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
-            tailscaleSettingProvider.overrideWithBuild(
-              (_, _) => const Tailscale(enable: true, hostname: 'desk'),
-            ),
-            coreHandlerProvider.overrideWithValue(mocks.controller),
-            setupActionProvider.overrideWith(SetupAction.new),
-          ],
-        );
-        addTearDown(bare.dispose);
-        bare.listen(tailscaleSettingProvider, (_, _) {});
-        bare.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-        final setup = bare.read(setupActionProvider.notifier);
-        expect(await setup.applyProfile(force: true), isTrue);
-        final file = File(await appPath.configFilePath);
-        final accepted = file.readAsStringSync();
-        expect(accepted, contains('desk'));
-
-        refusing = true;
-        bare
-            .read(tailscaleSettingProvider.notifier)
-            .update((s) => s.copyWith(hostname: 'laptop'));
-        expect(await setup.applyProfile(), isFalse);
-        expect(pushes, 3);
-        expect(file.readAsStringSync(), accepted);
-      });
-
-      test(
-        'a native start gets the ports of the config the Core kept',
-        () async {
-          TailscaleInbound native() => scoped.read(acceptedInboundProvider);
-          scoped.listen(acceptedInboundProvider, (_, _) {});
-          expect(native(), const TailscaleInbound());
-          ports([22]);
-          expect(native(), const TailscaleInbound());
-          expect(await action.applyProfile(), isTrue);
-          expect(native(), const TailscaleInbound(tcp: [22]));
-
-          refusing = true;
-          ports([22, 7890]);
-          expect(await action.applyProfile(), isFalse);
-          expect(native(), const TailscaleInbound(tcp: [22]));
-
-          when(() => _applied(mocks.api)).thenThrow(
-            CoreMethodException.fromError({
-              'message': 'broken',
-              'data': {
-                'kind': 'rejected',
-                'fellBack': true,
-                'issues': [
-                  {'message': 'broken'},
-                ],
-              },
-            }),
-          );
-          expect(await action.applyProfile(), isFalse);
-          expect(native(), const TailscaleInbound());
-        },
-      );
-
-      group('with a stored shared state', () {
-        late SharedPreferences store;
-
-        setUp(() async => store = await SharedPreferences.getInstance());
-
-        Future<void> stored(String raw) => store.setString('sharedState', raw);
-
-        test(
-          'the accepted ports are stored by the time the apply ends',
-          () async {
-            await stored('{"setupParams": {}}');
-            ports([22]);
-            expect(await action.applyProfile(), isTrue);
-            expect(
-              await preferences.getSharedInbound(),
-              const TailscaleInbound(tcp: [22]),
-            );
-            expect((await preferences.getAppliedConfigMark()).md5, isNotNull);
-          },
-        );
-
-        test(
-          'no mark is valid while the accepted ports are not stored',
-          () async {
-            await stored('unreadable');
-            ports([22]);
-            await action.applyProfile();
-            expect(pushes, 2);
-            expect(
-              await preferences.getAppliedConfigMark(),
-              const AppliedConfigMark.none(),
-            );
-          },
-        );
-
-        test('a kept config has its ports stored again', () async {
-          ports([22]);
-          expect(await action.applyProfile(), isTrue);
-          await stored('{"setupParams": {}}');
-          refusing = true;
-          ports([22, 7890]);
-          expect(await action.applyProfile(), isFalse);
-          expect(
-            await preferences.getSharedInbound(),
-            const TailscaleInbound(tcp: [22]),
-          );
-          expect((await preferences.getAppliedConfigMark()).md5, isNotNull);
-        });
-
-        test(
-          'a kept config gets no mark back while its ports are not stored',
-          () async {
-            refusing = true;
-            await stored('unreadable');
-            ports([7890]);
-            expect(await action.applyProfile(), isFalse);
-            expect(
-              await preferences.getAppliedConfigMark(),
-              const AppliedConfigMark.none(),
-            );
-          },
-        );
-
-        test('an unchanged config registers no ports', () async {
-          ports([22]);
-          expect(await action.applyProfile(), isTrue);
-          final accepted = scoped.read(acceptedInboundProvider.notifier);
-          accepted.value = const TailscaleInbound();
-          expect(await action.applyProfile(), isTrue);
-          expect(pushes, 2);
-          expect(accepted.value, const TailscaleInbound());
-        });
       });
 
       test('keeps nothing recorded for the Core before a restart', () async {
@@ -6527,10 +6251,6 @@ void main() {
         expect(await action.applyProfile(), isFalse);
 
         expect(globalState.appliedConfig, isA<AppliedUnknown>());
-        expect(
-          await preferences.getAppliedConfigMark(),
-          const AppliedConfigMark.none(),
-        );
         refusing = false;
         ports([]);
         expect(await action.applyProfile(), isTrue);
@@ -6555,16 +6275,14 @@ void main() {
       );
       final pushed = <({String? path, Map<String, dynamic>? overlay})>[];
       when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-        pushed.add((
-          path: invocation.namedArguments[#profilePath] as String?,
-          overlay: invocation.namedArguments[#overlay] as Map<String, dynamic>?,
-        ));
+        final source = invocation.namedArguments[#profile] as MergedProfile;
+        pushed.add((path: source.path, overlay: source.overlay));
         return const [];
       });
       when(() => mocks.api.profileOutbounds(any())).thenAnswer(
         (_) async => const ProfileOutbounds(proxies: [], proxyGroups: []),
       );
-      final configFile = File(await appPath.configFilePath);
+      final configFile = File(join(await appPath.homeDirPath, 'config.yaml'));
       await configFile.writeAsString('previous');
       final scoped = ProviderContainer(
         overrides: [
@@ -6900,8 +6618,8 @@ void main() {
       final reapplied = Completer<void>();
       when(() => _applied(mocks.api)).thenAnswer((invocation) async {
         final overlay =
-            invocation.namedArguments[#overlay] as Map<String, dynamic>?;
-        meshes.add(overlay?['mesh']);
+            (invocation.namedArguments[#profile] as MergedProfile).overlay;
+        meshes.add(overlay['mesh']);
         if (meshes.length == 2) {
           reapplied.complete();
         }
@@ -8000,8 +7718,7 @@ rules:
         expect(coreAction.lifecycleRestarts, 2);
         final applied = verify(
           () => api.applyConfig(
-            profilePath: any(named: 'profilePath'),
-            overlay: any(named: 'overlay'),
+            profile: any(named: 'profile'),
             selection: any(named: 'selection'),
             options: any(named: 'options'),
             host: any(named: 'host'),
@@ -8417,8 +8134,7 @@ rules:
         expect(await restart, isTrue);
         final generations = verify(
           () => api.applyConfig(
-            profilePath: any(named: 'profilePath'),
-            overlay: any(named: 'overlay'),
+            profile: any(named: 'profile'),
             selection: any(named: 'selection'),
             options: any(named: 'options'),
             host: any(named: 'host'),
@@ -8609,20 +8325,10 @@ rules:
       test('an apply that pushes nothing still ends only once the Core has '
           'listed its groups', () async {
         await expectApplied(setup.applyProfile(force: true));
-        globalState.appliedConfig = AppliedRunning(globalState.lastConfigMd5!);
         proxies.openGroupsFeed();
-        var listenersOpened = false;
         var ended = false;
-        final result = setup
-            .applyProfile(
-              preloadInvoke: () async {
-                listenersOpened = true;
-              },
-            )
-            .whenComplete(() => ended = true);
-        await until(() => ended || listenersOpened);
+        final result = setup.applyProfile().whenComplete(() => ended = true);
         await settle();
-        expect(listenersOpened, isTrue);
         expect(ended, isFalse);
         verify(
           () => api.patchConfig(any(), generation: any(named: 'generation')),
@@ -8699,13 +8405,6 @@ class _ObservedReapply extends SetupAction {
   late final Future<bool> reapplied;
 
   @override
-  Future<bool> applyProfile({
-    bool silence = false,
-    bool force = false,
-    Future<void> Function()? preloadInvoke,
-  }) => reapplied = super.applyProfile(
-    silence: silence,
-    force: force,
-    preloadInvoke: preloadInvoke,
-  );
+  Future<bool> applyProfile({bool silence = false, bool force = false}) =>
+      reapplied = super.applyProfile(silence: silence, force: force);
 }

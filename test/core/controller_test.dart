@@ -19,6 +19,15 @@ import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
 
 const _options = CoreOptions(testUrl: 'http://x.com');
+const _host = HostSettings(
+  externalController: '',
+  secret: '',
+  externalControllerCors: ControllerCorsArg(
+    allowOrigins: [],
+    allowPrivateNetwork: false,
+  ),
+  hostCredential: '',
+);
 
 const _applied = CoreLifecycleResult(
   revision: 1,
@@ -49,6 +58,8 @@ List<({String path, String text})> _stubConfigChecks(MockCoreApi api) {
   return checked;
 }
 
+const _profile = WholeProfile('/p.yaml');
+
 void main() {
   late CoreMocks mocks;
   late CoreController controller;
@@ -56,8 +67,10 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const ConfigPatch());
+    registerFallbackValue(const WholeProfile('/'));
     registerFallbackValue(const CoreOptionsArg(testUrl: ''));
     registerFallbackValue(<JsonMap>[]);
+    registerFallbackValue(_host);
   });
 
   setUp(() {
@@ -318,8 +331,7 @@ void main() {
       void stubApply() {
         when(
           () => api.applyConfig(
-            profilePath: any(named: 'profilePath'),
-            overlay: any(named: 'overlay'),
+            profile: any(named: 'profile'),
             selection: any(named: 'selection'),
             options: any(named: 'options'),
             host: any(named: 'host'),
@@ -330,20 +342,26 @@ void main() {
 
       test('applies the profile with its overlay and selection', () async {
         stubApply();
-        const params = SetupParams(
-          base: SetupBase(path: '/p.yaml', overlay: {'mode': 'global'}),
-          selectedMap: {'G': 'P'},
+        await controller.setupConfig(
+          profile: const MergedProfile('/p.yaml', overlay: {'mode': 'global'}),
+          selection: const {'G': 'P'},
           options: _options,
-          tailscaleInbound: TailscaleInbound(tcp: [22], udp: [53]),
+          host: _host,
+          tailscaleInbound: const TailscaleInbound(tcp: [22], udp: [53]),
         );
-
-        await controller.setupConfig(params: params);
 
         verify(
           () => api.applyConfig(
-            profilePath: '/p.yaml',
-            overlay: {'mode': 'global'},
+            profile: any(
+              named: 'profile',
+              that: isA<MergedProfile>()
+                  .having((profile) => profile.path, 'path', '/p.yaml')
+                  .having((profile) => profile.overlay, 'overlay', {
+                    'mode': 'global',
+                  }),
+            ),
             selection: {'G': 'P'},
+            host: _host,
             tailscaleInbound: {
               'tcp': [22],
               'udp': [53],
@@ -362,71 +380,92 @@ void main() {
 
       test('hands the host settings on with the apply', () async {
         stubApply();
-        const host = {'secret': 's', 'hostCredential': 'h:s'};
+        const host = HostSettings(
+          externalController: '127.0.0.1:9090',
+          secret: 's',
+          externalControllerCors: ControllerCorsArg(
+            allowOrigins: [],
+            allowPrivateNetwork: false,
+          ),
+          hostCredential: 'h:s',
+        );
 
         await controller.setupConfig(
-          params: const SetupParams(
-            selectedMap: {},
+          profile: _profile,
+          selection: const {},
+          options: _options,
+          host: host,
+          tailscaleInbound: const TailscaleInbound(),
+        );
+
+        verify(
+          () => api.applyConfig(
+            profile: _profile,
+            selection: const {},
+            options: any(named: 'options'),
+            host: host,
+            tailscaleInbound: any(named: 'tailscaleInbound'),
+          ),
+        ).called(1);
+      });
+
+      test(
+        'hands a profile the app could not build on as the fallback',
+        () async {
+          stubApply();
+
+          await controller.setupConfig(
+            profile: const FallbackProfile('the script failed'),
+            selection: const {},
             options: _options,
-            host: host,
-          ),
-        );
+            host: _host,
+            tailscaleInbound: const TailscaleInbound(),
+          );
 
-        verify(
-          () => api.applyConfig(
-            profilePath: null,
-            overlay: null,
-            selection: const {},
-            options: any(named: 'options'),
-            host: host,
-            tailscaleInbound: any(named: 'tailscaleInbound'),
-          ),
-        ).called(1);
-      });
-
-      test('applies the config in the home directory without a base', () async {
-        stubApply();
-
-        await controller.setupConfig(
-          params: const SetupParams(selectedMap: {}, options: _options),
-        );
-
-        verify(
-          () => api.applyConfig(
-            profilePath: null,
-            overlay: null,
-            selection: const {},
-            options: any(named: 'options'),
-            tailscaleInbound: any(named: 'tailscaleInbound'),
-          ),
-        ).called(1);
-      });
+          verify(
+            () => api.applyConfig(
+              profile: any(
+                named: 'profile',
+                that: isA<FallbackProfile>().having(
+                  (profile) => profile.reason,
+                  'reason',
+                  'the script failed',
+                ),
+              ),
+              selection: const {},
+              options: any(named: 'options'),
+              host: any(named: 'host'),
+              tailscaleInbound: any(named: 'tailscaleInbound'),
+            ),
+          ).called(1);
+        },
+      );
 
       test('waits for asynchronous preload', () async {
-        const params = SetupParams(selectedMap: {}, options: _options);
         final preloadCompleter = Completer<void>();
         final events = <String>[];
         when(
           () => api.applyConfig(
-            profilePath: any(named: 'profilePath'),
-            overlay: any(named: 'overlay'),
+            profile: any(named: 'profile'),
             selection: any(named: 'selection'),
             options: any(named: 'options'),
+            host: any(named: 'host'),
             tailscaleInbound: any(named: 'tailscaleInbound'),
           ),
         ).thenAnswer((_) {
           events.add('setup');
           return Future.value(const []);
         });
-
-        var applied = false;
         final setupFuture = controller.setupConfig(
-          params: params,
+          profile: _profile,
+          selection: const {},
+          options: _options,
+          host: _host,
+          tailscaleInbound: const TailscaleInbound(),
           preloadInvoke: () async {
             events.add('preload');
             await preloadCompleter.future;
           },
-          onApplied: () => applied = true,
         );
         var completed = false;
         unawaited(setupFuture.then((_) => completed = true));
@@ -434,28 +473,30 @@ void main() {
 
         expect(events, ['setup', 'preload']);
         expect(completed, isFalse);
-        expect(applied, isFalse);
 
         preloadCompleter.complete();
         await setupFuture;
         expect(completed, isTrue);
-        expect(applied, isTrue);
       });
 
       test('surfaces what the Core refuses', () async {
         when(
           () => api.applyConfig(
-            profilePath: any(named: 'profilePath'),
-            overlay: any(named: 'overlay'),
+            profile: any(named: 'profile'),
             selection: any(named: 'selection'),
             options: any(named: 'options'),
+            host: any(named: 'host'),
             tailscaleInbound: any(named: 'tailscaleInbound'),
           ),
         ).thenThrow(const CoreMethodException(code: 'rejected', message: 'x'));
 
         await expectLater(
           controller.setupConfig(
-            params: const SetupParams(selectedMap: {}, options: _options),
+            profile: _profile,
+            selection: const {},
+            options: _options,
+            host: _host,
+            tailscaleInbound: const TailscaleInbound(),
           ),
           throwsA(isA<CoreMethodException>()),
         );
@@ -466,10 +507,10 @@ void main() {
         () async {
           when(
             () => api.applyConfig(
-              profilePath: any(named: 'profilePath'),
-              overlay: any(named: 'overlay'),
+              profile: any(named: 'profile'),
               selection: any(named: 'selection'),
               options: any(named: 'options'),
+              host: any(named: 'host'),
               tailscaleInbound: any(named: 'tailscaleInbound'),
             ),
           ).thenAnswer(
@@ -478,13 +519,14 @@ void main() {
               message: 'bad',
             ),
           );
-
-          var applied = false;
           await expectLater(
             controller.setupConfig(
-              params: const SetupParams(selectedMap: {}, options: _options),
+              profile: _profile,
+              selection: const {},
+              options: _options,
+              host: _host,
+              tailscaleInbound: const TailscaleInbound(),
               preloadInvoke: () async {},
-              onApplied: () => applied = true,
             ),
             throwsA(
               isA<CoreMethodException>().having(
@@ -494,7 +536,6 @@ void main() {
               ),
             ),
           );
-          expect(applied, isFalse);
         },
       );
 
@@ -507,10 +548,10 @@ void main() {
           addTearDown(() => debugPrint = print);
           when(
             () => api.applyConfig(
-              profilePath: any(named: 'profilePath'),
-              overlay: any(named: 'overlay'),
+              profile: any(named: 'profile'),
               selection: any(named: 'selection'),
               options: any(named: 'options'),
+              host: any(named: 'host'),
               tailscaleInbound: any(named: 'tailscaleInbound'),
             ),
           ).thenAnswer(
@@ -519,13 +560,14 @@ void main() {
               message: 'apply failed',
             ),
           );
-
-          var applied = false;
           await expectLater(
             controller.setupConfig(
-              params: const SetupParams(selectedMap: {}, options: _options),
+              profile: _profile,
+              selection: const {},
+              options: _options,
+              host: _host,
+              tailscaleInbound: const TailscaleInbound(),
               preloadInvoke: () async => throw StateError('preload failed'),
-              onApplied: () => applied = true,
             ),
             throwsA(
               isA<CoreMethodException>().having(
@@ -535,7 +577,6 @@ void main() {
               ),
             ),
           );
-          expect(applied, isFalse);
           expect(
             logs,
             contains(
@@ -545,29 +586,26 @@ void main() {
         },
       );
 
-      test(
-        'surfaces the preload error directly and signals onApplied when apply succeeds',
-        () async {
-          stubApply();
+      test('answers the preload error when the apply succeeds', () async {
+        stubApply();
+        final failure = await controller.setupConfig(
+          profile: _profile,
+          selection: const {},
+          options: _options,
+          host: _host,
+          tailscaleInbound: const TailscaleInbound(),
+          preloadInvoke: () async => throw StateError('preload failed'),
+        );
 
-          var applied = false;
-          await expectLater(
-            controller.setupConfig(
-              params: const SetupParams(selectedMap: {}, options: _options),
-              preloadInvoke: () async => throw StateError('preload failed'),
-              onApplied: () => applied = true,
-            ),
-            throwsA(
-              isA<StateError>().having(
-                (e) => e.message,
-                'message',
-                'preload failed',
-              ),
-            ),
-          );
-          expect(applied, isTrue);
-        },
-      );
+        expect(
+          failure?.$1,
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            'preload failed',
+          ),
+        );
+      });
     });
   });
 

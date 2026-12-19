@@ -6,6 +6,7 @@ import com.follow.clash.common.RunId
 import com.follow.clash.common.extras
 import com.follow.clash.core.CoreCallException
 import com.follow.clash.models.SharedState
+import com.follow.clash.models.StoredState
 import com.follow.clash.plugins.ServiceChannel
 import com.follow.clash.plugins.VpnConsent
 import com.follow.clash.plugins.VpnPreparation
@@ -17,6 +18,7 @@ import com.follow.clash.service.models.AccessControlProps
 import com.follow.clash.service.models.NotificationParams
 import com.follow.clash.service.models.VpnOptions
 import com.google.gson.Gson
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.FlutterException
@@ -45,6 +47,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.ByteBuffer
 import java.util.WeakHashMap
 import java.util.concurrent.CountDownLatch
@@ -69,12 +72,9 @@ private fun vpnOptions(enable: Boolean = true) = VpnOptions(
     routeAddress = emptyList(),
 )
 
-private fun configuredState(enable: Boolean = true) = SharedState(
-    vpnOptions = vpnOptions(enable),
-    setupParams = JsonParser.parseString(
-        """{"selected-map":{},"options":{"test-url":"https://example.com"}}""",
-    ).asJsonObject,
-)
+private fun configuredState(enable: Boolean = true) = SharedState(vpnOptions = vpnOptions(enable))
+
+private fun legacySetup(group: String) = JsonParser.parseString("""{"selection":{"G":"$group"}}""").asJsonObject
 
 private class FakeApp(
     private val notificationGranted: Boolean = true,
@@ -343,8 +343,10 @@ private class FakeHost(
     override val scope: CoroutineScope,
 ) : ServiceStateHost {
     var storedSharedState = configuredState()
+    var storedLegacySetup: JsonObject? = null
     var loadFailure: Exception? = null
-    var setupResult: Result<String> = Result.success("")
+    var setupResult: Result<Unit> = Result.success(Unit)
+    var secrets = PlatformSecrets(secret = "", hostCredential = "")
     var vpnPermissionGranted = true
     var channel: ServiceChannel? = null
     var app: AppGateway? = null
@@ -367,7 +369,7 @@ private class FakeHost(
     var stopDelivery: ((() -> Boolean) -> Unit)? = null
     private val mainQueue = ArrayDeque<() -> Unit>()
     var lastInitParams: String? = null
-    var lastSetupParams: String? = null
+    var lastReplay: String? = null
 
     val service = FakeService()
     val system = FakeSystem(service)
@@ -410,9 +412,9 @@ private class FakeHost(
         mitm += enabled
     }
 
-    override fun loadSharedState(): SharedState {
+    override fun loadStoredState(): StoredState {
         loadFailure?.let { throw it }
-        return storedSharedState
+        return StoredState(storedSharedState, storedLegacySetup)
     }
 
     override fun isVpnPermissionGranted(): Boolean = vpnPermissionGranted
@@ -443,10 +445,12 @@ private class FakeHost(
         if (deferStopDelivery) mainQueue.addLast(deliver) else deliver()
     }
 
-    override suspend fun quickSetup(initParams: String, setupParams: String): Result<String> {
+    override fun platformSecrets() = secrets
+
+    override suspend fun quickSetup(initParams: String, replay: String): Result<Unit> {
         setupCalls++
         lastInitParams = initParams
-        lastSetupParams = setupParams
+        lastReplay = replay
         duringSetup?.invoke()
         return setupResult
     }
@@ -889,19 +893,32 @@ class ServiceStateMachineTest {
             ServiceStateMachine.initParams(host.homeDirPath, host.sdkInt),
             host.lastInitParams,
         )
-        assertEquals(Gson().toJson(host.storedSharedState.setupParams), host.lastSetupParams)
+        assertEquals(Gson().toJson(replayOf(StoredState(host.storedSharedState), host.secrets)), host.lastReplay)
     }
 
     @Test
     fun `a core that rejects the configuration reports its own message`() = runTest {
         val host = FakeHost(backgroundScope)
-        host.setupResult = Result.success("proxy group not found")
+        host.setupResult = Result.failure(RuntimeException("proxy group not found"))
         val machine = host.machine
 
         machine.handleStartAction().await()
 
         assertTrue(host.toasts.contains("proxy group not found"))
         assertEquals(0, host.startCalls)
+    }
+
+    @Test
+    fun `a core with no saved apply to replay reports a missing configuration`() = runTest {
+        for (state in listOf("accepted_absent", "accepted_damaged")) {
+            val host = FakeHost(backgroundScope)
+            host.setupResult = Result.failure(CoreCallException("conflict", "nothing saved", state = state))
+
+            host.machine.handleStartAction().await()
+
+            assertEquals(listOf(MISSING_CONFIG_MESSAGE), host.toasts.filter { it != host.storedSharedState.startTip })
+            assertEquals(0, host.startCalls)
+        }
     }
 
     @Test
@@ -972,7 +989,7 @@ class ServiceStateMachineTest {
         refused.machine.handleStartAction().await()
 
         val rejected = FakeHost(backgroundScope)
-        rejected.setupResult = Result.success("proxy group not found")
+        rejected.setupResult = Result.failure(RuntimeException("proxy group not found"))
         rejected.machine.handleStartAction().await()
 
         for (host in listOf(cancelled, refused, rejected)) {
@@ -1467,16 +1484,14 @@ class ServiceStateMachineTest {
         val gson = Gson()
         val full = configuredState().copy(
             currentProfileName = "A",
-            setupParams = JsonParser.parseString("""{"selected-map":{"G":"Flutter"}}""").asJsonObject,
+            externalController = "127.0.0.1:1",
         )
         val newer = configuredState(enable = false).copy(
             currentProfileName = "B",
             mitm = true,
-            setupParams = JsonParser.parseString("""{"selected-map":{"G":"Newer"}}""").asJsonObject,
+            externalController = "127.0.0.1:2",
         )
-        host.storedSharedState = configuredState().copy(
-            setupParams = JsonParser.parseString("""{"selected-map":{"G":"Disk"}}""").asJsonObject,
-        )
+        host.storedSharedState = configuredState().copy(externalController = "127.0.0.1:3")
 
         val first = wire.call("syncState", gson.toJson(full))
         assertEquals("A", host.notificationParams.lastOrNull()?.title)
@@ -1496,7 +1511,7 @@ class ServiceStateMachineTest {
         host.machine.handleStartAction().await()
 
         assertEquals(false, host.service.lastOptions?.enable)
-        assertTrue(host.lastSetupParams!!.contains("Newer"))
+        assertTrue(host.lastReplay!!.contains("127.0.0.1:2"))
         assertEquals("B", host.notificationParams.last().title)
         assertEquals(RunState.STARTED, host.machine.runState.value)
     }
@@ -1737,19 +1752,16 @@ class ServiceStateMachineTest {
     }
 
     @Test
-    fun `a sync wins over the stored preferences`() = runTest {
+    fun `a sync wins over the stored preferences, but not over the old app's setup they keep`() = runTest {
         val host = FakeHost(backgroundScope)
         val machine = host.machine
         host.storedSharedState = configuredState(enable = true).copy(
             currentProfileName = "Stored",
-            setupParams = JsonParser.parseString("""{"selected-map":{"G":"Stored"}}""").asJsonObject,
+            externalController = "127.0.0.1:3",
         )
+        host.storedLegacySetup = legacySetup("Disk")
         machine.sync(
-            configuredState(enable = false).copy(
-                currentProfileName = "Synced",
-                setupParams = JsonParser.parseString("""{"selected-map":{"G":"Synced"}}""")
-                    .asJsonObject,
-            ),
+            configuredState(enable = false).copy(currentProfileName = "Synced", externalController = "127.0.0.1:2"),
         )
 
         machine.handleStartAction().await()
@@ -1757,7 +1769,27 @@ class ServiceStateMachineTest {
 
         assertEquals(false, host.service.lastOptions?.enable)
         assertEquals("Synced", host.notificationParams.last().title)
-        assertTrue(host.lastSetupParams!!.contains("Synced"))
+        val replay = JsonParser.parseString(host.lastReplay).asJsonObject
+        assertEquals("127.0.0.1:2", replay.getAsJsonObject("platform").get("externalController").asString)
+        assertEquals(legacySetup("Disk"), replay.getAsJsonObject("legacy"))
+    }
+
+    @Test
+    fun `a tile started first after an upgrade replays the old app's controller and setup`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val stored = storedStateFrom(File("../../test/fixtures/shared_state_before_replay.json").readText())
+        host.storedSharedState = stored.shared
+        host.storedLegacySetup = stored.legacySetup
+        host.secrets = PlatformSecrets(secret = "s", hostCredential = "")
+
+        host.machine.handleStartAction().await()
+
+        val replay = JsonParser.parseString(host.lastReplay).asJsonObject
+        val platform = replay.getAsJsonObject("platform")
+        assertEquals("127.0.0.1:9090", platform.get("externalController").asString)
+        assertEquals("s", platform.get("secret").asString)
+        assertEquals("HK", replay.getAsJsonObject("legacy").getAsJsonObject("selection").get("Proxy").asString)
+        assertEquals(1, host.startCalls)
     }
 
     @Test
@@ -2878,7 +2910,7 @@ class ServiceStateMachineTest {
                         sample()
                     }
                     if (entry == "permission") host.vpnPermissionGranted = false
-                    if (entry == "setup") host.setupResult = Result.success("invalid")
+                    if (entry == "setup") host.setupResult = Result.failure(RuntimeException("invalid"))
                     machine.handleStartAction().await()
                 }
             }

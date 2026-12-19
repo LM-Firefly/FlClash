@@ -163,10 +163,6 @@ void main() {
         );
         await Service().syncState(
           SharedState(
-            setupParams: const SetupParams(
-              selectedMap: {},
-              options: CoreOptions(testUrl: ''),
-            ),
             stopTip: '',
             startTip: '',
             currentProfileName: '',
@@ -219,10 +215,6 @@ void main() {
       expect(
         await Service().syncState(
           const SharedState(
-            setupParams: SetupParams(
-              selectedMap: {},
-              options: CoreOptions(testUrl: ''),
-            ),
             stopTip: 'stopTip',
             startTip: 'startTip',
             currentProfileName: 'profile',
@@ -317,10 +309,6 @@ void main() {
     test('syncState sends the encoded shared state', () async {
       mockChannel((_) async => 'ok');
       const state = SharedState(
-        setupParams: SetupParams(
-          selectedMap: {},
-          options: CoreOptions(testUrl: ''),
-        ),
         stopTip: 'stopTip',
         startTip: 'startTip',
         currentProfileName: 'profile',

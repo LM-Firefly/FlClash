@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
@@ -12,10 +11,8 @@ import 'package:fl_clash/views/profiles/preview.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/proxies/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
-import 'package:yaml/yaml.dart';
 
 const _statSpacing = 8.0;
 
@@ -47,87 +44,14 @@ ProfileStats profileStatsOf(
   );
 }
 
-({String md5, ConfigCounts counts})? _countsCache;
-
-// package:yaml holds a document in many times its size.
-const _maxCountedConfigBytes = 8 << 20;
-
-ConfigCounts? _cachedCounts() {
-  if (globalState.lastConfigCounts case final counts?) {
-    return counts;
-  }
-  final cache = _countsCache;
-  final md5 = globalState.lastConfigMd5;
-  return cache != null && cache.md5 == md5 ? cache.counts : null;
-}
-
-ConfigCounts? _countConfigFile(String path) {
-  final file = File(path);
-  if (file.lengthSync() > _maxCountedConfigBytes) {
-    return null;
-  }
-  final config = loadYaml(file.readAsStringSync());
-  return configCountsOf(config is Map ? config : const {});
-}
-
-/// Parsed in an isolate: a large profile takes far longer than a frame.
-Future<ConfigCounts?> _loadCounts() async {
-  if (_cachedCounts() case final counts?) {
-    return counts;
-  }
-  final md5 = globalState.lastConfigMd5;
-  final counts = await compute(_countConfigFile, await appPath.configFilePath);
-  if (md5 != null && counts != null) {
-    _countsCache = (md5: md5, counts: counts);
-  }
-  return counts;
-}
-
 mixin ConfigCountsWatch<T extends ConsumerStatefulWidget> on ConsumerState<T> {
-  ConfigCounts? configCounts = _cachedCounts();
-  bool configCountsFailed = false;
-  var _generation = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    if (configCounts == null) {
-      unawaited(_reloadCounts());
-    }
-  }
-
-  Future<void> _reloadCounts() async {
-    final generation = ++_generation;
-    ConfigCounts? counts;
-    var failed = false;
-    try {
-      counts = await _loadCounts();
-    } catch (error) {
-      commonPrint.log('read applied config error: $error');
-      failed = true;
-    }
-    if (!mounted || generation != _generation) {
-      return;
-    }
-    setState(() {
-      configCounts = counts ?? configCounts;
-      configCountsFailed = failed || counts == null;
-    });
-  }
+  ConfigCounts? configCounts = globalState.lastConfigCounts;
 
   /// Called from build: groups refresh after every applied setup.
   void watchConfigCounts() {
     ref.listen(groupsProvider, (_, _) {
-      final cached = _cachedCounts();
-      if (cached == null) {
-        unawaited(_reloadCounts());
-      } else if (cached != configCounts) {
-        _generation++;
-        setState(() {
-          configCounts = cached;
-          configCountsFailed = false;
-        });
-      }
+      final counts = globalState.lastConfigCounts;
+      if (counts != configCounts) setState(() => configCounts = counts);
     });
   }
 }
@@ -197,7 +121,6 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
                         final counts? => profileStatsOf(counts, providers),
                         null => null,
                       },
-                      failed: configCountsFailed,
                     ),
                     if (subscriptionInfo != null && subscriptionInfo.total > 0)
                       generateSection(
@@ -240,10 +163,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
 }
 
 class _StatsGrid extends StatelessWidget {
-  const _StatsGrid({required this.stats, required this.failed});
+  const _StatsGrid({required this.stats});
 
   final ProfileStats? stats;
-  final bool failed;
 
   @override
   Widget build(BuildContext context) {
@@ -261,10 +183,7 @@ class _StatsGrid extends StatelessWidget {
         children: [
           for (final (label, value) in pair)
             Expanded(
-              child: _StatTile(
-                label: label,
-                value: value?.toString() ?? (failed ? '-' : null),
-              ),
+              child: _StatTile(label: label, value: value?.toString() ?? '-'),
             ),
         ],
       );
@@ -284,7 +203,7 @@ class _StatTile extends StatelessWidget {
   const _StatTile({required this.label, required this.value});
 
   final String label;
-  final String? value;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
@@ -303,7 +222,7 @@ class _StatTile extends StatelessWidget {
         spacing: 2,
         children: [
           Text(
-            value ?? '0',
+            value,
             maxLines: 1,
             style: AppTextStyle.title2
                 .of(context, emphasized: true)

@@ -2,7 +2,7 @@ package com.follow.clash
 
 import android.net.VpnService
 import com.follow.clash.common.GlobalState
-import com.follow.clash.models.SharedState
+import com.follow.clash.models.StoredState
 import com.follow.clash.plugins.AppPlugin
 import com.follow.clash.plugins.ServicePlugin
 import com.follow.clash.plugins.ServiceChannel
@@ -30,7 +30,7 @@ internal interface ServiceStateHost {
 
     fun updateMitm(enabled: Boolean)
 
-    fun loadSharedState(): SharedState
+    fun loadStoredState(): StoredState
 
     fun isVpnPermissionGranted(): Boolean
 
@@ -40,7 +40,9 @@ internal interface ServiceStateHost {
 
     fun notifyStopped(stillCurrent: () -> Boolean)
 
-    suspend fun quickSetup(initParams: String, setupParams: String): Result<String>
+    fun platformSecrets(): PlatformSecrets
+
+    suspend fun quickSetup(initParams: String, replay: String): Result<Unit>
 }
 
 internal interface AppGateway {
@@ -124,7 +126,7 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override fun updateMitm(enabled: Boolean) = ServiceConfig.updateMitm(enabled)
 
-    override fun loadSharedState(): SharedState = GlobalState.application.sharedState
+    override fun loadStoredState(): StoredState = GlobalState.application.storedState
 
     override fun isVpnPermissionGranted(): Boolean =
         VpnService.prepare(GlobalState.application) == null
@@ -147,6 +149,8 @@ internal object AndroidServiceStateHost : ServiceStateHost {
         channel()?.notifyStopped(stillCurrent)
     }
 
-    override suspend fun quickSetup(initParams: String, setupParams: String): Result<String> =
-        ServiceController.quickSetup(initParams, setupParams)
+    override fun platformSecrets(): PlatformSecrets = GlobalState.application.platformSecrets
+
+    override suspend fun quickSetup(initParams: String, replay: String): Result<Unit> =
+        ServiceController.quickSetup(initParams, replay)
 }

@@ -139,68 +139,6 @@ final class HostCredentialProvider
 
 String _$hostCredentialHash() => r'0d794c42d6a603928abcdbe2bb6ca5faba9bde78';
 
-/// The inbound ports that go with config.yaml when Android starts without
-/// Flutter; empty until the Core has accepted a config with them.
-
-@ProviderFor(AcceptedInbound)
-final acceptedInboundProvider = AcceptedInboundProvider._();
-
-/// The inbound ports that go with config.yaml when Android starts without
-/// Flutter; empty until the Core has accepted a config with them.
-final class AcceptedInboundProvider
-    extends $NotifierProvider<AcceptedInbound, TailscaleInbound> {
-  /// The inbound ports that go with config.yaml when Android starts without
-  /// Flutter; empty until the Core has accepted a config with them.
-  AcceptedInboundProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'acceptedInboundProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$acceptedInboundHash();
-
-  @$internal
-  @override
-  AcceptedInbound create() => AcceptedInbound();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(TailscaleInbound value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<TailscaleInbound>(value),
-    );
-  }
-}
-
-String _$acceptedInboundHash() => r'11dfa9f803455052101df133132a72dfd1374cf1';
-
-/// The inbound ports that go with config.yaml when Android starts without
-/// Flutter; empty until the Core has accepted a config with them.
-
-abstract class _$AcceptedInbound extends $Notifier<TailscaleInbound> {
-  TailscaleInbound build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<TailscaleInbound, TailscaleInbound>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<TailscaleInbound, TailscaleInbound>,
-              TailscaleInbound,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
 /// Android: su is there and granted FlClash's last request.
 
 @ProviderFor(rootAccess)

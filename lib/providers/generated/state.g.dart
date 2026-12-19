@@ -828,47 +828,6 @@ final class GetHotKeyActionFamily extends $Family
   String toString() => r'getHotKeyActionProvider';
 }
 
-@ProviderFor(setupParams)
-final setupParamsProvider = SetupParamsProvider._();
-
-final class SetupParamsProvider
-    extends $FunctionalProvider<SetupParams, SetupParams, SetupParams>
-    with $Provider<SetupParams> {
-  SetupParamsProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'setupParamsProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$setupParamsHash();
-
-  @$internal
-  @override
-  $ProviderElement<SetupParams> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  SetupParams create(Ref ref) {
-    return setupParams(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(SetupParams value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<SetupParams>(value),
-    );
-  }
-}
-
-String _$setupParamsHash() => r'1569653194dea8fd59e6fcc4116e6c568d7f52b2';
-
 @ProviderFor(sharedState)
 final sharedStateProvider = SharedStateProvider._();
 
@@ -908,7 +867,7 @@ final class SharedStateProvider
   }
 }
 
-String _$sharedStateHash() => r'891a23c29c96c5958036d2d1b7793f696f24177f';
+String _$sharedStateHash() => r'f1a445e04089c66aebcf808ceef77aa43e78f043';
 
 @ProviderFor(vpnRouteAddress)
 final vpnRouteAddressProvider = VpnRouteAddressProvider._();

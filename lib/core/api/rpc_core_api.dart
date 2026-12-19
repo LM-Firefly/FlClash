@@ -125,10 +125,6 @@ final class RpcCoreApi implements CoreApi {
   }
 
   @override
-  Future<void> setExitNode(String exitNode) =>
-      _command('mesh.setExitNode', params: {..._tailnet, 'exitNode': exitNode});
-
-  @override
   Future<void> logoutTailnet() => _command('mesh.logout', params: _tailnet);
 
   @override
@@ -154,25 +150,28 @@ final class RpcCoreApi implements CoreApi {
 
   @override
   Future<List<WarningInfo>> applyConfig({
-    String? profilePath,
-    JsonMap? overlay,
-    Map<String, String> selection = const {},
+    required ApplyProfile profile,
+    required Map<String, String> selection,
     required CoreOptionsArg options,
-    JsonMap? host,
-    JsonMap? tailscaleInbound,
+    required HostSettings host,
+    required JsonMap tailscaleInbound,
     int? generation,
   }) {
+    final (kind, fields) = profile.source;
     return _call(
       'config.apply',
       (r) => warningsOf(_object(r)),
       generation: generation,
       params: {
-        if (profilePath != null) 'profile': _profile(profilePath),
-        'overlay': ?overlay,
-        'selection': selection,
-        'options': options.toJson(),
-        'host': ?host,
-        'tailscaleInbound': ?tailscaleInbound,
+        'source': {
+          kind: {
+            ...fields,
+            'selection': selection,
+            'options': options.toJson(),
+            'host': host.toJson(),
+            'tailscaleInbound': tailscaleInbound,
+          },
+        },
       },
     );
   }

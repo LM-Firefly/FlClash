@@ -7,7 +7,6 @@ class SetupAction extends _$SetupAction
   CoreController get _core => ref.read(coreHandlerProvider);
 
   late final _profileBuilder = _SetupProfileBuilder(() => ref, () => _core);
-  @override
   late final _applier = _SetupConfigApplier(
     ref: () => ref,
     core: () => _core,
@@ -166,11 +165,9 @@ class SetupAction extends _$SetupAction
         _confirmedStart = DateTime.fromMillisecondsSinceEpoch(time);
         _showConfirmed();
       }
-      return (task, time > 0 ? original : null);
+      return task;
     });
-    if (accepted case (final task, final resume)) {
-      await _initialize(task, resume: resume);
-    }
+    if (accepted != null) await _initialize(accepted);
   }
 
   bool get wantsRunning => ref.read(isStartProvider) || _resumeOnRestart;
@@ -256,24 +253,12 @@ class SetupAction extends _$SetupAction
     return task;
   }
 
-  Future<bool> _initialize(_Preparation task, {_RunRequest? resume}) async {
+  /// A run taken over from a native start is applied again whole: what that
+  /// start replayed is the Core's to know.
+  Future<bool> _initialize(_Preparation task) async {
     var applied = false;
     try {
-      if (resume != null) {
-        final mark = await preferences.getAppliedConfigMark();
-        if (_isCurrent(resume)) {
-          _applier.recordConfig(switch (mark.md5) {
-            final md5? => AppliedRunning(md5),
-            null => const AppliedUnknown(),
-          });
-        }
-      }
-      applied = await _settleSetup(
-        await _initializeStep(
-          task,
-          force: resume == null || !_isCurrent(resume),
-        ),
-      );
+      applied = await _settleSetup(await _initializeStep(task));
     } catch (error) {
       _reportStartFailure(task.target, error);
     }
@@ -282,11 +267,10 @@ class SetupAction extends _$SetupAction
 
   Future<SetupResult> _initializeStep(
     _Preparation task, {
-    required bool force,
     CoreRestart? restart,
     _RestartStep step = _RestartStep.idle,
   }) => runSetup(
-    force: force,
+    force: true,
     preloadInvoke: () async {
       final run = await _listenerScheduler.run(() async {
         final handingOff = _preparing == task;
@@ -608,18 +592,8 @@ class SetupAction extends _$SetupAction
   // step failed; a profile that fails to build is still pushed to the Core
   // as the empty config so it never keeps serving the previous one.
   // authorizeCore failures still throw.
-  Future<bool> applyProfile({
-    bool silence = false,
-    bool force = false,
-    Future<void> Function()? preloadInvoke,
-  }) async {
-    return _settleSetup(
-      await runSetup(
-        force: force,
-        silence: silence,
-        preloadInvoke: preloadInvoke,
-      ),
-    );
+  Future<bool> applyProfile({bool silence = false, bool force = false}) async {
+    return _settleSetup(await runSetup(force: force, silence: silence));
   }
 
   @protected
@@ -629,20 +603,35 @@ class SetupAction extends _$SetupAction
     Future<void> Function()? preloadInvoke,
     CoreRestart? restart,
   }) {
-    return _setupScheduler.run(() {
-      return _applier.apply(
+    return _setupScheduler.run(
+      () => _applyQueued(
         force: force,
         silence: silence,
         preloadInvoke: preloadInvoke,
         restart: restart,
-        onUpdated: () async {
-          await ref.read(proxiesActionProvider.notifier).reloadGroups();
-          await ref.read(providersProvider.notifier).syncProviders();
-        },
-        onUnchanged: () =>
-            ref.read(proxiesActionProvider.notifier).groupsListed(),
-      );
-    });
+      ),
+    );
+  }
+
+  @override
+  Future<SetupResult> _applyQueued({
+    bool silence = false,
+    bool force = false,
+    Future<void> Function()? preloadInvoke,
+    CoreRestart? restart,
+  }) {
+    return _applier.apply(
+      force: force,
+      silence: silence,
+      preloadInvoke: preloadInvoke,
+      restart: restart,
+      onUpdated: () async {
+        await ref.read(proxiesActionProvider.notifier).reloadGroups();
+        await ref.read(providersProvider.notifier).syncProviders();
+      },
+      onUnchanged: () =>
+          ref.read(proxiesActionProvider.notifier).groupsListed(),
+    );
   }
 
   /// Out of the setup queue, which the restart's own apply needs.
@@ -682,12 +671,7 @@ class SetupAction extends _$SetupAction
     }
     if (task == null) return runSetup(force: true, restart: restart);
     try {
-      return await _initializeStep(
-        task,
-        force: true,
-        restart: restart,
-        step: step,
-      );
+      return await _initializeStep(task, restart: restart, step: step);
     } catch (error) {
       _reportStartFailure(task.target, error);
       return SetupResult.failed;

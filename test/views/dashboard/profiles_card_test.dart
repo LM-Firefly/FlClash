@@ -95,26 +95,11 @@ void main() {
     addTearDown(container.dispose);
   }
 
-  /// The counts are parsed in an isolate, which only runs in real time;
-  /// without [until] this waits for the card to stop loading them.
-  Future<void> settleCounts(WidgetTester tester, {Finder? until}) async {
-    bool done() => until != null
-        ? until.evaluate().isNotEmpty
-        : find.byType(SkeletonText).evaluate().isEmpty;
-    for (var i = 0; i < 40 && !done(); i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
-    }
-  }
-
   Future<void> pumpCard(
     WidgetTester tester, {
     Widget card = const ProfilesCard(),
     double width = 360,
     Locale? locale,
-    bool settle = true,
   }) async {
     tester.view.physicalSize = const Size(1200, 1000);
     tester.view.devicePixelRatio = 1;
@@ -135,20 +120,17 @@ void main() {
       ),
     );
     await tester.pump();
-    if (settle) await settleCounts(tester);
   }
 
-  Future<void> pumpDesktopCard(WidgetTester tester, {bool settle = true}) =>
-      pumpCard(
-        tester,
-        settle: settle,
-        card: const DashboardDensityScope(
-          density: DashboardDensity.standard,
-          scale: 1,
-          child: SizedBox(height: 176, child: ProfilesCard()),
-        ),
-        width: 300,
-      );
+  Future<void> pumpDesktopCard(WidgetTester tester) => pumpCard(
+    tester,
+    card: const DashboardDensityScope(
+      density: DashboardDensity.standard,
+      scale: 1,
+      child: SizedBox(height: 176, child: ProfilesCard()),
+    ),
+    width: 300,
+  );
 
   Finder label(String text) => find.text(text, findRichText: true);
 
@@ -242,61 +224,10 @@ void main() {
     expect(find.byType(ProfileDetailSheet), findsNothing);
   });
 
-  Future<File> writeAppliedConfig(WidgetTester tester) async {
-    final file = await tester.runAsync(() async {
-      final file = File(await appPath.configFilePath);
-      await file.writeAsString(
-        'proxies:\n'
-        '  - {name: a, type: ss}\n'
-        '  - {name: b, type: ss}\n'
-        'proxy-groups:\n'
-        '  - {name: g, type: select, proxies: [a]}\n'
-        'rules:\n'
-        '  - MATCH,DIRECT\n'
-        '  - DOMAIN,a.com,DIRECT\n'
-        '  - GEOIP,CN,DIRECT\n',
-      );
-      return file;
-    });
-    addTearDown(() async {
-      if (file!.existsSync()) file.deleteSync();
-    });
-    return file!;
-  }
-
   Future<void> openDetail(WidgetTester tester) async {
     await tester.tap(label('P1'));
     await tester.pumpAndSettle();
-    await settleCounts(tester, until: find.text('3'));
-    await tester.pumpAndSettle();
   }
-
-  testWidgets('reopening on the same config skips the read', (tester) async {
-    final config = await writeAppliedConfig(tester);
-    globalState.appliedConfig = const AppliedRunning('applied');
-    addTearDown(() => globalState.appliedConfig = const AppliedUnknown());
-    setUpProfiles([_profile(1)]);
-    container.listen(groupsProvider, (_, _) {});
-    await pumpCard(tester);
-
-    await openDetail(tester);
-    config.deleteSync();
-    container.read(groupsProvider.notifier).value = [
-      const Group(type: GroupType.Selector, name: 'G1'),
-    ];
-    await tester.pumpAndSettle();
-    globalState.navigatorKey.currentState!.pop();
-    await tester.pumpAndSettle();
-    await openDetail(tester);
-
-    expect(
-      find.descendant(
-        of: find.byType(ProfileDetailSheet),
-        matching: find.text('3'),
-      ),
-      findsOneWidget,
-    );
-  });
 
   void applyCounts(ConfigCounts counts) {
     globalState.appliedConfig = AppliedRunning('applied', (
@@ -319,14 +250,41 @@ void main() {
           authentication: AuthenticationProps(),
           tailscale: Tailscale(),
         ),
-        SetupParams(
-          selectedMap: {},
-          options: CoreOptions(testUrl: ''),
-        ),
+        CoreOptions(testUrl: ''),
       ),
     ));
     addTearDown(() => globalState.appliedConfig = const AppliedUnknown());
   }
+
+  /// What the last apply recorded of a profile with one group, two proxies
+  /// and three rules.
+  void recordAppliedCounts() => applyCounts((groups: 1, proxies: 2, rules: 3));
+
+  testWidgets('reopening shows the counts the last apply recorded', (
+    tester,
+  ) async {
+    recordAppliedCounts();
+    setUpProfiles([_profile(1)]);
+    container.listen(groupsProvider, (_, _) {});
+    await pumpCard(tester);
+
+    await openDetail(tester);
+    container.read(groupsProvider.notifier).value = [
+      const Group(type: GroupType.Selector, name: 'G1'),
+    ];
+    await tester.pumpAndSettle();
+    globalState.navigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    await openDetail(tester);
+
+    expect(
+      find.descendant(
+        of: find.byType(ProfileDetailSheet),
+        matching: find.text('3'),
+      ),
+      findsOneWidget,
+    );
+  });
 
   void expectAlignedStats(WidgetTester tester, List<Finder> values) {
     final card = find.byType(ProfilesCard);
@@ -455,13 +413,7 @@ void main() {
     }
   }
 
-  testWidgets('counts recorded at the last apply skip the config file', (
-    tester,
-  ) async {
-    final config = await writeAppliedConfig(tester);
-    await tester.runAsync(
-      () => config.writeAsBytes(List.filled((8 << 20) + 1, 0x20)),
-    );
+  testWidgets('counts wait for the last apply to record them', (tester) async {
     setUpProfiles([_profile(1)]);
     Iterable<String> spokenStats() => tester.semantics
         .simulatedAccessibilityTraversal()
@@ -470,13 +422,7 @@ void main() {
         .skip(1)
         .where((label) => label.isNotEmpty);
 
-    await pumpDesktopCard(tester, settle: false);
-    expect(spokenStats(), ['Groups', 'Proxies', 'Rules']);
-    expectAlignedStats(tester, [
-      for (var i = 0; i < 3; i++) find.byType(SkeletonText).at(i),
-    ]);
-    await settleCounts(tester);
-    expect(find.byType(SkeletonText), findsNothing);
+    await pumpDesktopCard(tester);
     expect(find.text('—'), findsNWidgets(3));
     expect(spokenStats(), ['—', 'Groups', '—', 'Proxies', '—', 'Rules']);
     expectAlignedStats(tester, [
@@ -497,14 +443,13 @@ void main() {
     expect(spokenStats(), ['4', 'Groups', '2,048', 'Proxies', '9', 'Rules']);
     expect(find.text(dashboardCount(2048)), findsOneWidget);
     expect(find.text('9'), findsOneWidget);
-    expect(find.byType(SkeletonText), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a card without a quota counts what its config holds', (
+  testWidgets('a card without a quota counts what the last apply recorded', (
     tester,
   ) async {
-    await writeAppliedConfig(tester);
+    recordAppliedCounts();
     setUpProfiles(
       [_profile(1)],
       overrides: [
@@ -514,7 +459,6 @@ void main() {
       ],
     );
     await pumpDesktopCard(tester);
-    await settleCounts(tester, until: find.text('3'));
 
     for (final (title, value) in [
       ('Groups', '1'),
@@ -616,7 +560,7 @@ void main() {
   testWidgets('tapping the card shows what the Core was handed', (
     tester,
   ) async {
-    await writeAppliedConfig(tester);
+    recordAppliedCounts();
     setUpProfiles(
       [_profile(1), _profile(2)],
       overrides: [
@@ -664,7 +608,7 @@ void main() {
     const name =
         'a_script_whose_name_runs_on_without_any_spaces_'
         '远远超出这一行的宽度_and_keeps_going_until_it_is_cut.js';
-    await writeAppliedConfig(tester);
+    recordAppliedCounts();
     setUpProfiles(
       [_profile(1).copyWith(scriptId: 9)],
       overrides: [

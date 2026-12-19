@@ -15,12 +15,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
-/** An error answer of the Core; [kind] is the stable `error.data.kind`, [message] is for people only. */
+/**
+ * An error answer of the Core; [kind] is the stable `error.data.kind`, [state] a conflict's `error.data.state`,
+ * [message] is for people only.
+ */
 class CoreCallException(
     val kind: String?,
     message: String,
     cause: Throwable? = null,
+    state: String? = null,
 ) : Exception(message, cause) {
+    /** Whether a replay found no saved apply it could run. */
+    val nothingSaved = kind == "conflict" && (state == "accepted_absent" || state == "accepted_damaged")
+
     companion object {
         const val NOT_RUNNING = "not_running"
     }
@@ -415,6 +422,7 @@ class CoreClient(
                 ?.asJsonObject
                 ?.get("message")
                 ?.asString
-        return CoreCallException(kind, issue ?: error.get("message")?.asString.orEmpty())
+        val state = data?.get("state")?.takeIf { it.isJsonPrimitive }?.asString
+        return CoreCallException(kind, issue ?: error.get("message")?.asString.orEmpty(), state = state)
     }
 }

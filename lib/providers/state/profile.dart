@@ -214,20 +214,25 @@ List<MitmModuleSource> mitmModuleSourcesOf(
   final reads = {for (final (:module, :details) in read) module.id: details};
   return [
     for (final module in installed)
-      mitmModuleSourceOf(module, reads[module.id]?.read),
+      mitmModuleSourceOf(module, reads[module.id]),
   ];
 }
 
-MitmModuleSource mitmModuleSourceOf(MitmModule module, MitmModuleRead? read) =>
-    MitmModuleSource(
-      name: '${module.id}',
-      path: '$mitmModulesDirectoryName/${module.fileName}',
-      arguments: module.arguments,
-      attachments: mitmAttachments(module),
-      enabled: read != null,
-      policies: read?.namedPolicies ?? const {},
-      network: read?.network ?? const {},
-    );
+MitmModuleSource mitmModuleSourceOf(
+  MitmModule module,
+  MitmModuleDetails? details,
+) {
+  final read = details?.read;
+  return MitmModuleSource(
+    name: '${module.id}',
+    path: '$mitmModulesDirectoryName/${module.fileName}',
+    text: details?.source,
+    arguments: module.arguments,
+    attachments: mitmAttachments(module),
+    policies: read?.namedPolicies ?? const {},
+    network: read?.network ?? const {},
+  );
+}
 
 typedef _CustomSetupRead = ({
   List<Rule> rules,

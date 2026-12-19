@@ -409,7 +409,7 @@ class _CountryBadgeState extends State<_CountryBadge>
         bundle: DefaultAssetBundle.of(context),
         from: _shown!,
         to: code,
-        pixels: (widget.size * MediaQuery.devicePixelRatioOf(context) * 1.5)
+        pixels: (widget.size * MediaQuery.devicePixelRatioOf(context) * 2)
             .ceil(),
       ),
     );

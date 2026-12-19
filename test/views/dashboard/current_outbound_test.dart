@@ -1047,6 +1047,44 @@ void main() {
       expect(held.where((image) => !image.debugDisposed), isEmpty);
     });
 
+    testWidgets('uploads globe textures at twice the badge pixel size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 1200);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      final badgePx = (tester.getSize(_badge()).shortestSide * 2).ceil();
+      final expectedSide = badgePx * 2;
+      final created = <ui.Image>[];
+      final onCreate = ui.Image.onCreate;
+      ui.Image.onCreate = created.add;
+      try {
+        ipsOf(tester).moveTo('KR');
+        await awaitGlobe(tester);
+      } finally {
+        ui.Image.onCreate = onCreate;
+      }
+
+      final globeTextures = created
+          .where(
+            (image) =>
+                !image.debugDisposed &&
+                (image.width != badgePx || image.height != badgePx),
+          )
+          .toList();
+      expect(globeTextures.map((image) => (image.width, image.height)), [
+        (expectedSide, expectedSide),
+        (expectedSide, expectedSide),
+      ]);
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('turns to a country an abandoned turn was loading', (
       tester,
     ) async {

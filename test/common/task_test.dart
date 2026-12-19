@@ -1060,7 +1060,7 @@ void main() {
     });
 
     test(
-      'modules are handed to the Core with their values and files',
+      'modules are handed to the Core with their values, files and the text read',
       () async {
         final config = await runWith(
           const PatchClashConfig(
@@ -1073,15 +1073,16 @@ void main() {
             MitmModuleSource(
               name: '7',
               path: 'modules/7.sgmodule',
+              text: '#!name=seven',
               arguments: {'Host': '*.example.com'},
               attachments: {'own.js': 'ab12.js'},
             ),
-            MitmModuleSource(name: '8', path: 'modules/8.plugin'),
             MitmModuleSource(
-              name: '9',
-              path: 'modules/9.sgmodule',
-              enabled: false,
+              name: '8',
+              path: 'modules/8.plugin',
+              text: '#!name=agreed',
             ),
+            MitmModuleSource(name: '9', path: 'modules/9.sgmodule'),
           ],
         );
         final mitm = config['mitm'] as YamlMap;
@@ -1090,11 +1091,11 @@ void main() {
         expect(jsonDecode(jsonEncode(mitm['modules'])), [
           {
             'name': '7',
-            'path': 'modules/7.sgmodule',
+            'text': '#!name=seven',
             'arguments': {'Host': '*.example.com'},
             'attachments': {'own.js': 'ab12.js'},
           },
-          {'name': '8', 'path': 'modules/8.plugin'},
+          {'name': '8', 'text': '#!name=agreed'},
           {'name': '9', 'path': 'modules/9.sgmodule', 'enabled': false},
         ]);
         expect(mitm['module-language'], isA<String>());
@@ -1117,6 +1118,7 @@ void main() {
       const module = MitmModuleSource(
         name: '1',
         path: 'modules/1.sgmodule',
+        text: '#!name=one',
         network: {
           'nameserver': {
             'replace': true,

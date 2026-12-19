@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -87,15 +89,16 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
             .applyProfileDebounce(silence: true);
       }
     });
-    ref.listenManual(enabledMitmModulesProvider, (prev, next) {
-      final before = prev?.value?.map((entry) => entry.module.id).toSet();
-      if (before != null &&
-          (next.value ?? const []).any(
-            (entry) => !before.contains(entry.module.id),
-          )) {
+    ref.listenManual(enabledMitmModulesProvider.select(_enabledTexts), (
+      prev,
+      next,
+    ) {
+      if (prev != null &&
+          next != null &&
+          !const ListEquality<(int, String)>().equals(prev, next)) {
         ref
             .read(setupActionProvider.notifier)
-            .applyProfileDebounce(silence: true, force: true);
+            .applyProfileDebounce(silence: true);
       }
     });
     ref.listenManual(appSettingProvider.select((state) => state.openLogs), (
@@ -363,16 +366,10 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     if (generation == null) {
       return;
     }
-    final mark = await preferences.getAppliedConfigMark();
-    if (!mounted) {
-      return;
-    }
     try {
       final state = await _core.api.general();
       if (mounted) {
-        _writeState(
-          _sync.settle(generation, state, fellBack: mark.isEmptyFallback),
-        );
+        _writeState(_sync.settle(generation, state));
       }
     } catch (error) {
       if (error is CoreMethodException && error.code == 'conflict') {
@@ -542,3 +539,9 @@ Uri? scriptNotificationLink(String url) {
       ? link
       : null;
 }
+
+List<(int, String)>? _enabledTexts(
+  AsyncValue<List<({MitmModule module, MitmModuleDetails details})>> modules,
+) => modules.value
+    ?.map((entry) => (entry.module.id, entry.details.source))
+    .toList();

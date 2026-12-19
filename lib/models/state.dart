@@ -167,7 +167,6 @@ abstract class SelectedProxyState with _$SelectedProxyState {
 @freezed
 abstract class SharedState with _$SharedState {
   const factory SharedState({
-    required SetupParams setupParams,
     VpnOptions? vpnOptions,
     required String stopTip,
     required String startTip,
@@ -176,6 +175,10 @@ abstract class SharedState with _$SharedState {
     required bool onlyStatisticsProxy,
     @Default(true) bool showStopAction,
     @Default(false) bool mitm,
+
+    /// Where the controller listens, empty when it is closed, for Android's replay.
+    @Default('') String externalController,
+    @Default(false) bool externalControllerCors,
   }) = _SharedState;
 
   factory SharedState.fromJson(Map<String, Object?> json) =>
@@ -229,17 +232,20 @@ abstract class MakeRealProfileState with _$MakeRealProfileState {
   }) = _MakeRealProfileState;
 }
 
-/// An enabled module as the Core is handed it in `mitm.modules`, with what
-/// the profile build still does from its reading: map its [policies] to
-/// outbounds and route the TUN by its [network].
+/// A module as the Core is handed it in `mitm.modules`, with what the profile
+/// build still does from its reading: map its [policies] to outbounds and
+/// route the TUN by its [network].
 @freezed
 abstract class MitmModuleSource with _$MitmModuleSource {
   const factory MitmModuleSource({
     required String name,
     required String path,
+
+    /// What was read and agreed to, which the Core runs in place of the file;
+    /// without it the module is off and only its [path] keeps its attachments.
+    String? text,
     @Default({}) Map<String, String> arguments,
     @Default({}) Map<String, String> attachments,
-    @Default(true) bool enabled,
     @Default({}) Set<String> policies,
     @Default({}) Map<String, Object?> network,
   }) = _MitmModuleSource;

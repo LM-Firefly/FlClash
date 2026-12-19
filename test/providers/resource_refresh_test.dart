@@ -928,8 +928,8 @@ void main() {
           final setup = await container.read(setupStateProvider(null).future);
 
           expect(
-            setup.mitmModules.singleWhere((m) => m.name == '2').enabled,
-            isFalse,
+            setup.mitmModules.singleWhere((m) => m.name == '2').text,
+            isNull,
           );
           expect(
             (await store.mitmModulesDao.get(b.id).getSingle()).enabled,
@@ -992,7 +992,8 @@ void main() {
           container.listen(setupStateProvider(null), (_, _) {});
           Future<bool> effective() async {
             final setup = await container.read(setupStateProvider(null).future);
-            return setup.mitmModules.singleWhere((m) => m.name == '2').enabled;
+            return setup.mitmModules.singleWhere((m) => m.name == '2').text !=
+                null;
           }
 
           expect(await effective(), risk == 'safe');

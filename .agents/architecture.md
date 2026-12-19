@@ -534,7 +534,7 @@ strings, such as country codes or provider contents, remain strings.
 
 A profile file's proxies, groups and rules never cross the bridge. `profile.inspect` returns the config without
 `proxies`, `proxy-groups`, `sub-rules` and `rules`, with their counts, the profile's MATCH rules and a sha256 digest.
-`SetupAction.getProfile` patches it as before and sends the result as `SetupParams.base.overlay`. The Core puts the
+`SetupAction.getProfile` patches it as before and sends the result as the overlay of a `MergedProfile`. The Core puts the
 profile's bulk sections into the overlay, appends the profile's rules after the overlay's, writes `config.yaml` for the
 Android service and the controller's reload, and parses it. The preview reads the YAML `profile.build` returns, and the
 extend page only the names and types `profile.outbounds` lists; a script extension still needs the whole config from
@@ -1607,8 +1607,7 @@ slots are exclusive: no desktop manager appears on mobile and no mobile manager 
 
 Wire types become app models only through the functions of `lib/core/api/mapping.dart` (`ModelApi` and `CoreController`
 call them and define none), and app models become wire arguments there too (`configPatchOf`, `coreOptionsArgOf`);
-the rest of `lib/core/api` stays free of app models. Android sends the same arguments from `Gson().toJson(sharedState.setupParams)`,
-and `test/models/core_options_keys_test.dart` pins the two spellings.
+the rest of `lib/core/api` stays free of app models.
 
 The action notifiers live under `lib/providers/actions/` as `part`s of `lib/providers/action.dart`, which consumers
 import. A restore is staged by `lib/database/backup.dart` without touching the data directory: files, database rows and

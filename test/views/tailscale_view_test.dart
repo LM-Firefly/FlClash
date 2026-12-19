@@ -8,7 +8,6 @@ import 'package:fl_clash/models/models.dart'
         Profile,
         ProfileOverrides,
         SetupState,
-        SetupParams,
         CoreOptions,
         TunDisabled;
 import 'package:fl_clash/common/common.dart';
@@ -43,10 +42,7 @@ void _apply(ProviderContainer scoped, Tailscale active) {
         overrides: ProfileOverrides(),
       ),
       scoped.read(configInputsProvider).copyWith(tailscale: active),
-      const SetupParams(
-        selectedMap: {},
-        options: CoreOptions(testUrl: 'https://example.org'),
-      ),
+      const CoreOptions(testUrl: 'https://example.org'),
     ),
   ));
 }
@@ -544,7 +540,6 @@ void main() {
         scoped.read(tailscaleSettingProvider),
         saved.copyWith(exitNode: ''),
       );
-      verifyNever(() => core.api.setExitNode(any()));
     },
   );
 }

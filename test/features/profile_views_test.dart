@@ -149,11 +149,7 @@ class _RecordingSetupAction extends SetupAction {
   }
 
   @override
-  Future<bool> applyProfile({
-    bool silence = false,
-    bool force = false,
-    Future<void> Function()? preloadInvoke,
-  }) async {
+  Future<bool> applyProfile({bool silence = false, bool force = false}) async {
     applyCalls++;
     return true;
   }

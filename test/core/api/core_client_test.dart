@@ -1383,6 +1383,47 @@ void main() {
       expect(await result, 42);
       expect(channel.lastCall(r'$/cancel')['params'], {'id': id});
     });
+
+    test('fails unsent, as a call for that connection does, when the '
+        'connection it said hello to is replaced', () async {
+      await connect();
+      channel.sentListener = (message) {
+        switch (message['method']) {
+          case 'core.hello':
+            channel.answerHello();
+            if (channel.calls('core.hello').length == 1) {
+              channel.replaceSilently();
+            }
+          case 'proxy.watch':
+            channel.answer(message['id'], {'sub': 3, 'snapshot': 42});
+          case 'config.patch':
+            channel.answer(message['id'], null);
+        }
+      };
+      final superseded = throwsA(
+        isA<CoreMethodException>().having(
+          (error) => error.code,
+          'code',
+          'session_superseded',
+        ),
+      );
+
+      await expectLater(
+        client.snapshot<Object?>('proxy.watch', decode: (s) => s),
+        superseded,
+      );
+      expect(channel.calls('core.hello'), hasLength(1));
+      await expectLater(
+        client.call<Object?>(
+          'config.patch',
+          decode: (result) => result,
+          generation: 1,
+        ),
+        superseded,
+      );
+      expect(channel.calls('proxy.watch'), isEmpty);
+      expect(channel.calls('config.patch'), isEmpty);
+    });
   });
 
   group('a call for the session that is ready', () {

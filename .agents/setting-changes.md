@@ -67,8 +67,8 @@ A page waits for its own close to apply only behind a save or an apply-now butto
 (`EditViewState`: Hosts, bypass domains, route addresses, DNS lists and policies, sniff ports) hand their entries back
 through their save button alone, and leaving with unsaved entries asks first.
 
-An apply without `force` sends nothing when the md5 of the generated YAML has not changed. A value that only
-`SetupParams` carries never changes the YAML, so this path does not deliver it; `CoreOptions` reach a running Core
+An apply without `force` sends nothing when the md5 of the generated YAML has not changed. A value the apply
+carries beside the profile never changes the YAML, so this path does not deliver it; `CoreOptions` reach a running Core
 through the update path instead.
 
 Profile content does not go through `setupPatchProvider`. `setupStateProvider` reads rules, groups and scripts from the
@@ -82,8 +82,8 @@ database once instead of watching them. Content is applied explicitly by whateve
   one content `CoreManager` watches, small enough to keep watched, so no writer has to remember the apply: any change
   to them calls `applyIfGlobalRulesUsed`, since only a profile with the standard extension takes them in.
 - A profile switch runs `fullSetup`.
-- A start applies again with `force` unless the last apply saw the same inputs (`inputsApplied`), the `CoreOptions`
-  in `SetupParams` included.
+- A start applies again with `force` unless the last apply saw the same inputs (`inputsApplied`), its `CoreOptions`
+  included.
 
 ## Restart
 

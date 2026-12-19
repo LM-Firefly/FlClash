@@ -56,7 +56,7 @@ extension TailnetConfig on Tailscale {
 }
 
 Tailscale? get appliedTailnet => switch (globalState.appliedConfig) {
-  AppliedRunning(:final built?) => built.inputs.$2.tailscale,
+  AppliedRunning(:final built) => built.inputs.$2.tailscale,
   _ => null,
 };
 

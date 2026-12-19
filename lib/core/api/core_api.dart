@@ -5,6 +5,42 @@ import 'package:fl_clash/enum/enum.dart';
 
 import 'dto.dart';
 
+sealed class ApplyProfile {
+  const ApplyProfile();
+
+  (String, JsonMap) get source;
+}
+
+final class MergedProfile extends ApplyProfile {
+  final String path;
+  final JsonMap overlay;
+
+  const MergedProfile(this.path, {required this.overlay});
+
+  @override
+  (String, JsonMap) get source =>
+      ('merged', {'path': path, 'overlay': overlay});
+}
+
+final class WholeProfile extends ApplyProfile {
+  final String path;
+
+  const WholeProfile(this.path);
+
+  @override
+  (String, JsonMap) get source => ('whole', {'path': path});
+}
+
+/// The built-in default, for a profile the app could not build.
+final class FallbackProfile extends ApplyProfile {
+  final String reason;
+
+  const FallbackProfile(this.reason);
+
+  @override
+  (String, JsonMap) get source => ('fallback', {'reason': reason});
+}
+
 /// The options `config.apply` and `config.patch` carry to the Core.
 final class CoreOptionsArg {
   final String testUrl;
@@ -207,9 +243,6 @@ abstract interface class CoreApi {
 
   Stream<MeshStatus> watchTailnet();
 
-  /// A peer's address or name, or empty for none.
-  Future<void> setExitNode(String exitNode);
-
   Future<void> logoutTailnet();
 
   /// Asks for a new login link, which arrives through [watchTailnet].
@@ -221,16 +254,13 @@ abstract interface class CoreApi {
 
   Future<void> stopEngine();
 
-  /// A null [profilePath] applies the config.yaml already in the home directory.
-  /// A null [host] keeps the host settings in force; [hostSettingsOf] makes one.
   /// With [generation], the apply is for that connection only.
   Future<List<WarningInfo>> applyConfig({
-    String? profilePath,
-    JsonMap? overlay,
-    Map<String, String> selection = const {},
+    required ApplyProfile profile,
+    required Map<String, String> selection,
     required CoreOptionsArg options,
-    JsonMap? host,
-    JsonMap? tailscaleInbound,
+    required HostSettings host,
+    required JsonMap tailscaleInbound,
     int? generation,
   });
 

@@ -258,27 +258,9 @@ HotKeyAction getHotKeyAction(Ref ref, HotAction hotAction) {
 }
 
 @riverpod
-SetupParams setupParams(Ref ref) {
-  final hostCredential = ref.watch(hostCredentialProvider);
-  final safeMode = ref.watch(safeModeProvider);
-  return SetupParams(
-    selectedMap: ref.watch(selectedMapProvider),
-    options: ref.watch(coreOptionsProvider),
-    host: ref.watch(
-      patchClashConfigProvider.select(
-        (config) => hostSettingsOf(
-          config,
-          credential: hostCredential,
-          safeMode: safeMode,
-        ).toJson(),
-      ),
-    ),
-  );
-}
-
-@riverpod
 SharedState sharedState(Ref ref) {
   ref.watch(loadedLocaleProvider);
+  final safeMode = ref.watch(safeModeProvider);
   final currentProfileName = ref.watch(
     currentProfileProvider.select((state) => state?.label ?? ''),
   );
@@ -297,12 +279,23 @@ SharedState sharedState(Ref ref) {
     stopText: currentAppLocalizations.stop,
     stopTip: currentAppLocalizations.stopVpn,
     startTip: currentAppLocalizations.startVpn,
-    setupParams: ref
-        .watch(setupParamsProvider)
-        .copyWith(tailscaleInbound: ref.watch(acceptedInboundProvider)),
     vpnOptions: ref.watch(vpnOptionsProvider).value,
     mitm: ref.watch(
       patchClashConfigProvider.select((config) => config.mitm.enable),
+    ),
+    externalController: ref.watch(
+      patchClashConfigProvider.select(
+        (config) => hostSettingsOf(
+          config,
+          credential: '',
+          safeMode: safeMode,
+        ).externalController,
+      ),
+    ),
+    externalControllerCors: ref.watch(
+      patchClashConfigProvider.select(
+        (config) => config.externalControllerCors,
+      ),
     ),
   );
 }

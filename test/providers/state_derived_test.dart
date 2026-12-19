@@ -965,8 +965,8 @@ void main() {
     expect(vpnOptions.systemProxy, isFalse);
   });
 
-  test('the shared state carries the host settings a native start applies, '
-      'and safe mode keeps the controller closed', () {
+  test('the shared state carries the controller a native start replays, '
+      'and safe mode keeps it closed', () {
     loadAppLocalizations(const Locale('en'));
     ProviderContainer scopedWith({required bool safeMode}) {
       final scoped = ProviderContainer(
@@ -983,51 +983,19 @@ void main() {
           .update(
             (state) => state.copyWith(
               externalController: ExternalControllerStatus.open,
+              externalControllerCors: true,
               secret: 's',
             ),
           );
       return scoped;
     }
 
-    final host = scopedWith(
-      safeMode: false,
-    ).read(sharedStateProvider).setupParams.host!;
-    expect(host['externalController'], '127.0.0.1:9090');
-    expect(host['secret'], 's');
-    expect(host['hostCredential'], 'h:s');
-    final safe = scopedWith(
-      safeMode: true,
-    ).read(sharedStateProvider).setupParams.host!;
-    expect(safe['externalController'], '');
-    expect(safe['hostCredential'], 'h:s');
-  });
-
-  test('a native start is handed the accepted inbound ports, not the saved '
-      'ones', () {
-    loadAppLocalizations(const Locale('en'));
-    final scoped = ProviderContainer(
-      overrides: [
-        profilesProvider.overrideWith(TestProfiles.new),
-        tailscaleSettingProvider.overrideWithBuild(
-          (_, _) => const Tailscale(
-            enable: true,
-            inbound: TailscaleInbound(tcp: [7890]),
-          ),
-        ),
-        acceptedInboundProvider.overrideWithBuild(
-          (_, _) => const TailscaleInbound(tcp: [22], udp: [53]),
-        ),
-      ],
-    );
-    addTearDown(scoped.dispose);
-    scoped.listen(sharedStateProvider, (_, _) {});
-    final params = jsonDecode(
-      jsonEncode(scoped.read(sharedStateProvider).setupParams),
-    );
-    expect(params['tailscaleInbound'], {
-      'tcp': [22],
-      'udp': [53],
-    });
+    final open = scopedWith(safeMode: false).read(sharedStateProvider);
+    expect(open.externalController, '127.0.0.1:9090');
+    expect(open.externalControllerCors, isTrue);
+    expect(open.toJson(), isNot(contains('secret')));
+    final safe = scopedWith(safeMode: true).read(sharedStateProvider);
+    expect(safe.externalController, '');
   });
 
   test('the shared state tells the service whether MITM is on', () {

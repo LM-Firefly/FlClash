@@ -107,7 +107,6 @@ class Bootstrap {
       await preferences.saveConfig(config);
     }
     final hostCredential = await preferences.getHostCredential();
-    final acceptedInbound = await preferences.getSharedInbound();
     final appState = AppState(
       brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
       version: version,
@@ -125,7 +124,6 @@ class Bootstrap {
         ...appStateOverrides,
         ...configOverrides,
         hostCredentialProvider.overrideWithValue(hostCredential),
-        acceptedInboundProvider.overrideWithBuild((_, _) => acceptedInbound),
       ],
     );
     globalState.container = container;

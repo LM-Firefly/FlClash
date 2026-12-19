@@ -6,9 +6,11 @@ import com.follow.clash.common.RunIntentArbiter
 import com.follow.clash.common.runIdOf
 import com.follow.clash.models.RunObservation
 import com.follow.clash.models.SharedState
+import com.follow.clash.models.StoredState
 import com.follow.clash.plugins.ServiceChannel
 import com.follow.clash.service.models.NotificationParams
 import com.follow.clash.service.models.VpnOptions
+import com.follow.clash.core.CoreCallException
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -55,7 +57,7 @@ internal const val INVALID_CONFIG_MESSAGE = "Invalid configuration."
 internal const val VPN_PERMISSION_MESSAGE = "VPN permission required."
 internal const val START_FAILED_MESSAGE = "Failed to start service."
 
-private typealias OpenRun = suspend (RunRequest, VpnOptions, StartKind, SharedState?) -> Unit
+private typealias OpenRun = suspend (RunRequest, VpnOptions, StartKind, StoredState?) -> Unit
 
 private enum class StartKind {
     START,
@@ -441,13 +443,13 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     private suspend fun startFromPreferences(request: RunRequest, open: OpenRun) {
         if (!isCurrent(request)) return abandon(request)
         val state = try {
-            restoreSharedState(host.loadSharedState())
+            host.loadStoredState().let { stored -> stored.copy(shared = restoreSharedState(stored.shared)) }
         } catch (error: Exception) {
             host.log("Unable to restore service state: $error")
             return abandon(request)
         }
-        val options = state.vpnOptions
-        if (state.setupParams == null || options == null) {
+        val options = state.shared.vpnOptions
+        if (options == null) {
             host.showToast(MISSING_CONFIG_MESSAGE)
             abandon(request)
             return
@@ -456,7 +458,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     private suspend fun boot(
-        request: RunRequest, options: VpnOptions, kind: StartKind, state: SharedState?,
+        request: RunRequest, options: VpnOptions, kind: StartKind, state: StoredState?,
     ) {
         if (options.enable && !host.isVpnPermissionGranted()) return abandon(request)
         if (state != null && !setupCore(request, state)) return abandon(request)
@@ -464,7 +466,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     private suspend fun ordinary(
-        request: RunRequest, options: VpnOptions, kind: StartKind, state: SharedState?,
+        request: RunRequest, options: VpnOptions, kind: StartKind, state: StoredState?,
     ) {
         if (state != null && !setupCore(request, state)) return abandon(request)
         if (!isCurrent(request)) return abandon(request)
@@ -492,25 +494,21 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         host.updateMitm(sharedState.mitm)
     }
 
-    private suspend fun setupCore(request: RunRequest, state: SharedState): Boolean {
+    private suspend fun setupCore(request: RunRequest, state: StoredState): Boolean {
         if (!transitionLock.withLock { isCurrent(request) }) return false
-        host.showToast(state.startTip)
+        host.showToast(state.shared.startTip)
         return host.quickSetup(
             initParams(host.homeDirPath, host.sdkInt),
-            Gson().toJson(state.setupParams),
+            Gson().toJson(replayOf(state, host.platformSecrets())),
         ).fold(
-            onSuccess = { message ->
-                if (message.isEmpty()) {
-                    true
-                } else {
-                    host.log("Unable to set up core: $message")
-                    showConfigError(message)
-                    false
-                }
-            },
+            onSuccess = { true },
             onFailure = { error ->
                 host.log("Unable to set up core: $error")
-                showConfigError(error.message)
+                if ((error as? CoreCallException)?.nothingSaved == true) {
+                    host.showToast(MISSING_CONFIG_MESSAGE)
+                } else {
+                    showConfigError(error.message)
+                }
                 false
             },
         )
@@ -525,7 +523,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         options: VpnOptions,
         kind: StartKind,
         open: OpenRun,
-        state: SharedState? = null,
+        state: StoredState? = null,
     ) = try {
         open(request, options, kind, state)
     } catch (error: CancellationException) {

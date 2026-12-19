@@ -48,7 +48,7 @@ reports through `concord -t`, not this table.
 | `external-controller-pipe` | fixed | android, macos, windows, linux | T2 |  |
 | `external-controller-tls` | fixed | android, macos, windows, linux | T2 |  |
 | `external-controller-unix` | fixed | android, macos, windows, linux | T2 |  |
-| `external-ui` | fixed | android, macos, windows, linux | T2 |  |
+| `external-ui` | fixed | android, macos, windows, linux | T1 |  |
 | `external-ui-url` | fixed | android, macos, windows, linux | T2 |  |
 | `find-process-mode` | general | android, macos, windows, linux | T0 | `"strict"` |
 | `geo-auto-update` | general | android, macos, windows, linux | T0 | `false` |

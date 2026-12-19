@@ -7,22 +7,6 @@ part 'generated/core.freezed.dart';
 part 'generated/core.g.dart';
 
 @freezed
-abstract class SetupParams with _$SetupParams {
-  const factory SetupParams({
-    @JsonKey(includeToJson: false, includeFromJson: false) SetupBase? base,
-    @JsonKey(name: 'selection') required Map<String, String> selectedMap,
-    required CoreOptions options,
-    @Default(TailscaleInbound()) TailscaleInbound tailscaleInbound,
-
-    /// As `config.apply` takes it, since Android hands these params on as they are.
-    @JsonKey(includeIfNull: false) Map<String, Object?>? host,
-  }) = _SetupParams;
-
-  factory SetupParams.fromJson(Map<String, dynamic> json) =>
-      _$SetupParamsFromJson(json);
-}
-
-@freezed
 abstract class CoreOptions with _$CoreOptions {
   const factory CoreOptions({
     required String testUrl,
