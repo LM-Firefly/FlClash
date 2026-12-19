@@ -326,6 +326,7 @@ void main() {
     testWidgets('switches the outbound mode from its menu', (tester) async {
       container = containerWith();
       await pumpCard(tester);
+      expect(tester.widget<PopupAnchor>(find.byType(PopupAnchor)).bare, isTrue);
 
       await tester.tap(find.text('Rule'));
       await tester.pumpAndSettle();

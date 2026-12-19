@@ -289,6 +289,7 @@ void main() {
 
     expect(find.text('en'), findsOneWidget);
     expect(find.byGlyph(AppGlyphs.picker), findsOneWidget);
+    expect(tester.widget<PopupAnchor>(find.byType(PopupAnchor)).bare, isTrue);
 
     await tester.tap(find.text('Language'));
     await tester.pumpAndSettle();
