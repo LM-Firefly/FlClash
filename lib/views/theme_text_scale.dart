@@ -156,7 +156,8 @@ class _ThemeTextScaleItemState extends ConsumerState<ThemeTextScaleItem> {
           ),
           actions: [
             if (textScale.enable && textScale.scale != 1)
-              ThemeResetButton(
+              themeResetAction(
+                context,
                 onPressed: () => _update((state) => state.copyWith(scale: 1)),
               ),
           ],

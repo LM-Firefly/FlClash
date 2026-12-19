@@ -220,6 +220,12 @@ reports for a delay test that ran out of time; any other negative value failed o
 the Core's provider downloads end to end. `shareLinkSchemes` are the schemes share links are read from, less http(s),
 which is a subscription.
 
+## Invalid Configuration
+
+When a configured value cannot be honored, refuse it visibly, naming the entry and the name that failed, or use the
+default only when the user chose it. Never silently substitute, drop, or keep running something other than what the
+UI shows.
+
 ## Lifecycle Rules
 
 - Crash recovery is owned by `BootGuard` (`lib/common/boot_guard.dart`), and the signal it acts on is the persisted

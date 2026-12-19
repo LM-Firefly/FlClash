@@ -1640,8 +1640,8 @@ fails startup or a whole restore.
 - DAO entity queries read through `TableInfo.readable`, which skips a row it cannot map and leaves it in the table. A
   profile's JSON columns that hold selection state, subscription info or overrides fall back to empty instead, so the
   profile stays listed.
-- Rules, disabled rules and proxy groups are the exception and read strictly, in the app and from a backup alike:
-  skipping one would quietly change how traffic is routed, so a damaged row fails loudly instead.
+- Rules, disabled rules and proxy groups are the exception and read strictly, in the app and from a backup alike; a
+  damaged row fails loudly (Invalid Configuration in `rules.md`).
 - Code that deletes files or rows by comparing against what a query listed must use raw ids (`ProfilesDao.ids`,
   `ScriptsDao.ids`, `ClashProvidersDao.fileNames`), or it deletes what a skipped row owns. Startup reorders profiles
   with `Profiles.reorder`, which writes rows but never deletes them.
@@ -2137,7 +2137,7 @@ the project ships; the hook refuses `stable` and a target missing from that list
 
 A profile's script runs in the Core, as a step of its recipe: `main(config)` takes the source and returns the profile,
 and the patch goes over what it returns. The app keeps no JavaScript engine; a bound script whose file is gone still
-goes in the recipe, so the Core refuses it and the profile falls back with the reason rather than running unscripted.
+goes in the recipe, so the Core refuses it and the profile falls back with the reason (Invalid Configuration in `rules.md`).
 
 ## Rust Helper Service
 
