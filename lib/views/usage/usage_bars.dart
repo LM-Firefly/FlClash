@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:clock/clock.dart' show clock;
 import 'package:fl_clash/database/usage.dart';
@@ -7,17 +6,22 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 
 import 'usage_summary.dart';
 
-part 'usage_bars_contour.dart';
 part 'usage_bars_motion.dart';
 
-const usageMorphDuration = Duration(milliseconds: 400);
-const usageMorphCurve = Curves.easeOutCubic;
+final usageSpring = SpringDescription.withDampingRatio(
+  mass: 1,
+  stiffness: 300,
+  ratio: 0.67,
+);
+
+const usageRingStagger = Duration(milliseconds: 65);
 
 class UsageBars extends StatefulWidget {
   const UsageBars({
@@ -59,7 +63,6 @@ class _UsageBarsState extends State<UsageBars>
   final _motion = _Motion();
   late final Ticker _ticker = createTicker(_tick);
   final _time = ValueNotifier<double>(0);
-  final _scratch = _Scratch();
   double _origin = 0;
   double? _width;
   double? _height;
@@ -71,7 +74,7 @@ class _UsageBarsState extends State<UsageBars>
     final t = _origin + elapsed.inMicroseconds / Duration.microsecondsPerSecond;
     if (_motion.restingAt(t)) {
       _ticker.stop();
-      _motion.settle(_motion.layout!);
+      _motion.settle(_motion.layout!, t);
     }
     _time.value = t;
   }
@@ -97,7 +100,7 @@ class _UsageBarsState extends State<UsageBars>
     _bars = widget.bars;
     if (relaid || reduceMotion && (changed || _ticker.isActive)) {
       _ticker.stop();
-      _motion.settle(_laidOut(width));
+      _motion.settle(_laidOut(width), _time.value);
     } else if (changed) {
       _motion.retarget(_laidOut(width), _time.value);
       if (!_ticker.isActive) {
@@ -163,7 +166,6 @@ class _UsageBarsState extends State<UsageBars>
                       motion: _motion,
                       revision: _motion.revision,
                       time: _time,
-                      scratch: _scratch,
                       selected: widget.selected,
                       proxy: context.colorScheme.primary,
                       direct: colors.series2,
@@ -204,48 +206,11 @@ class _UsageBarsState extends State<UsageBars>
   }
 }
 
-typedef UsageBarShown = ({
-  double left,
-  double right,
-  double height,
-  double proxy,
-  double active,
-  double opacity,
-});
-
-/// [bars] as left, right and weight, after the give-way the chart applies.
-@visibleForTesting
-List<(double, double)> usageBarsApart(List<(double, double, double)> bars) {
-  final bodies = [
-    for (final (left, right, weight) in bars)
-      _Body((start: 0, end: 0), _Look(left, right, weight, 0)),
-  ];
-  _apart(bodies);
-  return [for (final body in bodies) (body.look.left, body.look.right)];
-}
-
-@visibleForTesting
-List<UsageBarShown> usageBarsShown(CustomPainter painter) {
-  final motion = (painter as _BarsPainter).motion..sample(painter.time.value);
-  return [
-    for (final body in motion.bodies)
-      (
-        left: body.look.left,
-        right: body.look.right,
-        height: body.look.height,
-        proxy: body.look.proxy,
-        active: body.look.active,
-        opacity: body.look.opacity,
-      ),
-  ];
-}
-
 class _BarsPainter extends CustomPainter {
   _BarsPainter({
     required this.motion,
     required this.revision,
     required this.time,
-    required this.scratch,
     required this.selected,
     required this.proxy,
     required this.direct,
@@ -257,27 +222,73 @@ class _BarsPainter extends CustomPainter {
   final _Motion motion;
   final int revision;
   final ValueNotifier<double> time;
-  final _Scratch scratch;
   final int? selected;
   final Color proxy;
   final Color direct;
   final Color track;
+  final _paint = Paint();
+
+  void _paintOne(Canvas canvas, _Body body, double bottom) {
+    final look = body.drawn;
+    final width = look.width;
+    if (width <= 0.01 || look.height <= 0.01 || look.opacity <= 0.002) {
+      return;
+    }
+    final dim = motion.settled && selected != null && selected != body.slot
+        ? _dimmed
+        : 1.0;
+    final alpha = (look.opacity * dim).clamp(0.0, 1.0);
+    final top = bottom - look.height;
+    final rect = Rect.fromLTRB(look.left, top, look.right, bottom);
+    final shape = RSuperellipse.fromRectAndRadius(
+      rect,
+      Radius.circular(usageBarRadius(width)),
+    );
+    Color ink(Color color) {
+      final mixed = Color.lerp(track, color, look.active)!;
+      return mixed.withValues(alpha: mixed.a * alpha);
+    }
+
+    final hasProxy = look.proxy > 0.01;
+    final hasDirect = look.height - look.proxy > 0.01;
+    if (!hasProxy || !hasDirect) {
+      _paint
+        ..isAntiAlias = true
+        ..color = ink(hasProxy ? proxy : direct);
+      canvas.drawRSuperellipse(shape, _paint);
+      return;
+    }
+
+    final split = bottom - look.proxy;
+    canvas
+      ..save()
+      ..clipRSuperellipse(shape);
+    _paint.isAntiAlias = false;
+    canvas.drawRect(
+      Rect.fromLTRB(look.left - 1, top - 1, look.right + 1, split),
+      _paint..color = ink(direct),
+    );
+    canvas.drawRect(
+      Rect.fromLTRB(look.left - 1, split, look.right + 1, bottom + 1),
+      _paint..color = ink(proxy),
+    );
+    _paint.isAntiAlias = true;
+    canvas.restore();
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     motion.sample(time.value);
-    _paintBars(
-      canvas,
-      scratch,
-      motion.bodies,
-      size,
-      picked: motion.settled || motion.direction == _Direction.same
-          ? selected
-          : null,
-      proxy: proxy,
-      direct: direct,
-      track: track,
-    );
+    final bottom = size.height;
+    for (final body in motion.bodies) {
+      if (body.exiting) _paintOne(canvas, body, bottom);
+    }
+    for (final body in motion.bodies) {
+      if (!body.exiting && body.entering) _paintOne(canvas, body, bottom);
+    }
+    for (final body in motion.bodies) {
+      if (!body.exiting && !body.entering) _paintOne(canvas, body, bottom);
+    }
   }
 
   @override

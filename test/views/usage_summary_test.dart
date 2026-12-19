@@ -113,13 +113,9 @@ void main() {
       of: find.byType(UsageBars),
       matching: find.byType(Text),
     );
-    final first = tester.widget<Text>(peak).data;
+    await tester.pumpAndSettle();
 
-    for (var frame = 0; frame < 20; frame++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-
-    expect(tester.widget<Text>(peak).data, isNot(first));
+    expect(tester.widget<Text>(peak).data, dashboardTraffic(7));
     expect(paints[0], atSwitch);
   });
 
@@ -142,6 +138,7 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
       expect(find.text(value), findsOneWidget);
       expect(
         find.text('Proxy'),

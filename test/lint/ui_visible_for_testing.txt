@@ -6,8 +6,6 @@ lib/views/dashboard/widgets/memory_detail.dart MemoryDetailSheet.memoryReader
 lib/views/dashboard/widgets/memory_info.dart MemoryInfo.coreInProcess
 lib/views/dashboard/widgets/memory_info.dart MemoryInfo.memoryReader
 lib/views/profiles/edit.dart EditProfileView.fileInfoReader
-lib/views/usage/usage_bars.dart usageBarsApart
-lib/views/usage/usage_bars.dart usageBarsShown
 lib/widgets/icon.dart readRemoteIcon
 lib/widgets/plain_text.dart RenderPlainTextLines.debugLineOffsets
 lib/widgets/record_label_line.dart recordLinePartShown

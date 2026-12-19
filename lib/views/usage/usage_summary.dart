@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/database/usage.dart';
@@ -10,6 +9,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/percent_ring.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -220,6 +220,7 @@ class UsageBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final track = DashboardColors.of(context).track;
     final total = sum.total == 0
         ? emptyHeight
         : math.max(3.0, height * sum.total / peak);
@@ -237,7 +238,7 @@ class UsageBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ColoredBox(
-                color: direct,
+                color: sum.total == 0 ? track : direct,
                 child: SizedBox(height: total - lower),
               ),
               ColoredBox(
@@ -528,85 +529,154 @@ class _AxisLabel extends StatelessWidget {
   }
 }
 
-class _UsageRing extends StatelessWidget {
+class _UsageRing extends StatefulWidget {
   const _UsageRing({required this.sum, required this.size});
 
   final UsageSum sum;
   final double size;
 
   @override
+  State<_UsageRing> createState() => _UsageRingState();
+}
+
+class _UsageRingState extends State<_UsageRing>
+    with SingleTickerProviderStateMixin {
+  static final _blendSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 576,
+    ratio: 1,
+  );
+
+  late final Ticker _ticker = createTicker(_tick);
+  final _time = ValueNotifier<double>(0);
+  late final UsageSpring _value = UsageSpring(_targetValue, clamp01: true);
+  late final UsageSpring _emptyBlend = UsageSpring(_targetEmpty, clamp01: true);
+  double _origin = 0;
+
+  bool get _isEmpty => widget.sum.total == 0;
+  double get _targetValue => _isEmpty ? 0 : widget.sum.proxyPercent / 100;
+  double get _targetEmpty => _isEmpty ? 1 : 0;
+
+  void _tick(Duration elapsed) {
+    final t = _origin + elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    final done =
+        _value.isDone(t, tolerance: 0.001) &&
+        _emptyBlend.isDone(t, tolerance: 0.005);
+    if (done) {
+      _ticker.stop();
+      _value.snap(_value.target, t);
+      _emptyBlend.snap(_emptyBlend.target, t);
+    }
+    _time.value = t;
+  }
+
+  void _snap() {
+    _ticker.stop();
+    final t = _time.value;
+    _value.snap(_targetValue, t);
+    _emptyBlend.snap(_targetEmpty, t);
+  }
+
+  void _retarget() {
+    final target = _targetValue;
+    final targetEmpty = _targetEmpty;
+    if ((_value.target - target).abs() <= 1e-6 &&
+        (_emptyBlend.target - targetEmpty).abs() <= 1e-6) {
+      return;
+    }
+    final t = _time.value;
+    final delay = !_ticker.isActive
+        ? usageRingStagger.inMicroseconds / Duration.microsecondsPerSecond
+        : 0.0;
+    _value.retarget(target, t, usageSpring, delay: delay);
+    _emptyBlend.retarget(targetEmpty, t, _blendSpring, delay: delay);
+    if (!_ticker.isActive) {
+      _origin = t;
+      _ticker.start();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_UsageRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sum == widget.sum) return;
+    if (context.disableAnimations) {
+      _snap();
+    } else {
+      _retarget();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final colors = DashboardColors.of(context);
-    final empty = sum.total == 0;
-    final percent = sum.proxyPercent;
     final on = context.colorScheme.primary;
-    final target = (
-      value: percent / 100,
-      off: empty ? colors.track : colors.series2,
-    );
-    Widget paint(_Ring ring, Widget? child) => CustomPaint(
-      painter: PercentRingPainter(
-        value: ring.value,
-        strokeScale: 1.12,
-        on: on,
-        off: ring.off,
-      ),
-      child: child,
-    );
-    final label = Padding(
-      padding: EdgeInsets.all(size * 0.22),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              empty ? '—' : '$percent%',
-              style: AppTextStyle.headline
-                  .of(context, emphasized: true)
-                  .toTabular,
-            ),
-            if (!empty)
-              Text(
-                l.usageProxy,
-                style: AppTextStyle.caption2
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
-              ),
-          ],
-        ),
-      ),
-    );
+    final emptyTarget = _isEmpty;
+    if (context.disableAnimations && _ticker.isActive) {
+      _snap();
+    }
     return Semantics(
-      label: empty ? l.usageNoTraffic : l.usageProxyShare(percent),
+      label: emptyTarget
+          ? l.usageNoTraffic
+          : l.usageProxyShare(widget.sum.proxyPercent),
       excludeSemantics: true,
       child: SizedBox.square(
-        dimension: size,
+        dimension: widget.size,
         child: RepaintBoundary(
-          child: context.disableAnimations
-              ? paint(target, label)
-              : TweenAnimationBuilder(
-                  tween: _RingTween(end: target),
-                  duration: usageMorphDuration,
-                  curve: usageMorphCurve,
-                  builder: (context, ring, child) => paint(ring, child),
-                  child: label,
+          child: ValueListenableBuilder<double>(
+            valueListenable: _time,
+            builder: (context, t, _) {
+              final value = _value.valueAt(t).clamp(0.0, 1.0);
+              final emptyMix = _emptyBlend.valueAt(t).clamp(0.0, 1.0);
+              final off = Color.lerp(colors.series2, colors.track, emptyMix)!;
+              final percent = (value * 100).round();
+              final showDash = emptyTarget && value < 0.005;
+              return CustomPaint(
+                painter: PercentRingPainter(
+                  value: value,
+                  strokeScale: 1.12,
+                  on: on,
+                  off: off,
                 ),
+                child: Padding(
+                  padding: EdgeInsets.all(widget.size * 0.22),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          showDash ? '—' : '$percent%',
+                          style: AppTextStyle.headline
+                              .of(context, emphasized: true)
+                              .toTabular,
+                        ),
+                        if (!showDash)
+                          Text(
+                            l.usageProxy,
+                            style: AppTextStyle.caption2
+                                .of(context)
+                                .copyWith(
+                                  color: context.colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
   }
-}
-
-typedef _Ring = ({double value, Color off});
-
-class _RingTween extends Tween<_Ring> {
-  _RingTween({super.end});
-
-  @override
-  _Ring lerp(double t) => (
-    value: lerpDouble(begin!.value, end!.value, t)!,
-    off: Color.lerp(begin!.off, end!.off, t)!,
-  );
 }

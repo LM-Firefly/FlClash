@@ -1,123 +1,122 @@
 part of 'usage_bars.dart';
 
-/// One switch: bars gather sideways over the first [_mergeEnd] of it and
-/// change height, width and scale over the part after [_transformStart]; a
-/// split plays the same in reverse.
-const _pace = 0.45;
-const _mergeEnd = 0.52;
-const _transformStart = 0.36;
-const _maxBridgeGap = 1.0;
-const _maxStepFillet = 3.0;
 const _emptyHeight = 3.0;
+const _sideFadeFactor = 0.85;
+const _splitEnterDelay = 0.070;
 
-/// How hard a bar is pulled back onto its pace after a switch in flight.
-const _omega = 26.0;
+final _exitFadeSpring = SpringDescription.withDampingRatio(
+  mass: 1,
+  stiffness: 1225,
+  ratio: 1,
+);
 
-const _dt = 1e-5;
+final _enterFadeSpring = SpringDescription.withDampingRatio(
+  mass: 1,
+  stiffness: 576,
+  ratio: 1,
+);
 
-/// [Cubic] solves for x to within 0.001, which leaves its output in small
-/// steps; a velocity read off it, and so the speed a switch in flight hands
-/// on, would be noise. These solve the same curves to full precision.
-const _easeInOutCubic = _Exact(0.645, 0.045, 0.355, 1);
-const _easeOutCubic = _Exact(0.215, 0.61, 0.355, 1);
+final class UsageSpring {
+  UsageSpring(double value, {this.clamp01 = false})
+    : _value = value,
+      _target = value,
+      _startValue = value,
+      _startTime = 0,
+      _delay = 0;
 
-final class _Exact extends Curve {
-  const _Exact(this.a, this.b, this.c, this.d);
+  final bool clamp01;
+  double _value;
+  double _target;
+  double _startValue;
+  double _startTime;
+  double _delay;
+  SpringSimulation? _sim;
 
-  final double a, b, c, d;
+  double get target => _target;
 
-  static double _at(double p, double q, double s) =>
-      3 * p * (1 - s) * (1 - s) * s + 3 * q * (1 - s) * s * s + s * s * s;
+  void snap(double value, double t) {
+    _value = value;
+    _target = value;
+    _startValue = value;
+    _startTime = t;
+    _delay = 0;
+    _sim = null;
+  }
 
-  @override
-  double transformInternal(double t) {
-    var lo = 0.0, hi = 1.0;
-    for (var i = 0; i < 60; i++) {
-      final mid = (lo + hi) / 2;
-      if (_at(a, c, mid) < t) {
-        lo = mid;
-      } else {
-        hi = mid;
+  double valueAt(double t) {
+    final sim = _sim;
+    if (sim == null) return _value;
+    final dt = t - (_startTime + _delay);
+    if (dt <= 0) return _startValue;
+    final value = sim.x(dt);
+    if (clamp01) {
+      if (_target <= 0 && value <= 0) return 0;
+      if (_target >= 1 && value >= 1) return 1;
+    }
+    return value;
+  }
+
+  double velocityAt(double t) {
+    final sim = _sim;
+    if (sim == null) return 0;
+    final dt = t - (_startTime + _delay);
+    if (dt <= 0) return 0;
+    if (clamp01) {
+      final value = sim.x(dt);
+      if ((_target <= 0 && value <= 0) || (_target >= 1 && value >= 1)) {
+        return 0;
       }
     }
-    return _at(b, d, (lo + hi) / 2);
-  }
-}
-
-double _lerp(double a, double b, double t) => a + (b - a) * t;
-
-double _stage(double p) => p <= _transformStart
-    ? 0
-    : p >= 1
-    ? 1
-    : _easeInOutCubic.transform((p - _transformStart) / (1 - _transformStart));
-
-double _gap(double p) =>
-    _easeInOutCubic.transform((p / _mergeEnd).clamp(0.0, 1.0));
-
-bool _isFuture(UsageRange range, int index, DateTime now) {
-  final today = usageDay(now);
-  if (range.period == UsagePeriod.day) {
-    return range.from > today || (range.from == today && index > now.hour);
-  }
-  return usageDay(range.dateOfBar(index)) > today;
-}
-
-/// A bar as drawn. [active] blends from the track colour to the series
-/// colours; [proxy] is the height of the proxy share at the bottom.
-final class _Look {
-  _Look(
-    this.left,
-    this.right,
-    this.height,
-    this.proxy, {
-    this.active = 1,
-    this.opacity = 1,
-    this.rLeft = 0,
-    this.rRight = 0,
-    this.fillet = 0,
-  });
-
-  double left, right, height, proxy, active, opacity, rLeft, rRight, fillet;
-
-  _Look copy() => _Look(
-    left,
-    right,
-    height,
-    proxy,
-    active: active,
-    opacity: opacity,
-    rLeft: rLeft,
-    rRight: rRight,
-    fillet: fillet,
-  );
-
-  _Look flat() => copy()
-    ..height = 0
-    ..proxy = 0
-    ..opacity = 0;
-
-  double get share => height > 1e-4 ? (proxy / height).clamp(0.0, 1.0) : 0.0;
-}
-
-final class _Offset {
-  double _speed = 0;
-  double _start = 0;
-
-  void kick(double speed, double t) {
-    _speed = speed;
-    _start = t;
+    return sim.dx(dt);
   }
 
-  double at(double t) {
-    final s = t - _start;
-    return _speed * s * math.exp(-_omega * s);
+  bool isDone(double t, {double tolerance = 0.015}) {
+    final sim = _sim;
+    if (sim == null) return true;
+    final dt = t - (_startTime + _delay);
+    if (dt <= 0) return false;
+    if (clamp01) {
+      final value = sim.x(dt);
+      if ((_target <= 0 && value <= 0) || (_target >= 1 && value >= 1)) {
+        return true;
+      }
+    }
+    return (sim.x(dt) - _target).abs() <= tolerance &&
+        sim.dx(dt).abs() <= tolerance * 6;
   }
 
-  bool restingAt(double t) {
-    final s = t - _start;
-    final speed = _speed * (1 - _omega * s) * math.exp(-_omega * s);
-    return at(t).abs() < 0.01 && speed.abs() < 0.5;
+  void retarget(
+    double target,
+    double t,
+    SpringDescription desc, {
+    double delay = 0,
+  }) {
+    final x = valueAt(t);
+    var v = velocityAt(t);
+    if (clamp01) {
+      if (target <= 0 && x <= 0) {
+        snap(0, t);
+        return;
+      }
+      if (target >= 1 && x >= 1) {
+        snap(1, t);
+        return;
+      }
+      if ((x <= 0 && v < 0) || (x >= 1 && v > 0)) {
+        v = 0;
+      }
+    }
+    _value = x;
+    _startValue = x;
+    _target = target;
+    _startTime = t;
+    _delay = v.abs() > 1e-4 ? 0 : delay;
+    if ((target - x).abs() < 1e-6 && v.abs() < 1e-6) {
+      _sim = null;
+      _value = target;
+      return;
+    }
+    _sim = SpringSimulation(desc, x, target, v);
   }
 }
 
@@ -130,38 +129,80 @@ bool _within(_Key inner, _Key outer) {
       mid < outer.end;
 }
 
-enum _Direction { same, merge, split }
-
-enum _Kind { single, merge, split }
-
-/// Bars that move as one: the members of a merge, the slices of a split, or
-/// a single bar on its way to its slot, from nothing, or to nothing.
-final class _Unit {
-  _Unit(this.pieces, [this.kind = _Kind.single]) {
-    for (var c = 1; c < pieces.length; c++) {
-      maxGap = math.max(maxGap, pieces[c].many.left - pieces[c - 1].many.right);
-    }
+bool _isFuture(UsageRange range, int index, DateTime now) {
+  final today = usageDay(now);
+  if (range.period == UsagePeriod.day) {
+    return range.from > today || (range.from == today && index > now.hour);
   }
-
-  final List<_Body> pieces;
-  final _Kind kind;
-  var maxGap = 0.0;
+  return usageDay(range.dateOfBar(index)) > today;
 }
 
-/// A bar on screen. [many] and [few] are its looks on the side of the switch
-/// with more and with fewer bars; the solid edges are where it sits once the
-/// gaps in its group have closed.
+final class _Look {
+  const _Look({
+    required this.left,
+    required this.right,
+    required this.height,
+    required this.proxy,
+    required this.active,
+    required this.opacity,
+  });
+
+  final double left;
+  final double right;
+  final double height;
+  final double proxy;
+  final double active;
+  final double opacity;
+
+  double get center => (left + right) / 2;
+  double get width => math.max(0.0, right - left);
+}
+
 final class _Body {
-  _Body(this.key, this.look);
+  _Body(this.key, _Look init)
+    : left = UsageSpring(init.left),
+      right = UsageSpring(init.right),
+      height = UsageSpring(init.height),
+      proxy = UsageSpring(init.proxy),
+      active = UsageSpring(init.active),
+      opacity = UsageSpring(init.opacity, clamp01: true),
+      drawn = init;
 
   _Key key;
-  _Look look;
   int slot = -1;
-  late _Look many;
-  late _Look few;
-  double solidLeft = 0;
-  double solidRight = 0;
-  final offsets = List.generate(4, (_) => _Offset());
+  bool exiting = false;
+  bool entering = false;
+  bool future = false;
+
+  final UsageSpring left;
+  final UsageSpring right;
+  final UsageSpring height;
+  final UsageSpring proxy;
+  final UsageSpring active;
+  final UsageSpring opacity;
+  _Look drawn;
+
+  double centerAt(double t) => (left.valueAt(t) + right.valueAt(t)) / 2;
+
+  void sample(double t, double maxHeight) {
+    final h = height.valueAt(t).clamp(0.0, maxHeight);
+    drawn = _Look(
+      left: left.valueAt(t),
+      right: right.valueAt(t),
+      height: h,
+      proxy: proxy.valueAt(t).clamp(0.0, h),
+      active: active.valueAt(t).clamp(0.0, 1.0),
+      opacity: opacity.valueAt(t).clamp(0.0, 1.0),
+    );
+  }
+
+  bool isDone(double t) =>
+      left.isDone(t, tolerance: 0.04) &&
+      right.isDone(t, tolerance: 0.04) &&
+      height.isDone(t, tolerance: 0.04) &&
+      proxy.isDone(t, tolerance: 0.04) &&
+      active.isDone(t, tolerance: 0.005) &&
+      opacity.isDone(t, tolerance: 0.004);
 }
 
 final class _Layout {
@@ -169,7 +210,7 @@ final class _Layout {
     UsageRange range,
     List<UsageSum> bars, {
     required double width,
-    required double chartHeight,
+    required this.chartHeight,
     required this.spacing,
     required double maxWidth,
     required DateTime now,
@@ -180,8 +221,6 @@ final class _Layout {
     final count = bars.length;
     final slot = count == 0 ? 0.0 : (width - spacing * (count - 1)) / count;
     final barWidth = math.min(maxWidth, math.max(0.0, slot));
-    final corner = usageBarRadius(barWidth);
-    final fillet = math.min(_maxStepFillet, barWidth * 0.36);
     for (final (i, bar) in bars.indexed) {
       final left = i * (slot + spacing) + (slot - barWidth) / 2;
       final height = bar.total > 0
@@ -191,21 +230,20 @@ final class _Layout {
       future.add(bar.total == 0 && _isFuture(range, i, now));
       looks.add(
         _Look(
-          left,
-          left + barWidth,
-          height,
-          bar.proxy == 0
+          left: left,
+          right: left + barWidth,
+          height: height,
+          proxy: bar.proxy == 0
               ? 0
               : math.min(height, math.max(2.0, height * bar.proxy / bar.total)),
           active: bar.total > 0 ? 1 : 0,
-          rLeft: corner,
-          rRight: corner,
-          fillet: fillet,
+          opacity: 1,
         ),
       );
     }
   }
 
+  final double chartHeight;
   final double spacing;
   final double extent;
   final double peak;
@@ -216,231 +254,164 @@ final class _Layout {
   int get length => keys.length;
 }
 
-/// Settles every overlap in one sweep, the fainter neighbour giving way.
-void _apart(List<_Body> bodies) {
-  var floor = double.negativeInfinity;
-  for (var i = 0; i < bodies.length; i++) {
-    final look = bodies[i].look;
-    var (left, right) = (math.max(look.left, floor), look.right);
-    if (i + 1 < bodies.length) {
-      final next = bodies[i + 1].look;
-      final over = look.right - next.left;
-      if (over > 0) {
-        final (mine, theirs) = (_weight(look), _weight(next));
-        final share = mine + theirs > 0 ? theirs / (mine + theirs) : 0.5;
-        final cut = look.right - over * share;
-        right = math.min(right, cut);
-        next.left = math.max(next.left, cut);
-      }
-    }
-    look
-      ..left = left
-      ..right = math.max(left, right);
-    floor = look.right;
-  }
-}
-
-double _weight(_Look look) => look.height * look.opacity;
-
-/// Every bar on screen follows the pace of the switch last planned, plus an
-/// offset that takes the speed the bar had when that switch came in flight;
-/// the offset springs back to zero, so the bar settles onto the pace. A
-/// switch is planned from the bars as drawn, so the picture never jumps.
 final class _Motion {
   var bodies = <_Body>[];
-  var units = <_Unit>[];
   _Layout? layout;
-  double start = 0;
-  var direction = _Direction.same;
-  double scaleFrom = 0;
-  double scaleTo = 0;
-  final scaleOffset = _Offset();
+  final scale = UsageSpring(0);
   bool settled = true;
   int revision = 0;
 
-  void settle(_Layout next) {
+  void settle(_Layout next, double t) {
     layout = next;
     settled = true;
     revision++;
-    units = [];
-    scaleFrom = scaleTo = next.peak;
+    scale.snap(next.peak, t);
     bodies = [
       for (var i = 0; i < next.length; i++)
-        if (!next.future[i])
-          _Body(next.keys[i], next.looks[i].copy())..slot = i,
+        _Body(next.keys[i], next.looks[i])
+          ..slot = i
+          ..future = next.future[i],
     ];
   }
 
-  double progress(double t) => ((t - start) / _pace).clamp(0.0, 1.0);
-
-  double scaleAt(double t) {
-    if (settled) {
-      return scaleTo;
-    }
-    final u = progress(t);
-    final f = switch (direction) {
-      _Direction.merge => _stage(u),
-      _Direction.split => 1 - _stage(1 - u),
-      _Direction.same => _easeOutCubic.transform(u),
-    };
-    return _lerp(scaleFrom, scaleTo, f) + scaleOffset.at(t);
-  }
+  double scaleAt(double t) => math.max(0.0, scale.valueAt(t));
 
   bool restingAt(double t) {
-    if (progress(t) < 1 || !scaleOffset.restingAt(t)) {
+    if (!scale.isDone(t, tolerance: math.max(1.0, scale.target * 0.002))) {
       return false;
     }
-    for (final body in bodies) {
-      for (final offset in body.offsets) {
-        if (!offset.restingAt(t)) {
-          return false;
-        }
-      }
-    }
-    return true;
+    return bodies.every((body) => body.isDone(t));
   }
 
   void sample(double t) {
-    if (settled) {
-      return;
+    if (settled) return;
+    final maxHeight = layout!.chartHeight;
+    for (final body in bodies) {
+      body.sample(t, maxHeight);
     }
-    final u = progress(t);
-    for (final unit in units) {
-      final (gap, shape) = _timing(unit, u);
-      for (final body in unit.pieces) {
-        final (many, few, out) = (body.many, body.few, body.look);
-        final left = _lerp(many.left, body.solidLeft, gap);
-        final right = _lerp(many.right, body.solidRight, gap);
-        out
-          ..left = _lerp(left, few.left, shape) + body.offsets[0].at(t)
-          ..right = _lerp(right, few.right, shape) + body.offsets[1].at(t)
-          ..active = _lerp(many.active, few.active, shape)
-          ..opacity = _lerp(many.opacity, few.opacity, shape)
-          ..rLeft = _lerp(many.rLeft, few.rLeft, shape)
-          ..rRight = _lerp(many.rRight, few.rRight, shape)
-          ..fillet = _lerp(many.fillet, few.fillet, shape);
-        final height = _lerp(many.height, few.height, shape);
-        out.height = math.max(0.0, height + body.offsets[2].at(t));
-        // A track bar's share means nothing: the bar keeps the share drawn.
-        final drawnMany = unit.kind == _Kind.merge;
-        final proxy = many.active > 0 && few.active > 0
-            ? _lerp(many.proxy, few.proxy, shape)
-            : height *
-                  _lerp(
-                    many.active > 0 || drawnMany ? many.share : few.share,
-                    few.active > 0 || !drawnMany ? few.share : many.share,
-                    shape,
-                  );
-        out.proxy = (proxy + body.offsets[3].at(t)).clamp(0.0, out.height);
-      }
-    }
-    _apart(bodies);
-  }
-
-  /// How far [unit]'s gaps have closed, and how far it has turned from its
-  /// [_Body.few] look (1) to its [_Body.many] look (0).
-  (double, double) _timing(_Unit unit, double u) => unit.kind == _Kind.merge
-      ? (_gap(u), _stage(u))
-      : unit.kind == _Kind.split || direction == _Direction.split
-      ? (unit.maxGap > 0 ? _gap(1 - u) : 1.0, _stage(1 - u))
-      : direction == _Direction.same
-      ? (1.0, 1 - _easeOutCubic.transform(u))
-      : (1.0, 1 - _stage(u));
-
-  Map<_Body, List<double>> _speedsAt(double t, double dt) {
-    sample(t);
-    final a = [for (final body in bodies) body.look.copy()];
-    sample(t + dt);
-    return {
-      for (final (i, body) in bodies.indexed)
-        body: [
-          (body.look.left - a[i].left) / dt,
-          (body.look.right - a[i].right) / dt,
-          (body.look.height - a[i].height) / dt,
-          (body.look.proxy - a[i].proxy) / dt,
-        ],
-    };
+    bodies.removeWhere((body) => body.exiting && body.drawn.opacity <= 0.002);
   }
 
   void retarget(_Layout next, double t) {
-    final previous = layout!;
-    final speeds = _speedsAt(t - _dt, _dt);
+    sample(t);
     if (!settled) {
       for (final body in bodies) {
-        final look = body.look;
+        final look = body.drawn;
         body.key = (
           start: (look.left + next.spacing / 2) / next.extent,
           end: (look.right + next.spacing / 2) / next.extent,
         );
       }
     }
-    final scaleNow = scaleAt(t);
-    final scaleSpeed = (scaleNow - scaleAt(t - _dt)) / _dt;
-    direction = next.length < previous.length
-        ? _Direction.merge
-        : next.length > previous.length
-        ? _Direction.split
-        : _Direction.same;
-    layout = next;
-    start = t;
-    revision++;
-    scaleFrom = scaleNow;
-    scaleTo = next.peak;
-    if (direction == _Direction.same) {
-      scaleFrom = scaleNow > 0 ? scaleNow : next.peak;
-      scaleTo = next.peak > 0 ? next.peak : scaleNow;
-    }
-    settled = false;
-    _plan(next, speeds);
-    for (final body in bodies) {
-      for (final offset in body.offsets) {
-        offset.kick(0, t);
-      }
-    }
-    scaleOffset.kick(0, t);
-    final paced = _speedsAt(t, _dt);
-    for (final body in bodies) {
-      final (had, pace) = (speeds[body]!, paced[body]!);
-      for (var k = 0; k < 4; k++) {
-        body.offsets[k].kick(had[k] - pace[k], t);
-      }
-    }
-    scaleOffset.kick(scaleSpeed - (scaleAt(t + _dt) - scaleAt(t)) / _dt, t);
-  }
-
-  void _plan(_Layout next, Map<_Body, List<double>> speeds) {
     for (final body in bodies) {
       body.slot = -1;
     }
-    final held = <int, List<_Body>>{};
+
+    final (held, open, exiting) = _matchMembers(next, t);
+    final spawned = <_Body>[];
+    final fresh = _planSplits(next, t, held, open, exiting, spawned);
+    for (final MapEntry(key: slot, value: keeper) in held.entries) {
+      keeper
+        ..exiting = false
+        ..entering = false
+        ..future = next.future[slot]
+        ..key = next.keys[slot];
+      _driveTo(keeper, next.looks[slot], t);
+    }
+    _planFreshAndExits(next, t, fresh, exiting, spawned);
+    bodies.addAll(spawned);
+
+    final fromScale = scale.valueAt(t);
+    final sameCount = layout != null && layout!.length == next.length;
+    final targetScale = next.peak > 0 || !sameCount ? next.peak : fromScale;
+    if (fromScale <= 0 && next.peak > 0) {
+      scale.snap(next.peak, t);
+    } else {
+      scale.retarget(targetScale, t, usageSpring);
+    }
+    layout = next;
+    settled = false;
+    revision++;
+  }
+
+  (Map<int, _Body>, List<int>, Set<_Body>) _matchMembers(
+    _Layout next,
+    double t,
+  ) {
+    final held = <int, _Body>{};
     final open = <int>[];
+    final exiting = <_Body>{};
     for (var j = 0; j < next.length; j++) {
       if (next.future[j]) {
+        final same = bodies
+            .where(
+              (body) =>
+                  body.future &&
+                  body.slot == -1 &&
+                  _within(body.key, next.keys[j]) &&
+                  _within(next.keys[j], body.key),
+            )
+            .firstOrNull;
+        if (same == null) {
+          open.add(j);
+        } else {
+          held[j] = same..slot = j;
+        }
         continue;
       }
       final members = [
         for (final body in bodies)
-          if (body.slot == -1 && _within(body.key, next.keys[j])) body,
+          if (!body.future &&
+              body.slot == -1 &&
+              _within(body.key, next.keys[j]))
+            body,
       ];
-      for (final body in members) {
-        body.slot = j;
-      }
       if (members.isEmpty) {
         open.add(j);
-      } else {
-        held[j] = members..sort((a, b) => a.look.left.compareTo(b.look.left));
+        continue;
       }
+      final targetCenter = next.looks[j].center;
+      members.sort((a, b) {
+        final da = (a.centerAt(t) - targetCenter).abs();
+        final db = (b.centerAt(t) - targetCenter).abs();
+        if ((da - db).abs() > 0.25) return da.compareTo(db);
+        if ((a.drawn.opacity - b.drawn.opacity).abs() > 0.25) {
+          return b.drawn.opacity.compareTo(a.drawn.opacity);
+        }
+        if ((a.drawn.height - b.drawn.height).abs() > 0.5) {
+          return b.drawn.height.compareTo(a.drawn.height);
+        }
+        return a.drawn.left.compareTo(b.drawn.left);
+      });
+      final keeper = members.first..slot = j;
+      held[j] = keeper;
+      exiting.addAll(members.skip(1));
     }
+    return (held, open, exiting);
+  }
+
+  List<int> _planSplits(
+    _Layout next,
+    double t,
+    Map<int, _Body> held,
+    List<int> open,
+    Set<_Body> exiting,
+    List<_Body> spawned,
+  ) {
     final children = <_Body, List<int>>{};
     final fresh = <int>[];
     for (final j in open) {
-      final parent = bodies
-          .where(
-            (body) =>
-                (body.slot == -1 || held[body.slot]!.length == 1) &&
-                _within(next.keys[j], body.key),
-          )
-          .firstOrNull;
+      final parent = next.future[j]
+          ? null
+          : bodies
+                .where(
+                  (body) =>
+                      !body.future &&
+                      (body.slot == -1 && !exiting.contains(body) ||
+                          (body.slot != -1 && held.containsKey(body.slot))) &&
+                      _within(next.keys[j], body.key),
+                )
+                .firstOrNull;
       if (parent == null) {
         fresh.add(j);
       } else {
@@ -450,139 +421,111 @@ final class _Motion {
     for (final MapEntry(key: parent, value: slots) in children.entries) {
       if (parent.slot != -1) {
         held.remove(parent.slot);
-        slots
-          ..add(parent.slot)
-          ..sort();
+        slots.add(parent.slot);
       }
-      final anchor = math.max(0, slots.indexOf(parent.slot));
-      var (from, to) = (anchor, anchor + 1);
-      while (from > 0 && slots[from - 1] == slots[from] - 1) {
-        from--;
+      final parentCenter = parent.centerAt(t);
+      slots.sort((a, b) {
+        final da = (next.looks[a].center - parentCenter).abs();
+        final db = (next.looks[b].center - parentCenter).abs();
+        if ((da - db).abs() > 0.25) return da.compareTo(db);
+        if ((next.looks[a].height - next.looks[b].height).abs() > 0.5) {
+          return next.looks[b].height.compareTo(next.looks[a].height);
+        }
+        return a.compareTo(b);
+      });
+      final bestSlot = slots.first;
+      parent
+        ..slot = bestSlot
+        ..exiting = false
+        ..entering = false
+        ..key = next.keys[bestSlot];
+      _driveTo(parent, next.looks[bestSlot], t);
+
+      for (final slot in slots.skip(1)) {
+        final dst = next.looks[slot];
+        final initHeight = math.max(_emptyHeight, dst.height * _sideFadeFactor);
+        final body =
+            _Body(
+                next.keys[slot],
+                _Look(
+                  left: dst.left,
+                  right: dst.right,
+                  height: dst.active > 0 ? initHeight : dst.height,
+                  proxy: dst.proxy * _sideFadeFactor,
+                  active: dst.active,
+                  opacity: 0,
+                ),
+              )
+              ..slot = slot
+              ..entering = true;
+        body.height.retarget(
+          dst.height,
+          t,
+          usageSpring,
+          delay: _splitEnterDelay,
+        );
+        body.proxy.retarget(dst.proxy, t, usageSpring, delay: _splitEnterDelay);
+        body.opacity.retarget(1, t, _enterFadeSpring, delay: _splitEnterDelay);
+        spawned.add(body);
       }
-      while (to < slots.length && slots[to] == slots[to - 1] + 1) {
-        to++;
-      }
-      fresh.addAll([...slots.take(from), ...slots.skip(to)]);
-      slots.removeRange(to, slots.length);
-      slots.removeRange(0, from);
     }
-    final planned = [
-      for (final MapEntry(key: j, value: members) in held.entries)
-        members.length > 1
-            ? _merge(members, next.looks[j])
-            : _single(members.single, next.looks[j]),
-      for (final MapEntry(key: parent, value: slots) in children.entries)
-        if (slots.length > 1)
-          _split(parent, slots, next, speeds)
-        else
-          _single(parent..slot = slots.single, next.looks[slots.single]),
-      for (final j in fresh)
-        _single(
-          _Body(next.keys[j], next.looks[j].flat())..slot = j,
-          next.looks[j],
-        ),
-      for (final body in bodies)
-        if (body.slot == -1) _single(body, body.look.flat()),
-    ];
-    for (final unit in planned) {
-      for (final body in unit.pieces) {
-        speeds[body] ??= const [0, 0, 0, 0];
-      }
-    }
-    double leftOf(_Unit unit) =>
-        unit.pieces.map((body) => body.look.left).reduce(math.min);
-    units = planned..sort((a, b) => leftOf(a).compareTo(leftOf(b)));
-    bodies = [for (final unit in units) ...unit.pieces];
+    return fresh;
   }
 
-  _Unit _single(_Body body, _Look dst) {
-    body
-      ..many = dst.copy()
-      ..few = body.look.copy()
-      ..solidLeft = dst.left
-      ..solidRight = dst.right;
-    return _Unit([body]);
-  }
-
-  /// Packs [members] edge to edge around their middle, then turns the packed
-  /// block into [dst], each member keeping its share of the width.
-  _Unit _merge(List<_Body> members, _Look dst) {
-    final looks = [for (final body in members) body.look];
-    final packed = _pack(looks, looks.first.left, looks.last.right);
-    final width = math.max(0.0, dst.right - dst.left);
-    for (final (c, body) in members.indexed) {
-      final (solid, from, to) = packed[c];
-      body
-        ..many = body.look.copy()
-        ..few = (dst.copy()
-          ..left = dst.left + width * from
-          ..right = dst.left + width * to)
-        ..solidLeft = solid
-        ..solidRight = solid + _width(body.look);
-    }
-    return _Unit(members, _Kind.merge);
-  }
-
-  /// Cuts [parent] into slices that cover it exactly, one per slot, which
-  /// then spread out to the slots: a merge run backwards.
-  _Unit _split(
-    _Body parent,
-    List<int> slots,
+  void _planFreshAndExits(
     _Layout next,
-    Map<_Body, List<double>> speeds,
+    double t,
+    List<int> fresh,
+    Set<_Body> exiting,
+    List<_Body> spawned,
   ) {
-    final looks = [for (final j in slots) next.looks[j]];
-    final packed = _pack(looks, looks.first.left, looks.last.right);
-    final source = parent.look.copy();
-    final speed = speeds[parent]!;
-    final pieces = <_Body>[];
-    for (final (c, j) in slots.indexed) {
-      final (solid, from, to) = packed[c];
-      final slice = source.copy()
-        ..left = _lerp(source.left, source.right, from)
-        ..right = _lerp(source.left, source.right, to);
-      final body = c == 0 ? parent : _Body(next.keys[j], slice);
-      body
-        ..key = next.keys[j]
-        ..slot = j
-        ..look = slice
-        ..many = looks[c].copy()
-        ..few = slice.copy()
-        ..solidLeft = solid
-        ..solidRight = solid + _width(looks[c]);
-      speeds[body] = [
-        _lerp(speed[0], speed[1], from),
-        _lerp(speed[0], speed[1], to),
-        speed[2],
-        speed[3],
-      ];
-      pieces.add(body);
+    for (final slot in fresh) {
+      final dst = next.looks[slot];
+      final body =
+          _Body(
+              next.keys[slot],
+              _Look(
+                left: dst.left,
+                right: dst.right,
+                height: 0,
+                proxy: 0,
+                active: dst.active,
+                opacity: 0,
+              ),
+            )
+            ..slot = slot
+            ..future = next.future[slot]
+            ..entering = true;
+      body.height.retarget(dst.height, t, usageSpring);
+      body.proxy.retarget(dst.proxy, t, usageSpring);
+      body.opacity.retarget(1, t, _enterFadeSpring);
+      spawned.add(body);
     }
-    return _Unit(pieces, _Kind.split);
+    for (final body in bodies) {
+      if (body.slot == -1 || exiting.contains(body)) {
+        body
+          ..slot = -1
+          ..exiting = true
+          ..entering = false;
+        final cur = body.drawn;
+        final dippedHeight = cur.active > 0
+            ? math.max(_emptyHeight, cur.height * _sideFadeFactor)
+            : cur.height;
+        body.left.retarget(cur.left, t, _exitFadeSpring);
+        body.right.retarget(cur.right, t, _exitFadeSpring);
+        body.height.retarget(dippedHeight, t, usageSpring);
+        body.proxy.retarget(cur.proxy * _sideFadeFactor, t, usageSpring);
+        body.opacity.retarget(0, t, _exitFadeSpring);
+      }
+    }
   }
 
-  static double _width(_Look look) => math.max(0.0, look.right - look.left);
-
-  /// Where each of [looks] sits packed edge to edge, centred between [left]
-  /// and [right], and the share of the packed width before and after it.
-  static List<(double, double, double)> _pack(
-    List<_Look> looks,
-    double left,
-    double right,
-  ) {
-    final total = looks.fold(0.0, (sum, look) => sum + _width(look));
-    final start = (left + right - total) / 2;
-    var cursor = start;
-    final packed = <(double, double, double)>[];
-    for (final (c, look) in looks.indexed) {
-      final end = cursor + _width(look);
-      packed.add(
-        total > 1e-4
-            ? (cursor, (cursor - start) / total, (end - start) / total)
-            : (cursor, c / looks.length, (c + 1) / looks.length),
-      );
-      cursor = end;
-    }
-    return packed;
+  void _driveTo(_Body body, _Look dst, double t) {
+    body.left.retarget(dst.left, t, usageSpring);
+    body.right.retarget(dst.right, t, usageSpring);
+    body.height.retarget(dst.height, t, usageSpring);
+    body.proxy.retarget(dst.proxy, t, usageSpring);
+    body.active.retarget(dst.active, t, usageSpring);
+    body.opacity.retarget(1, t, _enterFadeSpring);
   }
 }
