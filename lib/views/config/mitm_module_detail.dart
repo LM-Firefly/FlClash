@@ -8,10 +8,12 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/profiles/extend/added_rules.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -388,6 +390,13 @@ class MitmModuleView extends ConsumerWidget {
             items: content.read.arguments,
             itemBuilder: (argument) => _argumentItem(ref, module, argument),
             footer: _argumentsFooter(content),
+          ),
+        if (content != null)
+          SliverToBoxAdapter(
+            child: ExitsSection.module(
+              ref.watch(currentProfileIdProvider),
+              policies: content.read.namedPolicies,
+            ),
           ),
         if (resources.isNotEmpty)
           generateSliverSection<MitmModuleResourceStatus?>(

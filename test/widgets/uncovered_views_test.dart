@@ -12,6 +12,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/editor.dart';
+import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -30,6 +31,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../helpers/context_menu.dart';
 import '../helpers/glyph_finders.dart';
+import '../helpers/module_reads.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 import '../plugins/code_forge/support.dart';
@@ -114,6 +116,28 @@ class _TestProfileDisabledRuleIds extends ProfileDisabledRuleIds {
   @override
   Stream<List<int>> build(int profileId) => Stream.value(initial);
 }
+
+Override _moduleNaming(String policy) =>
+    enabledMitmModulesProvider.overrideWith(
+      (_) async => [
+        (
+          module: MitmModule(
+            id: 1,
+            name: 'Sample',
+            lastUpdateTime: DateTime(2026),
+            order: 0,
+          ),
+          details: moduleDetails(
+            '',
+            moduleRead(
+              rules: [
+                moduleRule(1, 'DOMAIN,a.example', policy, builtin: false),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
 
 ProviderContainer _containerFor(
   WidgetTester tester, {
@@ -790,11 +814,13 @@ void main() {
       List<int> disabled = const [],
       ClashConfig config = outbounds,
       AsyncValue<ClashConfig?> scripted = const AsyncData(null),
+      List<Override> overrides = const [],
     }) async {
       final container = _containerFor(
         tester,
         profiles: [profile],
         overrides: [
+          ...overrides,
           currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
           profileRulesProvider.overrideWith2(
             (_) => _TestProfileAddedRules(own),
@@ -882,6 +908,27 @@ void main() {
       );
       await tester.pump();
       expect(invalid, findsNothing);
+    });
+
+    testWidgets('an exit only a MITM module names is not listed', (
+      tester,
+    ) async {
+      await pumpExits(
+        tester,
+        profile: Profile.normal(),
+        own: [exitRule(1, 'Media')],
+        overrides: [_moduleNaming('Streaming')],
+      );
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byType(ExitsSection),
+          matching: find.byType(ListItem<dynamic>),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Streaming'), findsNothing);
     });
 
     testWidgets('a profile with no exit shows no section', (tester) async {

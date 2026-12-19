@@ -25,6 +25,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../helpers/module_reads.dart';
 import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
 import '../helpers/preferences.dart';
@@ -70,6 +71,7 @@ ProxyGroupsDto _proxyListing(String name) => ProxyGroupsDto(
 class _ApplyRecordingSetupAction extends SetupAction {
   int updates = 0;
   int applies = 0;
+  int forcedApplies = 0;
   int globalRulesApplies = 0;
 
   @override
@@ -83,6 +85,7 @@ class _ApplyRecordingSetupAction extends SetupAction {
   @override
   void applyProfileDebounce({bool silence = false, bool force = false}) {
     applies++;
+    if (force) forcedApplies++;
   }
 }
 
@@ -2250,6 +2253,43 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final asks in [false, true]) {
+    testWidgets('a module read after a failure re-applies unless it now asks '
+        'for consent, asks: $asks', (tester) async {
+      final setup = _ApplyRecordingSetupAction();
+      var fails = true;
+      final container = await _pumpConnected(
+        tester,
+        _harness(),
+        overrides: [
+          setupActionProvider.overrideWith(() => setup),
+          mitmModulesProvider.overrideWithBuild(
+            (_, _) => Stream.value([
+              MitmModule(id: 7, name: 'M', lastUpdateTime: DateTime(2026)),
+            ]),
+          ),
+          mitmModuleContentProvider(7).overrideWithBuild((ref, _) async {
+            if (fails) throw StateError('busy');
+            return moduleDetails('', moduleRead(asksConsent: asks));
+          }),
+        ],
+      );
+      container.read(patchClashConfigProvider.notifier).value =
+          const PatchClashConfig(mitm: Mitm(enable: true));
+      await tester.pumpAndSettle();
+      expect(await container.read(enabledMitmModulesProvider.future), isEmpty);
+      final before = setup.forcedApplies;
+
+      fails = false;
+      container.invalidate(mitmModuleContentProvider(7));
+      await tester.pumpAndSettle();
+
+      expect(setup.forcedApplies - before, asks ? 0 : 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('a module is read again once the Core stores its files', (
     tester,
   ) async {
@@ -2259,7 +2299,7 @@ void main() {
       tester,
       harness,
       overrides: [
-        mitmModuleContentProvider(7).overrideWith((ref) async {
+        mitmModuleContentProvider(7).overrideWithBuild((ref, _) async {
           reads++;
           return null;
         }),

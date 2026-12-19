@@ -7989,11 +7989,11 @@ abstract class AppLocalizations {
   /// **'The module requires {requirement}, which this device does not meet; it may not work as intended.'**
   String mitmModuleRequirementTip(Object requirement);
 
-  /// No description provided for @mitmExitModules.
+  /// No description provided for @mitmExitProfileNote.
   ///
   /// In en, this message translates to:
-  /// **'From modules: {modules}'**
-  String mitmExitModules(Object modules);
+  /// **'This setting applies only to “{name}”. Each profile has its own setting.'**
+  String mitmExitProfileNote(Object name);
 
   /// No description provided for @mitmModuleRiskTitle.
   ///
@@ -8372,6 +8372,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t read this module\'s hosts'**
   String get mitmModuleHostsUnread;
+
+  /// No description provided for @mitmModuleReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read: {error}'**
+  String mitmModuleReadFailed(Object error);
+
+  /// No description provided for @mitmModuleFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Module file not found'**
+  String get mitmModuleFileMissing;
 
   /// No description provided for @skipServerCertVerify.
   ///

@@ -1408,8 +1408,8 @@ void main() {
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([_profile])),
           for (final id in [1, 2])
-            mitmModuleContentProvider(id).overrideWith(
-              (ref) async =>
+            mitmModuleContentProvider(id).overrideWithBuild(
+              (ref, _) async =>
                   moduleDetails('', moduleRead(declaredScripts: const [1])),
             ),
         ],

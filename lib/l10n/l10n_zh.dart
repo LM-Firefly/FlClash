@@ -4252,8 +4252,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String mitmExitModules(Object modules) {
-    return '来自模块：$modules';
+  String mitmExitProfileNote(Object name) {
+    return '仅对当前配置「$name」生效，切换配置后按各自的设置';
   }
 
   @override
@@ -4472,6 +4472,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mitmModuleHostsUnread => '无法读取此模块的主机名';
+
+  @override
+  String mitmModuleReadFailed(Object error) {
+    return '读取失败：$error';
+  }
+
+  @override
+  String get mitmModuleFileMissing => '找不到模块文件';
 
   @override
   String get skipServerCertVerify => '跳过服务器证书验证';

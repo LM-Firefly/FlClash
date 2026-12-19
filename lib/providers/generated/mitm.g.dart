@@ -611,47 +611,6 @@ final class EnabledMitmModulesProvider
 String _$enabledMitmModulesHash() =>
     r'32dd685bcb4669d943d05013d82c4035feaa050f';
 
-@ProviderFor(mitmModuleExits)
-final mitmModuleExitsProvider = MitmModuleExitsProvider._();
-
-final class MitmModuleExitsProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<Map<String, List<String>>>,
-          Map<String, List<String>>,
-          FutureOr<Map<String, List<String>>>
-        >
-    with
-        $FutureModifier<Map<String, List<String>>>,
-        $FutureProvider<Map<String, List<String>>> {
-  MitmModuleExitsProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'mitmModuleExitsProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$mitmModuleExitsHash();
-
-  @$internal
-  @override
-  $FutureProviderElement<Map<String, List<String>>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<Map<String, List<String>>> create(Ref ref) {
-    return mitmModuleExits(ref);
-  }
-}
-
-String _$mitmModuleExitsHash() => r'4d61a4b5182e60c1fa6929246a575899a16f926f';
-
 @ProviderFor(mitmModuleNetworkChanges)
 final mitmModuleNetworkChangesProvider = MitmModuleNetworkChangesFamily._();
 
@@ -864,27 +823,15 @@ final class MitmModuleStatusProvider
 
 String _$mitmModuleStatusHash() => r'4b75d9de6976e99581aa478141e28d8cc2bf359e';
 
-/// Null while the module's file is not on disk. A file that fails to read
-/// fails again until it or the module changes, which rebuilds this anyway.
+/// Null while the module's file is not on disk.
 
-@ProviderFor(mitmModuleContent)
+@ProviderFor(MitmModuleContent)
 final mitmModuleContentProvider = MitmModuleContentFamily._();
 
-/// Null while the module's file is not on disk. A file that fails to read
-/// fails again until it or the module changes, which rebuilds this anyway.
-
+/// Null while the module's file is not on disk.
 final class MitmModuleContentProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<MitmModuleDetails?>,
-          MitmModuleDetails?,
-          FutureOr<MitmModuleDetails?>
-        >
-    with
-        $FutureModifier<MitmModuleDetails?>,
-        $FutureProvider<MitmModuleDetails?> {
-  /// Null while the module's file is not on disk. A file that fails to read
-  /// fails again until it or the module changes, which rebuilds this anyway.
+    extends $AsyncNotifierProvider<MitmModuleContent, MitmModuleDetails?> {
+  /// Null while the module's file is not on disk.
   MitmModuleContentProvider._({
     required MitmModuleContentFamily super.from,
     required int super.argument,
@@ -908,15 +855,7 @@ final class MitmModuleContentProvider
 
   @$internal
   @override
-  $FutureProviderElement<MitmModuleDetails?> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<MitmModuleDetails?> create(Ref ref) {
-    final argument = this.argument as int;
-    return mitmModuleContent(ref, argument);
-  }
+  MitmModuleContent create() => MitmModuleContent();
 
   @override
   bool operator ==(Object other) {
@@ -929,13 +868,19 @@ final class MitmModuleContentProvider
   }
 }
 
-String _$mitmModuleContentHash() => r'65c9dc3c2ef4960eb8bb2e16afcc9ad6c66b65a6';
+String _$mitmModuleContentHash() => r'89792450506f1d73141c653867abc37452e5aac4';
 
-/// Null while the module's file is not on disk. A file that fails to read
-/// fails again until it or the module changes, which rebuilds this anyway.
+/// Null while the module's file is not on disk.
 
 final class MitmModuleContentFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<MitmModuleDetails?>, int> {
+    with
+        $ClassFamilyOverride<
+          MitmModuleContent,
+          AsyncValue<MitmModuleDetails?>,
+          MitmModuleDetails?,
+          FutureOr<MitmModuleDetails?>,
+          int
+        > {
   MitmModuleContentFamily._()
     : super(
         retry: _noRetry,
@@ -945,12 +890,35 @@ final class MitmModuleContentFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Null while the module's file is not on disk. A file that fails to read
-  /// fails again until it or the module changes, which rebuilds this anyway.
+  /// Null while the module's file is not on disk.
 
   MitmModuleContentProvider call(int id) =>
       MitmModuleContentProvider._(argument: id, from: this);
 
   @override
   String toString() => r'mitmModuleContentProvider';
+}
+
+/// Null while the module's file is not on disk.
+
+abstract class _$MitmModuleContent extends $AsyncNotifier<MitmModuleDetails?> {
+  late final _$args = ref.$arg as int;
+  int get id => _$args;
+
+  FutureOr<MitmModuleDetails?> build(int id);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref as $Ref<AsyncValue<MitmModuleDetails?>, MitmModuleDetails?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<MitmModuleDetails?>, MitmModuleDetails?>,
+              AsyncValue<MitmModuleDetails?>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
 }

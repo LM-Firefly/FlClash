@@ -4525,8 +4525,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String mitmExitModules(Object modules) {
-    return 'Des modules : $modules';
+  String mitmExitProfileNote(Object name) {
+    return 'Ce réglage concerne uniquement « $name ». Chaque profil a son propre réglage.';
   }
 
   @override
@@ -4768,6 +4768,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get mitmModuleHostsUnread =>
       'Impossible de lire les hôtes de ce module';
+
+  @override
+  String mitmModuleReadFailed(Object error) {
+    return 'Lecture impossible : $error';
+  }
+
+  @override
+  String get mitmModuleFileMissing => 'Fichier du module introuvable';
 
   @override
   String get skipServerCertVerify =>

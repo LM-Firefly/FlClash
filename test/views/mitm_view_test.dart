@@ -149,7 +149,9 @@ void main() {
           () => TestMitmModules([for (final (module, _) in modules) module]),
         ),
         for (final (module, read) in modules)
-          mitmModuleContentProvider(module.id).overrideWith((ref) => read()),
+          mitmModuleContentProvider(
+            module.id,
+          ).overrideWithBuild((ref, _) => read()),
       ],
     );
     addTearDown(container.dispose);

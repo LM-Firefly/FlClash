@@ -3,7 +3,6 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/clash_config.dart';
 import 'package:fl_clash/models/profile.dart';
-import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/rules.dart';
@@ -213,29 +212,29 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
 bool _runsScript(Profile? profile) =>
     profile?.type != ProfileType.custom && profile?.scriptId != null;
 
-/// A custom profile has no profile file: its own groups, the app's proxies
-/// and its own rules stand in.
+/// A custom profile has no profile file: its own groups, the app proxies they
+/// name and its own rules stand in.
 ClashConfig? _watchOutbounds(WidgetRef ref, int profileId) {
   if (ref.watch(
     profileProvider(
       profileId,
     ).select((state) => state?.type == ProfileType.custom),
   )) {
-    final groups = ref.watch(proxyGroupsProvider(profileId)).value;
+    final data = ref.watch(customProfileDataProvider(profileId));
     final proxies = ref.watch(customProxiesProvider).value;
     final rules = ref.watch(profileRulesProvider(profileId)).value;
-    if (groups == null || proxies == null || rules == null) {
+    if (data == null || proxies == null || rules == null) {
       return null;
     }
     return ClashConfig(
-      proxyGroups: groups,
+      proxyGroups: data.proxyGroups,
       rules: rules,
       proxies: [
         for (final proxy in proxies)
           if (proxy.definition case {
             'name': final String name,
             'type': final String type,
-          })
+          } when data.namedProxies.contains(name))
             Proxy(name: name, type: type),
       ],
     );
@@ -264,36 +263,39 @@ Set<String> _namesOf(ClashConfig config) => {
   for (final item in config.proxies) item.name,
 };
 
-/// The exits a profile's added rules and the enabled MITM modules name; a
-/// custom profile has only the modules'.
 class ExitsSection extends ConsumerWidget {
-  final int profileId;
-  final bool modulesOnly;
+  final int? profileId;
+  final Set<String>? policies;
 
-  const ExitsSection(this.profileId, {super.key, this.modulesOnly = false});
+  const ExitsSection(int this.profileId, {super.key}) : policies = null;
 
-  List<String> _watchExits(WidgetRef ref, Map<String, List<String>> modules) {
-    if (modulesOnly) {
-      return modules.keys.toList();
+  const ExitsSection.module(
+    this.profileId, {
+    super.key,
+    required Set<String> this.policies,
+  });
+
+  List<String> _watchExits(WidgetRef ref) {
+    if (policies case final policies?) {
+      return policies.toList();
     }
+    final profileId = this.profileId!;
     final own = ref.watch(profileRulesProvider(profileId)).value ?? const [];
     final global = ref.watch(globalRulesProvider).value ?? const [];
     final disabled =
         (ref.watch(profileDisabledRuleIdsProvider(profileId)).value ??
                 const <int>[])
             .toSet();
-    return {
-      ...customExitsOf([
-        ...own,
-        ...global.where((rule) => !disabled.contains(rule.id)),
-      ]),
-      ...modules.keys,
-    }.toList();
+    return customExitsOf([
+      ...own,
+      ...global.where((rule) => !disabled.contains(rule.id)),
+    ]).toList();
   }
 
   Future<void> _handleSelect(
     BuildContext context,
     WidgetRef ref,
+    int profileId,
     String exit,
   ) async {
     final res = await showNestedSheet<String>(
@@ -373,7 +375,7 @@ class ExitsSection extends ConsumerWidget {
         },
       ),
     );
-    if (res == null) {
+    if (res == null || !context.mounted) {
       return;
     }
     ref.read(profilesProvider.notifier).updateProfile(profileId, (state) {
@@ -382,16 +384,22 @@ class ExitsSection extends ConsumerWidget {
         exitTargets: res.isEmpty ? exitTargets : {...exitTargets, exit: res},
       );
     });
+    // The added rules page has its own apply button; a module's page has none.
+    if (policies != null) {
+      ref
+          .read(setupActionProvider.notifier)
+          .applyProfileDebounce(silence: true);
+    }
   }
 
   Widget _buildExit(
     BuildContext context,
     WidgetRef ref, {
+    required int? profileId,
     required String exit,
     required String? target,
     required Set<String>? names,
     required String? fallback,
-    required List<String>? modules,
   }) {
     bool usable(String? name) =>
         name != null &&
@@ -399,6 +407,34 @@ class ExitsSection extends ConsumerWidget {
             ref.watch(meshOutboundsProvider).contains(name) ||
             names!.contains(name));
     final invalid = names != null && target != null && !usable(target);
+    final value = target ?? context.appLocalizations.exitDefault;
+    final onTap = profileId == null
+        ? null
+        : () {
+            _handleSelect(context, ref, profileId, exit);
+          };
+    if (policies != null) {
+      final row = ListItem(
+        title: Text(exit),
+        onTap: onTap,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: TooltipLabel(
+                value,
+                style: context.listValueStyle.copyWith(
+                  color: invalid ? context.colorScheme.error : null,
+                ),
+                maxLines: 1,
+              ),
+            ),
+            const GlyphIcon(AppGlyphs.chevronForward),
+          ],
+        ),
+      );
+      return profileId == null ? Opacity(opacity: 0.38, child: row) : row;
+    }
     final actual = names == null || (target != null && !invalid)
         ? null
         : names.contains(exit)
@@ -406,16 +442,11 @@ class ExitsSection extends ConsumerWidget {
         : usable(fallback)
         ? fallback
         : null;
-    final lines = [
-      ?actual,
-      if (modules != null)
-        context.appLocalizations.mitmExitModules(modules.join(', ')),
-    ];
     return ListItem(
       title: Text(exit),
-      subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
+      subtitle: actual == null ? null : Text(actual),
       trailing: Text(
-        target ?? context.appLocalizations.exitDefault,
+        value,
         style: AppTextStyle.subheadline
             .of(context)
             .toJetBrainsMono
@@ -425,37 +456,43 @@ class ExitsSection extends ConsumerWidget {
                   : context.colorScheme.tertiary,
             ),
       ),
-      onTap: () {
-        _handleSelect(context, ref, exit);
-      },
+      onTap: onTap,
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final modules = ref.watch(mitmModuleExitsProvider).value ?? const {};
-    final exits = _watchExits(ref, modules);
+    final exits = _watchExits(ref);
     if (exits.isEmpty) {
       return const SizedBox.shrink();
     }
-    final exitTargets = ref.watch(
-      profileProvider(profileId).select((state) => state?.exitTargets),
-    );
-    final outbounds = _watchOutbounds(ref, profileId);
+    final appLocalizations = context.appLocalizations;
+    final profileId = this.profileId;
+    final profile = profileId == null
+        ? null
+        : ref.watch(profileProvider(profileId));
+    final outbounds = profileId == null
+        ? null
+        : _watchOutbounds(ref, profileId);
     final names = outbounds == null ? null : _namesOf(outbounds);
-    final fallback = _watchFallback(ref, profileId);
+    final fallback = profileId == null ? null : _watchFallback(ref, profileId);
     return generateSection(
-      title: context.appLocalizations.outboundExit,
+      title: appLocalizations.outboundExit,
+      footer: policies == null
+          ? null
+          : profile == null
+          ? appLocalizations.tailnetProxyNoProfile
+          : appLocalizations.mitmExitProfileNote(profile.realLabel),
       items: [
         for (final exit in exits)
           _buildExit(
             context,
             ref,
+            profileId: profileId,
             exit: exit,
-            target: exitTargets?[exit],
+            target: profile?.exitTargets[exit],
             names: names,
             fallback: fallback,
-            modules: modules[exit],
           ),
       ],
     );

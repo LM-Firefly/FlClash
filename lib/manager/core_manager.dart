@@ -87,6 +87,17 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
             .applyProfileDebounce(silence: true);
       }
     });
+    ref.listenManual(enabledMitmModulesProvider, (prev, next) {
+      final before = prev?.value?.map((entry) => entry.module.id).toSet();
+      if (before != null &&
+          (next.value ?? const []).any(
+            (entry) => !before.contains(entry.module.id),
+          )) {
+        ref
+            .read(setupActionProvider.notifier)
+            .applyProfileDebounce(silence: true, force: true);
+      }
+    });
     ref.listenManual(appSettingProvider.select((state) => state.openLogs), (
       prev,
       next,
