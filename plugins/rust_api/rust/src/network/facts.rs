@@ -6,6 +6,9 @@ use std::net::{IpAddr, Ipv6Addr};
 use crate::api::network::NetworkState;
 
 const IF_TYPE_PPP: u32 = 23;
+const IF_TYPE_LOOPBACK: u32 = 24;
+/// wintun, so the Core's TUN among them.
+const IF_TYPE_PROP_VIRTUAL: u32 = 53;
 const IF_TYPE_IEEE80211: u32 = 71;
 const IF_TYPE_TUNNEL: u32 = 131;
 
@@ -32,6 +35,49 @@ pub fn routable(address: IpAddr, prefix: u8, temporary: bool) -> Option<(IpAddr,
     }
 }
 
+type Hops<I> = Vec<(I, IpAddr)>;
+
+/// IPv4 first; routes at a family's lowest metric keep their order, so the first listed wins a tie.
+fn ranked<I>(routes: impl IntoIterator<Item = (I, IpAddr, u64)>) -> BTreeMap<bool, Hops<I>> {
+    let mut best: BTreeMap<bool, (u64, Hops<I>)> = BTreeMap::new();
+    for (interface, gateway, metric) in routes {
+        let (lowest, hops) = best
+            .entry(gateway.is_ipv6())
+            .or_insert_with(|| (metric, Vec::new()));
+        if metric < *lowest {
+            *lowest = metric;
+            hops.clear();
+        }
+        if metric == *lowest {
+            hops.push((interface, gateway));
+        }
+    }
+    let families = best.into_iter();
+    families.map(|(family, (_, hops))| (family, hops)).collect()
+}
+
+/// An IPv6 address counts by at most a /64, so a privacy rotation is not another uplink.
+pub fn uplink<I: Ord + std::fmt::Debug>(
+    routes: impl IntoIterator<Item = (I, IpAddr, u64)>,
+    addresses: impl IntoIterator<Item = (I, IpAddr, u8)>,
+) -> Option<(I, String)> {
+    let (interface, gateway) = ranked(routes).into_values().flatten().next()?;
+    let networks: BTreeSet<(IpAddr, u8)> = addresses
+        .into_iter()
+        .filter(|(on, _, _)| *on == interface)
+        .filter_map(|(_, address, prefix)| {
+            let prefix = if address.is_ipv6() {
+                prefix.min(64)
+            } else {
+                prefix
+            };
+            routable(address, prefix, true)
+        })
+        .collect();
+    let name = format!("{interface:?} {gateway} {networks:?}");
+    Some((interface, name))
+}
+
 pub struct DefaultRoute {
     pub interface: u64,
     pub next_hop: IpAddr,
@@ -42,20 +88,9 @@ pub struct DefaultRoute {
 pub fn effective<'a>(
     routes: impl IntoIterator<Item = &'a DefaultRoute>,
 ) -> BTreeSet<(u64, IpAddr)> {
-    let mut best: BTreeMap<bool, (u64, BTreeSet<(u64, IpAddr)>)> = BTreeMap::new();
-    for route in routes.into_iter().filter(|route| route.connected) {
-        let (metric, taken) = best
-            .entry(route.next_hop.is_ipv4())
-            .or_insert_with(|| (route.metric, BTreeSet::new()));
-        if route.metric < *metric {
-            *metric = route.metric;
-            taken.clear();
-        }
-        if route.metric == *metric {
-            taken.insert((route.interface, route.next_hop));
-        }
-    }
-    best.into_values().flat_map(|(_, taken)| taken).collect()
+    let connected = routes.into_iter().filter(|route| route.connected);
+    let routes = connected.map(|route| (route.interface, route.next_hop, route.metric));
+    ranked(routes).into_values().flatten().collect()
 }
 
 /// connectivity_plus's wifi and vpn: an up adapter holding a default route,
@@ -64,6 +99,7 @@ fn transports(up: &[(u32, u64)], routes: &[DefaultRoute]) -> NetworkState {
     let mut state = NetworkState {
         wifi: false,
         vpn: false,
+        uplink: None,
     };
     for &(if_type, interface) in up {
         if !routes.iter().any(|route| route.interface == interface) {
@@ -88,8 +124,23 @@ impl Reading {
         routes: &[DefaultRoute],
         addresses: BTreeSet<(u64, IpAddr, u8)>,
     ) -> Self {
+        let physical = |route: &&DefaultRoute| {
+            route.connected
+                && up.iter().any(|&(if_type, interface)| {
+                    interface == route.interface
+                        && !matches!(if_type, IF_TYPE_LOOPBACK | IF_TYPE_PROP_VIRTUAL)
+                })
+        };
+        let candidates = routes
+            .iter()
+            .filter(physical)
+            .map(|route| (route.interface, route.next_hop, route.metric));
+        let state = NetworkState {
+            uplink: uplink(candidates, addresses.iter().copied()).map(|(_, name)| name),
+            ..transports(up, routes)
+        };
         Self {
-            state: transports(up, routes),
+            state,
             routes: effective(routes),
             addresses,
         }
@@ -98,7 +149,7 @@ impl Reading {
 
 /// A second read could fail and lose a change the callbacks already took.
 pub fn published(known: &Option<Reading>) -> Option<NetworkState> {
-    known.as_ref().map(|reading| reading.state)
+    known.as_ref().map(|reading| reading.state.clone())
 }
 
 /// Keeps the last successful reading, and says whether this one differs from it.
@@ -239,6 +290,95 @@ mod tests {
 
         assert!(moved(&mut known, read(&[route(2, "10.1.0.1", 50)])));
         assert!(published(&known).is_some_and(|state| state.wifi));
+    }
+
+    fn ip(address: &str) -> IpAddr {
+        address.parse().unwrap()
+    }
+
+    fn uplink_of(routes: &[(u64, &str, u64)], addresses: &[(u64, &str, u8)]) -> Option<String> {
+        let chosen = uplink(
+            routes
+                .iter()
+                .map(|&(on, via, metric)| (on, ip(via), metric)),
+            addresses
+                .iter()
+                .map(|&(on, address, prefix)| (on, ip(address), prefix)),
+        );
+        chosen.map(|(_, name)| name)
+    }
+
+    #[test]
+    fn another_interface_or_its_standby_route_is_the_same_uplink() {
+        let lan = [(1, "10.0.0.1", 25)];
+        let before = uplink_of(&lan, &[(1, "10.0.0.7", 24)]);
+        assert!(before.is_some());
+
+        let vpn = [(1, "10.0.0.7", 24), (9, "172.16.3.4", 32)];
+        assert_eq!(uplink_of(&lan, &vpn), before);
+        let standby = [lan[0], (9, "172.16.0.1", 50), (9, "fe80::1", 1)];
+        assert_eq!(uplink_of(&standby, &vpn), before);
+    }
+
+    #[test]
+    fn the_uplink_moves_with_its_interface_gateway_or_network() {
+        let before = uplink_of(&[(1, "10.0.0.1", 25)], &[(1, "10.0.0.7", 24)]);
+
+        for (routes, addresses) in [
+            ((2, "10.0.0.1", 25), (2, "10.0.0.7", 24)),
+            ((1, "10.0.0.254", 25), (1, "10.0.0.7", 24)),
+            ((1, "10.0.0.1", 25), (1, "10.0.0.8", 24)),
+            ((1, "10.0.0.1", 25), (1, "10.0.0.7", 16)),
+        ] {
+            assert_ne!(uplink_of(&[routes], &[addresses]), before);
+        }
+        assert_eq!(uplink_of(&[], &[(1, "10.0.0.7", 24)]), None);
+    }
+
+    #[test]
+    fn an_ipv6_uplink_counts_by_its_prefix() {
+        let route = [(1, "fe80::1", 1024)];
+        let read = |address, prefix| uplink_of(&route, &[(1, address, prefix)]);
+
+        assert_eq!(read("2001:db8:1::aaaa", 64), read("2001:db8:1::bbbb", 128));
+        assert_ne!(read("2001:db8:1::aaaa", 64), read("2001:db8:2::aaaa", 64));
+    }
+
+    #[test]
+    fn a_virtual_or_disconnected_adapter_is_not_the_uplink() {
+        let up = [(6, 1), (IF_TYPE_PROP_VIRTUAL, 3)];
+        let read = |routes: &[DefaultRoute]| Reading::new(&up, routes, BTreeSet::new()).state;
+        let wired = read(&[route(1, "10.0.0.1", 25)]);
+
+        assert!(wired.uplink.is_some());
+        assert_eq!(
+            read(&[route(1, "10.0.0.1", 25), route(3, "198.18.0.2", 0)]).uplink,
+            wired.uplink
+        );
+        let unplugged = DefaultRoute {
+            connected: false,
+            ..route(1, "10.0.0.1", 25)
+        };
+        assert_eq!(read(&[unplugged]).uplink, None);
+    }
+
+    #[test]
+    fn a_later_route_at_the_same_metric_is_not_the_uplink() {
+        let up = [(6, 1), (6, 2)];
+        let read = |routes: &[DefaultRoute]| Reading::new(&up, routes, BTreeSet::new());
+        for (first, later) in [("10.0.0.1", "10.1.0.1"), ("fe80::1", "fe80::2")] {
+            for (kept, added) in [(1, 2), (2, 1)] {
+                let alone = read(&[route(kept, first, 25)]);
+                let tied = read(&[route(kept, first, 25), route(added, later, 25)]);
+
+                assert_eq!(tied.state.uplink, alone.state.uplink);
+                assert!(tied != alone);
+                assert_ne!(
+                    read(&[route(added, later, 25)]).state.uplink,
+                    alone.state.uplink
+                );
+            }
+        }
     }
 
     #[test]

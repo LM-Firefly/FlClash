@@ -4,6 +4,8 @@ part of '../action.dart';
 class CoreAction extends _$CoreAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
+  ({String? uplink})? _lastNetwork;
+
   @override
   void build() {}
 
@@ -89,12 +91,19 @@ class CoreAction extends _$CoreAction {
     return true;
   }
 
-  Future<void> reportNetworkChange() async {
+  /// Only another default uplink strands the open connections. Any other
+  /// change, losing the uplink included, leaves them to the Core's soft path.
+  Future<void> reportNetworkChange(String? uplink) async {
+    final last = _lastNetwork;
+    _lastNetwork = (uplink: uplink);
     if (ref.read(coreStatusProvider) != CoreStatus.connected) {
       return;
     }
     try {
-      await _core.api.updateNetwork(interfaceChanged: true);
+      await _core.api.updateNetwork(
+        interfaceChanged:
+            last != null && uplink != null && uplink != last.uplink,
+      );
     } catch (error) {
       commonPrint.log(
         'reportNetworkChange error: $error',

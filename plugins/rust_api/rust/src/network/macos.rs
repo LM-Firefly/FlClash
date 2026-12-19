@@ -1,13 +1,14 @@
 use std::collections::BTreeSet;
 use std::ffi::{c_char, c_int, c_void, CStr};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-use std::ptr::{null, null_mut};
+use std::ptr::{null, null_mut, NonNull};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use block2::RcBlock;
-use objc2_core_foundation::{CFArray, CFRetained, CFString};
+use objc2_core_foundation::{CFArray, CFDictionary, CFRetained, CFString, CFType};
 
-use super::facts::{moved, routable};
+use super::facts::{moved, routable, uplink};
 use super::Notifier;
 use crate::api::network::NetworkState;
 
@@ -52,6 +53,7 @@ unsafe extern "C" {
         patterns: *const CFArray,
     ) -> u8;
     fn SCDynamicStoreSetDispatchQueue(store: *mut c_void, queue: *mut c_void) -> u8;
+    fn SCDynamicStoreCopyValue(store: *mut c_void, key: &CFString) -> *const c_void;
 }
 
 unsafe extern "C" {
@@ -69,7 +71,46 @@ struct Store {
 
 pub fn state() -> Option<NetworkState> {
     let wifi = (*WIFI.lock().ok()?)?;
-    Some(NetworkState { wifi, vpn: false })
+    let routes = [
+        primary("IPv4", Ipv4Addr::UNSPECIFIED.into()),
+        primary("IPv6", Ipv6Addr::UNSPECIFIED.into()),
+    ];
+    Some(NetworkState {
+        wifi,
+        vpn: false,
+        uplink: uplink(routes.into_iter().flatten(), interface_addresses()?).map(|(_, name)| name),
+    })
+}
+
+fn primary(family: &str, unrouted: IpAddr) -> Option<(String, IpAddr, u64)> {
+    let key = CFString::from_str(&format!("State:/Network/Global/{family}"));
+    // SAFETY: a null store asks a temporary session; the value returned is owned.
+    let value = unsafe {
+        let value = SCDynamicStoreCopyValue(null_mut(), &key);
+        CFRetained::<CFType>::from_raw(NonNull::new(value.cast_mut())?.cast())
+    };
+    let entries = value.downcast::<CFDictionary>().ok()?;
+    // SAFETY: the store's dictionaries are keyed by CFString and hold CF values.
+    let entries = unsafe { CFRetained::cast_unchecked::<CFDictionary<CFString, CFType>>(entries) };
+    let text = |name| {
+        let value = entries.get(&CFString::from_static_str(name))?;
+        Some(value.downcast::<CFString>().ok()?.to_string())
+    };
+    let router = text("Router").and_then(|router| router.split('%').next()?.parse().ok());
+    Some((text("PrimaryInterface")?, router.unwrap_or(unrouted), 0))
+}
+
+pub fn slept() -> Duration {
+    let read = |clock| {
+        let mut time = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: `time` is writable for the call.
+        unsafe { libc::clock_gettime(clock, &mut time) };
+        Duration::new(time.tv_sec as u64, time.tv_nsec as u32)
+    };
+    read(libc::CLOCK_MONOTONIC_RAW).saturating_sub(read(libc::CLOCK_UPTIME_RAW))
 }
 
 /// The path monitor answers whether the default path runs over Wi-Fi, as

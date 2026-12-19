@@ -1,4 +1,4 @@
-#[cfg(any(target_os = "macos", windows, test))]
+#[cfg(any(target_os = "linux", target_os = "macos", windows, test))]
 #[cfg_attr(not(windows), allow(dead_code))]
 mod facts;
 #[cfg(target_os = "linux")]
@@ -8,9 +8,6 @@ mod macos;
 #[cfg(any(target_os = "linux", test))]
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod netlink;
-#[cfg(any(target_os = "linux", test))]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-mod procfs;
 #[cfg(windows)]
 mod windows;
 
@@ -74,14 +71,36 @@ fn start() -> Option<Sender<Signal>> {
     Some(sender)
 }
 
+/// Pooled connections do not outlive a sleep, and the uplink can read the same after one.
+struct Wakes {
+    slept: Duration,
+    count: u64,
+}
+
+impl Wakes {
+    fn new(slept: Duration) -> Self {
+        Self { slept, count: 0 }
+    }
+
+    fn stamp(&mut self, uplink: Option<String>, slept: Duration) -> Option<String> {
+        if slept > self.slept + Duration::from_secs(1) {
+            self.count += 1;
+        }
+        self.slept = slept;
+        uplink.map(|uplink| format!("{} {uplink}", self.count))
+    }
+}
+
 fn run(receiver: Receiver<Signal>) {
+    let mut wakes = Wakes::new(platform::slept());
     while let Ok(signal) = receiver.recv() {
         if matches!(signal, Signal::Changed) && !settle(&receiver, QUIET, MAX_DELAY) {
             return;
         }
-        let Some(state) = platform::state() else {
+        let Some(mut state) = platform::state() else {
             continue;
         };
+        state.uplink = wakes.stamp(state.uplink, platform::slept());
         if let Ok(sink) = SINK.lock() {
             if let Some(sink) = sink.as_ref() {
                 let _ = sink.add(state);
@@ -110,11 +129,11 @@ fn settle(receiver: &Receiver<Signal>, quiet: Duration, max: Duration) -> bool {
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 mod platform {
     #[cfg(target_os = "linux")]
-    pub use super::linux::{state, watch};
+    pub use super::linux::{slept, state, watch};
     #[cfg(target_os = "macos")]
-    pub use super::macos::{state, watch};
+    pub use super::macos::{slept, state, watch};
     #[cfg(windows)]
-    pub use super::windows::{refresh, state, watch};
+    pub use super::windows::{refresh, slept, state, watch};
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
@@ -122,11 +141,37 @@ mod platform {
     pub fn state() -> Option<super::NetworkState> {
         None
     }
+
+    pub fn slept() -> std::time::Duration {
+        std::time::Duration::ZERO
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_same_uplink_after_a_sleep_is_another() {
+        let uplink = || Some("en0".to_owned());
+        let mut wakes = Wakes::new(Duration::from_secs(60));
+        let awake = wakes.stamp(uplink(), Duration::from_secs(60));
+        assert_eq!(wakes.stamp(uplink(), Duration::from_millis(60_400)), awake);
+
+        let woken = wakes.stamp(uplink(), Duration::from_secs(3_600));
+        assert_ne!(woken, awake);
+        assert_eq!(wakes.stamp(uplink(), Duration::from_secs(3_600)), woken);
+    }
+
+    #[test]
+    fn a_sleep_seen_without_an_uplink_still_marks_the_next_one() {
+        let uplink = || Some("en0".to_owned());
+        let mut wakes = Wakes::new(Duration::ZERO);
+        let awake = wakes.stamp(uplink(), Duration::ZERO);
+
+        assert_eq!(wakes.stamp(None, Duration::from_secs(30)), None);
+        assert_ne!(wakes.stamp(uplink(), Duration::from_secs(30)), awake);
+    }
 
     #[test]
     fn settles_once_the_burst_goes_quiet() {

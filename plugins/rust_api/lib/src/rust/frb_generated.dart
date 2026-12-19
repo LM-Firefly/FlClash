@@ -3434,11 +3434,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   NetworkState dco_decode_network_state(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return NetworkState(
       wifi: dco_decode_bool(arr[0]),
       vpn: dco_decode_bool(arr[1]),
+      uplink: dco_decode_opt_String(arr[2]),
     );
   }
 
@@ -4148,7 +4149,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_wifi = sse_decode_bool(deserializer);
     var var_vpn = sse_decode_bool(deserializer);
-    return NetworkState(wifi: var_wifi, vpn: var_vpn);
+    var var_uplink = sse_decode_opt_String(deserializer);
+    return NetworkState(wifi: var_wifi, vpn: var_vpn, uplink: var_uplink);
   }
 
   @protected
@@ -4963,6 +4965,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.wifi, serializer);
     sse_encode_bool(self.vpn, serializer);
+    sse_encode_opt_String(self.uplink, serializer);
   }
 
   @protected

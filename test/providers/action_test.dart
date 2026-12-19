@@ -332,26 +332,77 @@ void main() {
   group('CoreAction', () {
     test('reports a network change to the Core only while connected', () async {
       final mocks = coreMocks();
-      when(
-        () => mocks.api.updateNetwork(interfaceChanged: true),
-      ).thenAnswer((_) async {});
+      when(() => mocks.api.updateNetwork()).thenAnswer((_) async {});
       final container = ProviderContainer(
         overrides: [coreHandlerProvider.overrideWithValue(mocks.controller)],
       );
       addTearDown(container.dispose);
       final action = container.read(coreActionProvider.notifier);
 
-      await action.reportNetworkChange();
-      verifyNever(() => mocks.api.updateNetwork(interfaceChanged: true));
+      await action.reportNetworkChange('wired');
+      verifyNever(() => mocks.api.updateNetwork());
 
       container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      await action.reportNetworkChange();
-      verify(() => mocks.api.updateNetwork(interfaceChanged: true)).called(1);
+      await action.reportNetworkChange('wired');
+      verify(() => mocks.api.updateNetwork()).called(1);
 
-      when(
-        () => mocks.api.updateNetwork(interfaceChanged: true),
-      ).thenThrow(StateError('disconnected'));
-      await expectLater(action.reportNetworkChange(), completes);
+      when(() => mocks.api.updateNetwork()).thenThrow(StateError('gone'));
+      await expectLater(action.reportNetworkChange('wired'), completes);
+    });
+
+    group('closes connections', () {
+      Future<List<bool>> resets(List<String?> uplinks) async {
+        final mocks = coreMocks();
+        final sent = <bool>[];
+        when(
+          () => mocks.api.updateNetwork(
+            interfaceChanged: any(named: 'interfaceChanged'),
+          ),
+        ).thenAnswer((invocation) async {
+          sent.add(invocation.namedArguments[#interfaceChanged] as bool);
+        });
+        final container = ProviderContainer(
+          overrides: [coreHandlerProvider.overrideWithValue(mocks.controller)],
+        );
+        addTearDown(container.dispose);
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        final action = container.read(coreActionProvider.notifier);
+        for (final uplink in uplinks) {
+          await action.reportNetworkChange(uplink);
+        }
+        return sent;
+      }
+
+      test('not for the first reading', () async {
+        expect(await resets(['0 en0']), [false]);
+        expect(await resets([null]), [false]);
+      });
+
+      test('not while the default uplink stays', () async {
+        expect(await resets(['0 en0', '0 en0', '0 en0']), [
+          false,
+          false,
+          false,
+        ]);
+      });
+
+      test('when the default uplink is another', () async {
+        expect(await resets(['0 en0', '0 ppp0', '0 ppp0', '0 en0']), [
+          false,
+          true,
+          false,
+          true,
+        ]);
+      });
+
+      test('once an uplink is back, not as it goes', () async {
+        expect(await resets(['0 en0', null, '0 en0']), [false, false, true]);
+      });
+
+      test('after a sleep that left the uplink as it was', () async {
+        expect(await resets(['0 en0', '1 en0', '1 en0']), [false, true, false]);
+      });
     });
 
     test('a core that fails to start keeps why for the stopped card', () async {

@@ -1,9 +1,9 @@
 use std::fs;
 use std::mem::{size_of, zeroed};
 use std::path::Path;
+use std::time::Duration;
 
 use super::netlink::{dump_request, Tracker, RTM_GETADDR, RTM_GETLINK, RTM_GETROUTE};
-use super::procfs::default_interface;
 use super::Notifier;
 use crate::api::network::NetworkState;
 
@@ -19,20 +19,31 @@ const GROUPS: u32 = (libc::RTMGRP_LINK
 /// there is Wi-Fi; a PPP, TUN or WireGuard one is a VPN. The Core's own TUN
 /// routes from a table of its own and stays out of both.
 pub fn state() -> Option<NetworkState> {
-    let route = fs::read_to_string("/proc/net/route").unwrap_or_default();
-    let ipv6_route = fs::read_to_string("/proc/net/ipv6_route").unwrap_or_default();
-    let Some(interface) = default_interface(&route, &ipv6_route) else {
-        return Some(NetworkState {
-            wifi: false,
-            vpn: false,
-        });
-    };
-    let device = Path::new("/sys/class/net").join(&interface);
+    let mut tracker = Tracker::default();
+    Socket::open()?.dump(&mut tracker)?;
+    Some(tracker.state(transport))
+}
+
+fn transport(interface: &str) -> (bool, bool) {
+    let device = Path::new("/sys/class/net").join(interface);
     let kind = fs::read_to_string(device.join("type")).unwrap_or_default();
-    Some(NetworkState {
-        wifi: device.join("wireless").exists() || device.join("phy80211").exists(),
-        vpn: matches!(kind.trim(), ARPHRD_PPP | ARPHRD_NONE) || device.join("tun_flags").exists(),
-    })
+    (
+        device.join("wireless").exists() || device.join("phy80211").exists(),
+        matches!(kind.trim(), ARPHRD_PPP | ARPHRD_NONE) || device.join("tun_flags").exists(),
+    )
+}
+
+pub fn slept() -> Duration {
+    let read = |clock| {
+        // SAFETY: an all-zero timespec is valid and writable for the call.
+        let time = unsafe {
+            let mut time: libc::timespec = zeroed();
+            libc::clock_gettime(clock, &mut time);
+            time
+        };
+        Duration::new(time.tv_sec as u64, time.tv_nsec as u32)
+    };
+    read(libc::CLOCK_BOOTTIME).saturating_sub(read(libc::CLOCK_MONOTONIC))
 }
 
 pub fn watch(notifier: Notifier) {
@@ -97,28 +108,34 @@ impl Socket {
         Ok((&buffer[..read as usize], source.nl_groups != 0))
     }
 
-    fn run(self, notifier: Notifier) {
-        let mut tracker = Tracker::default();
+    fn dump(&self, tracker: &mut Tracker) -> Option<bool> {
         let mut buffer = vec![0u8; 64 * 1024];
-        let mut changed_while_dumping = false;
+        let mut changed = false;
         for (sequence, kind) in [RTM_GETLINK, RTM_GETADDR, RTM_GETROUTE]
             .into_iter()
             .enumerate()
         {
             if !self.send(&dump_request(kind, sequence as u32 + 1)) {
-                continue;
+                return None;
             }
-            while let Ok((batch, multicast)) = self.receive(&mut buffer) {
+            loop {
+                let (batch, multicast) = self.receive(&mut buffer).ok()?;
                 let applied = tracker.apply(batch);
-                changed_while_dumping |= multicast && applied.changed;
+                changed |= multicast && applied.changed;
                 if applied.done {
                     break;
                 }
             }
         }
-        if changed_while_dumping {
+        Some(changed)
+    }
+
+    fn run(self, notifier: Notifier) {
+        let mut tracker = Tracker::default();
+        if self.dump(&mut tracker).unwrap_or(true) {
             notifier.changed();
         }
+        let mut buffer = vec![0u8; 64 * 1024];
         loop {
             match self.receive(&mut buffer) {
                 Ok((batch, _)) => {

@@ -131,19 +131,19 @@ class ApplicationState extends ConsumerState<Application> {
       'connectivityChanged wifi: ${state.wifi} vpn: ${state.vpn}',
     );
     unawaited(ref.read(systemActionProvider.notifier).updateLocalIp());
-    final hasVpn = state.vpn;
-    if (_preHasVpn == hasVpn) {
+    if (_preHasVpn == state.vpn) {
       ref.read(routeTrackerProvider.notifier).bumpHostEpoch();
-      // Android's NetworkObserver tells the Core about a new network itself.
-      if (system.isDesktop) {
-        debouncer.call(
-          FunctionTag.networkChange,
-          ref.read(coreActionProvider.notifier).reportNetworkChange,
-          duration: const Duration(milliseconds: 200),
-        );
-      }
     }
-    _preHasVpn = hasVpn;
+    _preHasVpn = state.vpn;
+    // Android's NetworkObserver tells the Core about a new network itself.
+    if (system.isDesktop) {
+      debouncer.call(
+        FunctionTag.networkChange,
+        ref.read(coreActionProvider.notifier).reportNetworkChange,
+        args: [state.uplink],
+        duration: const Duration(milliseconds: 200),
+      );
+    }
   }
 
   @override

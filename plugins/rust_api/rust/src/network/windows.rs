@@ -3,6 +3,7 @@ use std::ffi::c_void;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ptr::{null, null_mut};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS, HANDLE};
 use windows_sys::Win32::NetworkManagement::IpHelper::{
@@ -18,6 +19,8 @@ use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows_sys::Win32::Networking::WinSock::{
     IpSuffixOriginRandom, AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_INET,
 };
+use windows_sys::Win32::System::SystemInformation::GetTickCount64;
+use windows_sys::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime;
 
 use super::facts::{moved, published, routable, DefaultRoute, Reading};
 use super::Notifier;
@@ -25,6 +28,16 @@ use crate::api::network::NetworkState;
 
 pub fn state() -> Option<NetworkState> {
     published(&*KNOWN.lock().ok()?)
+}
+
+pub fn slept() -> Duration {
+    let mut awake = 0u64;
+    // SAFETY: `awake` is writable for the call.
+    let elapsed = unsafe {
+        QueryUnbiasedInterruptTime(&mut awake);
+        GetTickCount64()
+    };
+    Duration::from_millis(elapsed).saturating_sub(Duration::from_nanos(awake * 100))
 }
 
 fn up_adapters() -> Option<Vec<(u32, u64)>> {

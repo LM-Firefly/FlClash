@@ -15,10 +15,14 @@ class NetworkState {
   final bool wifi;
   final bool vpn;
 
-  const NetworkState({required this.wifi, required this.vpn});
+  /// Names the desktop's default uplink, its gateway and its networks, and the sleep it was
+  /// read after; `None` without a default route. Compared for equality only.
+  final String? uplink;
+
+  const NetworkState({required this.wifi, required this.vpn, this.uplink});
 
   @override
-  int get hashCode => wifi.hashCode ^ vpn.hashCode;
+  int get hashCode => wifi.hashCode ^ vpn.hashCode ^ uplink.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -26,5 +30,6 @@ class NetworkState {
       other is NetworkState &&
           runtimeType == other.runtimeType &&
           wifi == other.wifi &&
-          vpn == other.vpn;
+          vpn == other.vpn &&
+          uplink == other.uplink;
 }

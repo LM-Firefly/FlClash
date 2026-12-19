@@ -2527,10 +2527,14 @@ UTF-8 bytes rather than a `String` so that decoding them stays off the UI isolat
   refreshes are not one), and macOS combines `nw_path_monitor` with the `SCDynamicStore` global and per-interface
   address keys. A burst is coalesced on a `network-watch` thread, read once 300 ms pass quietly or 1 s after it began,
   and sent even when the state reads the same, because a new address alone still moves the route tracker's host epoch
-  and the Core's network change. A VPN is a PPP or tunnel adapter holding a default route on Windows, the main table's
-  default PPP, TUN or WireGuard interface on Linux, and never on macOS; the Core's own wintun or TUN is not one. Android
-  takes the same events from `DefaultNetworkWatcher` in `AppPlugin`, the app's default network, which is the app's
-  own VPN while it runs.
+  and the Core's network change. Each state also names the default uplink: the preferred default route's interface,
+  gateway and networks (the main table's on Linux, configd's primary service on macOS, the best route off loopback and
+  wintun on Windows), stamped with the sleeps so far. `CoreAction.reportNetworkChange` sends `interfaceChanged`, which
+  closes every connection and drops pooled sessions, only when that name becomes another one, so another interface
+  coming or going only refreshes the Core's interface and DNS readings. A VPN is a PPP or tunnel adapter holding a
+  default route on Windows, the main table's default PPP, TUN or WireGuard interface on Linux, and never on macOS; the
+  Core's own wintun or TUN is not one. Android takes the same events from `DefaultNetworkWatcher` in `AppPlugin`, the
+  app's default network, which is the app's own VPN while it runs.
 - `wifi/` reads the Wi-Fi SSID for on-demand's excluded networks and asks for the location permission it needs.
   The three calls are async bridge calls, so they run on the flutter_rust_bridge tokio runtime, and each blocking read
   goes to `spawn_blocking`. macOS keeps a `CLLocationManager` and its delegate on the main thread, reached through
