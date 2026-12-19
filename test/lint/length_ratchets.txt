@@ -8,7 +8,7 @@ file-exempt lib/features/editor/clash_schema.dart
 file-exempt lib/models/clash_config.dart
 file-exempt lib/models/config.dart
 file-exempt lib/ui/icons/app_glyphs.dart
-file-lines lib/models/common.dart 1064
+file-lines lib/models/common.dart 1057
 file-lines lib/providers/database.dart 1109
 file-lines lib/views/dashboard/widgets/connections_table.dart 902
 file-lines lib/views/proxies/list.dart 804
@@ -37,7 +37,7 @@ file-lines test/features/custom_profile_views_test.dart 2101
 file-lines test/features/custom_quick_edit_test.dart 1334
 file-lines test/features/list_editor_page_test.dart 704
 file-lines test/features/profile_views_test.dart 1060
-file-lines test/manager/core_manager_test.dart 3100
+file-lines test/manager/core_manager_test.dart 3097
 file-lines test/manager/window_header_test.dart 791
 file-lines test/manager/window_manager_test.dart 792
 file-lines test/models/config_test.dart 1786
@@ -59,7 +59,7 @@ file-lines test/providers/mitm_modules_action_test.dart 1155
 file-lines test/providers/proxies_action_test.dart 1299
 file-lines test/providers/resource_refresh_test.dart 1284
 file-lines test/providers/routed_probe_test.dart 1345
-file-lines test/providers/setup_action_test.dart 8589
+file-lines test/providers/setup_action_test.dart 8583
 file-lines test/providers/state_derived_test.dart 1767
 file-lines test/views/access_test.dart 922
 file-lines test/views/clash_providers_view_test.dart 635

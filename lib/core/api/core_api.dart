@@ -268,8 +268,6 @@ abstract interface class CoreApi {
     String? outputFile,
   });
 
-  Future<ConfigReadOutput> readConfig(String profilePath, {String? outputFile});
-
   Future<ProfilePreview> previewProfile(Recipe recipe, {bool document = false});
 
   Future<void> clearEffect(int profileId);

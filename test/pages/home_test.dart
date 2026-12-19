@@ -33,7 +33,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart' show any, when;
+import 'package:mocktail/mocktail.dart' show when;
 import 'package:riverpod/misc.dart' show Override;
 
 import '../helpers/app_paths.dart';
@@ -2269,10 +2269,10 @@ void main() {
         final pending = Completer<void>();
         final mocks = coreMocks();
         var calls = 0;
-        when(() => mocks.api.readConfig(any())).thenAnswer((_) async {
+        when(() => mocks.api.checkFile()).thenAnswer((_) async {
           calls++;
           await pending.future;
-          return const ConfigReadOutput(config: {});
+          return const ProfilePreview();
         });
         await stageFile(tester, mocks);
         final l = currentAppLocalizations;
@@ -2305,10 +2305,10 @@ void main() {
         final pending = Completer<void>();
         final mocks = coreMocks();
         var calls = 0;
-        when(() => mocks.api.readConfig(any())).thenAnswer((_) async {
+        when(() => mocks.api.checkFile()).thenAnswer((_) async {
           calls++;
           await pending.future;
-          return const ConfigReadOutput(config: {});
+          return const ProfilePreview();
         });
         await stageFile(tester, mocks);
         await tester.binding.handlePopRoute();
@@ -2334,9 +2334,9 @@ void main() {
       ) async {
         final mocks = coreMocks();
         var calls = 0;
-        when(() => mocks.api.readConfig(any())).thenAnswer((_) async {
+        when(() => mocks.api.checkFile()).thenAnswer((_) async {
           if (++calls == 1) throw const FormatException('invalid');
-          return const ConfigReadOutput(config: {});
+          return const ProfilePreview();
         });
         await stageFile(tester, mocks);
         final save = find.byTooltip(currentAppLocalizations.save);

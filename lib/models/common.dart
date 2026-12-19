@@ -1008,13 +1008,6 @@ extension IconSetExt on IconSet {
   String get updatingKey => 'icon_set_$id';
 }
 
-bool _isHttpUrl(String value) {
-  final uri = Uri.tryParse(value);
-  return uri != null &&
-      (uri.isScheme('http') || uri.isScheme('https')) &&
-      uri.host.isNotEmpty;
-}
-
 /// Reads the icon gallery format Quantumult X and Loon subscribe to:
 /// `{"name": ..., "icons": [{"name": ..., "url": ...}]}`.
 ({String name, List<IconSetIcon> icons}) parseIconSet(String content) {
@@ -1029,7 +1022,7 @@ bool _isHttpUrl(String value) {
       continue;
     }
     final url = item['url'];
-    if (url is! String || !_isHttpUrl(url) || !seen.add(url)) {
+    if (url is! String || httpUri(url) == null || !seen.add(url)) {
       continue;
     }
     final name = item['name'];

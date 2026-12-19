@@ -17,8 +17,12 @@ with `isA<MessageException>().having((e) => e.message, 'message', ...)`, not on 
 raw string.
 
 A size or padding never follows the platform implicitly, so `prism_ui` has no theme-level density: when a control
-should differ on desktop, write that on the control itself, as a named value per platform. The one theme-level platform
+should differ by view, write that on the control itself, as a named value per view mode. The one theme-level platform
 default left is `tapTargetSize`, which sets a tap target's extent and nothing drawn.
+
+Layout and where an interaction enters follow the view mode (`viewModeProvider`), not the platform. `system.isAndroid`,
+`isDesktop` and `isTV` decide only platform capability: a feature one platform has, a function each platform does its
+own way, or the input method.
 
 ### Corner Radius
 
@@ -238,7 +242,8 @@ which is a subscription.
 - Android service intent belongs to `ServiceStateMachine`. The switch animation can anticipate its next value.
   Only the current service observation sets intent, actual run time and options in Flutter. A `stopped` report
   goes to `SetupAction.resetTrafficOnServiceStop` for statistics alone. Explicit stops reach the host immediately
-  even while a policy or take receipt is pending. Keep platform dispatch in `_DesktopRun` and `_AndroidRun`.
+  even while a policy or take receipt is pending. Keep Android dispatch in `AndroidRun` and the desktop listeners
+  in `SetupAction._listen`.
 - Android `RunState` is derived in `ServiceStateMachine.publish`; do not assign it from a transition step, and do not
   add a second "is it running" field beside `ServiceStateMachine.runtime`. Every divergence between the tile and the
   service so far came from a copy that one path forgot to update.
@@ -473,7 +478,7 @@ does open a file-backed database owns closing it.
 (`ubuntu-latest`) and a macOS working copy measure different coverage for the same test. Assert host-agnostic behavior,
 and leave headroom under a group floor that covers such a branch.
 
-A platform decision that drives layout takes `isDesktop`/`isMacOS` as parameters and reads `system` only at the call site,
+A platform decision takes `isDesktop`/`isMacOS` as parameters and reads `system` only at the call site,
 so every platform's outcome is reachable from one host. `getWindowHeaderHeight` and `showsWindowHeader` in
 `lib/common/layout.dart` own the window header rule for both `WindowHeaderContainer` and `overlayTopOffset` — they must
 agree, or the content is offset by a header that is not there. `WindowHeaderBar` takes its height and slots as arguments,
@@ -581,11 +586,13 @@ frames or by splitting it by behavior, rather than given a higher entry. The tes
 change that raises an entry together with the file it lists passes it; keeping ceilings moving down also rests on
 review of every diff to `test/lint/length_ratchets.txt`.
 
-Code under `lib/views`, `lib/widgets`, `lib/ui` and `plugins/prism_ui/lib` adds no `@visibleForTesting` seam:
-a UI test reaches a widget through what it shows and what a user does to it, not through a seam that exposes its
-internals. `test/lint/ui_visible_for_testing_test.dart` parses every declaration there whose annotation is spelled
+Code under `lib` and `plugins/prism_ui/lib` adds no `@visibleForTesting` seam, and no `.kt` file under `android` adds a
+`@VisibleForTesting` declaration:
+a test reaches code through what it shows or returns and what a user does to it, not through a seam that exposes its
+internals. `test/lint/visible_for_testing_test.dart` parses every Dart declaration there whose annotation is spelled
 `visibleForTesting`, with or without an import prefix, a constructor's `this.` parameter included; it goes by that
-spelling, not by the resolved symbol. It fails on a seam that `test/lint/ui_visible_for_testing.txt` does not list.
+spelling, not by the resolved symbol. For Kotlin it matches the text `@VisibleForTesting` followed by a `val`, `var`,
+`fun`, `class`, `object` or `interface` declaration, which is all it sees. It fails on a seam that `test/lint/visible_for_testing.txt` does not list.
 The list freezes named seams, one `<path> <Owner.member>` key each, not annotations: a field and the constructor
 parameter of the same name share a key. It holds the seams that existed when the check arrived and only shrinks: an
 entry whose seam is gone fails the test until it is removed, and a new seam is not added to it. The test catches an

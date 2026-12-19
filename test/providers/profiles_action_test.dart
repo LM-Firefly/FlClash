@@ -41,8 +41,8 @@ void main() {
   setUp(() {
     mocks = coreMocks();
     when(
-      () => mocks.api.readConfig(any()),
-    ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
+      () => mocks.api.checkFile(),
+    ).thenAnswer((_) async => const ProfilePreview());
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
@@ -96,7 +96,7 @@ void main() {
       expect(await savedProxies(profile), [
         {'name': 'HK', 'type': 'vless', 'server': 'hk.example.com'},
       ]);
-      verify(() => mocks.api.readConfig(any())).called(1);
+      verify(() => mocks.api.checkFile()).called(1);
     });
 
     test('names an unnamed proxy after its server', () async {
@@ -143,7 +143,7 @@ void main() {
 
       expect(find.text(currentAppLocalizations.shareLinksInvalid), findsOne);
       expect(container.read(profilesProvider), isEmpty);
-      verifyNever(() => mocks.api.readConfig(any()));
+      verifyNever(() => mocks.api.checkFile());
     });
   });
 
@@ -262,7 +262,7 @@ void main() {
         findsOne,
       );
       expect(container.read(profilesProvider), isEmpty);
-      verifyNever(() => mocks.api.readConfig(any()));
+      verifyNever(() => mocks.api.checkFile());
     });
   });
 }

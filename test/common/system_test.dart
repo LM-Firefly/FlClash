@@ -97,9 +97,7 @@ void main() {
 
   setUp(() {
     processes = _FakeProcesses();
-    system.runProcess = processes.run;
-    corePrivilege.runProcess = processes.run;
-    MacOS().runProcess = processes.run;
+    runProcess = processes.run;
     linuxElevation.run = processes.run;
     linuxElevation.runWithInput = processes.runWithInput;
     linuxElevation.askPassword = () async => password;
@@ -107,9 +105,7 @@ void main() {
   });
 
   tearDown(() {
-    system.runProcess = Process.run;
-    corePrivilege.runProcess = Process.run;
-    MacOS().runProcess = Process.run;
+    runProcess = Process.run;
     linuxElevation.run = Process.run;
   });
 

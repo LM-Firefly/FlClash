@@ -76,6 +76,7 @@ internal sealed class ServiceFailure(val code: String) {
  * runs, so no path can leave it claiming a service that is not there.
  */
 internal class ServiceStateMachine(private val host: ServiceStateHost) {
+    val spool: UsageSpool get() = host.spool
     private val arbiter = RunIntentArbiter()
     private var intent = 0L
     private var outstanding = 0

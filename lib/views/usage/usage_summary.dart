@@ -637,7 +637,6 @@ class _UsageRingState extends State<_UsageRing>
               final value = _value.valueAt(t).clamp(0.0, 1.0);
               final emptyMix = _emptyBlend.valueAt(t).clamp(0.0, 1.0);
               final off = Color.lerp(colors.series2, colors.track, emptyMix)!;
-              final percent = (value * 100).round();
               final showDash = emptyTarget && value < 0.005;
               return CustomPaint(
                 painter: PercentRingPainter(
@@ -654,7 +653,7 @@ class _UsageRingState extends State<_UsageRing>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          showDash ? '—' : '$percent%',
+                          showDash ? '—' : value.percentText,
                           style: AppTextStyle.headline
                               .of(context, emphasized: true)
                               .toTabular,

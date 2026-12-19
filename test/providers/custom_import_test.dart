@@ -1053,8 +1053,8 @@ rules: ["SUB-RULE,(NETWORK,tcp),sub", "MATCH,A"]
       inspectedUrls = [];
       final mocks = core = coreMocks();
       when(
-        () => mocks.api.readConfig(any()),
-      ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
+        () => mocks.api.checkFile(),
+      ).thenAnswer((_) async => const ProfilePreview());
       when(
         () => mocks.api.inspectRuleSet(any(), url: any(named: 'url')),
       ).thenAnswer((invocation) async {
@@ -1492,16 +1492,16 @@ proxy-groups:
           request.response.statusCode = 404;
           await request.response.close();
         });
-        when(() => core.api.readConfig(any())).thenAnswer((call) async {
+        when(() => core.api.checkFile()).thenAnswer((call) async {
           if (File(
-            call.positionalArguments.single as String,
+            (call.positionalArguments.single as Recipe).source,
           ).readAsStringSync().contains('BAD')) {
             throw const CoreMethodException(
               code: 'rejected',
               message: 'refused',
             );
           }
-          return const ConfigReadOutput(config: {});
+          return const ProfilePreview();
         });
         when(() => core.api.convertSubscription(any())).thenThrow(Exception());
         logs = [];

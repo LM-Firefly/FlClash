@@ -82,10 +82,7 @@ ConfigToggleItem _tailscaleToggle({
 
 /// The Core refuses the whole config for any other scheme.
 String? validateControlUrl(String? value, AppLocalizations appLocalizations) {
-  final uri = Uri.tryParse(value ?? '');
-  return uri != null &&
-          (uri.isScheme('http') || uri.isScheme('https')) &&
-          uri.host.isNotEmpty
+  return httpUri(value ?? '') != null
       ? null
       : appLocalizations.urlTip(appLocalizations.controlServer);
 }

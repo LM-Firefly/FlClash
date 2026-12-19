@@ -57,8 +57,6 @@ void _openProfile(BuildContext context, Profile? profile) {
 
 const _nearlyUsedShare = 0.9;
 
-String _percentOf(double share) => '${(share * 100).round()}%';
-
 String _sourceOf(BuildContext context, ProfileType type) => switch (type) {
   ProfileType.url => context.appLocalizations.remote,
   ProfileType.file => context.appLocalizations.local,
@@ -354,7 +352,7 @@ class _UsageMeter extends StatelessWidget {
                 .toTabular
                 .copyWith(color: context.colorScheme.onSurfaceVariant);
             final showUnit =
-                _widthOf(_percentOf(usage.share), percent) +
+                _widthOf(usage.share.percentText, percent) +
                     _widthOf(used, unit) +
                     _rowGap +
                     _widthOf(traffic, trafficStyle) <=
@@ -367,7 +365,7 @@ class _UsageMeter extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      TextSpan(text: _percentOf(usage.share), style: percent),
+                      TextSpan(text: usage.share.percentText, style: percent),
                       if (showUnit) TextSpan(text: used, style: unit),
                     ],
                   ),

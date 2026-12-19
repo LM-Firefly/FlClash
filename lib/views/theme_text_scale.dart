@@ -142,7 +142,7 @@ class _ThemeTextScaleItemState extends ConsumerState<ThemeTextScaleItem> {
       context,
     ).clamp(minTextScale, maxTextScale).toDouble();
     final scale = _draft ?? (textScale.enable ? textScale.scale : systemScale);
-    final percent = '${(scale * 100).round()}%';
+    final percent = scale.percentText;
     final level = context.raisedSurfaceLevel;
     final divisions = ((maxTextScale - minTextScale) / ThemeTextScaleItem._step)
         .round();

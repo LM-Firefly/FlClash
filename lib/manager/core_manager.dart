@@ -499,7 +499,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
-    final link = scriptNotificationLink(notice.url);
+    final link = httpUri(notice.url);
     throttler.call(
       FunctionTag.scriptNotification,
       () => dialogs.showBanner(
@@ -529,15 +529,6 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
   Widget build(BuildContext context) {
     return widget.child;
   }
-}
-
-Uri? scriptNotificationLink(String url) {
-  final link = Uri.tryParse(url);
-  return link != null &&
-          (link.isScheme('http') || link.isScheme('https')) &&
-          link.host.isNotEmpty
-      ? link
-      : null;
 }
 
 List<(int, String)>? _enabledTexts(

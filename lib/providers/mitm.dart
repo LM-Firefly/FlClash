@@ -13,7 +13,7 @@ import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/common/mitm_trust.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' show join;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -244,7 +244,7 @@ Future<MitmBodyContent?> mitmBody(
   }
   final Uint8List? utf8Bytes;
   try {
-    utf8Bytes = await mitmCharsetTranscoder(
+    utf8Bytes = await transcodeCharset(
       bytes: content.bytes,
       label: content.charset,
       lossy: content.truncated,
@@ -258,16 +258,6 @@ Future<MitmBodyContent?> mitmBody(
   }
   return compute(readMitmCharsetText, (content, utf8Bytes, contentType));
 }
-
-typedef MitmCharsetTranscoder =
-    Future<Uint8List?> Function({
-      required List<int> bytes,
-      required String label,
-      required bool lossy,
-    });
-
-@visibleForTesting
-MitmCharsetTranscoder mitmCharsetTranscoder = transcodeCharset;
 
 /// Whether the user was told, this run, what a copied or exported request
 /// can carry.

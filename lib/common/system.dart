@@ -12,12 +12,17 @@ import 'package:native/native.dart' as native;
 typedef ProcessRunner =
     Future<ProcessResult> Function(String executable, List<String> arguments);
 
+@visibleForTesting
+ProcessRunner runProcess = Process.run;
+
+Future<ProcessResult> runSystemProcess(
+  String executable,
+  List<String> arguments,
+) => runProcess(executable, arguments);
+
 class System {
   static System? _instance;
   bool _isTV = false;
-
-  @visibleForTesting
-  ProcessRunner runProcess = Process.run;
 
   System._internal();
 
@@ -169,9 +174,6 @@ String? windowsHelperCopyPath() {
 
 class MacOS implements SystemDnsPort {
   static MacOS? _instance;
-
-  @visibleForTesting
-  ProcessRunner runProcess = Process.run;
 
   MacOS._internal();
 

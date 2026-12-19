@@ -36,7 +36,7 @@ void main() {
           'on drivers without glBlitFramebuffer, all NVIDIA ones included '
           '(flutter/flutter#195885, fixed in 3.50.1), and Dart 3.14.0 in '
           '3.50.0 and 3.50.1 stops AOT compilation of '
-          '_SetupConfigApplier.apply with linearscan.cc "unreachable code" '
+          'SetupConfigApplier.apply with linearscan.cc "unreachable code" '
           '(fixed by Dart 3.14.2 in 3.50.2)',
     );
   });

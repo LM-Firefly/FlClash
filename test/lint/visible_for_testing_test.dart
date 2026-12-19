@@ -9,8 +9,7 @@ import 'package:test/test.dart';
 
 import 'sources.dart';
 
-const _uiRoots = ['lib/views', 'lib/widgets', 'lib/ui', 'plugins/prism_ui/lib'];
-const _listPath = 'test/lint/ui_visible_for_testing.txt';
+const _listPath = 'test/lint/visible_for_testing.txt';
 
 class _SeamCollector extends RecursiveAstVisitor<void> {
   final names = <String>{};
@@ -77,8 +76,23 @@ Set<String> visibleForTestingSeams(String path, String source) {
   return {for (final name in collector.names) '$path $name'};
 }
 
-Set<String> _scanUiSeams() => {
-  for (final entity in sourceEntities(_uiRoots))
+final _kotlinSeam = RegExp(
+  r'@(?:androidx\.annotation\.)?VisibleForTesting(?:\([^)]*\))?\s+'
+  r'(?:[a-z]+\s+)*(?:val|var|fun|class|object|interface)\s+(?:<[^>]*>\s*)?'
+  r'(?:[\w.]+\.)?(\w+)',
+);
+
+Set<String> kotlinSeams(String path, String source) => {
+  for (final match in _kotlinSeam.allMatches(source)) '$path ${match.group(1)}',
+};
+
+Set<String> _scanSeams() => {
+  for (final entity in Directory('android').listSync(recursive: true))
+    if (entity is File &&
+        entity.path.endsWith('.kt') &&
+        !entity.path.contains('${p.separator}build${p.separator}'))
+      ...kotlinSeams(p.relative(entity.path), entity.readAsStringSync()),
+  for (final entity in sourceEntities(uiSourceRoots))
     if (entity is File &&
         entity.path.endsWith('.dart') &&
         !entity.path.endsWith('.g.dart') &&
@@ -141,21 +155,36 @@ class Card {
     ]);
   });
 
-  test('UI code adds no @visibleForTesting seam beyond the list', () {
-    final unlisted = unlistedSeams(_scanUiSeams(), _loadList());
+  test('reports a Kotlin seam the list does not name', () {
+    const source = '''
+class Channel(
+    @VisibleForTesting internal val spool: () -> Int = { 0 },
+) {
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    internal fun trim() {}
+}
+''';
+    expect(kotlinSeams('android/app/Channel.kt', source), {
+      'android/app/Channel.kt spool',
+      'android/app/Channel.kt trim',
+    });
+  });
+
+  test('code adds no @visibleForTesting seam beyond the list', () {
+    final unlisted = unlistedSeams(_scanSeams(), _loadList());
     expect(
       unlisted,
       isEmpty,
       reason:
-          'A UI test reaches the widget through what it shows and what a user '
-          'does to it, not through a test-only seam. Test the behavior that '
-          'way instead of adding the seam to $_listPath:\n'
+          'A test reaches code through what it shows or returns and what a '
+          'user does to it, not through a test-only seam. Test the behavior '
+          'that way instead of adding the seam to $_listPath:\n'
           '${unlisted.join('\n')}',
     );
   });
 
   test('the list names only seams that still exist', () {
-    final stale = _loadList().difference(_scanUiSeams()).toList()..sort();
+    final stale = _loadList().difference(_scanSeams()).toList()..sort();
     expect(
       stale,
       isEmpty,

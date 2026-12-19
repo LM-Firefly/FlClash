@@ -2191,15 +2191,12 @@ void main() {
   });
 
   test('a script notification links only to a web address', () {
-    expect(
-      scriptNotificationLink('https://a.test/x'),
-      Uri.parse('https://a.test/x'),
-    );
-    expect(scriptNotificationLink(''), isNull);
-    expect(scriptNotificationLink('file:///etc/hosts'), isNull);
-    expect(scriptNotificationLink('clash://install-config?url=x'), isNull);
-    expect(scriptNotificationLink('http://[::1'), isNull);
-    expect(scriptNotificationLink('https:///no-host'), isNull);
+    expect(httpUri('https://a.test/x'), Uri.parse('https://a.test/x'));
+    expect(httpUri(''), isNull);
+    expect(httpUri('file:///etc/hosts'), isNull);
+    expect(httpUri('clash://install-config?url=x'), isNull);
+    expect(httpUri('http://[::1'), isNull);
+    expect(httpUri('https:///no-host'), isNull);
   });
 
   testWidgets('a burst of script notifications shows its first alone', (
@@ -2438,8 +2435,8 @@ void main() {
         ],
       );
       when(
-        () => api.readConfig(any()),
-      ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
+        () => api.checkFile(),
+      ).thenAnswer((_) async => const ProfilePreview());
       when(
         () => api.previewProfile(any(), document: any(named: 'document')),
       ).thenAnswer(

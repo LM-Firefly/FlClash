@@ -359,12 +359,12 @@ private class FakeHost(
     val notificationParams = mutableListOf<NotificationParams>()
     val mitm = mutableListOf<Boolean>()
     val source = FakeSource()
-    val spool = UsageSpool(createTempDirectory("spool").toFile(), source)
+    override val spool = UsageSpool(createTempDirectory("spool").toFile(), source)
     var setupCalls = 0
     val stoppedNotifications: Int
         get() = deliveredStops.size
     val deliveredStops = mutableListOf<Int>()
-    val commands by lazy { ServiceChannel(ServiceWire(), machine, scope, { spool }) { _, _ -> } }
+    val commands by lazy { ServiceChannel(ServiceWire(), machine, scope) { _, _ -> } }
     var deferStopDelivery = false
     var stopDelivery: ((() -> Boolean) -> Unit)? = null
     private val mainQueue = ArrayDeque<() -> Unit>()
@@ -1480,7 +1480,7 @@ class ServiceStateMachineTest {
     fun `syncState applies each snapshot before the handler returns`() = runTest {
         val host = FakeHost(backgroundScope)
         val wire = ServiceWire()
-        host.channel = ServiceChannel(wire, host.machine, backgroundScope, { host.spool }) { _, result -> result.notImplemented() }
+        host.channel = ServiceChannel(wire, host.machine, backgroundScope) { _, result -> result.notImplemented() }
         val gson = Gson()
         val full = configuredState().copy(
             currentProfileName = "A",
@@ -1517,7 +1517,7 @@ class ServiceStateMachineTest {
     }
 
     private fun TestScope.usageChannel(host: FakeHost) = ServiceWire().also { wire ->
-        host.channel = ServiceChannel(wire, host.machine, backgroundScope, { host.spool }) { _, result -> result.notImplemented() }
+        host.channel = ServiceChannel(wire, host.machine, backgroundScope) { _, result -> result.notImplemented() }
     }
 
     @Test
@@ -1525,7 +1525,7 @@ class ServiceStateMachineTest {
         val host = FakeHost(backgroundScope)
         val wire = ServiceWire()
         val engine = CoroutineScope(coroutineContext + Job())
-        val channel = ServiceChannel(wire, host.machine, engine, { host.spool }) { _, result -> result.notImplemented() }
+        val channel = ServiceChannel(wire, host.machine, engine) { _, result -> result.notImplemented() }
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             channel.reportUsageKept()
@@ -2300,7 +2300,7 @@ class ServiceStateMachineTest {
     fun `a stopped report queued for start 1 cannot be sent under start 2`() = runTest {
         val host = FakeHost(backgroundScope)
         val wire = ServiceWire()
-        val channel = ServiceChannel(wire, host.machine, backgroundScope, { host.spool }) { _, result -> result.notImplemented() }
+        val channel = ServiceChannel(wire, host.machine, backgroundScope) { _, result -> result.notImplemented() }
         host.channel = channel
         host.stopDelivery = channel::notifyStopped
         val main = QueuedMain()
@@ -2544,7 +2544,7 @@ class ServiceStateMachineTest {
             assertEquals(emptyList<Int>(), host.deliveredStops)
         }
     private fun TestScope.wire(host: FakeHost, scope: CoroutineScope = backgroundScope) = ServiceWire().also { wire ->
-        val channel = ServiceChannel(wire, host.machine, scope, { host.spool }) { _, _ -> }
+        val channel = ServiceChannel(wire, host.machine, scope) { _, _ -> }
         host.channel = channel
         machines[wire] = host.machine
     }
@@ -2718,7 +2718,7 @@ class ServiceStateMachineTest {
                 host.machine.handleStopAction().await()
                 if (delivered) main.drain()
                 val second = ServiceWire()
-                val next = ServiceChannel(second, host.machine, backgroundScope, { host.spool }) { _, _ -> }
+                val next = ServiceChannel(second, host.machine, backgroundScope) { _, _ -> }
                 host.machine.changeAttachment { host.channel = next }!!.detach()
                 host.stopDelivery = next::notifyStopped
                 second.command("claim", 1).await()
@@ -2840,7 +2840,7 @@ class ServiceStateMachineTest {
         val first = wire(host)
         val prior = requireNotNull(first.handler)
         val next = ServiceWire()
-        val replacement = ServiceChannel(next, host.machine, backgroundScope, { host.spool }) { _, _ -> }
+        val replacement = ServiceChannel(next, host.machine, backgroundScope) { _, _ -> }
         val old = host.machine.changeAttachment { host.channel = replacement }!!
         old.detach()
         first.handler = prior

@@ -90,7 +90,7 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
       final plain = await api.decryptConfig(path, ageSecretKey);
       await file.safeWriteAsString(plain.text ?? '');
     }
-    final issue = await _firstIssue(path);
+    final issue = await validateConfig(path);
     if (issue == null) {
       return null;
     }
@@ -104,22 +104,20 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
       return issue;
     }
     await file.safeWriteAsString(await encodeYamlTask({'proxies': proxies}));
-    return _firstIssue(path);
+    return validateConfig(path);
   }
 
   /// Only whether the Core reads it as a config: scripts and overrides run on
   /// a saved profile before it applies, so whether it applies is the apply's.
-  Future<String?> _firstIssue(String path) async {
+  Future<String?> validateConfig(String path) async {
     try {
-      await api.readConfig(path);
+      await api.previewProfile(Recipe(source: path), document: true);
       return null;
     } on CoreMethodException catch (error) {
       if (error.kind != 'rejected') rethrow;
       return error.message;
     }
   }
-
-  Future<String?> validateConfig(String path) => _firstIssue(path);
 
   Future<Map<int, String>> validateProxies(List<Map<String, dynamic>> proxies) {
     if (proxies.isEmpty) {
@@ -156,7 +154,7 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
     final file = File(path);
     try {
       await file.safeWriteAsBytes(data);
-      return await _firstIssue(path);
+      return await validateConfig(path);
     } finally {
       await file.safeDelete();
     }

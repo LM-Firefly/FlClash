@@ -480,21 +480,6 @@ class TextOutput {
 }
 
 @immutable
-class ConfigReadOutput {
-  final JsonMap? config;
-  final String? file;
-  final int? size;
-
-  const ConfigReadOutput({this.config, this.file, this.size});
-
-  factory ConfigReadOutput.fromJson(JsonMap json) => ConfigReadOutput(
-    config: _optionalMap(json['config']),
-    file: json['file'] as String?,
-    size: json['size'] as int?,
-  );
-}
-
-@immutable
 class OutboundRef {
   final String name;
   final String type;

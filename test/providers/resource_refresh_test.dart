@@ -412,8 +412,8 @@ void main() {
 
     setUp(() async {
       when(
-        () => mocks.api.readConfig(any()),
-      ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
+        () => mocks.api.checkFile(),
+      ).thenAnswer((_) async => const ProfilePreview());
       remote = Profile.normal(url: url('u')).copyWith(lastUpdateDate: old);
       profiles = container.read(profilesProvider.notifier) as TestProfiles;
       profiles.put(remote);
@@ -430,12 +430,12 @@ void main() {
       await during(batch(), () async {
         mocks = coreMocks();
         when(
-          () => mocks.api.readConfig(any()),
-        ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
+          () => mocks.api.checkFile(),
+        ).thenAnswer((_) async => const ProfilePreview());
         container.invalidate(coreHandlerProvider);
       });
-      verifyNever(() => previous.api.readConfig(any()));
-      verify(() => mocks.api.readConfig(any())).called(1);
+      verifyNever(() => previous.api.checkFile());
+      verify(() => mocks.api.checkFile()).called(1);
       expect(await file.readAsString(), 'stale');
     });
 
@@ -460,14 +460,14 @@ void main() {
     for (final edit in ['saved', 'refused']) {
       test('F2207 a download that outlasts a $edit edit '
           '${edit == 'saved' ? 'leaves it' : 'still lands'}', () async {
-        when(() => mocks.api.readConfig(any())).thenAnswer((call) async {
+        when(() => mocks.api.checkFile()).thenAnswer((call) async {
           if (File(
-                call.positionalArguments.single as String,
+                (call.positionalArguments.single as Recipe).source,
               ).readAsStringSync() ==
               'bad') {
             throw const CoreMethodException(code: 'rejected', message: 'bad');
           }
-          return const ConfigReadOutput(config: {});
+          return const ProfilePreview();
         });
         when(() => mocks.api.convertSubscription(any())).thenThrow(Exception());
         final edited = remote.copyWith(autoUpdate: false);

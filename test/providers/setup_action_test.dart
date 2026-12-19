@@ -4231,8 +4231,8 @@ void main() {
         () => _applied(mocks.api),
       ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
       when(
-        () => mocks.api.readConfig(any()),
-      ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
+        () => mocks.api.checkFile(),
+      ).thenAnswer((_) async => const ProfilePreview());
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -4283,8 +4283,8 @@ void main() {
           () => _applied(mocks.api),
         ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
         when(
-          () => mocks.api.readConfig(any()),
-        ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
+          () => mocks.api.checkFile(),
+        ).thenAnswer((_) async => const ProfilePreview());
         when(() => mocks.api.clearEffect(any())).thenAnswer((_) async {});
         final scoped = ProviderContainer(
           overrides: [
@@ -6684,7 +6684,6 @@ void main() {
           .read(setupActionProvider.notifier)
           .getProfileWithId(profile.id);
 
-      verifyNever(() => mocks.api.readConfig(any()));
       expect(yaml, 'proxies: []\n');
     });
 
@@ -6714,7 +6713,6 @@ void main() {
           clashConfigProvider(profile.id).future,
         );
 
-        verifyNever(() => mocks.api.readConfig(any()));
         expect(
           {
             for (final proxy in config.proxies) proxy.name: proxy.type,
@@ -7021,7 +7019,6 @@ rules:
       final config = _sourceOf(res);
       final proxyProviders = config['proxy-providers'] as Map;
 
-      verifyNever(() => mocks.api.readConfig(any()));
       expect(proxyProviders.keys, {'sub'});
       expect((config['proxies'] as List).single['name'], 'mine');
       expect(proxyProviders['sub']['type'], 'file');
@@ -7073,7 +7070,6 @@ rules:
       );
       final config = await _composedSource(res);
 
-      verifyNever(() => mocks.api.readConfig(any()));
       expect(res.source, await appPath.getProfileSourcePath(emptySourceName));
       expect(config['mitm']['enable'], isTrue);
       expect(config['mitm']['hostname'], contains('a.example'));
@@ -7213,7 +7209,6 @@ rules:
         );
         final config = await _composedSource(res);
 
-        verifyNever(() => mocks.api.readConfig(any()));
         expect(config['mixed-port'], 7899);
         expect(config['skip-auth-prefixes'], isEmpty);
       },
@@ -7252,7 +7247,6 @@ rules:
       for (final type in [ProfileType.file, ProfileType.url]) {
         expect((await recipeOf(type)).script, await script.path);
       }
-      verifyNever(() => mocks.api.readConfig(any()));
     });
 
     composedTest(

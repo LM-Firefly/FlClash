@@ -18,7 +18,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart' show any, when;
+import 'package:mocktail/mocktail.dart' show when;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' show join;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -192,8 +192,8 @@ void main() {
     ) async {
       final mocks = coreMocks();
       when(
-        () => mocks.api.readConfig(any()),
-      ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
+        () => mocks.api.checkFile(),
+      ).thenAnswer((_) async => const ProfilePreview());
       await pumpEditProfile(
         tester,
         profile: profile,
@@ -295,8 +295,8 @@ void main() {
       FilePickerPlatform.instance = _Picker();
       final mocks = coreMocks();
       when(
-        () => mocks.api.readConfig(any()),
-      ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
+        () => mocks.api.checkFile(),
+      ).thenAnswer((_) async => const ProfilePreview());
       // Made where the real clock runs, or completing them waits on a pump.
       late final Completer<void> arrived;
       late final Completer<void> release;

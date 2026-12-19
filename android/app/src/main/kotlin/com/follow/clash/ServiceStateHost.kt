@@ -21,6 +21,7 @@ internal interface ServiceStateHost {
     val runner: ServiceRunner
     val homeDirPath: String
     val sdkInt: Int
+    val spool: UsageSpool
 
     fun log(message: String)
 
@@ -94,6 +95,9 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override val scope: CoroutineScope
         get() = GlobalState
+
+    override val spool: UsageSpool
+        get() = UsageCollector.spool
 
     override val runner: ServiceRunner
         get() = ServiceController.runner

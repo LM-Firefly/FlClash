@@ -1,11 +1,22 @@
-part of '../action.dart';
+import 'dart:async';
+import 'dart:io';
+
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/custom_profile_issues.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 /// A recipe and what the Core read it to make; [digest] is null when the
 /// preview was refused, which the apply then reports.
 typedef BuiltProfile = ({Recipe recipe, String? digest, ConfigCounts counts});
 
-class _SetupProfileBuilder {
-  _SetupProfileBuilder(this._readRef, this._core);
+class SetupProfileBuilder {
+  SetupProfileBuilder(this._readRef, this._core);
 
   final Ref Function() _readRef;
   final CoreController Function() _core;

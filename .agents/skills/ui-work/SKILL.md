@@ -143,7 +143,7 @@ chip-sized `sm` and the near-pill `md` on a 40 tall row. Reach for this only onc
 - A motion change gets these four checks and no others: once it settles, the layout and data match what switching
   there directly with no motion shows; reduced motion skips to that state; taps and Semantics work; and after rapid
   switching nothing has thrown, no value is non-finite, and the motion comes to rest.
-- A test file stays at or under 600 lines, and UI code adds no new `@visibleForTesting` seam; Test Size And Seams in
+- A test file stays at or under 600 lines, and code adds no new `@visibleForTesting` seam; Test Size And Seams in
   `.agents/rules.md` has both checks.
 - The scans in `test/lint/` fail on the common UI mistakes and run as part of `flutter test`: an `IconButton`
   whose icon is an icon needs a `tooltip`; a field that constructs its own controller, notifier, or focus node is released in

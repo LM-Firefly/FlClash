@@ -205,16 +205,6 @@ final class RpcCoreApi implements CoreApi {
   );
 
   @override
-  Future<ConfigReadOutput> readConfig(
-    String profilePath, {
-    String? outputFile,
-  }) => _call(
-    'config.read',
-    (r) => ConfigReadOutput.fromJson(_object(r)),
-    params: {'profile': _profile(profilePath), ..._output(outputFile)},
-  );
-
-  @override
   Future<ProfilePreview> previewProfile(
     Recipe recipe, {
     bool document = false,

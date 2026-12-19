@@ -1,10 +1,20 @@
-part of '../action.dart';
+import 'dart:async';
+import 'dart:io';
+
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/actions/setup_profile.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 sealed class SetupResult {
   const SetupResult();
 
-  static const applied = _Applied();
-  static const failed = _Failed();
+  static const applied = SetupApplied();
+  static const failed = SetupFailed();
 }
 
 sealed class _Build {
@@ -24,54 +34,54 @@ final class _Unbuilt extends _Build {
   final String failure;
 }
 
-final class _Applied extends SetupResult {
-  const _Applied();
+final class SetupApplied extends SetupResult {
+  const SetupApplied();
 }
 
-final class _Failed extends SetupResult {
-  const _Failed();
+final class SetupFailed extends SetupResult {
+  const SetupFailed();
 }
 
 /// [restarted] was joined as the grant was made.
-final class _FreshSessionNeeded extends SetupResult {
+final class SetupNeedsFreshSession extends SetupResult {
   final Future<bool> restarted;
 
-  const _FreshSessionNeeded(this.restarted);
+  const SetupNeedsFreshSession(this.restarted);
 }
 
-final class _NoSession extends SetupResult {
-  const _NoSession();
+final class SetupWithoutSession extends SetupResult {
+  const SetupWithoutSession();
 }
 
-sealed class _Admission {
-  const _Admission();
+sealed class SetupAdmission {
+  const SetupAdmission();
 }
 
-final class _Admitted extends _Admission {
+final class Admitted extends SetupAdmission {
   final DesktopCoreSession? session;
 
-  const _Admitted(this.session);
+  const Admitted(this.session);
 }
 
-final class _Refused extends _Admission {
+final class Refused extends SetupAdmission {
   final SetupResult result;
 
-  const _Refused(this.result);
+  const Refused(this.result);
 }
 
-typedef _BuildProfileFn =
+typedef BuildProfileFn =
     Future<BuiltProfile> Function({
       required SetupState setupState,
       required ConfigInputs inputs,
     });
 
-class _SetupConfigApplier {
-  _SetupConfigApplier({
+class SetupConfigApplier {
+  SetupConfigApplier({
     required Ref Function() ref,
     required CoreController Function() core,
-    required Future<_Admission> Function(CoreRestart? restart) admit,
+    required Future<SetupAdmission> Function(CoreRestart? restart) admit,
     required bool Function(DesktopCoreSession? session) admitsTun,
-    required _BuildProfileFn buildProfile,
+    required BuildProfileFn buildProfile,
     required Profile? Function() recoverMissing,
   }) : _readRef = ref,
        _core = core,
@@ -82,9 +92,9 @@ class _SetupConfigApplier {
 
   final Ref Function() _readRef;
   final CoreController Function() _core;
-  final Future<_Admission> Function(CoreRestart? restart) _admit;
+  final Future<SetupAdmission> Function(CoreRestart? restart) _admit;
   final bool Function(DesktopCoreSession? session) _admitsTun;
-  final _BuildProfileFn _buildProfile;
+  final BuildProfileFn _buildProfile;
   final Profile? Function() _recoverMissing;
 
   var lastPushDuration = Duration.zero;
@@ -376,9 +386,9 @@ class _SetupConfigApplier {
     commonPrint.log('setup ===> ${profile?.realLabel}');
     final DesktopCoreSession? session;
     switch (await _admit(restart)) {
-      case _Refused(:final result):
+      case Refused(:final result):
         return result;
-      case _Admitted(session: final admitted):
+      case Admitted(session: final admitted):
         session = admitted;
     }
     final pushWatch = Stopwatch()..start();
@@ -480,208 +490,5 @@ class _SetupConfigApplier {
       return SetupResult.failed;
     }
     return SetupResult.applied;
-  }
-}
-
-typedef TailnetPick = ({Profile profile, String? name, bool Function() valid});
-
-mixin _SetupTailnet on _$SetupAction {
-  SerialTaskScheduler get _setupScheduler;
-  _RunMark get _runMark;
-  void applyProfileDebounce({bool silence, bool force});
-  CoreController get _core;
-  Future<SetupResult> _applyQueued({bool silence});
-
-  bool _accepts(TailnetPick pick) {
-    final (:profile, :name, :valid) = pick;
-    final row = ref.read(currentProfileProvider);
-    if (!valid() ||
-        row?.id != profile.id ||
-        row?.overrides.tailscaleDialerProxy !=
-            profile.overrides.tailscaleDialerProxy) {
-      return false;
-    }
-    if (name == null) return true;
-    final targets = ref.read(tailnetTargetsProvider(profile.id));
-    return targets.value?.contains(name) == true;
-  }
-
-  Future<void> updateTailnet(
-    Object Function(Tailscale) select,
-    Tailscale Function(Tailscale) edit, {
-    TailnetPick? pick,
-    required Future<bool> Function(
-      MeshState? state,
-      bool disabling,
-      bool identity,
-    )
-    confirm,
-  }) async {
-    final original = ref.read(tailscaleSettingProvider);
-    final proposed = edit(original);
-    if (pick == null && original == proposed) return;
-    final asked = _runMark;
-    final session = _core.session;
-    if (proposed.enable &&
-        (proposed.hostname.isEmpty ||
-            appliedTailnet?.hostname.isEmpty == true)) {
-      try {
-        await ref.read(tailnetDefaultHostnameProvider.future);
-      } catch (_) {
-        // An unresolved default cannot establish that the two nodes are the same.
-      }
-    }
-    ({
-      Record registration,
-      MeshState? phase,
-      (String, String?)? boundNode,
-      bool disabling,
-      bool identity,
-    })?
-    approved;
-    while (ref.mounted) {
-      final question = await _setupScheduler.run(() async {
-        final run = _runMark;
-        if (!ref.mounted ||
-            run.request != asked.request ||
-            run.confirmedStart != asked.confirmedStart ||
-            _core.session != session) {
-          return null;
-        }
-        final current = ref.read(tailscaleSettingProvider);
-        final boundToNetwork =
-            original.enable ||
-            current.enable ||
-            proposed.exitNode != original.exitNode;
-        if (select(current) != select(original) ||
-            boundToNetwork && current.registration != original.registration) {
-          return null;
-        }
-        if (pick != null && !_accepts(pick)) return null;
-        final next = edit(current);
-        final active =
-            ref.read(coreStatusProvider) == CoreStatus.connected && run.settled
-            ? appliedTailnet
-            : null;
-        final status = active?.enable == true
-            ? ref.read(tailnetStatusProvider).current
-            : null;
-        final via = switch (globalState.appliedConfig) {
-          AppliedRunning(:final via) when pick != null => via,
-          _ => null,
-        };
-        final evidence = (
-          registration: (active?.registration, current.registration, via),
-          phase: status?.state,
-          boundNode: status?.localNode ?? approved?.boundNode,
-          disabling: !next.enable,
-          identity: (active ?? current).registration != next.registration,
-        );
-        if (approved != null &&
-            (approved.registration != evidence.registration ||
-                approved.boundNode != null &&
-                    approved.boundNode != evidence.boundNode)) {
-          return null;
-        }
-        if ((current.enable || next.enable) &&
-            !_unaffected(active, next, via != pick?.name) &&
-            evidence != approved) {
-          return evidence;
-        }
-        if (pick == null) {
-          ref.read(tailscaleSettingProvider.notifier).value = next;
-        } else {
-          final profiles = ref.read(profilesProvider.notifier);
-          profiles.updateProfile(
-            pick.profile.id,
-            (p) => p.copyWith(
-              overrides: p.overrides.copyWith(tailscaleDialerProxy: pick.name),
-            ),
-          );
-          if (current.enable) applyProfileDebounce(silence: true);
-        }
-        return null;
-      });
-      if (question == null) return;
-      if (!await confirm(
-        question.phase,
-        question.disabling,
-        question.identity,
-      )) {
-        return;
-      }
-      approved = question;
-    }
-  }
-
-  bool _unaffected(Tailscale? active, Tailscale next, bool changedPath) {
-    if (_runMark.idle && ref.read(initProvider)) return true;
-    if (active == null) return false;
-    if (!active.enable) return true;
-    if (!next.enable || changedPath) return false;
-    if (active.hostname.isNotEmpty && next.hostname.isNotEmpty) {
-      return active.withoutInbound == next.withoutInbound;
-    }
-    final name = ref.read(tailnetDefaultHostnameProvider).asData?.value;
-    if (name == null || name.isEmpty) return false;
-    Tailscale resolve(Tailscale s) =>
-        (s.hostname.isEmpty ? s.copyWith(hostname: name) : s).withoutInbound;
-    return resolve(active) == resolve(next);
-  }
-
-  Future<bool> selectTailnetExit(MeshPeer? peer) async {
-    final wanted = ref.read(tailscaleSettingProvider);
-    final address = peer?.addrs.firstOrNull ?? '';
-    final run = _runMark.request;
-    final session = _core.session;
-    final node = ref.read(tailnetStatusProvider).current?.localNode;
-    late final ProviderSubscription<AsyncValue<MeshStatus?>> watch;
-    watch = ref.listen(tailnetStatusProvider, (_, next) {
-      if (next.current?.state != MeshState.running ||
-          next.current?.localNode != node) {
-        watch.close();
-      }
-    });
-    bool eligible() {
-      if (watch.closed ||
-          run != _runMark.request ||
-          _core.session != session ||
-          ref.read(tailscaleSettingProvider) != wanted ||
-          !ref.read(tailnetAppliedProvider)) {
-        return false;
-      }
-      final status = watch.read().current;
-      return status != null &&
-          status.state == MeshState.running &&
-          (peer == null ||
-              address.isNotEmpty &&
-                  status.peers.any(
-                    (p) =>
-                        p.id == peer.id &&
-                        p.online &&
-                        p.exitOption &&
-                        p.addrs.contains(address),
-                  ));
-    }
-
-    try {
-      return await _setupScheduler.run(() async {
-        if (!eligible()) return false;
-        final settings = ref.read(tailscaleSettingProvider.notifier);
-        settings.update((current) => current.copyWith(exitNode: address));
-        if (await _applyQueued(silence: true) is _Applied) return true;
-        // A Core that never answered may have taken it.
-        if (globalState.appliedConfig is! AppliedUnknown) {
-          settings.update(
-            (current) => current.exitNode == address
-                ? current.copyWith(exitNode: wanted.exitNode)
-                : current,
-          );
-        }
-        return false;
-      });
-    } finally {
-      watch.close();
-    }
   }
 }
