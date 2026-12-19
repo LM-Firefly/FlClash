@@ -297,7 +297,9 @@ SharedState sharedState(Ref ref) {
     stopText: currentAppLocalizations.stop,
     stopTip: currentAppLocalizations.stopVpn,
     startTip: currentAppLocalizations.startVpn,
-    setupParams: ref.watch(setupParamsProvider),
+    setupParams: ref
+        .watch(setupParamsProvider)
+        .copyWith(tailscaleInbound: ref.watch(acceptedInboundProvider)),
     vpnOptions: ref.watch(vpnOptionsProvider).value,
     mitm: ref.watch(
       patchClashConfigProvider.select((config) => config.mitm.enable),

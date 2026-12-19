@@ -323,6 +323,7 @@ Future<List<WarningInfo>> _applied(MockCoreApi api) => api.applyConfig(
   selection: any(named: 'selection'),
   options: any(named: 'options'),
   host: any(named: 'host'),
+  tailscaleInbound: any(named: 'tailscaleInbound'),
   generation: any(named: 'generation'),
 );
 
@@ -4347,6 +4348,7 @@ void main() {
                     selection: any(named: 'selection'),
                     options: any(named: 'options'),
                     host: captureAny(named: 'host'),
+                    tailscaleInbound: any(named: 'tailscaleInbound'),
                   ),
                 ).captured.single
                 as Map<String, Object?>;
@@ -5700,6 +5702,34 @@ void main() {
         },
       );
 
+      test(
+        'inbound ports waiting for their apply leave the node as it is',
+        () async {
+          await start();
+          settings.update(
+            (s) => s.copyWith(inbound: const TailscaleInbound(tcp: [22])),
+          );
+          await scoped.pump();
+          expect(scoped.read(tailnetAppliedProvider), isTrue);
+          expect(
+            scoped.read(tailnetStatusProvider).current?.state,
+            MeshState.running,
+          );
+          settings.update((s) => s.copyWith(acceptRoutes: true));
+          var asked = false;
+          await action.updateTailnet(
+            (s) => s.acceptRoutes,
+            (s) => s.copyWith(acceptRoutes: false),
+            confirm: (_, _, _) async {
+              asked = true;
+              return true;
+            },
+          );
+          expect(asked, isFalse);
+          expect(scoped.read(tailscaleSettingProvider).acceptRoutes, isFalse);
+        },
+      );
+
       group('Tailscale edits', () {
         final prompts = <(MeshState?, bool, bool)>[];
         late bool accept;
@@ -6187,6 +6217,325 @@ void main() {
 
       final mesh = overlay!['mesh'] as Map;
       expect((mesh['tailscale'] as Map)['hostname'], 'desk');
+    });
+
+    test('every apply carries the inbound ports, and a change of them alone '
+        'is applied', () async {
+      final profile = Profile.normal(label: 'p');
+      final mocks = coreMocks();
+      when(
+        () => mocks.api.inspectProfile(any()),
+      ).thenAnswer((_) async => _inspected());
+      final sent = <Object?>[];
+      when(() => _applied(mocks.api)).thenAnswer((invocation) async {
+        sent.add(invocation.namedArguments[#tailscaleInbound]);
+        return const [];
+      });
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          setupStateProvider.overrideWith(
+            (_, profileId) =>
+                nullProfileSetupState.copyWith(profileId: profileId),
+          ),
+          tailscaleSettingProvider.overrideWithBuild(
+            (_, _) => const Tailscale(enable: true, hostname: 'desk'),
+          ),
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          setupActionProvider.overrideWith(SetupAction.new),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      addTearDown(() => globalState.appliedConfig = const AppliedUnknown());
+      scoped.listen(tailscaleSettingProvider, (_, _) {});
+      final settings = scoped.read(tailscaleSettingProvider.notifier);
+      final action = scoped.read(setupActionProvider.notifier);
+      Map<String, Object> ports(List<int> tcp, List<int> udp) => {
+        'tcp': tcp,
+        'udp': udp,
+      };
+
+      expect(await action.applyProfile(force: true), isTrue);
+      expect(sent, [ports([], [])]);
+      settings.update(
+        (s) => s.copyWith(
+          inbound: const TailscaleInbound(tcp: [22], udp: [53]),
+        ),
+      );
+      expect(await action.applyProfile(), isTrue);
+      expect(sent.skip(1), [
+        ports([22], [53]),
+      ]);
+      expect(await action.applyProfile(), isTrue);
+      expect(sent, hasLength(2));
+      settings.update(
+        (s) => s.copyWith(inbound: const TailscaleInbound(tcp: [22])),
+      );
+      expect(await action.applyProfile(), isTrue);
+      expect(sent.skip(2), [
+        ports([22], []),
+      ]);
+    });
+
+    group('a rejection that left the Core on its config', () {
+      late CoreMocks mocks;
+      late ProviderContainer scoped;
+      late SetupAction action;
+      late TailscaleSetting settings;
+      late DesktopCoreSession session;
+      late bool refusing;
+      late int pushes;
+
+      void ports(List<int> tcp) => settings.update(
+        (s) => s.copyWith(inbound: TailscaleInbound(tcp: tcp)),
+      );
+
+      setUp(() async {
+        await mockPreferences();
+        addTearDown(() => mockPreferences());
+        final old = globalState.appliedConfig;
+        addTearDown(() => globalState.appliedConfig = old);
+        final profile = Profile.normal(label: 'p');
+        mocks = coreMocks();
+        session = _session(1);
+        refusing = false;
+        pushes = 0;
+        when(() => mocks.backend.session).thenAnswer((_) => session);
+        when(
+          () => mocks.api.inspectProfile(any()),
+        ).thenAnswer((_) async => _inspected());
+        when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
+        when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
+        when(() => mocks.api.providers()).thenAnswer((_) async => const []);
+        when(() => _applied(mocks.api)).thenAnswer((_) async {
+          pushes++;
+          if (refusing) {
+            throw CoreMethodException.fromError({
+              'message': 'port 7890 is where this core listens',
+              'data': {
+                'kind': 'rejected',
+                'issues': [
+                  {'message': 'port 7890 is where this core listens'},
+                ],
+              },
+            });
+          }
+          return const [];
+        });
+        scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            setupStateProvider.overrideWith(
+              (_, profileId) =>
+                  nullProfileSetupState.copyWith(profileId: profileId),
+            ),
+            tailscaleSettingProvider.overrideWithBuild(
+              (_, _) => const Tailscale(enable: true, hostname: 'desk'),
+            ),
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.listen(tailscaleSettingProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        settings = scoped.read(tailscaleSettingProvider.notifier);
+        action = scoped.read(setupActionProvider.notifier);
+        expect(await action.applyProfile(force: true), isTrue);
+      });
+
+      test('keeps the applied config and its md5, and is shown', () async {
+        final applied = globalState.appliedConfig;
+        final mark = await preferences.getAppliedConfigMark();
+        expect(mark.md5, isNotNull);
+        final banners = <String>[];
+        final print = debugPrint;
+        debugPrint = (message, {wrapWidth}) => banners.add(message ?? '');
+        addTearDown(() => debugPrint = print);
+
+        refusing = true;
+        ports([7890]);
+        expect(await action.applyProfile(), isFalse);
+
+        expect(pushes, 2);
+        expect(
+          banners,
+          contains('[APP] banner: port 7890 is where this core listens'),
+        );
+        expect(globalState.appliedConfig, same(applied));
+        expect(await preferences.getAppliedConfigMark(), mark);
+        expect(scoped.read(coreStateSyncProvider).rejected, isFalse);
+        ports([]);
+        expect(await action.applyProfile(), isTrue);
+        expect(pushes, 2);
+      });
+
+      test('a push that fails any other way leaves nothing recorded', () async {
+        when(() => _applied(mocks.api)).thenThrow(StateError('gone'));
+        ports([7890]);
+        expect(await action.applyProfile(), isFalse);
+        expect(globalState.appliedConfig, isA<AppliedUnknown>());
+        expect(
+          await preferences.getAppliedConfigMark(),
+          const AppliedConfigMark.none(),
+        );
+      });
+
+      test('puts back the config file the Core is still running', () async {
+        final bare = ProviderContainer(
+          overrides: [
+            currentProfileProvider.overrideWithValue(null),
+            setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
+            tailscaleSettingProvider.overrideWithBuild(
+              (_, _) => const Tailscale(enable: true, hostname: 'desk'),
+            ),
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(bare.dispose);
+        bare.listen(tailscaleSettingProvider, (_, _) {});
+        bare.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        final setup = bare.read(setupActionProvider.notifier);
+        expect(await setup.applyProfile(force: true), isTrue);
+        final file = File(await appPath.configFilePath);
+        final accepted = file.readAsStringSync();
+        expect(accepted, contains('desk'));
+
+        refusing = true;
+        bare
+            .read(tailscaleSettingProvider.notifier)
+            .update((s) => s.copyWith(hostname: 'laptop'));
+        expect(await setup.applyProfile(), isFalse);
+        expect(pushes, 3);
+        expect(file.readAsStringSync(), accepted);
+      });
+
+      test(
+        'a native start gets the ports of the config the Core kept',
+        () async {
+          TailscaleInbound native() => scoped.read(acceptedInboundProvider);
+          scoped.listen(acceptedInboundProvider, (_, _) {});
+          expect(native(), const TailscaleInbound());
+          ports([22]);
+          expect(native(), const TailscaleInbound());
+          expect(await action.applyProfile(), isTrue);
+          expect(native(), const TailscaleInbound(tcp: [22]));
+
+          refusing = true;
+          ports([22, 7890]);
+          expect(await action.applyProfile(), isFalse);
+          expect(native(), const TailscaleInbound(tcp: [22]));
+
+          when(() => _applied(mocks.api)).thenThrow(
+            CoreMethodException.fromError({
+              'message': 'broken',
+              'data': {
+                'kind': 'rejected',
+                'fellBack': true,
+                'issues': [
+                  {'message': 'broken'},
+                ],
+              },
+            }),
+          );
+          expect(await action.applyProfile(), isFalse);
+          expect(native(), const TailscaleInbound());
+        },
+      );
+
+      group('with a stored shared state', () {
+        late SharedPreferences store;
+
+        setUp(() async => store = await SharedPreferences.getInstance());
+
+        Future<void> stored(String raw) => store.setString('sharedState', raw);
+
+        test(
+          'the accepted ports are stored by the time the apply ends',
+          () async {
+            await stored('{"setupParams": {}}');
+            ports([22]);
+            expect(await action.applyProfile(), isTrue);
+            expect(
+              await preferences.getSharedInbound(),
+              const TailscaleInbound(tcp: [22]),
+            );
+            expect((await preferences.getAppliedConfigMark()).md5, isNotNull);
+          },
+        );
+
+        test(
+          'no mark is valid while the accepted ports are not stored',
+          () async {
+            await stored('unreadable');
+            ports([22]);
+            await action.applyProfile();
+            expect(pushes, 2);
+            expect(
+              await preferences.getAppliedConfigMark(),
+              const AppliedConfigMark.none(),
+            );
+          },
+        );
+
+        test('a kept config has its ports stored again', () async {
+          ports([22]);
+          expect(await action.applyProfile(), isTrue);
+          await stored('{"setupParams": {}}');
+          refusing = true;
+          ports([22, 7890]);
+          expect(await action.applyProfile(), isFalse);
+          expect(
+            await preferences.getSharedInbound(),
+            const TailscaleInbound(tcp: [22]),
+          );
+          expect((await preferences.getAppliedConfigMark()).md5, isNotNull);
+        });
+
+        test(
+          'a kept config gets no mark back while its ports are not stored',
+          () async {
+            refusing = true;
+            await stored('unreadable');
+            ports([7890]);
+            expect(await action.applyProfile(), isFalse);
+            expect(
+              await preferences.getAppliedConfigMark(),
+              const AppliedConfigMark.none(),
+            );
+          },
+        );
+
+        test('an unchanged config registers no ports', () async {
+          ports([22]);
+          expect(await action.applyProfile(), isTrue);
+          final accepted = scoped.read(acceptedInboundProvider.notifier);
+          accepted.value = const TailscaleInbound();
+          expect(await action.applyProfile(), isTrue);
+          expect(pushes, 2);
+          expect(accepted.value, const TailscaleInbound());
+        });
+      });
+
+      test('keeps nothing recorded for the Core before a restart', () async {
+        refusing = true;
+        session = _session(2);
+        ports([7890]);
+        expect(await action.applyProfile(), isFalse);
+
+        expect(globalState.appliedConfig, isA<AppliedUnknown>());
+        expect(
+          await preferences.getAppliedConfigMark(),
+          const AppliedConfigMark.none(),
+        );
+        refusing = false;
+        ports([]);
+        expect(await action.applyProfile(), isTrue);
+        expect(pushes, 3);
+      });
     });
 
     test('a profile file leaves its bulk sections in the Core and records '
@@ -7656,6 +8005,7 @@ rules:
             selection: any(named: 'selection'),
             options: any(named: 'options'),
             host: any(named: 'host'),
+            tailscaleInbound: any(named: 'tailscaleInbound'),
             generation: captureAny(named: 'generation'),
           ),
         ).captured;
@@ -8072,6 +8422,7 @@ rules:
             selection: any(named: 'selection'),
             options: any(named: 'options'),
             host: any(named: 'host'),
+            tailscaleInbound: any(named: 'tailscaleInbound'),
             generation: captureAny(named: 'generation'),
           ),
         ).captured;

@@ -4,6 +4,7 @@ import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/preferences.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -69,6 +70,40 @@ void main() {
   });
 
   group('host credential', () {
+    test('an unreadable shared state is logged without its text', () async {
+      await mockPreferences({
+        'sharedState': '{"hostCredential": "h:hunter2", ',
+      });
+      addTearDown(() => mockPreferences());
+      final logged = <String>[];
+      final print = debugPrint;
+      debugPrint = (message, {wrapWidth}) => logged.add(message ?? '');
+      addTearDown(() => debugPrint = print);
+
+      expect(await preferences.getSharedInbound(), const TailscaleInbound());
+
+      expect(logged.join('\n'), contains('shared state: invalid JSON'));
+      expect(logged.join('\n'), isNot(contains('hunter2')));
+    });
+
+    test('the saved shared state gives back its inbound ports', () async {
+      await mockPreferences();
+      addTearDown(() => mockPreferences());
+      final store = await SharedPreferences.getInstance();
+      expect(await preferences.getSharedInbound(), const TailscaleInbound());
+      for (final (raw, ports) in [
+        ('{"setupParams": {}}', const TailscaleInbound()),
+        ('not json', const TailscaleInbound()),
+        (
+          '{"setupParams": {"tailscaleInbound": {"tcp": [22], "udp": [53]}}}',
+          const TailscaleInbound(tcp: [22], udp: [53]),
+        ),
+      ]) {
+        await store.setString('sharedState', raw);
+        expect(await preferences.getSharedInbound(), ports, reason: raw);
+      }
+    });
+
     test('is made once, kept, and stays out of the config', () async {
       final made = await preferences.getHostCredential();
       final [user, password] = made.split(':');

@@ -4997,6 +4997,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tailnetRouting => '라우팅';
 
   @override
+  String get tailnetInboundPorts => '인바운드 포트';
+
+  @override
+  String get tailnetInboundPortsNote =>
+      'tailnet의 기기는 이 기기의 Tailscale 주소를 통해 이 포트에 접속할 수 있습니다.';
+
+  @override
+  String get tailnetInboundPortInvalid => '1~65535 범위의 포트를 쉼표로 구분해 입력하세요.';
+
+  @override
+  String get tailnetInboundTcpReserved => 'TCP 포트 1은 Tailscale이 사용합니다.';
+
+  @override
   String get tailnetOfficial => 'Tailscale 공식';
 
   @override

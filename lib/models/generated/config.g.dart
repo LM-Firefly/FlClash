@@ -567,6 +567,23 @@ const _$LiquidGlassModeEnumMap = {
   LiquidGlassMode.ultra: 'ultra',
 };
 
+_TailscaleInbound _$TailscaleInboundFromJson(Map<String, dynamic> json) =>
+    _TailscaleInbound(
+      tcp:
+          (json['tcp'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          const [],
+      udp:
+          (json['udp'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          const [],
+    );
+
+Map<String, dynamic> _$TailscaleInboundToJson(_TailscaleInbound instance) =>
+    <String, dynamic>{'tcp': instance.tcp, 'udp': instance.udp};
+
 _Tailscale _$TailscaleFromJson(Map<String, dynamic> json) => _Tailscale(
   enable: json['enable'] as bool? ?? false,
   hostname: json['hostname'] as String? ?? '',
@@ -576,6 +593,9 @@ _Tailscale _$TailscaleFromJson(Map<String, dynamic> json) => _Tailscale(
   acceptRoutes: json['acceptRoutes'] as bool? ?? false,
   exitNode: json['exitNode'] as String? ?? '',
   exitNodeAllowLanAccess: json['exitNodeAllowLanAccess'] as bool? ?? false,
+  inbound: json['inbound'] == null
+      ? const TailscaleInbound()
+      : TailscaleInbound.fromJson(json['inbound'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$TailscaleToJson(_Tailscale instance) =>
@@ -588,6 +608,7 @@ Map<String, dynamic> _$TailscaleToJson(_Tailscale instance) =>
       'acceptRoutes': instance.acceptRoutes,
       'exitNode': instance.exitNode,
       'exitNodeAllowLanAccess': instance.exitNodeAllowLanAccess,
+      'inbound': instance.inbound,
     };
 
 _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(

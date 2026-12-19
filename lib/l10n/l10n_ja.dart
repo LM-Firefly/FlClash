@@ -4912,6 +4912,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tailnetRouting => 'ルーティング';
 
   @override
+  String get tailnetInboundPorts => '着信ポート';
+
+  @override
+  String get tailnetInboundPortsNote =>
+      'tailnet のデバイスは、このデバイスの Tailscale アドレス経由でこれらのポートに接続できます。';
+
+  @override
+  String get tailnetInboundPortInvalid => '1～65535 のポートをカンマ区切りで入力してください。';
+
+  @override
+  String get tailnetInboundTcpReserved => 'TCP ポート 1 は Tailscale が使用しています。';
+
+  @override
   String get tailnetOfficial => 'Tailscale 公式';
 
   @override

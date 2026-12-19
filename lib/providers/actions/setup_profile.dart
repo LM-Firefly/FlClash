@@ -114,7 +114,7 @@ class _SetupProfileBuilder {
     return (
       yaml: res.yaml,
       via: res.via,
-      md5: base == null ? res.md5 : '${res.md5}${base.digest}'.toMd5(),
+      md5: _appliedMd5(res.md5, base?.digest, inputs.tailscale),
       counts: (
         groups: res.counts.groups + (base?.proxyGroups ?? 0),
         proxies: res.counts.proxies + (base?.proxies ?? 0),
@@ -125,6 +125,16 @@ class _SetupProfileBuilder {
           : SetupBase(path: profileBase.path, overlay: res.overlay ?? const {}),
       ignoredInbounds: ignoredInbounds,
     );
+  }
+
+  String _appliedMd5(String yaml, String? digest, Tailscale tailscale) {
+    final config = digest == null ? yaml : '$yaml$digest'.toMd5();
+    final inbound = tailscale.openInbound(
+      safeMode: _ref.read(safeModeProvider),
+    );
+    return inbound == const TailscaleInbound()
+        ? config
+        : '$config${jsonEncode(inbound)}'.toMd5();
   }
 
   Future<Set<String>> _outboundNamesOf(

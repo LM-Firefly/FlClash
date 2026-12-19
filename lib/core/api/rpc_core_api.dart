@@ -159,6 +159,7 @@ final class RpcCoreApi implements CoreApi {
     Map<String, String> selection = const {},
     required CoreOptionsArg options,
     JsonMap? host,
+    JsonMap? tailscaleInbound,
     int? generation,
   }) {
     return _call(
@@ -171,6 +172,7 @@ final class RpcCoreApi implements CoreApi {
         'selection': selection,
         'options': options.toJson(),
         'host': ?host,
+        'tailscaleInbound': ?tailscaleInbound,
       },
     );
   }

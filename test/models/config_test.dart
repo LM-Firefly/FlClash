@@ -736,6 +736,33 @@ void main() {
     });
   });
 
+  group('Tailscale inbound ports', () {
+    const ports = TailscaleInbound(tcp: [22, 3389], udp: [3389]);
+
+    test('are saved with the settings', () {
+      const saved = Tailscale(inbound: ports);
+      expect(
+        Tailscale.fromJson(
+          jsonDecode(jsonEncode(saved)) as Map<String, Object?>,
+        ),
+        saved,
+      );
+    });
+
+    test('are empty in settings saved before them', () {
+      final read = Tailscale.fromJson(const {'enable': true});
+      expect(read.inbound, const TailscaleInbound(tcp: [], udp: []));
+    });
+
+    test('open only while Tailscale is on and outside safe mode', () {
+      const on = Tailscale(enable: true, inbound: ports);
+      const none = TailscaleInbound();
+      expect(on.openInbound(safeMode: false), ports);
+      expect(on.openInbound(safeMode: true), none);
+      expect(on.copyWith(enable: false).openInbound(safeMode: false), none);
+    });
+  });
+
   group('Tailscale default hostname', () {
     const enabled = Tailscale(enable: true);
 

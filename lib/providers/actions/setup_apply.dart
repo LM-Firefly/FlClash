@@ -71,6 +71,7 @@ class _SetupConfigApplier {
   final Profile? Function() _recoverMissing;
 
   var lastPushDuration = Duration.zero;
+  DesktopCoreSession? _pushedTo;
 
   Ref get _ref => _readRef();
 
@@ -183,14 +184,13 @@ class _SetupConfigApplier {
     required BuiltProfile? realProfile,
     required SetupParams setupParams,
     required DesktopCoreSession? session,
+    required Future<void> Function() keep,
     required Future<void> Function()? preloadInvoke,
     required FutureOr Function()? onUpdated,
   }) async {
-    final yamlString = realProfile?.yaml ?? '';
-    if (setupParams.base == null) {
-      final configFilePath = await appPath.configFilePath;
-      await File(configFilePath).writeAsStringAtomically(yamlString);
-    }
+    final restoreConfigFile = setupParams.base == null
+        ? await _writeConfigFile(realProfile?.yaml ?? '')
+        : null;
     final profileId = profile?.id;
     if (profileId != null) {
       // A Core that ran elevated may have left these root-owned; it
@@ -222,6 +222,12 @@ class _SetupConfigApplier {
       if (error.kind != 'rejected') {
         rethrow;
       }
+      if (error.details case {'fellBack': true}) {
+      } else {
+        await restoreConfigFile?.call();
+        await keep();
+        throw MessageException(error.message);
+      }
       outcome = ApplyOutcome.rejected;
       await loadConfigWarnings();
       _ref.invalidate(activeRulesProvider);
@@ -245,29 +251,67 @@ class _SetupConfigApplier {
     }
   }
 
+  Future<Future<void> Function()> _writeConfigFile(String yaml) async {
+    final file = File(await appPath.configFilePath);
+    final previous = await file.exists() ? await file.readAsString() : null;
+    await file.writeAsStringAtomically(yaml);
+    return () async {
+      if (previous == null) {
+        await file.safeDelete();
+      } else {
+        await file.writeAsStringAtomically(previous);
+      }
+    };
+  }
+
   void recordConfig(AppliedConfig value) {
     globalState.appliedConfig = value;
     _ref.invalidate(tailnetAppliedProvider);
   }
 
-  Future<void> _markUnknown() async {
-    // Go runs its proxyless default for a rejected config: nothing is known until the push succeeds.
+  /// Nothing is known until the push ends. The returned callback puts the record
+  /// back for a Core that refused the config and kept running its own.
+  Future<Future<void> Function()> _markUnknown(
+    DesktopCoreSession? session,
+  ) async {
+    final config = globalState.appliedConfig;
+    final mark = await preferences.getAppliedConfigMark();
+    final accepted = _ref.read(acceptedInboundProvider.notifier);
+    final inbound = accepted.value;
+    final sameCore = session == _pushedTo;
+    _pushedTo = session;
+    accepted.value = const TailscaleInbound();
     recordConfig(const AppliedUnknown());
     await preferences.saveAppliedConfigMark(const AppliedConfigMark.none());
     if (system.isAndroid) {
       await _ref.read(vpnOptionsProvider.future);
       await preferences.saveShareState(_ref.read(sharedStateProvider));
     }
+    return () async {
+      // With config.yaml put back, so are the ports that go with it.
+      await _accept(inbound);
+      if (!sameCore) return;
+      recordConfig(config);
+      await preferences.saveAppliedConfigMark(mark);
+    };
+  }
+
+  /// Ahead of any mark that lets a later apply be skipped.
+  Future<void> _accept(TailscaleInbound inbound) async {
+    _ref.read(acceptedInboundProvider.notifier).value = inbound;
+    await preferences.saveSharedInbound(inbound);
   }
 
   Future<void> _recordApplied(
-    AppliedConfig applied, {
+    AppliedConfig applied,
+    TailscaleInbound inbound, {
     required FutureOr Function()? onUpdated,
   }) async {
     await loadConfigWarnings();
     recordConfig(applied);
     _ref.invalidate(activeRulesProvider);
     if (applied case AppliedRunning(:final md5)) {
+      await _accept(inbound);
       await preferences.saveAppliedConfigMark(AppliedConfigMark.valid(md5));
     }
     await onUpdated?.call();
@@ -312,10 +356,18 @@ class _SetupConfigApplier {
         profileFailed = realProfile == null;
         final SetupParams setupParams;
         final AppliedConfig onceApplied;
+        final Future<void> Function() keep;
         try {
           setupParams = _ref
               .read(setupParamsProvider)
-              .copyWith(base: realProfile?.base);
+              .copyWith(
+                base: realProfile?.base,
+                tailscaleInbound: realProfile == null
+                    ? const TailscaleInbound()
+                    : inputs.tailscale.openInbound(
+                        safeMode: _ref.read(safeModeProvider),
+                      ),
+              );
           onceApplied = switch ((setupState, realProfile)) {
             (final state?, final built?) => AppliedRunning(built.md5, (
               counts: built.counts,
@@ -329,7 +381,7 @@ class _SetupConfigApplier {
             unchanged = onceApplied;
             return;
           }
-          await _markUnknown();
+          keep = await _markUnknown(session);
         } catch (e, s) {
           prepareFailure = (e, s);
           return;
@@ -340,6 +392,7 @@ class _SetupConfigApplier {
             realProfile: realProfile,
             setupParams: setupParams,
             session: session,
+            keep: keep,
             preloadInvoke: preloadInvoke,
             onUpdated: onUpdated,
           );
@@ -350,7 +403,11 @@ class _SetupConfigApplier {
           }
           rethrow;
         }
-        await _recordApplied(onceApplied, onUpdated: onUpdated);
+        await _recordApplied(
+          onceApplied,
+          setupParams.tailscaleInbound,
+          onUpdated: onUpdated,
+        );
       },
       silence: true,
       tag: !silence ? LoadingTag.proxies : null,
@@ -514,12 +571,12 @@ mixin _SetupTailnet on _$SetupAction {
     if (!active.enable) return true;
     if (!next.enable || changedPath) return false;
     if (active.hostname.isNotEmpty && next.hostname.isNotEmpty) {
-      return active == next;
+      return active.withoutInbound == next.withoutInbound;
     }
     final name = ref.read(tailnetDefaultHostnameProvider).asData?.value;
     if (name == null || name.isEmpty) return false;
     Tailscale resolve(Tailscale s) =>
-        s.hostname.isEmpty ? s.copyWith(hostname: name) : s;
+        (s.hostname.isEmpty ? s.copyWith(hostname: name) : s).withoutInbound;
     return resolve(active) == resolve(next);
   }
 

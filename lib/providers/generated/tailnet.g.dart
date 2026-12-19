@@ -208,7 +208,7 @@ final class TailnetAppliedProvider extends $FunctionalProvider<bool, bool, bool>
   }
 }
 
-String _$tailnetAppliedHash() => r'dc52e747996d1d9e747b7407829d2f097e782e7a';
+String _$tailnetAppliedHash() => r'e223c106b3a01b7e2bb84a996a399672b6df79ca';
 
 @ProviderFor(tailnetStatus)
 final tailnetStatusProvider = TailnetStatusProvider._();
@@ -247,7 +247,7 @@ final class TailnetStatusProvider
   }
 }
 
-String _$tailnetStatusHash() => r'b99841b7a113e37bb853bbba3844a4095474e5aa';
+String _$tailnetStatusHash() => r'ff304d55742184f977e6d3f830bd55baf26dbf76';
 
 @ProviderFor(TailnetSignIn)
 final tailnetSignInProvider = TailnetSignInProvider._();

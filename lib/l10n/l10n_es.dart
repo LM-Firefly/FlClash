@@ -5195,6 +5195,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String get tailnetRouting => 'Enrutamiento';
 
   @override
+  String get tailnetInboundPorts => 'Puertos de entrada';
+
+  @override
+  String get tailnetInboundPortsNote =>
+      'Los dispositivos de tu tailnet pueden acceder a estos puertos de este dispositivo a través de su dirección de Tailscale.';
+
+  @override
+  String get tailnetInboundPortInvalid =>
+      'Introduce puertos del 1 al 65535, separados por comas.';
+
+  @override
+  String get tailnetInboundTcpReserved => 'Tailscale usa el puerto TCP 1.';
+
+  @override
   String get tailnetOfficial => 'Tailscale';
 
   @override

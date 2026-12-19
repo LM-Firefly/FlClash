@@ -230,6 +230,7 @@ abstract interface class CoreApi {
     Map<String, String> selection = const {},
     required CoreOptionsArg options,
     JsonMap? host,
+    JsonMap? tailscaleInbound,
     int? generation,
   });
 

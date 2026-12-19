@@ -29,6 +29,14 @@ AppIconSource? packageIconSource(Ref ref) => app ?? DesktopAppIconSource();
 @Riverpod(keepAlive: true)
 String hostCredential(Ref ref) => '';
 
+/// The inbound ports that go with config.yaml when Android starts without
+/// Flutter; empty until the Core has accepted a config with them.
+@Riverpod(keepAlive: true)
+class AcceptedInbound extends _$AcceptedInbound with AutoDisposeNotifierMixin {
+  @override
+  TailscaleInbound build() => const TailscaleInbound();
+}
+
 /// Android: su is there and granted FlClash's last request.
 @Riverpod(keepAlive: true)
 Future<bool> rootAccess(Ref ref) async {

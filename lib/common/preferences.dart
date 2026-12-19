@@ -104,6 +104,41 @@ class Preferences {
     await preferences?.setString('sharedState', json.encode(shareState));
   }
 
+  /// Without a stored shared state there is no native start to hand them to.
+  Future<void> saveSharedInbound(TailscaleInbound ports) async {
+    final preferences = await _store.value;
+    final raw = preferences?.getString('sharedState');
+    if (preferences == null || raw == null) return;
+    final Object? state;
+    try {
+      state = json.decode(raw);
+    } on FormatException {
+      throw StateError('The stored shared state is not valid JSON');
+    }
+    if (state case {'setupParams': final Map<String, Object?> params}) {
+      params['tailscaleInbound'] = ports.toJson();
+      if (await preferences.setString('sharedState', json.encode(state))) {
+        return;
+      }
+    }
+    throw StateError('Could not save the accepted inbound ports');
+  }
+
+  Future<TailscaleInbound> getSharedInbound() async {
+    final preferences = await _store.value;
+    try {
+      if (json.decode(preferences?.getString('sharedState') ?? '{}') case {
+        'setupParams': {'tailscaleInbound': final Map<String, Object?> ports},
+      }) {
+        return TailscaleInbound.fromJson(ports);
+      }
+    } on FormatException {
+      // The exception quotes the stored text, which holds credentials.
+      commonPrint.log('shared state: invalid JSON', logLevel: LogLevel.warning);
+    }
+    return const TailscaleInbound();
+  }
+
   /// The state of the config.yaml the Core last accepted, which is also what
   /// the Android service applies when it starts without Flutter.
   Future<AppliedConfigMark> getAppliedConfigMark() async {

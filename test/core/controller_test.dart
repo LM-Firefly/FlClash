@@ -323,6 +323,7 @@ void main() {
             selection: any(named: 'selection'),
             options: any(named: 'options'),
             host: any(named: 'host'),
+            tailscaleInbound: any(named: 'tailscaleInbound'),
           ),
         ).thenAnswer((_) async => const []);
       }
@@ -333,6 +334,7 @@ void main() {
           base: SetupBase(path: '/p.yaml', overlay: {'mode': 'global'}),
           selectedMap: {'G': 'P'},
           options: _options,
+          tailscaleInbound: TailscaleInbound(tcp: [22], udp: [53]),
         );
 
         await controller.setupConfig(params: params);
@@ -342,6 +344,10 @@ void main() {
             profilePath: '/p.yaml',
             overlay: {'mode': 'global'},
             selection: {'G': 'P'},
+            tailscaleInbound: {
+              'tcp': [22],
+              'udp': [53],
+            },
             options: any(
               named: 'options',
               that: isA<CoreOptionsArg>().having(
@@ -373,6 +379,7 @@ void main() {
             selection: const {},
             options: any(named: 'options'),
             host: host,
+            tailscaleInbound: any(named: 'tailscaleInbound'),
           ),
         ).called(1);
       });
@@ -390,6 +397,7 @@ void main() {
             overlay: null,
             selection: const {},
             options: any(named: 'options'),
+            tailscaleInbound: any(named: 'tailscaleInbound'),
           ),
         ).called(1);
       });
@@ -404,6 +412,7 @@ void main() {
             overlay: any(named: 'overlay'),
             selection: any(named: 'selection'),
             options: any(named: 'options'),
+            tailscaleInbound: any(named: 'tailscaleInbound'),
           ),
         ).thenAnswer((_) {
           events.add('setup');
@@ -440,6 +449,7 @@ void main() {
             overlay: any(named: 'overlay'),
             selection: any(named: 'selection'),
             options: any(named: 'options'),
+            tailscaleInbound: any(named: 'tailscaleInbound'),
           ),
         ).thenThrow(const CoreMethodException(code: 'rejected', message: 'x'));
 
@@ -460,6 +470,7 @@ void main() {
               overlay: any(named: 'overlay'),
               selection: any(named: 'selection'),
               options: any(named: 'options'),
+              tailscaleInbound: any(named: 'tailscaleInbound'),
             ),
           ).thenAnswer(
             (_) async => throw const CoreMethodException(
@@ -500,6 +511,7 @@ void main() {
               overlay: any(named: 'overlay'),
               selection: any(named: 'selection'),
               options: any(named: 'options'),
+              tailscaleInbound: any(named: 'tailscaleInbound'),
             ),
           ).thenAnswer(
             (_) async => throw const CoreMethodException(

@@ -85,6 +85,10 @@ final Map<String, _Call> _calls = {
       },
       'hostCredential': 'h:s',
     },
+    tailscaleInbound: const {
+      'tcp': [22],
+      'udp': [53],
+    },
   ),
   'config.patch': (api) => api.patchConfig(
     const ConfigPatch(

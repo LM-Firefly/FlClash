@@ -9045,6 +9045,30 @@ abstract class AppLocalizations {
   /// **'Routing'**
   String get tailnetRouting;
 
+  /// No description provided for @tailnetInboundPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound ports'**
+  String get tailnetInboundPorts;
+
+  /// No description provided for @tailnetInboundPortsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices on your tailnet can reach these ports of this device through its Tailscale address.'**
+  String get tailnetInboundPortsNote;
+
+  /// No description provided for @tailnetInboundPortInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter ports from 1 to 65535, separated by commas.'**
+  String get tailnetInboundPortInvalid;
+
+  /// No description provided for @tailnetInboundTcpReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP port 1 is used by Tailscale.'**
+  String get tailnetInboundTcpReserved;
+
   /// No description provided for @tailnetOfficial.
   ///
   /// In en, this message translates to:

@@ -4206,9 +4206,294 @@ $TextScaleCopyWith<$Res> get textScale {
 
 
 /// @nodoc
+mixin _$TailscaleInbound {
+
+ List<int> get tcp; List<int> get udp;
+/// Create a copy of TailscaleInbound
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TailscaleInboundCopyWith<TailscaleInbound> get copyWith => _$TailscaleInboundCopyWithImpl<TailscaleInbound>(this as TailscaleInbound, _$identity);
+
+  /// Serializes this TailscaleInbound to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as TailscaleInbound;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TailscaleInbound&&const DeepCollectionEquality().equals(other.tcp, _this.tcp)&&const DeepCollectionEquality().equals(other.udp, _this.udp));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as TailscaleInbound;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.tcp),const DeepCollectionEquality().hash(_this.udp));
+}
+
+@override
+String toString() {
+  final _this = this as TailscaleInbound;
+  return 'TailscaleInbound(tcp: ${_this.tcp}, udp: ${_this.udp})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TailscaleInboundCopyWith<$Res>  {
+  factory $TailscaleInboundCopyWith(TailscaleInbound value, $Res Function(TailscaleInbound) _then) = _$TailscaleInboundCopyWithImpl;
+@useResult
+$Res call({
+ List<int> tcp, List<int> udp
+});
+
+
+
+
+}
+/// @nodoc
+class _$TailscaleInboundCopyWithImpl<$Res>
+    implements $TailscaleInboundCopyWith<$Res> {
+  _$TailscaleInboundCopyWithImpl(this._self, this._then);
+
+  final TailscaleInbound _self;
+  final $Res Function(TailscaleInbound) _then;
+
+/// Create a copy of TailscaleInbound
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? tcp = null,Object? udp = null,}) {
+  return _then(TailscaleInbound(
+tcp: null == tcp ? _self.tcp : tcp // ignore: cast_nullable_to_non_nullable
+as List<int>,udp: null == udp ? _self.udp : udp // ignore: cast_nullable_to_non_nullable
+as List<int>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [TailscaleInbound].
+extension TailscaleInboundPatterns on TailscaleInbound {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _TailscaleInbound value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _TailscaleInbound() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _TailscaleInbound value)  $default,){
+final _that = this;
+switch (_that) {
+case _TailscaleInbound():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _TailscaleInbound value)?  $default,){
+final _that = this;
+switch (_that) {
+case _TailscaleInbound() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<int> tcp,  List<int> udp)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _TailscaleInbound() when $default != null:
+return $default(_that.tcp,_that.udp);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<int> tcp,  List<int> udp)  $default,) {final _that = this;
+switch (_that) {
+case _TailscaleInbound():
+return $default(_that.tcp,_that.udp);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<int> tcp,  List<int> udp)?  $default,) {final _that = this;
+switch (_that) {
+case _TailscaleInbound() when $default != null:
+return $default(_that.tcp,_that.udp);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _TailscaleInbound implements TailscaleInbound {
+  const _TailscaleInbound({ List<int> tcp = const [],  List<int> udp = const []}): _tcp = tcp,_udp = udp;
+  factory _TailscaleInbound.fromJson(Map<String, dynamic> json) => _$TailscaleInboundFromJson(json);
+
+ final  List<int> _tcp;
+@override@JsonKey() List<int> get tcp {
+  if (_tcp is EqualUnmodifiableListView) return _tcp;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_tcp);
+}
+
+ final  List<int> _udp;
+@override@JsonKey() List<int> get udp {
+  if (_udp is EqualUnmodifiableListView) return _udp;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_udp);
+}
+
+
+/// Create a copy of TailscaleInbound
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$TailscaleInboundCopyWith<_TailscaleInbound> get copyWith => __$TailscaleInboundCopyWithImpl<_TailscaleInbound>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TailscaleInboundToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TailscaleInbound&&const DeepCollectionEquality().equals(other.tcp, _tcp)&&const DeepCollectionEquality().equals(other.udp, _udp));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_tcp),const DeepCollectionEquality().hash(_udp));
+}
+
+@override
+String toString() {
+    return 'TailscaleInbound(tcp: $tcp, udp: $udp)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$TailscaleInboundCopyWith<$Res> implements $TailscaleInboundCopyWith<$Res> {
+  factory _$TailscaleInboundCopyWith(_TailscaleInbound value, $Res Function(_TailscaleInbound) _then) = __$TailscaleInboundCopyWithImpl;
+@override @useResult
+$Res call({
+ List<int> tcp, List<int> udp
+});
+
+
+
+
+}
+/// @nodoc
+class __$TailscaleInboundCopyWithImpl<$Res>
+    implements _$TailscaleInboundCopyWith<$Res> {
+  __$TailscaleInboundCopyWithImpl(this._self, this._then);
+
+  final _TailscaleInbound _self;
+  final $Res Function(_TailscaleInbound) _then;
+
+/// Create a copy of TailscaleInbound
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? tcp = null,Object? udp = null,}) {
+  return _then(_TailscaleInbound(
+tcp: null == tcp ? _self._tcp : tcp // ignore: cast_nullable_to_non_nullable
+as List<int>,udp: null == udp ? _self._udp : udp // ignore: cast_nullable_to_non_nullable
+as List<int>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$Tailscale {
 
- bool get enable; String get hostname; String get authKey; String get controlUrl; bool get ephemeral; bool get acceptRoutes; String get exitNode; bool get exitNodeAllowLanAccess;
+ bool get enable; String get hostname; String get authKey; String get controlUrl; bool get ephemeral; bool get acceptRoutes; String get exitNode; bool get exitNodeAllowLanAccess; TailscaleInbound get inbound;
 /// Create a copy of Tailscale
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -4222,20 +4507,20 @@ $TailscaleCopyWith<Tailscale> get copyWith => _$TailscaleCopyWithImpl<Tailscale>
 @override
 bool operator ==(Object other) {
   final _this = this as Tailscale;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Tailscale&&(identical(other.enable, _this.enable) || other.enable == _this.enable)&&(identical(other.hostname, _this.hostname) || other.hostname == _this.hostname)&&(identical(other.authKey, _this.authKey) || other.authKey == _this.authKey)&&(identical(other.controlUrl, _this.controlUrl) || other.controlUrl == _this.controlUrl)&&(identical(other.ephemeral, _this.ephemeral) || other.ephemeral == _this.ephemeral)&&(identical(other.acceptRoutes, _this.acceptRoutes) || other.acceptRoutes == _this.acceptRoutes)&&(identical(other.exitNode, _this.exitNode) || other.exitNode == _this.exitNode)&&(identical(other.exitNodeAllowLanAccess, _this.exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == _this.exitNodeAllowLanAccess));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Tailscale&&(identical(other.enable, _this.enable) || other.enable == _this.enable)&&(identical(other.hostname, _this.hostname) || other.hostname == _this.hostname)&&(identical(other.authKey, _this.authKey) || other.authKey == _this.authKey)&&(identical(other.controlUrl, _this.controlUrl) || other.controlUrl == _this.controlUrl)&&(identical(other.ephemeral, _this.ephemeral) || other.ephemeral == _this.ephemeral)&&(identical(other.acceptRoutes, _this.acceptRoutes) || other.acceptRoutes == _this.acceptRoutes)&&(identical(other.exitNode, _this.exitNode) || other.exitNode == _this.exitNode)&&(identical(other.exitNodeAllowLanAccess, _this.exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == _this.exitNodeAllowLanAccess)&&(identical(other.inbound, _this.inbound) || other.inbound == _this.inbound));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Tailscale;
-  return Object.hash(runtimeType,_this.enable,_this.hostname,_this.authKey,_this.controlUrl,_this.ephemeral,_this.acceptRoutes,_this.exitNode,_this.exitNodeAllowLanAccess);
+  return Object.hash(runtimeType,_this.enable,_this.hostname,_this.authKey,_this.controlUrl,_this.ephemeral,_this.acceptRoutes,_this.exitNode,_this.exitNodeAllowLanAccess,_this.inbound);
 }
 
 @override
 String toString() {
   final _this = this as Tailscale;
-  return 'Tailscale(enable: ${_this.enable}, hostname: ${_this.hostname}, authKey: ${_this.authKey}, controlUrl: ${_this.controlUrl}, ephemeral: ${_this.ephemeral}, acceptRoutes: ${_this.acceptRoutes}, exitNode: ${_this.exitNode}, exitNodeAllowLanAccess: ${_this.exitNodeAllowLanAccess})';
+  return 'Tailscale(enable: ${_this.enable}, hostname: ${_this.hostname}, authKey: ${_this.authKey}, controlUrl: ${_this.controlUrl}, ephemeral: ${_this.ephemeral}, acceptRoutes: ${_this.acceptRoutes}, exitNode: ${_this.exitNode}, exitNodeAllowLanAccess: ${_this.exitNodeAllowLanAccess}, inbound: ${_this.inbound})';
 }
 
 
@@ -4246,11 +4531,11 @@ abstract mixin class $TailscaleCopyWith<$Res>  {
   factory $TailscaleCopyWith(Tailscale value, $Res Function(Tailscale) _then) = _$TailscaleCopyWithImpl;
 @useResult
 $Res call({
- bool enable, String hostname, String authKey, String controlUrl, bool ephemeral, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess
+ bool enable, String hostname, String authKey, String controlUrl, bool ephemeral, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess, TailscaleInbound inbound
 });
 
 
-
+$TailscaleInboundCopyWith<$Res> get inbound;
 
 }
 /// @nodoc
@@ -4263,7 +4548,7 @@ class _$TailscaleCopyWithImpl<$Res>
 
 /// Create a copy of Tailscale
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? enable = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? ephemeral = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? enable = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? ephemeral = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,Object? inbound = null,}) {
   return _then(Tailscale(
 enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
 as bool,hostname: null == hostname ? _self.hostname : hostname // ignore: cast_nullable_to_non_nullable
@@ -4273,10 +4558,20 @@ as String,ephemeral: null == ephemeral ? _self.ephemeral : ephemeral // ignore: 
 as bool,acceptRoutes: null == acceptRoutes ? _self.acceptRoutes : acceptRoutes // ignore: cast_nullable_to_non_nullable
 as bool,exitNode: null == exitNode ? _self.exitNode : exitNode // ignore: cast_nullable_to_non_nullable
 as String,exitNodeAllowLanAccess: null == exitNodeAllowLanAccess ? _self.exitNodeAllowLanAccess : exitNodeAllowLanAccess // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,inbound: null == inbound ? _self.inbound : inbound // ignore: cast_nullable_to_non_nullable
+as TailscaleInbound,
   ));
 }
-
+/// Create a copy of Tailscale
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TailscaleInboundCopyWith<$Res> get inbound {
+  
+  return $TailscaleInboundCopyWith<$Res>(_self.inbound, (value) {
+    return _then(_self.copyWith(inbound: value));
+  });
+}
 }
 
 
@@ -4358,10 +4653,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  TailscaleInbound inbound)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Tailscale() when $default != null:
-return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess);case _:
+return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.inbound);case _:
   return orElse();
 
 }
@@ -4379,10 +4674,10 @@ return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  TailscaleInbound inbound)  $default,) {final _that = this;
 switch (_that) {
 case _Tailscale():
-return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess);case _:
+return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.inbound);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -4399,10 +4694,10 @@ return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  TailscaleInbound inbound)?  $default,) {final _that = this;
 switch (_that) {
 case _Tailscale() when $default != null:
-return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess);case _:
+return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.inbound);case _:
   return null;
 
 }
@@ -4414,7 +4709,7 @@ return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that
 @JsonSerializable()
 
 class _Tailscale implements Tailscale {
-  const _Tailscale({this.enable = false, this.hostname = '', this.authKey = '', this.controlUrl = '', this.ephemeral = false, this.acceptRoutes = false, this.exitNode = '', this.exitNodeAllowLanAccess = false});
+  const _Tailscale({this.enable = false, this.hostname = '', this.authKey = '', this.controlUrl = '', this.ephemeral = false, this.acceptRoutes = false, this.exitNode = '', this.exitNodeAllowLanAccess = false, this.inbound = const TailscaleInbound()});
   factory _Tailscale.fromJson(Map<String, dynamic> json) => _$TailscaleFromJson(json);
 
 @override@JsonKey() final  bool enable;
@@ -4425,6 +4720,7 @@ class _Tailscale implements Tailscale {
 @override@JsonKey() final  bool acceptRoutes;
 @override@JsonKey() final  String exitNode;
 @override@JsonKey() final  bool exitNodeAllowLanAccess;
+@override@JsonKey() final  TailscaleInbound inbound;
 
 /// Create a copy of Tailscale
 /// with the given fields replaced by the non-null parameter values.
@@ -4439,18 +4735,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Tailscale&&(identical(other.enable, enable) || other.enable == enable)&&(identical(other.hostname, hostname) || other.hostname == hostname)&&(identical(other.authKey, authKey) || other.authKey == authKey)&&(identical(other.controlUrl, controlUrl) || other.controlUrl == controlUrl)&&(identical(other.ephemeral, ephemeral) || other.ephemeral == ephemeral)&&(identical(other.acceptRoutes, acceptRoutes) || other.acceptRoutes == acceptRoutes)&&(identical(other.exitNode, exitNode) || other.exitNode == exitNode)&&(identical(other.exitNodeAllowLanAccess, exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == exitNodeAllowLanAccess));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Tailscale&&(identical(other.enable, enable) || other.enable == enable)&&(identical(other.hostname, hostname) || other.hostname == hostname)&&(identical(other.authKey, authKey) || other.authKey == authKey)&&(identical(other.controlUrl, controlUrl) || other.controlUrl == controlUrl)&&(identical(other.ephemeral, ephemeral) || other.ephemeral == ephemeral)&&(identical(other.acceptRoutes, acceptRoutes) || other.acceptRoutes == acceptRoutes)&&(identical(other.exitNode, exitNode) || other.exitNode == exitNode)&&(identical(other.exitNodeAllowLanAccess, exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == exitNodeAllowLanAccess)&&(identical(other.inbound, inbound) || other.inbound == inbound));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,enable,hostname,authKey,controlUrl,ephemeral,acceptRoutes,exitNode,exitNodeAllowLanAccess);
+    return Object.hash(runtimeType,enable,hostname,authKey,controlUrl,ephemeral,acceptRoutes,exitNode,exitNodeAllowLanAccess,inbound);
 }
 
 @override
 String toString() {
-    return 'Tailscale(enable: $enable, hostname: $hostname, authKey: $authKey, controlUrl: $controlUrl, ephemeral: $ephemeral, acceptRoutes: $acceptRoutes, exitNode: $exitNode, exitNodeAllowLanAccess: $exitNodeAllowLanAccess)';
+    return 'Tailscale(enable: $enable, hostname: $hostname, authKey: $authKey, controlUrl: $controlUrl, ephemeral: $ephemeral, acceptRoutes: $acceptRoutes, exitNode: $exitNode, exitNodeAllowLanAccess: $exitNodeAllowLanAccess, inbound: $inbound)';
 }
 
 
@@ -4461,11 +4757,11 @@ abstract mixin class _$TailscaleCopyWith<$Res> implements $TailscaleCopyWith<$Re
   factory _$TailscaleCopyWith(_Tailscale value, $Res Function(_Tailscale) _then) = __$TailscaleCopyWithImpl;
 @override @useResult
 $Res call({
- bool enable, String hostname, String authKey, String controlUrl, bool ephemeral, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess
+ bool enable, String hostname, String authKey, String controlUrl, bool ephemeral, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess, TailscaleInbound inbound
 });
 
 
-
+@override $TailscaleInboundCopyWith<$Res> get inbound;
 
 }
 /// @nodoc
@@ -4478,7 +4774,7 @@ class __$TailscaleCopyWithImpl<$Res>
 
 /// Create a copy of Tailscale
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? enable = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? ephemeral = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? enable = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? ephemeral = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,Object? inbound = null,}) {
   return _then(_Tailscale(
 enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
 as bool,hostname: null == hostname ? _self.hostname : hostname // ignore: cast_nullable_to_non_nullable
@@ -4488,11 +4784,21 @@ as String,ephemeral: null == ephemeral ? _self.ephemeral : ephemeral // ignore: 
 as bool,acceptRoutes: null == acceptRoutes ? _self.acceptRoutes : acceptRoutes // ignore: cast_nullable_to_non_nullable
 as bool,exitNode: null == exitNode ? _self.exitNode : exitNode // ignore: cast_nullable_to_non_nullable
 as String,exitNodeAllowLanAccess: null == exitNodeAllowLanAccess ? _self.exitNodeAllowLanAccess : exitNodeAllowLanAccess // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,inbound: null == inbound ? _self.inbound : inbound // ignore: cast_nullable_to_non_nullable
+as TailscaleInbound,
   ));
 }
 
-
+/// Create a copy of Tailscale
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TailscaleInboundCopyWith<$Res> get inbound {
+  
+  return $TailscaleInboundCopyWith<$Res>(_self.inbound, (value) {
+    return _then(_self.copyWith(inbound: value));
+  });
+}
 }
 
 

@@ -22,6 +22,7 @@ void main() {
         await channel.close();
       });
       const options = CoreOptions(testUrl: 'http://t');
+      const inbound = TailscaleInbound(tcp: [22], udp: [53]);
       final host = hostSettingsOf(
         const PatchClashConfig(secret: 's'),
         credential: 'h:s',
@@ -33,6 +34,7 @@ void main() {
         selection: const {'g': 'p'},
         options: coreOptionsArgOf(options),
         host: host,
+        tailscaleInbound: inbound.toJson(),
       );
 
       final written =
@@ -44,12 +46,19 @@ void main() {
                   SetupParams(
                     selectedMap: const {'g': 'p'},
                     options: options,
+                    tailscaleInbound: inbound,
                     host: host,
                   ),
                 ),
               )
               as Map<String, Object?>;
-      expect(sent.keys.toSet(), {'selection', 'options', 'host'});
+      expect(sent.keys.toSet(), {
+        'selection',
+        'options',
+        'tailscaleInbound',
+        'host',
+      });
+      expect(sent['tailscaleInbound'], written['tailscaleInbound']);
       expect(written.keys, containsAll(sent.keys));
       expect((sent['options']! as Map).keys.toSet(), writtenOptions);
       expect(sent['host'], written['host']);

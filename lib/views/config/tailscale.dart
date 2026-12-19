@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'tailscale_devices.dart';
 
+part 'tailscale_inbound.dart';
 part 'tailscale_status.dart';
 
 Future<void> _updateTailscale(
@@ -179,6 +180,7 @@ class TailscaleView extends StatelessWidget {
               );
             },
           ),
+          const _InboundPortsSection(),
           generateSection(
             title: l.signIn,
             items: const [_ServerOrName(hostname: false), _AuthKeyItem()],

@@ -65,7 +65,9 @@ included. That leaves:
 - `PatchClashConfig.setupOnly`: the config with every field that update carries reset to its default.
 - `NetworkProps.appendSystemDns`.
 - `Config.tailscale`. The task writes it as the whole `mesh` section, or removes the section while it is off, whatever
-  the profile says, so only the app joins a network. A backup carries no auth key.
+  the profile says, so only the app joins a network. A backup carries no auth key. Its inbound ports are not in the
+  YAML: `config.apply` carries them as `tailscaleInbound`, and the applied md5 takes them in so that a change of them
+  alone is sent.
 - `NetworkProps.bypassPrivateRoute` on desktop, where the task adds the private ranges to the TUN's final
   `route-exclude-address`.
 

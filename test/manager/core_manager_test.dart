@@ -301,6 +301,7 @@ Future<List<WarningInfo>> _applied(MockCoreApi api) => api.applyConfig(
   selection: any(named: 'selection'),
   options: any(named: 'options'),
   host: any(named: 'host'),
+  tailscaleInbound: any(named: 'tailscaleInbound'),
 );
 
 void main() {

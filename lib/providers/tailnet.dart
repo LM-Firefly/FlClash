@@ -51,7 +51,8 @@ extension TailnetNode on MeshStatus {
 
 extension TailnetConfig on Tailscale {
   (String, String, bool) get registration => (controlUrl, authKey, ephemeral);
-  Tailscale get withoutExit => exitNode.isEmpty ? this : copyWith(exitNode: '');
+  Tailscale get withoutInbound => copyWith(inbound: const TailscaleInbound());
+  Tailscale get nodeSettings => withoutInbound.copyWith(exitNode: '');
 }
 
 Tailscale? get appliedTailnet => switch (globalState.appliedConfig) {
@@ -62,15 +63,15 @@ Tailscale? get appliedTailnet => switch (globalState.appliedConfig) {
 @riverpod
 bool tailnetApplied(Ref ref) {
   final wanted = ref.watch(
-    tailscaleSettingProvider.select((s) => s.withoutExit),
+    tailscaleSettingProvider.select((s) => s.nodeSettings),
   );
-  return wanted.enable && appliedTailnet?.withoutExit == wanted;
+  return wanted.enable && appliedTailnet?.nodeSettings == wanted;
 }
 
 @riverpod
 Stream<MeshStatus?> tailnetStatus(Ref ref) {
   final settings = ref.watch(
-    tailscaleSettingProvider.select((s) => s.withoutExit),
+    tailscaleSettingProvider.select((s) => s.nodeSettings),
   );
   if (!settings.enable ||
       !ref.watch(isStartProvider) ||

@@ -180,6 +180,7 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
       selection: params.selectedMap,
       options: coreOptionsArgOf(params.options),
       host: params.host,
+      tailscaleInbound: params.tailscaleInbound.toJson(),
       generation: generation,
     );
     if (preloadInvoke == null) {

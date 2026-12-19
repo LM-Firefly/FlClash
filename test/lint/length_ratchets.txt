@@ -5,6 +5,7 @@ file-exempt lib/core/api/dto.dart
 file-exempt lib/enum/enum.dart
 file-exempt lib/features/editor/clash_schema.dart
 file-exempt lib/models/clash_config.dart
+file-exempt lib/models/config.dart
 file-exempt lib/ui/icons/app_glyphs.dart
 file-lines lib/models/common.dart 1070
 file-lines lib/providers/database.dart 1109

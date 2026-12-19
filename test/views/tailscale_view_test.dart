@@ -4,6 +4,7 @@ import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/models/models.dart'
     show
         Tailscale,
+        TailscaleInbound,
         Profile,
         ProfileOverrides,
         SetupState,
@@ -125,6 +126,71 @@ void main() {
         const TunDisabled();
     await tester.pumpAndSettle();
     expect(note, findsOneWidget);
+  });
+
+  testWidgets('inbound ports are checked, deduplicated and saved', (
+    tester,
+  ) async {
+    final container = await pumpView(
+      tester,
+      overrides: [
+        tailscaleSettingProvider.overrideWithBuild(
+          (_, _) => const Tailscale(
+            enable: true,
+            inbound: TailscaleInbound(tcp: [22]),
+          ),
+        ),
+        tailnetStatusProvider.overrideWith(
+          (_) => Stream.value(const MeshStatus(state: MeshState.running)),
+        ),
+      ],
+    );
+    TailscaleInbound saved() =>
+        container.read(tailscaleSettingProvider).inbound;
+    final l = tester.element(find.byType(TailscaleView)).appLocalizations;
+    expect(find.text(l.tailnetInboundPortsNote), findsOneWidget);
+    expect(find.text('22'), findsOneWidget);
+    expect(find.text(l.none), findsOneWidget);
+
+    Future<void> submit(String row, String text) async {
+      await tester.tap(find.text(row));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), text);
+      await tester.tap(find.byType(TextButton).last);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (text, message) in [
+      ('0', l.tailnetInboundPortInvalid),
+      ('65536', l.tailnetInboundPortInvalid),
+      ('22-80', l.tailnetInboundPortInvalid),
+      ('22, 1', l.tailnetInboundTcpReserved),
+    ]) {
+      await submit('TCP', text);
+      expect(find.text(message), findsWidgets, reason: text);
+      expect(find.byType(TextFormField), findsOneWidget, reason: text);
+      expect(saved(), const TailscaleInbound(tcp: [22]));
+      await tester.tap(find.byType(TextButton).first);
+      await tester.pumpAndSettle();
+    }
+
+    await submit('TCP', '22, 3389，22 65535,');
+    expect(find.byType(TextFormField), findsNothing);
+    expect(saved(), const TailscaleInbound(tcp: [22, 3389, 65535]));
+    expect(find.text('22, 3389, 65535'), findsOneWidget);
+    expect(find.text(l.tailnetChange), findsNothing);
+
+    await submit('UDP', '1、53, 53');
+    expect(
+      saved(),
+      const TailscaleInbound(tcp: [22, 3389, 65535], udp: [1, 53]),
+    );
+    expect(find.text('1, 53'), findsOneWidget);
+
+    await submit('TCP', '');
+    await submit('UDP', '');
+    expect(saved(), const TailscaleInbound());
+    expect(find.text(l.none), findsNWidgets(2));
   });
 
   testWidgets('Tailscale upstream is disabled without a profile', (

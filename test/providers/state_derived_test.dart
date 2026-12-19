@@ -1002,6 +1002,34 @@ void main() {
     expect(safe['hostCredential'], 'h:s');
   });
 
+  test('a native start is handed the accepted inbound ports, not the saved '
+      'ones', () {
+    loadAppLocalizations(const Locale('en'));
+    final scoped = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        tailscaleSettingProvider.overrideWithBuild(
+          (_, _) => const Tailscale(
+            enable: true,
+            inbound: TailscaleInbound(tcp: [7890]),
+          ),
+        ),
+        acceptedInboundProvider.overrideWithBuild(
+          (_, _) => const TailscaleInbound(tcp: [22], udp: [53]),
+        ),
+      ],
+    );
+    addTearDown(scoped.dispose);
+    scoped.listen(sharedStateProvider, (_, _) {});
+    final params = jsonDecode(
+      jsonEncode(scoped.read(sharedStateProvider).setupParams),
+    );
+    expect(params['tailscaleInbound'], {
+      'tcp': [22],
+      'udp': [53],
+    });
+  });
+
   test('the shared state tells the service whether MITM is on', () {
     loadAppLocalizations(const Locale('en'));
     final scoped = ProviderContainer(

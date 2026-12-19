@@ -4867,6 +4867,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tailnetRouting => '路由';
 
   @override
+  String get tailnetInboundPorts => '入站端口';
+
+  @override
+  String get tailnetInboundPortsNote => 'tailnet 设备可经本机 Tailscale 地址访问这些本机端口。';
+
+  @override
+  String get tailnetInboundPortInvalid => '请输入 1 到 65535 的端口，用逗号分隔。';
+
+  @override
+  String get tailnetInboundTcpReserved => 'TCP 端口 1 由 Tailscale 使用。';
+
+  @override
   String get tailnetOfficial => 'Tailscale 官方';
 
   @override

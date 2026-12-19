@@ -5144,6 +5144,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get tailnetRouting => 'Маршрутизация';
 
   @override
+  String get tailnetInboundPorts => 'Входящие порты';
+
+  @override
+  String get tailnetInboundPortsNote =>
+      'Устройства вашего tailnet могут подключаться к этим портам данного устройства по его адресу Tailscale.';
+
+  @override
+  String get tailnetInboundPortInvalid =>
+      'Введите порты от 1 до 65535 через запятую.';
+
+  @override
+  String get tailnetInboundTcpReserved => 'TCP-порт 1 занят Tailscale.';
+
+  @override
   String get tailnetOfficial => 'Tailscale';
 
   @override
