@@ -244,6 +244,14 @@ isolate, so a test can see state a file before it left behind; the script runs e
 its own, lets that run decide, and names the files that only failed together. See the Shared Test Isolate section of
 `rules.md` before fixing one.
 
+Tests tagged `slow` in `dart_test.yaml` are skipped by every run above: the usage chart's dense switch sweeps, about
+five minutes. A change under `lib/views/usage/` goes to review once it builds and its quick tests pass; run these
+alongside and add the result to the review entry:
+
+```bash
+flutter test --run-skipped --tags slow test/views/usage_bars_test.dart
+```
+
 `plugins/setup/setup_hooks/` is a pure Dart package, checked with `dart analyze` and `dart test` from its own
 directory, which is also what CI runs; `tool/check_plugins.sh` does not descend into it. It must stay out of
 `flutter test`, because a test run of `plugins/setup` would execute the build hook itself.

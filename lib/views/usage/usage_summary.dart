@@ -252,10 +252,12 @@ class UsageBar extends StatelessWidget {
   }
 }
 
-/// Rounds a bar by its width, so a thin one and a wide one keep one shape.
-RSuperellipse usageBarShape(Rect rect) => AppRadius.all(
-  math.min(AppCorner.sm, (rect.width / 4).roundToDouble()),
-).toRSuperellipse(rect);
+/// A bar's corner by its width, so a thin one and a wide one keep one shape.
+double usageBarRadius(double width) =>
+    math.min(AppCorner.sm, (width / 4).roundToDouble());
+
+RSuperellipse usageBarShape(Rect rect) =>
+    AppRadius.all(usageBarRadius(rect.width)).toRSuperellipse(rect);
 
 class _BarClipper extends CustomClipper<RSuperellipse> {
   const _BarClipper();
