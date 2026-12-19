@@ -305,6 +305,32 @@ FlClash's current behaviour is in architecture.md, "Bottom Sheet Motion"; this s
   is inherited and zeta is about 0.8 (overshoot about 1.7%); away from the target, velocity is zeroed. Keyboard: medium
   rises to the large geometry with the keyboard spring (stiffness 555, critical); a custom 300 pt detent lifts as a
   whole by the keyboard height.
+- Keyboard and navigation inside a sheet (keyboard 329 tall, top at 545; frame-by-frame screen recordings). While the
+  keyboard rises or falls on its own, the sheet bottom sits on the keyboard top within 1 pt on every frame: medium goes
+  415→62, and a single custom detent lifts by about 315 (300 pt: 545→230). A push from the focused page resigns the
+  field within 30 ms. With medium/large, the sheet jumps 62→415 between two frames, and the keyboard does not fall: it
+  stays at 545 and slides out sideways with the outgoing page for about 0.17 s. With a single content-sized custom
+  detent re-resolved by `invalidateDetents` inside `animateChanges` alongside the push, the keyboard is gone on the
+  first frame, and the sheet runs one spring (about 0.45 s) from the keyboard-lifted top straight to the new page's
+  detent. It is monotonic in either direction: 373→219 for 150→640, 230→449 for 300→400, 135→641 for 400→200. While it
+  rises, the page bottom runs ahead of the card bottom and exposes up to about 150 pt of empty card. Without
+  `animateChanges`, it jumps in one frame.
+- Back and swipe with the keyboard. A pop back to a page whose field had focus restores that focus. The sheet jumps to
+  the keyboard-lifted geometry in one frame, the page is laid out to the final keyboard top at once, and the keyboard
+  rises into the sheet's opaque bottom for about 0.33 s. A pop from a focused page to a page without a field slides the
+  keyboard out sideways with the outgoing page, and the sheet springs 62→415 in about 0.35 s. During an interactive
+  edge swipe, the keyboard slides with the page under the finger and the sheet top follows the swipe progress. A
+  cancelled swipe keeps the focus and the keyboard, but the sheet drops to 415 for one frame and springs back to 62 over
+  about 0.5 s. iPad formSheet (834×1210): the keyboard lifts the card 550→52 with its bottom on the keyboard top
+  (870). A push drops it back to 551 in one frame, with the keyboard gone on the same frame. A pop jumps it back up in
+  one frame, and the keyboard settles in about 0.1 s.
+- Sheet over sheet with the keyboard: presenting resigns the lower sheet's field, and the lower sheet falls with the
+  keyboard (bottom on the keyboard top) to medium while the upper sheet rises to coincide. Dismissing the upper sheet
+  restores the focus, and the lower sheet rises with the keyboard.
+- Dragging while the keyboard leaves: a pan that starts about 50 ms into the keyboard's fall does not move the sheet
+  until the keyboard is off screen (about 0.18 s). The sheet keeps falling with the keyboard (232→365) while the finger
+  moves up about 50 pt. Only after that does it follow the finger 1:1, and the finger travel made during the fall is
+  dropped. Without a keyboard, the same pan follows 1:1 from the first frame.
 - Release projection uses `DecelerationRate.fast`; at zero velocity the sheet dismisses only when past half of medium.
   A 1000 pt/s downward drag of 85 pt springs back, and a 1500 pt/s drag of 96 pt dismisses. Content handoff: dragging
   up on medium grows the sheet 1:1, and after large the same gesture scrolls content; when the content is already

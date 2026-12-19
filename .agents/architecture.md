@@ -1147,6 +1147,12 @@ which runs every one of those rebuilds inside the layout phase; in a profile tra
   whatever the keyboard, and a fit sheet keeps the limit its short content was laid out within while the keyboard
   changes the room above it, until the content reaches either (`releaseLimit`). A keyboard frame then lays out and
   paints nothing inside the sheet unless what it shows changes.
+- Android lowers the inset one to three frames after the focus leaves a field, so a sheet that waits for the inset
+  moves after the page it holds. `KeyboardDeparture` (`plugins/prism_ui/lib/keyboard_departure.dart`) starts the
+  keyboard's departure on the focus change instead: the focus leaves editable text while the inset is up, and the
+  departure ends when the inset is down or rises past where it left; only another focus change starts one again.
+  Whether a focus types is `editableTextOf` in `plugins/prism_ui/lib/focus_keyboard.dart`, the one place that
+  decides it. What a sheet does meanwhile is in Bottom Sheet Motion.
 
 ## Rebuild Scopes
 
@@ -1199,6 +1205,45 @@ the overlay or the whole section with them on every frame. `test/widgets/route_t
   iOS, up to a peek below the top. iOS lifts a medium sheet to its large detent instead, which a phone's keyboard,
   about as tall as the gap between them, makes nearly the same. Since the sheet's height is a function of the inset,
   it moves with the keyboard on every frame and lands back where it was.
+- While the keyboard leaves, a sheet heads for where it rests without the keyboard, from where it stands, along one
+  critically damped sheet spring, as iOS 27 runs a content-sized detent re-resolved with the push
+  (`.agents/ios-measurements.md`, Sheet). It no longer stands on the inset, and what is still behind the keyboard
+  stays there. Before, a push, pop or drag back to a taller page in a nested sheet grew the pages from the
+  transition's first frame while the inset started down a few frames later, so the sheet rose toward the taller page
+  and then fell with the keyboard.
+- The spring's target is where the sheet rests on the page its pages' transition ends on. `NavigatorResizable`,
+  which measures the pages and runs their size from one to the next, gives that page's measured height
+  (`KeyboardDeparture.destination`); each host fits it to its own geometry, the bottom sheet to its detents and the
+  form card to its room. With no transition, or before the page it ends on is measured, the target is where the
+  sheet rests now. While the keyboard leaves, the bottom sheet measures its pages within the room it has without the
+  keyboard (`beginLayout`), so a page taller than the room above the keyboard reports its full height once it is
+  measured, not once the transition has filled the old room. Until the page it ends on is measured, and for pages
+  that are not paged, the target is where the sheet rests now, so it can move when the measure comes. The target is read on every frame and moves
+  only with that measured height, another transition, a drag back let go short, or the focus coming back to a field;
+  the spring then starts again from where the sheet stands and may turn it.
+- On a phone the spring is `_SheetModel`'s `_Gliding` activity, so the sheet's height, its placement, its drag and
+  its settle read one height; the form card on a tablet runs its top the same way (`_RenderFormSheetLayout`).
+  Neither asks for a frame once the spring has arrived; the inset, the focus or the pages wake them. A drag that
+  holds the sheet when the keyboard starts to leave keeps it throughout: the sheet stays on the inset and follows
+  the finger, back up too, and only the drag's own release or cancel, through `dragEnd`, decides whether a sheet or
+  route it pulled down comes back or closes; the spring takes the sheet from there if the keyboard is still leaving.
+  Only a drag or a wheel that starts once the spring runs is dropped until the inset is down, as iOS 27 drops a pan
+  begun after the keyboard starts down (`.agents/ios-measurements.md`, Sheet). After that a drag by the
+  handle or the content takes the sheet from where it stands, past the tallest detent too: the handle moves it 1:1
+  down or stretches it up, the content scrolls over a sheet that stands, and the release settles to a detent from
+  there.
+- `test/widgets/sheet_keyboard_leaving_test.dart` holds these for a phone and a tablet, a 330 keyboard over 16 frames
+  and a 200 one, an 8-frame one for the drag, and an inset 1 to 3 frames behind the focus: every sheet moves one way,
+  starts within four frames of the focus change, never stands still before it rests, and moves in no frame more than the
+  spring would. In every frame the test drives, every sheet pushed, phone or tablet, stacked ones included, must have
+  its card and its pages from its push until its exit transition completes, its close included, and must paint them
+  unless a form card's alert fade, worked out from its route on the alert spring rather than read from the fade, rounds
+  to no alpha; a presented one shows a row of its pages above the keyboard, and one opening or closing shows its pages
+  wherever its card shows, as clipped by that sheet's own clip (the phone viewport's superellipse, the form card
+  surface's path) and every clip between it and the pages. A drag by the handle or the content held from before the
+  keyboard leaves follows the finger back and keeps the sheet; one begun after is dropped until the inset is down, and
+  one let go while the keyboard still leaves hands the sheet to the spring where it stands, with no jump. They do not
+  show that the card's foot never goes blank.
 - Where the keyboard starts or stops carrying the sheet, that function rounds its corner (`_rounded`), so the sheet's
   speed changes smoothly. With a sharp corner a sheet stood still while the keyboard slid over the blank below short
   content and then jumped, and on the way down halted in mid-flight; the tallest detent hit the peek at the keyboard's
