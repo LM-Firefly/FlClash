@@ -367,7 +367,7 @@ as it needs anywhere else, so this part is about where work runs, not how much o
 
 - Work that grows with the user's data (profiles, rules, proxies, groups, dialers, icons, connections) and can take
   more than about 8 ms on the largest data the app expects runs in an isolate, through `compute` or `Isolate.run`.
-  Thousands of rules or proxies and hundreds of groups are in that range. `makeRealProfileTask` in
+  Thousands of rules or proxies and hundreds of groups are in that range. `clashConfigTask` in
   `lib/common/task.dart` and the backup tasks in `lib/database/backup.dart` are the existing shape.
 - Make the algorithm linear or cached first. Work superlinear in that data, such as a walk of the whole graph per
   item, a scan of every group per group, or a list copy per inserted element, is a defect on any isolate; moving it
@@ -564,6 +564,33 @@ When testing freezed models with nested objects, always round-trip through `json
 
 For async widgets, put visual cleanup in `finally` when the action may throw. Focused widget tests should cover success,
 failure, disposal, and any timer boundary that changes visible state.
+
+### Test Size And Seams
+
+What a UI test asserts is under Verification in the `ui-work` skill. Two scans in `test/lint/` keep tests from growing
+past it.
+
+A file stays at or under 800 lines under `lib/` and in `android/`, and a test file (`test/**/*_test.dart`,
+`plugins/prism_ui/test/**/*_test.dart`) at or under 600; a Dart function or method outside the tests stays at or under
+120. `test/lint/length_ratchet_test.dart` enforces the three ceilings. Test functions are not measured, because each
+test file's `main()` holds all of its cases. A file or function already over its ceiling is listed in
+`test/lint/length_ratchets.txt` at its current length, and that ceiling only moves down: the test fails when a listed
+file grows, when it shrinks without its entry being lowered, and when it falls back under the default without its
+entry being removed. A test file that exceeds its ceiling is cut back, by dropping cases that sweep values or replay
+frames or by splitting it by behavior, rather than given a higher entry. The test only sees the tree as it is, so a
+change that raises an entry together with the file it lists passes it; keeping ceilings moving down also rests on
+review of every diff to `test/lint/length_ratchets.txt`.
+
+Code under `lib/views`, `lib/widgets`, `lib/ui` and `plugins/prism_ui/lib` adds no `@visibleForTesting` seam:
+a UI test reaches a widget through what it shows and what a user does to it, not through a seam that exposes its
+internals. `test/lint/ui_visible_for_testing_test.dart` parses every declaration there whose annotation is spelled
+`visibleForTesting`, with or without an import prefix, a constructor's `this.` parameter included; it goes by that
+spelling, not by the resolved symbol. It fails on a seam that `test/lint/ui_visible_for_testing.txt` does not list.
+The list freezes named seams, one `<path> <Owner.member>` key each, not annotations: a field and the constructor
+parameter of the same name share a key. It holds the seams that existed when the check arrived and only shrinks: an
+entry whose seam is gone fails the test until it is removed, and a new seam is not added to it. The test catches an
+unlisted or stale key; a change that adds a seam and its entry together passes it, so the list's diff is checked in
+review.
 
 ## Running the App Locally
 

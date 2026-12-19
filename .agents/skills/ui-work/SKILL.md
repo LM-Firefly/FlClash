@@ -134,6 +134,17 @@ chip-sized `sm` and the near-pill `md` on a 40 tall row. Reach for this only onc
 
 - A behavior change gets a focused widget test covering rendering states, taps, scrolling, and empty/error states,
   including the exception path of any async action. The `test-scope` skill says which tests and checks to run.
+- A UI test pins what a user can rely on: the data and state shown, taps and navigation, empty and error states, the
+  exception path of an async action, Semantics, where an animation comes to rest, reduced motion, and that switching
+  quickly back and forth breaks nothing. It does not pin how a motion gets there: no intermediate frames, no
+  frame-by-frame sequences, no grids of parameters, no curve shapes, and no position, color or opacity read while an
+  animation runs. People judge those by watching the change. One behavior gets one to a few cases, never a sweep over
+  the values it takes.
+- A motion change gets these four checks and no others: once it settles, the layout and data match what switching
+  there directly with no motion shows; reduced motion skips to that state; taps and Semantics work; and after rapid
+  switching nothing has thrown, no value is non-finite, and the motion comes to rest.
+- A test file stays at or under 600 lines, and UI code adds no new `@visibleForTesting` seam; Test Size And Seams in
+  `.agents/rules.md` has both checks.
 - The scans in `test/lint/` fail on the common UI mistakes and run as part of `flutter test`: an `IconButton`
   whose icon is an icon needs a `tooltip`; a field that constructs its own controller, notifier, or focus node is released in
   the same file; a public declaration nothing references is dead. `.agents/rules.md` explains each rule and its

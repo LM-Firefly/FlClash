@@ -124,6 +124,11 @@ final double kHeaderHeight = getWindowHeaderHeight(
   isMacOS: system.isMacOS,
 );
 const profilesDirectoryName = 'profiles';
+
+/// Under [profilesDirectoryName]: the source FlClash writes for a profile that
+/// has no file of its own, named by the profile's id or [emptySourceName].
+const profileSourcesDirectoryName = 'sources';
+const emptySourceName = 'empty';
 const coreTempDirectoryName = 'temp';
 const providersDirectoryName = 'providers';
 const proxiesProviderDirectoryName = 'proxies';

@@ -54,6 +54,8 @@ below.
   so it is not the only check.
 - Run a test that only runs on another platform, such as a `cfg(target_os = "linux")` Rust test in
   `plugins/native/rust` or a test that needs a display, on a machine of that platform, not on the host.
+- What a UI test may assert, and the four checks a motion change gets, are under
+  [Verification in the `ui-work` skill](../ui-work/SKILL.md#verification).
 - A host test never starts the real app or Core and never changes the host's network, proxy or system settings; see
   Running the App Locally and the `@visibleForTesting` seams under Shared Test Isolate in `.agents/rules.md`.
 

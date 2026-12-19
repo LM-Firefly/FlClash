@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/core/api/core_api.dart';
 import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/core/api/rpc_core_api.dart';
@@ -16,6 +17,10 @@ import 'schema_core.dart';
 /// changes with the apply that carries it.
 const _notCalledByDart = {
   'config.validate',
+  'config.compose',
+  'profile.inspect',
+  'profile.outbounds',
+  'profile.build',
   'core.setPressure',
   'tun.start',
   'tun.stop',
@@ -68,9 +73,10 @@ final Map<String, _Call> _calls = {
       api.pingPeer('100.64.0.1', timeout: const Duration(seconds: 5)),
   'engine.stop': (api) => api.stopEngine(),
   'config.apply': (api) => api.applyConfig(
-    profile: const MergedProfile(
-      '/profile.yaml',
-      overlay: {'rules': <Object?>[]},
+    profile: ComposeProfile(
+      const Recipe(source: '/profile.yaml', inbounds: false).withPatch([
+        const PatchEntry.prepend(['rules'], ['MATCH,DIRECT']),
+      ], hostEffects: false),
     ),
     selection: const {'g': 'p'},
     options: const CoreOptionsArg(
@@ -123,9 +129,13 @@ final Map<String, _Call> _calls = {
   'config.general': (api) => api.general(),
   'config.decrypt': (api) => api.decryptConfig('/p.yaml', 'key'),
   'config.read': (api) => api.readConfig('/p.yaml'),
-  'profile.inspect': (api) => api.inspectProfile('/p.yaml'),
-  'profile.outbounds': (api) => api.profileOutbounds('/p.yaml'),
-  'profile.build': (api) => api.buildProfile('/p.yaml', const {'rules': []}),
+  'profile.preview': (api) async {
+    await api.previewProfile(const Recipe(source: '/p.yaml'));
+    return api.previewProfile(
+      const Recipe(source: '/p.yaml', script: '/s.js'),
+      document: true,
+    );
+  },
   'profile.clearEffect': (api) => api.clearEffect(1),
   'proxy.watch': (api) async =>
       (await api.watchProxies().first.timeout(const Duration(seconds: 2))

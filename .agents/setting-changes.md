@@ -30,28 +30,28 @@ To move a setting onto this path:
 2. Reset it in `PatchClashConfig.setupOnly`. If you skip this, every change also reloads the profile. The
    `PatchClashConfig.setupOnly` test in `test/models/config_test.dart` fails until its fixture changes the field and
    `setupOnly` resets it.
-3. Keep writing it in `_makeRealProfileTask`, so a full apply hands the Core the same value. A general override is
-   written there through `generalOverrideJson` and sent by `configPatchOf` only while picked, so both paths leave an
-   unpicked one to the profile. `external-controller` and `secret` are the exception: a hosted Core takes them,
-   with the host credential, only from its host and warns about any it finds in a config, so the task writes them
-   empty. Every apply carries them as `config.apply`'s `host` (`HostSettings`), `SharedState` keeps the same
-   object so a native start on Android applies them too, and a resume that applies nothing patches them in.
+3. Keep writing it in `recipePatchOf` (`lib/common/recipe.dart`), so a full apply hands the Core the same value. A
+   general override is written there through `generalOverrideJson` and sent by `configPatchOf` only while picked, so
+   both paths leave an unpicked one to the profile. `external-controller` and `secret` are the exception: a hosted
+   Core takes them, with the host credential, only from its host and warns about any it finds in a config, so the
+   patch leaves them out. Every apply carries them as `config.apply`'s `host` (`HostSettings`), `SharedState` keeps
+   the same object so a native start on Android applies them too, and a resume that applies nothing patches them in.
 
 Prefer update whenever the Core has a setter for the setting, because an apply reloads the whole config.
 
 ## Apply
 
 `CoreManager` answers each change of `setupPatchProvider` with `applyProfileDebounce(silence: true)`. That call
-rebuilds the profile YAML and hands it to the Core's `config.apply` through `setupConfig`.
+rebuilds the profile's recipe and hands it to the Core's `config.apply` through `setupConfig`.
 
 `ConfigInputs` is everything the profile build takes from the settings: the build gets it as its argument,
 `inputsApplied` compares it, and `setupPatchProvider` is it with what update carries reset, `authentication`
-included. A new `PatchClashConfig` field written by `_makeRealProfileTask` lands here without further work; a value the
+included. A new `PatchClashConfig` field written by `recipePatchOf` lands here without further work; a value the
 profile build takes from another settings object is added to `ConfigInputs`.
 
-The task writes `Config.tailscale` as the whole `mesh` section, or removes the section while it is off, whatever the
-profile says, so only the app joins a network. A backup carries no auth key. Its inbound ports are not in the YAML:
-`config.apply` carries them as `tailscaleInbound`, and the applied md5 takes them in so that a change of them alone is
+The patch writes `Config.tailscale` as the whole `mesh` section, or removes the section while it is off, whatever the
+profile says, so only the app joins a network. A backup carries no auth key. Its inbound ports are not in the profile:
+`config.apply` carries them as `tailscaleInbound`, and `canSkipApply` compares them so that a change of them alone is
 sent.
 
 `applyProfileDebounce` waits for the changes to stop for at least 2 s, and no less than the last push to the Core

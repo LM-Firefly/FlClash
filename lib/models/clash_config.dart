@@ -19,18 +19,6 @@ const defaultSniffer = Sniffer();
 const defaultProfileTun = ProfileTun();
 const defaultMitm = Mitm();
 
-/// What a profile that brings no DNS section of its own is given, so the core
-/// always resolves. The user's own override set starts empty.
-const baselineDnsOverrideKeys = {
-  DnsOverrideKey.enable,
-  DnsOverrideKey.enhancedMode,
-  DnsOverrideKey.nameserver,
-};
-const baselineDns = Dns(
-  enable: true,
-  enhancedMode: DnsMode.fakeIp,
-  nameserver: ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'],
-);
 const defaultGeoXUrl = {
   GeoResource.MMDB:
       'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb',
@@ -1447,48 +1435,6 @@ extension SnifferOverrideExt on Sniffer {
   }
 }
 
-/// mihomo matches sniff protocols case-insensitively, so an overridden
-/// protocol replaces the profile's entry whatever its case.
-Map<String, dynamic> mergeSnifferOverride(
-  Map<String, dynamic> raw,
-  Map<String, Object?> override,
-) {
-  final merged = Map<String, dynamic>.from(raw);
-  for (final entry in override.entries) {
-    final value = entry.value;
-    if (entry.key != SnifferOverrideKey.sniffSection || value is! Map) {
-      merged[entry.key] = value;
-      continue;
-    }
-    final overridden = {for (final name in value.keys) '$name'.toUpperCase()};
-    merged[entry.key] = {
-      for (final current in _rawSniff(raw).entries)
-        if (!overridden.contains('${current.key}'.toUpperCase()))
-          '${current.key}': current.value,
-      ...value,
-    };
-  }
-  return merged;
-}
-
-/// mihomo reads the deprecated `sniffing` list only while `sniff` is empty, so
-/// its protocols are carried into `sniff` before an override fills it.
-Map<Object?, Object?> _rawSniff(Map<String, dynamic> raw) {
-  final sniff = raw[SnifferOverrideKey.sniffSection];
-  if (sniff is Map && sniff.isNotEmpty) {
-    return sniff;
-  }
-  final sniffing = raw['sniffing'];
-  if (sniffing is! List) {
-    return const {};
-  }
-  final ports = raw['port-whitelist'];
-  return {
-    for (final name in sniffing)
-      '$name'.toUpperCase(): {if (ports is List) 'ports': ports},
-  };
-}
-
 /// The desktop TUN takes only [TunExt.coreJson]; Android's VPN starts from all.
 @freezed
 abstract class Tun with _$Tun {
@@ -1842,24 +1788,6 @@ Object? _joinPolicyServers(Object? value) => switch (value) {
   _ => value,
 };
 
-Map<String, dynamic> mergeDnsOverride(
-  Map<String, dynamic> raw,
-  Map<String, Object?> override,
-) {
-  final merged = Map<String, dynamic>.from(raw);
-  for (final entry in override.entries) {
-    final current = merged[entry.key];
-    final value = entry.value;
-    merged[entry.key] =
-        entry.key == DnsOverrideKey.fallbackFilterSection &&
-            current is Map &&
-            value is Map
-        ? {...Map<String, dynamic>.from(current), ...value}
-        : value;
-  }
-  return merged;
-}
-
 @freezed
 abstract class Ntp with _$Ntp {
   const factory Ntp({
@@ -2125,8 +2053,8 @@ extension ProxyProviderOptionsExt on ProxyProviderOptions {
 
 extension ProfileOverridesExt on ProfileOverrides {
   /// A custom profile brings no DNS section of its own, so it runs on
-  /// [baselineDnsOverrideKeys], which turn DNS on, unless its own `enable`
-  /// turns it off.
+  /// [defaultDnsSection], which turns DNS on, unless its own `enable` turns it
+  /// off.
   bool get customDnsEnabled =>
       !dnsOverrideKeys.contains(DnsOverrideKey.enable) || dns.enable;
 

@@ -478,7 +478,7 @@ List<Widget> networkOptionsItems({
 }) {
   return [
     if (isDesktop) const TUNItem(),
-    // makeRealProfileTask drops interface-name on Android, so these rows only
+    // The recipe's patch drops interface-name on Android, so these rows only
     // apply on desktop.
     if (isDesktop) ...[
       const InterfaceNameModeItem(),

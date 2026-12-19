@@ -133,6 +133,14 @@ class AppPath {
     return join(await profilesPath, '$fileName.yaml');
   }
 
+  Future<String> get profileSourcesDirPath async {
+    return join(await profilesPath, profileSourcesDirectoryName);
+  }
+
+  Future<String> getProfileSourcePath(String name) async {
+    return join(await profileSourcesDirPath, '$name.yaml');
+  }
+
   Future<String> get scriptsDirPath async {
     final path = await homeDirPath;
     return join(path, 'scripts');
@@ -176,9 +184,14 @@ class AppPath {
     return join(directory, providersDirectoryName);
   }
 
+  /// Where the Core keeps the files of a profile's providers, one directory
+  /// per [proxiesProviderDirectoryName] and [rulesProviderDirectoryName].
+  Future<String> getProfileProvidersPath(int profileId) async {
+    return join(await getProvidersRootPath(), profileId.toString());
+  }
+
   Future<String> getProviderDirPath(int profileId, String type) async {
-    final directory = await getProvidersRootPath();
-    return join(directory, profileId.toString(), type);
+    return join(await getProfileProvidersPath(profileId), type);
   }
 
   Future<void> ensureProviderDirs(int profileId) async {

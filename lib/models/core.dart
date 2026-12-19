@@ -19,29 +19,6 @@ abstract class CoreOptions with _$CoreOptions {
       _$CoreOptionsFromJson(json);
 }
 
-@freezed
-abstract class SetupBase with _$SetupBase {
-  const factory SetupBase({
-    required String path,
-    required Map<String, dynamic> overlay,
-  }) = _SetupBase;
-}
-
-@freezed
-abstract class ProfileBase with _$ProfileBase {
-  const factory ProfileBase({
-    required Map<String, dynamic> config,
-    required String digest,
-    @Default([]) List<String> matchRules,
-    @Default(0) int proxies,
-    @Default(0) int proxyGroups,
-    @Default(0) int rules,
-  }) = _ProfileBase;
-
-  factory ProfileBase.fromJson(Map<String, dynamic> json) =>
-      _$ProfileBaseFromJson(json);
-}
-
 /// The CA the Core signs decrypted hosts' certificates with.
 @freezed
 abstract class MitmCertificate with _$MitmCertificate {

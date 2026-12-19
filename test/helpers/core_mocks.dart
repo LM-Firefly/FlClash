@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:mocktail/mocktail.dart';
@@ -61,6 +62,12 @@ CoreMocks coreMocks() {
   when(() => backend.lifecycleRevision).thenReturn(0);
   when(() => backend.bindsSessions).thenReturn(false);
   when(() => backend.crashes).thenAnswer((_) => const Stream<String>.empty());
+  registerFallbackValue(const Recipe(source: ''));
+  // Every build asks the Core what its recipe makes; a test that cares
+  // answers for itself.
+  when(
+    () => api.previewProfile(any(), document: any(named: 'document')),
+  ).thenAnswer((_) async => const ProfilePreview(digest: 'd'));
   return (
     backend: backend,
     api: api,

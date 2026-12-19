@@ -46,7 +46,8 @@ A URL or file profile brings its own sections; a custom profile brings none. The
 sets change with every update. A custom profile keeps all three sections in `Profile.overrides`, a `ProfileOverrides`
 stored as JSON in the `profiles.overrides` column, with every key available, and NTP and sniffer exist nowhere else.
 `setupState` resolves `SetupState.overrides` by profile type, intersecting the app-wide keys with the normal set, and
-`_makeRealProfileTask` merges whatever it is handed; there is no on/off toggle, a picked key is the override.
+`recipePatchOf` in `lib/common/recipe.dart` turns whatever it is handed into patch entries; there is no on/off toggle, a
+picked key is the override.
 
 Each `*OverrideKey` names one Clash key, with `parent.field` paths for nested maps, and covers every yaml key of the
 matching Concord section; `test/models/{dns,ntp,sniffer}_override_test.dart` read `concord/schema/config-schema.json`
@@ -54,11 +55,12 @@ and fail when a core bump adds or drops one. `overrideJson` builds the fragment 
 key as it is, empty included, for every profile type: an emptied entry clears the profile's value, and a key the core
 refuses empty, such as `nameserver`, or `proxy-server-nameserver` under `respect-rules`, fails the config in the core.
 Only removing an entry, or dropping its line in quick edit, takes a key off.
-`mergeDnsOverride` merges one level deep so a partial fallback filter keeps the profile's other filter keys; NTP spreads
-over the profile's flat `ntp` map. For a profile whose `dns.enable` is not true, the task first fills `baselineDns` for
-`baselineDnsOverrideKeys` (`enable`, `enhanced-mode: fake-ip`, `nameserver`), the one thing the core is never without:
-with DNS off, mihomo answers every TUN-hijacked query with an error. The baseline stays apart from the model defaults,
-which carry no preset of the app.
+Each picked key replaces its value whole, a policy map included; only the fields of `fallback-filter` and of the sniffer's
+`sniff` are picked one by one, so a partial fallback filter keeps the profile's other filter keys. For a profile whose
+`dns.enable` is not true, a conditional entry first replaces the whole section with `defaultDnsSection`, the DNS
+ClashMetaForAndroid gives such a profile (fake-ip, its filter list, plain nameservers and the system's): with DNS off,
+mihomo answers every TUN-hijacked query with an error. The default stays apart from the model defaults, which carry no
+preset of the app.
 
 An added key starts from the spec's `defaults` through its `OverrideField.reset`, and those defaults are mihomo's: a key
 starts at the value mihomo parses without it, presets included, such as the nameservers, fake-IP range and filter, and
@@ -69,9 +71,11 @@ the default. The tests above pin the defaults against `DefaultRawConfig`. A spec
 quick edit, which opens `overrideYaml` in an `EditorPage` and rebuilds the key set from the document through
 `applyOverrideYaml`, rejecting keys outside the section and values the model cannot hold.
 
-mihomo upper-cases sniff protocol names and ignores the deprecated `sniffing` list once `sniff` holds anything, so
-`mergeSnifferOverride` drops the profile's entry for an overridden protocol in any case and first carries `sniffing`
-into `sniff`. A `rule-set:` key of a custom profile's DNS policy counts as a use of that rule provider, so
+Sniffer and NTP overrides exist only for a custom profile, whose source the app writes without either section, so
+the patch has no profile value to merge with. The patch writes a sniff protocol at its upper-case key and does not
+fold a deprecated `sniffing` list, which is sound only while no source it patches has a sniffer section: offering
+sniffer overrides to a URL or file profile first needs the Core to normalize the sniffer keys a recipe patches, or
+a lower-case `tls` stays beside the override and a `sniffing` list loses its other protocols. A `rule-set:` key of a custom profile's DNS policy counts as a use of that rule provider, so
 `_resolveInjectedProviders` injects it like one a rule names. A Developer build forces `write-to-system` off on whatever `ntp`
 section reaches the core, because setting the system clock is a host change; the Concord engine also drops
 it on Android, where the seccomp policy kills the process for `settimeofday`.
@@ -83,8 +87,8 @@ and `auto-route` always on), spread last over the profile's section and patched 
 rows and added from its last row, as a custom group's options are) for every profile, and per custom profile, whose own keys `ProfileOverrides.overAppTun` lays over the app-wide ones. MTU,
 congestion control, strict route and the route lists are such keys on desktop, so a profile's own values apply unless
 picked; Android's TUN rows keep them in `Tun`, which its VPN service starts from, and a config saved before the move
-carries values changed from their defaults into picked keys. `bypassPrivateRoute` stays a network setting: the task
-appends the private ranges to whatever `route-exclude-address` results. `dns-hijack` is a key too: the task writes
+carries values changed from their defaults into picked keys. `bypassPrivateRoute` stays a network setting: the patch
+appends the private ranges to whatever `route-exclude-address` results. `dns-hijack` is a key too: the patch writes
 `any:53` beneath the overrides, so a profile's own value never applies, a picked key replaces it, and the key starts at
 that value. A key sing-tun reads on some platforms only is listed only there
 (`_isRead` in `lib/views/config/tun.dart`): strict route on Linux and Windows, the interface, user ID and port filters
@@ -108,25 +112,25 @@ an on toggle and none of an off one. That release had no custom profiles, so its
 
 ## Listener Exposure
 
-`_makeRealProfileTask` in `lib/common/task.dart` writes `mixed-port`, `allow-lan`, and `external-controller` into every
-generated profile. With `allow-lan` off, mihomo's `genAddr` binds each listener to `127.0.0.1`; the external controller is
-`ExternalControllerStatus.close` by default and never binds anywhere but loopback. The task also clears
-`external-controller-tls`, `-unix` and `-pipe` in every mode: the unix and pipe controllers answer without a secret, and
-the unix one unlinks whatever file sits at its path before opening it to everyone, so a profile may not choose them.
-A URL subscription is sanitized before anything else (`sanitizeSubscriptionConfig`): it loses the extra inbounds
-`listeners`, `tunnels`, `ss-config`, `vmess-config` and `tuic-server`, and also `iptables`, its NTP system time write
-and `tls.custom-certificates`, but keeps `dns.listen`, which a `proxy-server-nameserver` of the same profile may point
-at. The user can trust one subscription (`Profile.trustInbounds`, off for new and existing profiles), which keeps its
-five inbound keys and nothing else of that list. When an apply drops inbounds, `ignoredInboundsProvider` carries their
-count to a banner that opens the profile's settings.
+The Core makes every profile from a recipe (Concord's `compose`, `docs/usage.md` in the submodule): the source file,
+what the source may set, its script and the patch `recipePatchOf` writes over the result. The patch writes `mixed-port`,
+`allow-lan` and the other ports into every profile. With `allow-lan` off, mihomo's `genAddr` binds each listener to
+`127.0.0.1`. The external controller is the host's alone: a host-driven Core takes it from `HostSettings` and never opens
+one a profile names, `external-controller-tls`, `-unix` and `-pipe` included.
+A URL subscription's recipe holds the source to what it may set (`sourceRecipeOf`): `system: false` drops `iptables`,
+its NTP system time write and `tls.custom-certificates`, and `inbounds: false` closes the extra inbounds `listeners`,
+`tunnels`, `ss-config`, `vmess-config` and `tuic-server`, `dns.listen` and the source's own ports. The user can trust
+one subscription (`Profile.trustInbounds`, off for new and existing profiles), which sends `inbounds: true`. When an
+apply drops inbounds, the Core counts them in its compose report and `ignoredInboundsProvider` carries the count to a
+banner that opens the profile's settings.
 
-A local file or custom profile is not sanitized: outside a Developer build it keeps those inbound keys, `iptables`,
+A local file or custom profile is trusted: outside a Developer build it keeps those inbound keys, `iptables`,
 `dns.listen` and `ntp.write-to-system`. Extra inbounds can bypass the app's LAN and authentication settings, and a TUN
 listener can change routing independently of the app's TUN toggle. These network and clock effects are an accepted
-boundary for a config the user wrote or trusted; they are not treated as arbitrary filesystem modification. The task
-disables `iptables` when its `inbound-interface` contains a space, because mihomo interpolates it into commands and
-splits their arguments on spaces. A Developer build clears the extra inbounds and iptables of every profile, trusted or not,
-closes DNS listening and disables NTP system time writes even after local overrides.
+boundary for a config the user wrote or trusted; they are not treated as arbitrary filesystem modification. A custom
+profile, and the empty one an app without a profile runs, is a source the app writes to `profiles/sources`. A Developer
+build sends every recipe with `host-effects: false`, which turns off the extra inbounds, iptables, DNS listening, NTP
+system time writes, TUN and the controller of every profile, trusted or not.
 
 The editor completes a key, proxy type, group type or rule type only where Concord applies it (T0 or
 T1): `lib/features/editor/generated/concord_tiers.dart` carries the tiers of `concord/schema/config-schema.json`, and
@@ -135,11 +139,12 @@ checks. Fields the schema has no tiers for, inside proxies and listeners, are li
 
 An open external controller always has a secret, because mihomo serves a controller with an empty one to every local
 user and, through CORS, to any page the user visits. `PatchClashConfig.secret` is that secret and it belongs to FlClash,
-as the address does: the task writes it over whatever the profile carries, and `ConfigPatch.host` hands the same value
+as the address does: every apply carries it as `HostSettings`, which a hosted Core takes over any a profile names, and
+`ConfigPatch.host` hands the same value
 to a running Core, which restarts the controller when it changes. `ensureControllerSecret` keeps the pair consistent
 (an open controller gets a generated secret, a closed one drops it, so every opening rotates it) and runs where a
 config enters the app: the settings toggle, startup, and `writeConfig` for a restored backup. `effectiveConfigOf`
-reports a controller without a secret as closed, and `_makeRealProfileTask` independently closes it without a secret
+reports a controller without a secret as closed, and `hostSettingsOf` independently closes it without a secret
 or in a Developer build, so a writer that skips `ensureControllerSecret` opens nothing. The settings page shows the secret in
 an editable row, which refuses an empty value.
 
@@ -147,7 +152,7 @@ The loopback listener takes local connections without authentication by default:
 every external local consumer a proxy client exists for. The binding only guarantees traffic originates on the device;
 it does not isolate programs already running there, so on Android any app holding `INTERNET` can use the proxy and learn
 the outbound IP. The opt-in answer is the local authentication setting (`NetworkProps.authentication`), which spans
-four paths that must stay in sync: `_makeRealProfileTask` writes the credentials into `authentication` and force-clears
+four paths that must stay in sync: the recipe's patch writes the credentials into `authentication` and force-clears
 `skip-auth-prefixes` so a profile cannot silently exempt loopback; `ConfigPatch.authentication` applies the same list
 to a running core; `FlClashHttpOverrides` sends the credentials with the app's own proxied requests; and `sharedState`
 withholds the Android VPN system proxy declaration because `ProxyInfo` cannot carry credentials (TUN still captures that
@@ -165,7 +170,7 @@ or a remote party reaching the privileged Core's control or filesystem APIs is a
 A process running as the same account is not stopped. It can ask the Helper to start the Core
 against a socket or pipe it owns, or run a setuid Core against a port it listens on, and so become the host that drives
 a privileged Core: `core.init` chooses the home directory every path check anchors on, and `config.read`,
-`profile.base`, `profile.outbounds` and a `config.setup` or `profile.build` base read any path.
+`profile.preview` and the source and script of a recipe read any path.
 The Core connects to whatever address it is given and cannot tell that host from FlClash. An account check cannot
 distinguish it from a same-account process that can already read FlClash's memory and files. This remains a user-to-root
 or user-to-SYSTEM privilege escalation, not a complete security fix. An open external
@@ -202,7 +207,7 @@ route lists reach it as TUN override keys (see DNS, NTP and Sniffer Overrides). 
 `Tun` key a key of the Core's `tun` section (`concordKeys('tun')`) and pins what `coreJson` sends.
 
 `NetworkProps.bypassPrivateRoute` adds `privateRouteAddress` to the excluded routes, through `TunExt.excludedRoutes` on
-Android and `_makeRealProfileTask` on desktop. VpnService can only add routes before Android 13, so
+Android and the recipe's patch on desktop. VpnService can only add routes before Android 13, so
 `Tun.vpnRouteAddress` cuts the exclusions out of the routes with `subtractCidrs` and lists every family it routes;
 `VpnOptions.addRoutes` installs the final prefixes, so an empty list adds no routes and two /0s route both
 families. A config saved with the old `routeMode` keeps its
@@ -532,14 +537,15 @@ loads. A Core with no config lists nothing, which leaves the groups already show
 Keep arguments, results and event data as structured JSON values rather than pre-encoded JSON strings; plain domain
 strings, such as country codes or provider contents, remain strings.
 
-A profile file's proxies, groups and rules never cross the bridge. `profile.inspect` returns the config without
-`proxies`, `proxy-groups`, `sub-rules` and `rules`, with their counts, the profile's MATCH rules and a sha256 digest.
-`SetupAction.getProfile` patches it as before and sends the result as the overlay of a `MergedProfile`. The Core puts the
-profile's bulk sections into the overlay, appends the profile's rules after the overlay's, writes `config.yaml` for the
-Android service and the controller's reload, and parses it. The preview reads the YAML `profile.build` returns, and the
-extend page only the names and types `profile.outbounds` lists; a script extension still needs the whole config from
-`config.read`. A method that can return tens of megabytes (`profile.build`, `config.read`) takes `output: {file}` naming
-a file inside the Core's home; a result above the message limit is `payload_too_large`.
+A profile file's proxies, groups and rules never cross the bridge. The app sends a recipe (`ComposeProfile`) and the
+Core reads the source, runs its script, lays the patch over it, resolves the outbound references, writes `config.yaml`
+for the Android service and the controller's reload, and parses it. `profile.preview` makes the same profile without
+applying it and returns the names and types of its outbounds, its MATCH rules, its rule count and the digest an apply
+of it would return; `SetupAction.getProfile` previews the recipe it builds, the extend page and the tailnet targets
+preview the source recipe alone, script included, and the preview page asks for the whole `document`. An apply is left
+out only by `canSkipApply` in `lib/state.dart`: the same digest, the same recipe and the same settings beside them as
+the config the Core runs. A method that can return tens of megabytes (`config.read`) takes `output: {file}` naming a
+file inside the Core's home; a result above the message limit is `payload_too_large`.
 
 Event delivery is intentionally non-blocking. Each stream declares one policy (`latest`, `drop_oldest` or `resync`),
 the consumer grants credit, and a batch closes at `maxBatchMs` or `maxBatchBytes`:
@@ -1681,10 +1687,9 @@ rewritten; each owner reads the flag where it would otherwise act:
   `ExternalControllerStatus.close`, so the generated profile and every `updateConfig` carry no TUN and an empty
   `external-controller`, which binds no controller port, while the settings keep the
   user's values and the installed app keeps `127.0.0.1:9090`. `SetupAction.requestAdmin` skips authorization.
-- System clock: `_makeRealProfileTask` sets `write-to-system: false` on whatever `ntp` section the generated profile
-  ends up with, so neither the user's override nor the profile's own NTP config can move the host's time.
-- Profile listeners and firewall rules: `_makeRealProfileTask` clears `listeners`, `tunnels`, `ss-config`,
-  `vmess-config`, `tuic-server` and `iptables`, and closes `dns.listen`, preventing profile-only changes during apply.
+- System clock, profile listeners and firewall rules: every recipe goes with `host-effects: false`, so the Core turns
+  off `ntp.write-to-system`, `listeners`, `tunnels`, `ss-config`, `vmess-config`, `tuic-server`, `iptables` and
+  `dns.listen` whoever set them, and a later `config.patch` that would turn on TUN or the controller is refused.
 - System proxy: `systemProxyQueue` in `lib/common/proxy.dart` is `null`, so `ProxyManager` and exit cleanup never
   write the OS setting, not even the stop that would clear what the installed app configured.
 - System DNS: with no TUN in the generated profile the Core registers no resolver, and `restoreLegacySystemDns` does
@@ -2128,22 +2133,11 @@ the project ships; the hook refuses `stable` and a target missing from that list
   exit only when this run set it, since a stop also clears a proxy, PAC or auto-detect setting someone else made.
   Nothing is stored, so a launch leaves alone the proxy a crashed run left.
 
-## Profile Script Engine
+## Profile Scripts
 
-`lib/common/javascript.dart` sends the profile as JSON to `evaluate_script`, which runs `main(config)` on QuickJS and
-returns the JSON the script produced. Nothing about the script runs in Dart.
-
-- `rquickjs` carries pre-generated bindings for every target this project builds except the Android ones, so Android
-  builds enable its `bindgen` feature. That needs the NDK's own libclang and sysroot: `native_toolchain_rust` exports
-  the sysroot through `BINDGEN_EXTRA_CLANG_ARGS_<target>`, and `hook/build.dart` adds `LIBCLANG_PATH` from the NDK
-  toolchain Flutter hands the hook, because bindgen otherwise loads whatever libclang the host has, or none.
-- Evaluation is bounded: an interrupt deadline, a memory ceiling and an output limit, each sized by the profile handed
-  in (`Budget::for_input`), because a script that never returns would otherwise hold the profile forever. `console` is
-  installed before the script runs, since scripts written for other clients log as they work.
-- `rust/tests/fixtures/profile_script.js` is the compatibility regression: an extension script written for the suite that
-  performs the transform real ones perform, so it exercises `Map`/`Set`, spread, destructuring, optional chaining,
-  nullish coalescing, `Object.fromEntries`, named capture groups and lookbehind in one pass. Keep it first-party and
-  free of external URLs — vendoring somebody's published script here carries their attribution and their links.
+A profile's script runs in the Core, as a step of its recipe: `main(config)` takes the source and returns the profile,
+and the patch goes over what it returns. The app keeps no JavaScript engine; a bound script whose file is gone still
+goes in the recipe, so the Core refuses it and the profile falls back with the reason rather than running unscripted.
 
 ## Rust Helper Service
 

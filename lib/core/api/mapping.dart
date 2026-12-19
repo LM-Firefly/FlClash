@@ -292,15 +292,6 @@ models.ServiceCheckItem serviceCheckItemOf(ServiceItem item) =>
       routeVersion: item.stamp.version,
     );
 
-models.ProfileBase profileBaseOf(ProfileInspect inspect) => models.ProfileBase(
-  config: inspect.config,
-  digest: inspect.digest,
-  matchRules: inspect.matchRules,
-  proxies: inspect.proxies,
-  proxyGroups: inspect.proxyGroups,
-  rules: inspect.rules,
-);
-
 CoreOptionsArg coreOptionsArgOf(models.CoreOptions options) => CoreOptionsArg(
   testUrl: options.testUrl,
   skipCertVerify: options.skipCertVerify,

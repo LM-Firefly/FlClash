@@ -14,7 +14,6 @@ import 'api/launch.dart';
 import 'api/link.dart';
 import 'api/network.dart';
 import 'api/proxy.dart';
-import 'api/script.dart';
 import 'api/tray.dart';
 import 'api/wifi.dart';
 import 'api/window.dart';

@@ -47,7 +47,7 @@ callbacks, application exit, and crash/disconnect recovery all reach it. Always-
 ## Config Keys Sent To The Core
 
 The wire key is the contract; the Dart field and the Rust field are not. When a change adds, drops, gates or renames
-a key in the profile `makeRealProfileTask` builds or in `configPatchOf`:
+a key in the patch `recipePatchOf` builds or in `configPatchOf`:
 
 1. Change the setting in `test/core/sent_config_golden_test.dart` if it is new, so every platform's golden carries
    it with a non-default value.

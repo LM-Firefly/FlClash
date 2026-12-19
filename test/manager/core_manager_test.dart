@@ -151,6 +151,9 @@ _Harness _harness() {
   ).thenAnswer((_) => feeds.engine.stream);
   when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
   when(() => mocks.api.providers()).thenAnswer((_) async => const []);
+  when(
+    () => mocks.api.previewProfile(any(), document: any(named: 'document')),
+  ).thenAnswer((_) async => const ProfilePreview());
   return (mocks: mocks, feeds: feeds);
 }
 
@@ -293,7 +296,7 @@ Future<void> _waitForSetupToSettle(
   });
 }
 
-Future<List<WarningInfo>> _applied(MockCoreApi api) => api.applyConfig(
+Future<ConfigApplyResult> _applied(MockCoreApi api) => api.applyConfig(
   profile: any(named: 'profile'),
   selection: any(named: 'selection'),
   options: any(named: 'options'),
@@ -306,7 +309,8 @@ void main() {
 
   setUpAll(() async {
     registerFallbackValue(const CoreOptionsArg(testUrl: ''));
-    registerFallbackValue(const WholeProfile('/'));
+    registerFallbackValue(const ComposeProfile(Recipe(source: '/')));
+    registerFallbackValue(const Recipe(source: '/'));
     registerFallbackValue(const ConfigPatch());
     registerFallbackValue(LogLevel.info);
     registerFallbackValue(
@@ -2436,20 +2440,21 @@ void main() {
       when(
         () => api.readConfig(any()),
       ).thenAnswer((_) async => const ConfigReadOutput(config: {}));
-      when(() => api.inspectProfile(any())).thenAnswer(
-        (_) async => const ProfileInspect(
-          config: {},
+      when(
+        () => api.previewProfile(any(), document: any(named: 'document')),
+      ).thenAnswer(
+        (_) async => const ProfilePreview(
+          proxies: [
+            OutboundRef(name: name, type: 'vless'),
+            OutboundRef(name: 'B', type: 'trojan'),
+          ],
           digest: 'imported',
-          matchRules: [],
-          proxies: 2,
-          proxyGroups: 0,
-          rules: 0,
         ),
       );
       var setupCalls = 0;
       when(() => _applied(api)).thenAnswer((_) async {
         setupCalls++;
-        return const [];
+        return const ConfigApplyResult();
       });
       final container = await _pumpCoreManager(
         tester,
@@ -2694,7 +2699,7 @@ void main() {
               },
             });
           }
-          return const [];
+          return const ConfigApplyResult();
         });
         when(
           () => harness.mocks.api.lastWarnings(),
@@ -2903,11 +2908,14 @@ void main() {
         final firstHarness = _harness();
         _endProxyWatch(firstHarness);
         when(
-          () => firstHarness.mocks.api.inspectProfile(any()),
+          () => firstHarness.mocks.api.previewProfile(
+            any(),
+            document: any(named: 'document'),
+          ),
         ).thenThrow(Exception('script threw'));
         when(
           () => _applied(firstHarness.mocks.api),
-        ).thenAnswer((_) async => const []);
+        ).thenAnswer((_) async => const ConfigApplyResult());
         final firstContainer = await _pumpConnected(
           tester,
           firstHarness,
@@ -3017,19 +3025,15 @@ void main() {
           isEmpty,
         );
 
-        when(() => secondHarness.mocks.api.inspectProfile(any())).thenAnswer(
-          (_) async => const ProfileInspect(
-            config: {},
-            digest: 'fixed',
-            matchRules: [],
-            proxies: 0,
-            proxyGroups: 0,
-            rules: 0,
+        when(
+          () => secondHarness.mocks.api.previewProfile(
+            any(),
+            document: any(named: 'document'),
           ),
-        );
+        ).thenAnswer((_) async => const ProfilePreview(digest: 'fixed'));
         when(
           () => _applied(secondHarness.mocks.api),
-        ).thenAnswer((_) async => const []);
+        ).thenAnswer((_) async => const ConfigApplyResult());
         when(() => secondHarness.mocks.api.general()).thenAnswer((_) async {
           generalCalls++;
           return generalState(

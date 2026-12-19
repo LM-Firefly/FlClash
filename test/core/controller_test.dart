@@ -58,7 +58,7 @@ List<({String path, String text})> _stubConfigChecks(MockCoreApi api) {
   return checked;
 }
 
-const _profile = WholeProfile('/p.yaml');
+const _profile = ComposeProfile(Recipe(source: '/p.yaml'));
 
 void main() {
   late CoreMocks mocks;
@@ -67,7 +67,8 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const ConfigPatch());
-    registerFallbackValue(const WholeProfile('/'));
+    registerFallbackValue(const ComposeProfile(Recipe(source: '/')));
+    registerFallbackValue(const Recipe(source: '/'));
     registerFallbackValue(const CoreOptionsArg(testUrl: ''));
     registerFallbackValue(<JsonMap>[]);
     registerFallbackValue(_host);
@@ -337,13 +338,19 @@ void main() {
             host: any(named: 'host'),
             tailscaleInbound: any(named: 'tailscaleInbound'),
           ),
-        ).thenAnswer((_) async => const []);
+        ).thenAnswer((_) async => const ConfigApplyResult());
       }
 
-      test('applies the profile with its overlay and selection', () async {
+      test('applies the recipe with the selection', () async {
         stubApply();
+        const recipe = Recipe(
+          source: '/p.yaml',
+          patch: [
+            PatchEntry.replace(['mode'], 'global'),
+          ],
+        );
         await controller.setupConfig(
-          profile: const MergedProfile('/p.yaml', overlay: {'mode': 'global'}),
+          profile: const ComposeProfile(recipe),
           selection: const {'G': 'P'},
           options: _options,
           host: _host,
@@ -354,11 +361,11 @@ void main() {
           () => api.applyConfig(
             profile: any(
               named: 'profile',
-              that: isA<MergedProfile>()
-                  .having((profile) => profile.path, 'path', '/p.yaml')
-                  .having((profile) => profile.overlay, 'overlay', {
-                    'mode': 'global',
-                  }),
+              that: isA<ComposeProfile>().having(
+                (profile) => profile.recipe,
+                'recipe',
+                recipe,
+              ),
             ),
             selection: {'G': 'P'},
             host: _host,
@@ -454,7 +461,7 @@ void main() {
           ),
         ).thenAnswer((_) {
           events.add('setup');
-          return Future.value(const []);
+          return Future.value(const ConfigApplyResult());
         });
         final setupFuture = controller.setupConfig(
           profile: _profile,
@@ -588,7 +595,7 @@ void main() {
 
       test('answers the preload error when the apply succeeds', () async {
         stubApply();
-        final failure = await controller.setupConfig(
+        final applied = await controller.setupConfig(
           profile: _profile,
           selection: const {},
           options: _options,
@@ -598,7 +605,7 @@ void main() {
         );
 
         expect(
-          failure?.$1,
+          applied.preloadFailure?.$1,
           isA<StateError>().having(
             (e) => e.message,
             'message',
@@ -689,88 +696,15 @@ void main() {
 
     Future<String> profilePath(int id) => appPath.getProfilePath('$id');
 
-    test('readConfig reads the profile of the id', () async {
-      final path = await profilePath(7);
+    test('previewProfile asks the Core what a recipe makes', () async {
+      final recipe = Recipe(source: await profilePath(7));
       when(
-        () => api.readConfig(path),
-      ).thenAnswer((_) async => const ConfigReadOutput(config: {'port': 1}));
+        () => api.previewProfile(recipe, document: true),
+      ).thenAnswer((_) async => const ProfilePreview(document: 'mode: rule'));
 
-      expect(await controller.readConfig(7), {'port': 1});
-    });
+      final preview = await controller.previewProfile(recipe, document: true);
 
-    test('readConfig is empty when the Core returns no config', () async {
-      when(
-        () => api.readConfig(any()),
-      ).thenAnswer((_) async => const ConfigReadOutput());
-
-      expect(await controller.readConfig(7), isEmpty);
-    });
-
-    test('getProfileOutbounds lists names and types', () async {
-      final path = await profilePath(7);
-      when(() => api.profileOutbounds(path)).thenAnswer(
-        (_) async => const ProfileOutbounds(
-          proxies: [OutboundRef(name: 'a', type: 'ss')],
-          proxyGroups: [OutboundRef(name: 'G', type: 'select')],
-        ),
-      );
-
-      expect(await controller.getProfileOutbounds(7), {
-        'proxies': [
-          {'name': 'a', 'type': 'ss'},
-        ],
-        'proxy-groups': [
-          {'name': 'G', 'type': 'select'},
-        ],
-      });
-    });
-
-    test('buildProfile returns the text the Core built', () async {
-      const base = SetupBase(path: '/p.yaml', overlay: {'mode': 'global'});
-      when(
-        () => api.buildProfile('/p.yaml', {'mode': 'global'}),
-      ).thenAnswer((_) async => const TextOutput(text: 'mode: global'));
-
-      expect(await controller.buildProfile(base), 'mode: global');
-    });
-
-    test('buildProfile is empty when the Core returns no text', () async {
-      when(
-        () => api.buildProfile(any(), any()),
-      ).thenAnswer((_) async => const TextOutput());
-
-      expect(
-        await controller.buildProfile(
-          const SetupBase(path: '/p.yaml', overlay: {}),
-        ),
-        isEmpty,
-      );
-    });
-
-    test('getProfileBase drops the rules from the config', () async {
-      final path = await profilePath(7);
-      when(() => api.inspectProfile(path)).thenAnswer(
-        (_) async => const ProfileInspect(
-          config: {
-            'port': 1,
-            'rule': ['MATCH,DIRECT'],
-          },
-          digest: 'd',
-          matchRules: ['MATCH,DIRECT'],
-          proxies: 2,
-          proxyGroups: 1,
-          rules: 3,
-        ),
-      );
-
-      final result = await controller.getProfileBase(7);
-
-      expect(result.path, path);
-      expect(result.base.config, {'port': 1});
-      expect(result.base.digest, 'd');
-      expect(result.base.proxies, 2);
-      expect(result.base.proxyGroups, 1);
-      expect(result.base.rules, 3);
+      expect(preview.document, 'mode: rule');
     });
   });
 

@@ -27,6 +27,7 @@ import '../../helpers/test_app.dart';
 import '../../helpers/test_database_providers.dart';
 import '../../helpers/test_profiles.dart';
 import '../../helpers/host_scaffold.dart';
+import '../../helpers/applied.dart';
 
 const _gib = 1024 * 1024 * 1024;
 
@@ -230,7 +231,7 @@ void main() {
   }
 
   void applyCounts(ConfigCounts counts) {
-    globalState.appliedConfig = AppliedRunning('applied', (
+    globalState.appliedConfig = AppliedRunning(appliedKey, (
       counts: counts,
       inputs: const (
         SetupState(
@@ -687,11 +688,7 @@ void main() {
 
   test('counts provider proxies but not provider rules', () {
     final stats = profileStatsOf(
-      configCountsOf({
-        'proxies': [{}],
-        'proxy-groups': [{}, {}],
-        'rules': ['MATCH,DIRECT'],
-      }),
+      (groups: 2, proxies: 1, rules: 1),
       [_provider('nodes', 'Proxy', 4), _provider('ads', 'Rule', 900)],
     );
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
+import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/enum/enum.dart';
 
 import 'dto.dart';
@@ -11,24 +12,15 @@ sealed class ApplyProfile {
   (String, JsonMap) get source;
 }
 
-final class MergedProfile extends ApplyProfile {
-  final String path;
-  final JsonMap overlay;
+/// The profile [recipe] makes; one that makes nothing loadable leaves the
+/// built-in default, reported as rejected with why.
+final class ComposeProfile extends ApplyProfile {
+  final Recipe recipe;
 
-  const MergedProfile(this.path, {required this.overlay});
-
-  @override
-  (String, JsonMap) get source =>
-      ('merged', {'path': path, 'overlay': overlay});
-}
-
-final class WholeProfile extends ApplyProfile {
-  final String path;
-
-  const WholeProfile(this.path);
+  const ComposeProfile(this.recipe);
 
   @override
-  (String, JsonMap) get source => ('whole', {'path': path});
+  (String, JsonMap) get source => ('compose', {'compose': recipe.toJson()});
 }
 
 /// The built-in default, for a profile the app could not build.
@@ -255,7 +247,7 @@ abstract interface class CoreApi {
   Future<void> stopEngine();
 
   /// With [generation], the apply is for that connection only.
-  Future<List<WarningInfo>> applyConfig({
+  Future<ConfigApplyResult> applyConfig({
     required ApplyProfile profile,
     required Map<String, String> selection,
     required CoreOptionsArg options,
@@ -278,15 +270,7 @@ abstract interface class CoreApi {
 
   Future<ConfigReadOutput> readConfig(String profilePath, {String? outputFile});
 
-  Future<ProfileInspect> inspectProfile(String profilePath);
-
-  Future<ProfileOutbounds> profileOutbounds(String profilePath);
-
-  Future<TextOutput> buildProfile(
-    String profilePath,
-    JsonMap overlay, {
-    String? outputFile,
-  });
+  Future<ProfilePreview> previewProfile(Recipe recipe, {bool document = false});
 
   Future<void> clearEffect(int profileId);
 

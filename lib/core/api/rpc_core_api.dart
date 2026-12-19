@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/constant.dart';
+import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/enum/enum.dart';
 
 import 'core_api.dart';
@@ -149,7 +150,7 @@ final class RpcCoreApi implements CoreApi {
   Future<void> stopEngine() => _command('engine.stop');
 
   @override
-  Future<List<WarningInfo>> applyConfig({
+  Future<ConfigApplyResult> applyConfig({
     required ApplyProfile profile,
     required Map<String, String> selection,
     required CoreOptionsArg options,
@@ -160,7 +161,7 @@ final class RpcCoreApi implements CoreApi {
     final (kind, fields) = profile.source;
     return _call(
       'config.apply',
-      (r) => warningsOf(_object(r)),
+      (r) => ConfigApplyResult.fromJson(_object(r)),
       generation: generation,
       params: {
         'source': {
@@ -214,32 +215,13 @@ final class RpcCoreApi implements CoreApi {
   );
 
   @override
-  Future<ProfileInspect> inspectProfile(String profilePath) => _call(
-    'profile.inspect',
-    (r) => ProfileInspect.fromJson(_object(r)),
-    params: {'profile': _profile(profilePath)},
-  );
-
-  @override
-  Future<ProfileOutbounds> profileOutbounds(String profilePath) => _call(
-    'profile.outbounds',
-    (r) => ProfileOutbounds.fromJson(_object(r)),
-    params: {'profile': _profile(profilePath)},
-  );
-
-  @override
-  Future<TextOutput> buildProfile(
-    String profilePath,
-    JsonMap overlay, {
-    String? outputFile,
+  Future<ProfilePreview> previewProfile(
+    Recipe recipe, {
+    bool document = false,
   }) => _call(
-    'profile.build',
-    (r) => TextOutput.fromJson(_object(r)),
-    params: {
-      'profile': _profile(profilePath),
-      'overlay': overlay,
-      ..._output(outputFile),
-    },
+    'profile.preview',
+    (r) => ProfilePreview.fromJson(_object(r)),
+    params: {'compose': recipe.toJson(), if (document) 'document': true},
   );
 
   @override

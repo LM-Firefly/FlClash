@@ -197,41 +197,6 @@ abstract class ConfigInputs with _$ConfigInputs {
   }) = _ConfigInputs;
 }
 
-@freezed
-abstract class MakeRealProfileState with _$MakeRealProfileState {
-  const factory MakeRealProfileState({
-    required String profilesPath,
-    required int? profileId,
-    required Map<String, dynamic> rawConfig,
-    required PatchClashConfig realPatchConfig,
-    @Default(ProfileOverrides()) ProfileOverrides overrides,
-    @Default(false) bool bypassPrivateRoute,
-    required bool appendSystemDns,
-
-    /// `Platform.operatingSystem` of the Core the config is for; null is this one.
-    String? os,
-    required List<ProxyGroup> proxyGroups,
-    required List<Rule> rules,
-    required List<Rule> addedRules,
-    required String defaultUA,
-    @Default([]) List<String> authentication,
-
-    /// Keeps the built config as an object beside its text, for a profile
-    /// whose Core merges it over the profile's own file.
-    @Default(false) bool keepOverlay,
-    @Default({}) Map<String, dynamic> injectedProxyProviders,
-    @Default({}) Map<String, dynamic> injectedRuleProviders,
-    @Default({}) Map<String, String> exitTargets,
-
-    /// The profile's own outbounds when [rawConfig] does not carry them.
-    Set<String>? outboundNames,
-    String? defaultExitTarget,
-    @Default(false) bool developerBuild,
-    @Default([]) List<MitmModuleSource> mitmModules,
-    @Default(defaultTailscale) Tailscale tailscale,
-  }) = _MakeRealProfileState;
-}
-
 /// A module as the Core is handed it in `mitm.modules`, with what the profile
 /// build still does from its reading: map its [policies] to outbounds and
 /// route the TUN by its [network].

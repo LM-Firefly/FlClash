@@ -26,9 +26,10 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../helpers/core_mocks.dart';
 import '../helpers/test_profiles.dart';
 import '../helpers/test_app.dart';
+import '../helpers/applied.dart';
 
 void _apply(ProviderContainer scoped, Tailscale active) {
-  globalState.appliedConfig = AppliedRunning('known', (
+  globalState.appliedConfig = AppliedRunning(appliedKey, (
     counts: (groups: 0, proxies: 0, rules: 0),
     inputs: (
       const SetupState(

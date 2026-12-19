@@ -7,7 +7,6 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
-import 'package:yaml/yaml.dart';
 
 import '../helpers/app_paths.dart';
 
@@ -1183,30 +1182,25 @@ void main() {
     };
     expect(rules, {10: 1, 11: 0, 12: 0});
 
-    final real = await makeRealProfileTask(
-      MakeRealProfileState(
-        profilesPath: '/profiles',
-        profileId: 1,
-        rawConfig: {
-          'proxies': [
-            {'name': 'HK', 'type': 'ss'},
-          ],
-          'rules': ['MATCH,DIRECT'],
-        },
-        realPatchConfig: const PatchClashConfig(),
+    final patch = recipePatchOf(
+      PatchInputs(
+        patchConfig: const PatchClashConfig(),
         appendSystemDns: false,
-        proxyGroups: const [],
-        rules: const [],
         addedRules: await database.rulesDao.queryAddedRules(1).get(),
         defaultUA: 'FlClash-Test',
         exitTargets: profiles[1]!,
       ),
     );
-    expect((loadYaml(real.yaml) as YamlMap)['rules'], [
-      'DOMAIN,b.example,DIRECT',
-      'DOMAIN,a.example,HK',
-      'MATCH,DIRECT',
-    ]);
+    expect(
+      patch.singleWhere((entry) => pointerOf(entry.path) == '/rules').value,
+      [
+        'DOMAIN,b.example,DIRECT',
+        {
+          'rule': 'DOMAIN,a.example',
+          ...outboundRef(['HK', 'MATCH'], otherwise: matchOutbound),
+        },
+      ],
+    );
   });
 
   test(

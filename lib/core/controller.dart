@@ -168,8 +168,9 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
   }
 
   /// Throws what the apply threw. A preload that failed beside an apply that
-  /// took is returned instead, so the caller settles the apply first.
-  Future<(Object, StackTrace)?> setupConfig({
+  /// took is returned with its result, so the caller settles the apply first.
+  Future<({ConfigApplyResult result, (Object, StackTrace)? preloadFailure})>
+  setupConfig({
     required ApplyProfile profile,
     required Map<String, String> selection,
     required CoreOptions options,
@@ -187,11 +188,19 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
       generation: generation,
     );
     try {
-      await (apply, preloadInvoke?.call() ?? Future<void>.value()).wait;
+      final (result, _) = await (
+        apply,
+        preloadInvoke?.call() ?? Future<void>.value(),
+      ).wait;
+      return (result: result, preloadFailure: null);
     } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (error) {
       final (applyError, preloadError) = error.errors;
       if (applyError == null) {
-        return (preloadError!.error, preloadError.stackTrace);
+        final (result, _) = error.values as (ConfigApplyResult?, void);
+        return (
+          result: result!,
+          preloadFailure: (preloadError!.error, preloadError.stackTrace),
+        );
       }
       if (preloadError != null) {
         commonPrint.log(
@@ -201,57 +210,15 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
       }
       Error.throwWithStackTrace(applyError.error, applyError.stackTrace);
     }
-    return null;
   }
 
   Future<int> updateConfig(ConfigPatch patch, {int? generation}) =>
       api.patchConfig(patch, generation: generation);
 
-  Future<Map<String, dynamic>> readConfig(
-    int id, {
-    bool requiredContent = false,
-  }) async {
-    final path = await appPath.getProfilePath(id.toString());
-    final read = await api.readConfig(path);
-    if (requiredContent && read.config == null) {
-      throw StateError('Missing profile content');
-    }
-    return read.config ?? {};
-  }
-
-  Future<Map<String, dynamic>> getProfileOutbounds(int id) async {
-    final outbounds = await api.profileOutbounds(
-      await appPath.getProfilePath(id.toString()),
-    );
-    return {
-      'proxies': [
-        for (final item in outbounds.proxies)
-          {'name': item.name, 'type': item.type},
-      ],
-      'proxy-groups': [
-        for (final item in outbounds.proxyGroups)
-          {'name': item.name, 'type': item.type},
-      ],
-    };
-  }
-
-  Future<String> buildProfile(SetupBase base) async {
-    final built = await api.buildProfile(base.path, base.overlay);
-    return built.text ?? '';
-  }
-
-  Future<String?> getProfileMatchTarget(int id) async {
-    final path = await appPath.getProfilePath(id.toString());
-    return lastMatchTarget((await api.inspectProfile(path)).matchRules);
-  }
-
-  Future<({ProfileBase base, String path})> getProfileBase(int id) async {
-    final path = await appPath.getProfilePath(id.toString());
-    final inspect = await api.inspectProfile(path);
-    final base = profileBaseOf(inspect);
-    final config = Map<String, dynamic>.from(base.config)..remove('rule');
-    return (base: base.copyWith(config: config), path: path);
-  }
+  Future<ProfilePreview> previewProfile(
+    Recipe recipe, {
+    bool document = false,
+  }) => api.previewProfile(recipe, document: document);
 }
 
 final coreController = CoreController();

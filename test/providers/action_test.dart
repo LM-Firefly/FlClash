@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:fl_clash/bootstrap.dart';
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/constant.dart';
+import 'package:fl_clash/common/path.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart' as db;
@@ -54,6 +55,44 @@ void main() {
 
       expect(container.read(currentProfileIdProvider), isNull);
       expect(setup.running, isEmpty);
+    });
+
+    test('deleting a profile removes its file and the source written for '
+        'it', () async {
+      final root = Directory.systemTemp.createTempSync('profiles_action');
+      addTearDown(() => root.deleteSync(recursive: true));
+      await useAppPaths(root);
+      final custom = Profile.normal(label: 'Custom');
+      final kept = Profile.normal(label: 'Kept');
+      final mocks = coreMocks();
+      when(() => mocks.api.clearEffect(any())).thenAnswer((_) async {});
+      Future<File> write(String path) async => File(path)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('proxies: []');
+      final file = await write(await appPath.getProfilePath('${custom.id}'));
+      final source = await write(
+        await appPath.getProfileSourcePath('${custom.id}'),
+      );
+      final keptSource = await write(
+        await appPath.getProfileSourcePath('${kept.id}'),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          currentProfileIdProvider.overrideWithBuild((_, _) => kept.id),
+          profilesProvider.overrideWith(() => TestProfiles([custom, kept])),
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          setupActionProvider.overrideWith(_RecordingSetup.new),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container
+          .read(profilesActionProvider.notifier)
+          .deleteProfile(custom.id);
+
+      expect(file.existsSync(), isFalse);
+      expect(source.existsSync(), isFalse);
+      expect(keptSource.existsSync(), isTrue);
     });
 
     test('keeps edited profile data when remote update fails', () async {

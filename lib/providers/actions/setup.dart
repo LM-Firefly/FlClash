@@ -12,7 +12,7 @@ class SetupAction extends _$SetupAction
     core: () => _core,
     admit: _admit,
     admitsTun: _admitsTun,
-    buildProfile: getProfile,
+    buildProfile: _profileBuilder.build,
     recoverMissing: recoverMissingProfile,
   );
   @override
@@ -678,25 +678,17 @@ class SetupAction extends _$SetupAction
     }
   }
 
-  /// With a base, [BuiltProfile.yaml] is only the overlay the Core applies.
-  Future<BuiltProfile> getProfile({
-    required SetupState setupState,
-    required ConfigInputs inputs,
-  }) {
-    return _profileBuilder.build(setupState: setupState, inputs: inputs);
-  }
-
+  /// The whole config the profile's recipe makes, as the Core would run it.
   Future<String> getProfileWithId(int profileId) async {
     try {
-      final setupState = await ref.read(setupStateProvider(profileId).future);
-      final res = await getProfile(
-        setupState: setupState,
+      final recipe = await _profileBuilder.recipeOf(
+        setupState: await ref.read(setupStateProvider(profileId).future),
         inputs: ref.read(configInputsProvider),
       );
-      return switch (res.base) {
-        final base? => await _core.buildProfile(base),
-        null => res.yaml,
-      };
+      final preview = await _core.previewProfile(recipe, document: true);
+      return preview.document ?? '';
+    } on CoreMethodException catch (e) {
+      dialogs.showBanner(e.rejection, level: BannerLevel.error);
     } catch (e) {
       dialogs.showBanner(e.toString(), level: BannerLevel.error);
     }

@@ -812,8 +812,7 @@ void main() {
       List<Rule> own = const [],
       List<Rule> global = const [],
       List<int> disabled = const [],
-      ClashConfig config = outbounds,
-      AsyncValue<ClashConfig?> scripted = const AsyncData(null),
+      AsyncValue<ClashConfig> config = const AsyncData(outbounds),
       List<Override> overrides = const [],
     }) async {
       final container = _containerFor(
@@ -829,8 +828,7 @@ void main() {
           profileDisabledRuleIdsProvider.overrideWith2(
             (_) => _TestProfileDisabledRuleIds(disabled),
           ),
-          clashConfigProvider(profile.id).overrideWithValue(AsyncData(config)),
-          scriptOutboundsProvider(profile.id).overrideWithValue(scripted),
+          clashConfigProvider(profile.id).overrideWithValue(config),
           profileMatchTargetProvider(
             profile.id,
           ).overrideWithValue(const AsyncData('Final')),
@@ -1012,12 +1010,14 @@ void main() {
         tester,
         profile: Profile.normal().copyWith(exitTargets: {'AI': 'HK'}),
         own: [exitRule(1, 'Media'), exitRule(2, 'AI')],
-        config: const ClashConfig(
-          proxies: [Proxy(name: 'HK', type: 'ss')],
-          proxyGroups: [
-            ProxyGroup(id: 1, name: 'Media', type: GroupType.Selector),
-            ProxyGroup(id: 2, name: 'AI', type: GroupType.Selector),
-          ],
+        config: const AsyncData(
+          ClashConfig(
+            proxies: [Proxy(name: 'HK', type: 'ss')],
+            proxyGroups: [
+              ProxyGroup(id: 1, name: 'Media', type: GroupType.Selector),
+              ProxyGroup(id: 2, name: 'AI', type: GroupType.Selector),
+            ],
+          ),
         ),
       );
 
@@ -1088,12 +1088,7 @@ void main() {
         tester,
         profile: Profile.normal().copyWith(scriptId: 7),
         own: [exitRule(1, 'Media')],
-        config: const ClashConfig(
-          proxyGroups: [
-            ProxyGroup(id: 1, name: 'Before', type: GroupType.Selector),
-          ],
-        ),
-        scripted: const AsyncData(
+        config: const AsyncData(
           ClashConfig(
             proxyGroups: [
               ProxyGroup(id: 2, name: 'After', type: GroupType.URLTest),
@@ -1109,10 +1104,6 @@ void main() {
         find.descendant(of: sheet, matching: find.text('After')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: sheet, matching: find.text('Before')),
-        findsNothing,
-      );
       expect(tester.takeException(), null);
     });
 
@@ -1124,7 +1115,7 @@ void main() {
           exitTargets: {'Media': 'HK'},
         ),
         own: [exitRule(1, 'Media')],
-        scripted: const AsyncError(
+        config: const AsyncError(
           MessageException('main is not a function'),
           StackTrace.empty,
         ),

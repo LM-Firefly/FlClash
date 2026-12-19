@@ -513,11 +513,14 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<void> clearEffect(int profileId) async {
-    final profilePath = await appPath.getProfilePath(profileId.toString());
-    final profileFile = File(profilePath);
-    final isExists = await profileFile.exists();
-    if (isExists) {
-      await profileFile.safeDelete(recursive: true);
+    for (final path in [
+      await appPath.getProfilePath('$profileId'),
+      await appPath.getProfileSourcePath('$profileId'),
+    ]) {
+      final file = File(path);
+      if (await file.exists()) {
+        await file.safeDelete(recursive: true);
+      }
     }
     try {
       await _core.api.clearEffect(profileId);

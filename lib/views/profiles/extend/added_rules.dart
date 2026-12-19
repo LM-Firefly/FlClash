@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/api/errors.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/clash_config.dart';
@@ -239,14 +240,7 @@ ClashConfig? _watchOutbounds(WidgetRef ref, int profileId) {
       ],
     );
   }
-  final scripted = ref.watch(profileProvider(profileId).select(_runsScript))
-      ? ref.watch(scriptOutboundsProvider(profileId))
-      : const AsyncData<ClashConfig?>(null);
-  return switch (scripted) {
-    AsyncData(value: final config?) => config,
-    AsyncData() => ref.watch(clashConfigProvider(profileId)).value,
-    _ => null,
-  };
+  return ref.watch(clashConfigProvider(profileId)).value;
 }
 
 String? _watchFallback(WidgetRef ref, int profileId) =>
@@ -303,16 +297,19 @@ class ExitsSection extends ConsumerWidget {
       builder: (context) => Consumer(
         builder: (_, ref, _) {
           final appLocalizations = context.appLocalizations;
-          final scripted =
+          final outbounds =
               ref.watch(profileProvider(profileId).select(_runsScript))
-              ? ref.watch(scriptOutboundsProvider(profileId))
-              : const AsyncData<ClashConfig?>(null);
-          if (scripted case AsyncError(:final error)) {
+              ? ref.watch(clashConfigProvider(profileId))
+              : const AsyncData(ClashConfig());
+          if (outbounds case AsyncError(:final error)) {
             return Scaffold(
               title: exit,
               body: NullStatus(
                 label: appLocalizations.scriptFailed,
-                description: '$error',
+                description: switch (error) {
+                  CoreMethodException(:final rejection) => rejection,
+                  _ => '$error',
+                },
                 illustration: NullStatusIllustration.error,
                 action: TonalButton(
                   size: TonalButtonSize.bar,
@@ -368,7 +365,7 @@ class ExitsSection extends ConsumerWidget {
               ).select((state) => state?.exitTargets[exit] ?? ''),
             ),
             onSelected: (item) => Navigator.of(context).pop(item),
-            loadingStatus: scripted is AsyncLoading
+            loadingStatus: outbounds is AsyncLoading
                 ? const NullStatus(illustration: NullStatusIllustration.proxies)
                 : null,
           );

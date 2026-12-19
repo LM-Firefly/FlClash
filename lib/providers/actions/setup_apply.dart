@@ -133,10 +133,10 @@ class _SetupConfigApplier {
         );
   }
 
-  void _reportIgnoredInbounds(int? profileId, int count) {
+  void _reportIgnoredInbounds(int? profileId, int? count) {
     _ref
         .read(ignoredInboundsProvider.notifier)
-        .value = profileId == null || count == 0
+        .value = profileId == null || count == null || count == 0
         ? null
         : (profileId: profileId, count: count);
   }
@@ -192,12 +192,14 @@ class _SetupConfigApplier {
     return current();
   }
 
-  /// Returns a preload that failed beside an apply the Core took.
-  Future<(Object, StackTrace)?> _pushToCore({
+  /// Returns what the Core took, with a preload that failed beside it.
+  Future<({ConfigApplyResult result, (Object, StackTrace)? preloadFailure})>
+  _pushToCore({
     required Profile? profile,
     required _Build build,
     required CoreOptions options,
     required TailscaleInbound tailscaleInbound,
+    required HostSettings host,
     required DesktopCoreSession? session,
     required void Function() keep,
     required Future<void> Function()? preloadInvoke,
@@ -216,32 +218,19 @@ class _SetupConfigApplier {
         );
       }
     }
-    final ApplyProfile source;
-    ({File file, String yaml})? whole;
-    switch (build) {
-      case _Built(profile: BuiltProfile(:final base?)):
-        source = MergedProfile(base.path, overlay: base.overlay);
-      case _Built(:final profile):
-        final file = File(await appPath.coreTempFilePath);
-        whole = (file: file, yaml: profile.yaml);
-        source = WholeProfile(file.path);
-      case _Unbuilt(:final failure):
-        source = FallbackProfile(failure);
-    }
+    final source = switch (build) {
+      _Built(:final profile) => ComposeProfile(profile.recipe),
+      _Unbuilt(:final failure) => FallbackProfile(failure),
+    };
     final sync = _ref.read(coreStateSyncProvider);
     var outcome = ApplyOutcome.failed;
     sync.applyStarted();
     try {
-      await whole?.file.safeWriteAsString(whole.yaml);
-      final preloadFailure = await _core().setupConfig(
+      final pushed = await _core().setupConfig(
         profile: source,
         selection: _ref.read(selectedMapProvider),
         options: options,
-        host: hostSettingsOf(
-          _ref.read(patchClashConfigProvider),
-          credential: _ref.read(hostCredentialProvider),
-          developerBuild: _ref.read(isDeveloperBuildProvider),
-        ),
+        host: host,
         tailscaleInbound: tailscaleInbound,
         generation: session?.connectionGeneration,
         preloadInvoke: preloadInvoke,
@@ -249,26 +238,41 @@ class _SetupConfigApplier {
       outcome = build is _Unbuilt
           ? ApplyOutcome.rejected
           : ApplyOutcome.applied;
-      return preloadFailure;
+      return pushed;
     } on CoreMethodException catch (error) {
       if (error.kind != 'rejected') {
         rethrow;
       }
       if (error.details case {'fellBack': true}) {
+        outcome = ApplyOutcome.rejected;
       } else {
         keep();
-        throw MessageException(error.message);
+        throw MessageException(error.rejection);
       }
-      outcome = ApplyOutcome.rejected;
+      _reportIgnoredInbounds(profileId, null);
       await loadConfigWarnings();
       _ref.invalidate(activeRulesProvider);
       recordConfig(const AppliedFallback());
       await globalState.safeRun(onUpdated);
-      throw MessageException(error.message);
+      throw MessageException(error.rejection);
     } finally {
       sync.applyEnded(profileId, outcome: outcome);
-      await whole?.file.safeDelete();
     }
+  }
+
+  /// The group the tailnet dials through, unless the profile lacked it.
+  String? _tailnetDialerOf(
+    SetupState state,
+    ConfigInputs inputs,
+    ComposeReport? report,
+  ) {
+    final dialer = state.overrides.tailscaleDialerProxy;
+    if (!inputs.tailscale.enable ||
+        report == null ||
+        report.unresolved.contains(tailnetDialerPointer)) {
+      return null;
+    }
+    return dialer;
   }
 
   void recordConfig(AppliedConfig value) {
@@ -304,7 +308,6 @@ class _SetupConfigApplier {
       try {
         final state = await _ref.read(setupStateProvider(profile?.id).future);
         final built = await _buildProfile(setupState: state, inputs: inputs);
-        _reportIgnoredInbounds(state.profileId, built.ignoredInbounds);
         return _Built(state, built);
       } catch (error) {
         failed = _Unbuilt('build profile: ${compactError(error)}');
@@ -313,6 +316,53 @@ class _SetupConfigApplier {
     }, title: 'build profile');
     return built ?? failed!;
   }
+
+  AppliedConfig _appliedOf(
+    _Build build, {
+    required ConfigInputs inputs,
+    required CoreOptions options,
+    required TailscaleInbound tailscaleInbound,
+    required HostSettings host,
+  }) => switch (build) {
+    _Built(:final state, profile: final built) => AppliedRunning(
+      (
+        digest: built.digest,
+        recipe: built.recipe,
+        tailscaleInbound: tailscaleInbound,
+        host: host.toJson(),
+        options: options,
+      ),
+      (counts: built.counts, inputs: (state, inputs, options)),
+      switch (globalState.appliedConfig) {
+        AppliedRunning(:final via) => via,
+        _ => null,
+      },
+    ),
+    _Unbuilt() => const AppliedFallback(),
+  };
+
+  /// What the Core runs after it took [applied]: the digest it answered for
+  /// the config it saved, and the tailnet dialer its report left.
+  AppliedConfig _pushedOf(
+    AppliedConfig applied,
+    _Build build,
+    ConfigInputs inputs,
+    ConfigApplyResult result,
+  ) => switch ((applied, build)) {
+    (AppliedRunning(:final built, :final key), _Built(:final state)) =>
+      AppliedRunning(
+        (
+          digest: result.digest,
+          recipe: key.recipe,
+          tailscaleInbound: key.tailscaleInbound,
+          host: key.host,
+          options: key.options,
+        ),
+        built,
+        _tailnetDialerOf(state, inputs, result.compose),
+      ),
+    _ => applied,
+  };
 
   Future<SetupResult> apply({
     bool force = false,
@@ -346,6 +396,7 @@ class _SetupConfigApplier {
         profileFailed = build is _Unbuilt;
         final CoreOptions options;
         final TailscaleInbound tailscaleInbound;
+        final HostSettings host;
         final AppliedConfig onceApplied;
         final void Function() keep;
         try {
@@ -356,17 +407,21 @@ class _SetupConfigApplier {
             ),
             _Unbuilt() => const TailscaleInbound(),
           };
-          onceApplied = switch (build) {
-            _Built(:final state, profile: final built) => AppliedRunning(
-              built.md5,
-              (counts: built.counts, inputs: (state, inputs, options)),
-              built.via,
-            ),
-            _Unbuilt() => const AppliedFallback(),
-          };
+          host = hostSettingsOf(
+            _ref.read(patchClashConfigProvider),
+            credential: _ref.read(hostCredentialProvider),
+            developerBuild: _ref.read(isDeveloperBuildProvider),
+          );
+          onceApplied = _appliedOf(
+            build,
+            inputs: inputs,
+            options: options,
+            tailscaleInbound: tailscaleInbound,
+            host: host,
+          );
           if (onceApplied case AppliedRunning(
-            :final md5,
-          ) when md5 == globalState.lastConfigMd5 && !force) {
+            :final key,
+          ) when !force && canSkipApply(globalState.appliedConfig, key)) {
             unchanged = onceApplied;
             return;
           }
@@ -375,13 +430,15 @@ class _SetupConfigApplier {
           prepareFailure = (e, s);
           return;
         }
-        final (Object, StackTrace)? preloadFailure;
+        final ({ConfigApplyResult result, (Object, StackTrace)? preloadFailure})
+        pushed;
         try {
-          preloadFailure = await _pushToCore(
+          pushed = await _pushToCore(
             profile: profile,
             build: build,
             options: options,
             tailscaleInbound: tailscaleInbound,
+            host: host,
             session: session,
             keep: keep,
             preloadInvoke: preloadInvoke,
@@ -395,8 +452,12 @@ class _SetupConfigApplier {
           rethrow;
         }
         // Kept first: what runs after the apply may fail and end the closure.
-        handoffFailure = preloadFailure;
-        await _recordApplied(onceApplied, onUpdated: onUpdated);
+        handoffFailure = pushed.preloadFailure;
+        _reportIgnoredInbounds(profile?.id, pushed.result.compose?.inbounds);
+        await _recordApplied(
+          _pushedOf(onceApplied, build, inputs, pushed.result),
+          onUpdated: onUpdated,
+        );
       },
       silence: true,
       tag: !silence ? LoadingTag.proxies : null,

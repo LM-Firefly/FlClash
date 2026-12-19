@@ -252,6 +252,14 @@ alongside and add the result to the review entry:
 flutter test --run-skipped --tags slow test/views/usage_bars_test.dart
 ```
 
+A test of what a recipe makes reads the profile from the Core's own `concord -t --document` and is skipped unless
+`CONCORD_BIN` names a built `concord`. CI does not set it yet, so run those after changing a recipe or its patch:
+
+```bash
+(cd concord && cargo build -p concord-desktop)
+CONCORD_BIN=concord/target/debug/concord flutter test test/common test/providers/setup_action_test.dart
+```
+
 `plugins/setup/setup_hooks/` is a pure Dart package, checked with `dart analyze` and `dart test` from its own
 directory, which is also what CI runs; `tool/check_plugins.sh` does not descend into it. It must stay out of
 `flutter test`, because a test run of `plugins/setup` would execute the build hook itself.

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:fl_clash/core/error_message.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -28,10 +29,30 @@ final class AppliedFallback extends AppliedConfig {
   const AppliedFallback();
 }
 
-final class AppliedRunning extends AppliedConfig {
-  const AppliedRunning(this.md5, this.built, [this.via]);
+typedef ApplyKey = ({
+  String? digest,
+  Recipe recipe,
+  TailscaleInbound tailscaleInbound,
+  Map<String, Object?> host,
+  CoreOptions options,
+});
 
-  final String md5;
+/// The digest covers the config text only, so the rest of the key must match too.
+bool canSkipApply(AppliedConfig applied, ApplyKey next) => switch (applied) {
+  AppliedRunning(key: final last) =>
+    next.digest != null &&
+        next.digest == last.digest &&
+        next.recipe == last.recipe &&
+        next.tailscaleInbound == last.tailscaleInbound &&
+        const DeepCollectionEquality().equals(next.host, last.host) &&
+        next.options == last.options,
+  _ => false,
+};
+
+final class AppliedRunning extends AppliedConfig {
+  const AppliedRunning(this.key, this.built, [this.via]);
+
+  final ApplyKey key;
   final String? via;
   final ({ConfigCounts counts, AppliedInputs inputs}) built;
 }
@@ -63,14 +84,9 @@ class GlobalState {
     return _instance!;
   }
 
-  String? get lastConfigMd5 => switch (appliedConfig) {
-    AppliedRunning(:final md5) => md5,
-    _ => null,
-  };
-
   ConfigCounts? get lastConfigCounts => switch (appliedConfig) {
     AppliedRunning(:final built) => built.counts,
-    AppliedFallback() => configCountsOf(const {}),
+    AppliedFallback() => noConfigCounts,
     AppliedUnknown() => null,
   };
 
