@@ -404,17 +404,20 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
     final appLocalizations = context.appLocalizations;
     final color = switch (trust) {
       AsyncValue(hasError: true) => colorScheme.error,
-      AsyncValue(value: MitmTrustCheck(trust: MitmTrust.ready)) =>
-        colorScheme.success,
-      _ => colorScheme.onSurfaceVariant,
+      AsyncValue(
+        value: MitmTrustCheck(
+          trust: MitmTrust.notInstalled || MitmTrust.untrusted,
+        ),
+      ) =>
+        colorScheme.warning,
+      _ => null,
     };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
+    return ListItem(
+      title: Text(appLocalizations.status),
+      trailing: Text(
         mitmTrustLabel(appLocalizations, trust) ??
             appLocalizations.mitmTrustChecking,
-        textAlign: TextAlign.center,
-        style: AppTextStyle.body.of(context).copyWith(color: color),
+        style: context.listValueStyle.copyWith(color: color),
       ),
     );
   }
@@ -445,6 +448,7 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
           _ => false,
         };
     return [
+      generateSection(items: [_status(context, trust)]),
       generateSection(
         items: [
           ListItem(
@@ -511,25 +515,17 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
       isLoading: ref.watch(loadingProvider(LoadingTag.mitm)),
       body: NullStatusSwitcher(
         isLoading: state.isLoading && !state.hasValue,
-        child: SingleChildScrollView(
-          padding: context.listInsets.page().copyWith(
-            top: context.contentTopPadding,
-            bottom: 16 + context.bottomInset,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (certificate != null) ...[
-                _status(context, trust),
-                ..._certificateSections(
-                  context,
-                  certificate,
-                  trust,
-                  canTrust: canTrust,
-                ),
-              ],
-            ],
-          ),
+        child: SectionsView(
+          shrinkWrap: true,
+          children: [
+            if (certificate != null)
+              ..._certificateSections(
+                context,
+                certificate,
+                trust,
+                canTrust: canTrust,
+              ),
+          ],
         ),
       ),
     );

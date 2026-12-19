@@ -2068,7 +2068,7 @@ void main() {
         status,
       );
       addTearDown(container.dispose);
-      tester.view.physicalSize = Size(800, height);
+      tester.view.physicalSize = Size(600, height);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -2514,7 +2514,7 @@ void main() {
         container
             .read(patchClashConfigProvider.notifier)
             .update((s) => s.copyWith(mitm: s.mitm.copyWith(enable: true)));
-        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.physicalSize = const Size(600, 3000);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await tester.pumpWidget(

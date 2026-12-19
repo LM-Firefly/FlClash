@@ -114,15 +114,12 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       title: context.appLocalizations.tools,
       isLoading: ref.watch(loadingProvider(LoadingTag.mitm)),
       body: Builder(
-        builder: (context) => PrismListView(
+        builder: (context) => SectionsView.builder(
           key: toolsStoreKey,
           controller: _controller,
           itemCount: items.length,
           itemBuilder: (_, index) => items[index],
-          padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
+          bottom: 20,
         ),
       ),
     );

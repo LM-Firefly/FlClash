@@ -229,10 +229,8 @@ void main() {
     Color? statusColor(WidgetTester tester, String status) =>
         tester.widget<Text>(find.text(status)).style?.color;
 
-    Color successColor(WidgetTester tester) => tester
-        .element(find.text(testMitmCertificate.subject))
-        .colorScheme
-        .success;
+    ColorScheme colors(WidgetTester tester) =>
+        tester.element(find.text(testMitmCertificate.subject)).colorScheme;
 
     Future<void> removeFromSheet(WidgetTester tester) async {
       await tester.tap(remove());
@@ -275,8 +273,15 @@ void main() {
         store: store,
       );
       expect(
+        tester
+            .element(find.text(currentAppLocalizations.status))
+            .getInheritedWidgetOfExactType<ItemPositionProvider>()
+            ?.position,
+        ItemPosition.startAndEnd,
+      );
+      expect(
         statusColor(tester, currentAppLocalizations.mitmTrustNotInstalled),
-        isNot(successColor(tester)),
+        colors(tester).warning,
       );
       expect(harness.saved().trustedFingerprint, isNull);
 
@@ -287,7 +292,7 @@ void main() {
       expect(find.text(currentAppLocalizations.mitmTrustReady), findsOneWidget);
       expect(
         statusColor(tester, currentAppLocalizations.mitmTrustReady),
-        successColor(tester),
+        colors(tester).onSurfaceVariant,
       );
       expect(
         harness.saved().trustedFingerprint,

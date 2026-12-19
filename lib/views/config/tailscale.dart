@@ -87,15 +87,13 @@ String? validateControlUrl(String? value, AppLocalizations appLocalizations) {
       : appLocalizations.urlTip(appLocalizations.controlServer);
 }
 
-class TailscaleEntry extends ConsumerWidget {
+class TailscaleEntry extends StatelessWidget {
   const TailscaleEntry({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final phase = ref.watch(tailnetPhaseProvider);
+  Widget build(BuildContext context) {
     return ListItem.open(
       title: Text(context.appLocalizations.tailscale),
-      subtitle: Text(phase.label),
       leading: const GlyphIcon(AppGlyphs.computer),
       widget: const TailscaleView(),
     );
@@ -112,11 +110,8 @@ class TailscaleView extends StatelessWidget {
     final l = context.appLocalizations;
     return Scaffold(
       title: l.tailnetSettings,
-      body: ListView(
-        padding: context.listInsets.page(
-          top: context.sectionsTopPadding,
-          bottom: context.listInsets.margin + context.bottomInset,
-        ),
+      body: SectionsView(
+        bottom: context.listInsets.margin,
         children: [
           Consumer(
             builder: (context, ref, _) {

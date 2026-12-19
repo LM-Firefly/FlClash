@@ -73,6 +73,7 @@ void main() {
   testWidgets('the bar toggle owns the bar until it or a back ends the mode', (
     tester,
   ) async {
+    setTestView(tester, const Size(400, 800));
     final canSort = ValueNotifier(true);
     addTearDown(canSort.dispose);
     await _pushPage(tester, canSort: canSort);

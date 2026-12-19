@@ -340,11 +340,8 @@ class _FailureDetailsSheet extends StatelessWidget {
     return Scaffold(
       title: context.appLocalizations.errorDetails,
       body: SelectionArea(
-        child: PrismListView(
-          padding: context.listInsets.page().copyWith(
-            top: context.sectionsTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
+        child: SectionsView.builder(
+          bottom: 20,
           itemCount: groups.length,
           itemBuilder: (_, index) {
             final MapEntry(key: message, value: labels) = groups[index];

@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/enum/enum.dart' show CoreStatus;
+import 'package:fl_clash/common/common.dart' show TailnetPhaseL10n;
+import 'package:fl_clash/enum/enum.dart' show CoreStatus, TailnetPhase;
 import 'package:fl_clash/models/models.dart' show Tailscale;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -200,6 +201,9 @@ void main() {
         child: TailscaleEntry(),
       ),
     );
+    for (final phase in TailnetPhase.values) {
+      expect(find.text(phase.label), findsNothing);
+    }
     await tester.tap(find.text('Tailscale'));
     await tester.pumpAndSettle();
     expect(find.byType(TailscaleView), findsOneWidget);

@@ -20,9 +20,10 @@ import 'preview.dart';
 import 'resources.dart';
 
 Future<void> syncProfile(WidgetRef ref, Profile profile) async {
-  await globalState.loadingRun(() async {
-    await ref.read(profilesActionProvider.notifier).updateProfile(profile);
-  }, tag: LoadingTag.profiles);
+  await globalState.safeRun(
+    () => ref.read(profilesActionProvider.notifier).updateProfile(profile),
+    silence: false,
+  );
 }
 
 double get _profileItemHeight {
@@ -44,10 +45,7 @@ class ProfilesView extends ConsumerStatefulWidget {
 }
 
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
-  List<IconButtonData> _buildActions(
-    List<Profile> profiles, {
-    required bool isMobile,
-  }) {
+  List<IconButtonData> _buildActions(List<Profile> profiles) {
     final resources = IconButtonData(
       glyph: AppGlyphs.resourceBox,
       onPressed: () =>
@@ -58,12 +56,6 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
       return [resources];
     }
     return [
-      if (!isMobile)
-        IconButtonData(
-          glyph: AppGlyphs.sync,
-          onPressed: () => unawaited(_updateAll()),
-          tooltip: context.appLocalizations.update,
-        ),
       IconButtonData(
         glyph: AppGlyphs.sort,
         onPressed: () {
@@ -79,11 +71,6 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
       resources,
     ];
   }
-
-  Future<void> _updateAll() => globalState.loadingRun(
-    () => ref.read(profilesActionProvider.notifier).updateProfiles(),
-    tag: LoadingTag.profiles,
-  );
 
   Widget _addButton(bool isMobile) {
     final appLocalizations = context.appLocalizations;
@@ -107,7 +94,6 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         final picker = widget.picker;
         final isMobile =
             getViewMode(MediaQuery.sizeOf(context).width) == ViewMode.mobile;
-        final pullable = isMobile && state.profiles.isNotEmpty;
         final grid = _ProfilesGrid(
           profiles: state.profiles,
           currentProfileId: state.currentProfileId,
@@ -117,10 +103,20 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         );
         return Scaffold(
           isLoading: isLoading,
+          refresh: picker
+              ? null
+              : ScaffoldRefresh(
+                  onRefresh: () => unawaited(
+                    ref.read(profilesActionProvider.notifier).updateProfiles(),
+                  ),
+                  refreshing: ref.watch(
+                    loadingProvider(LoadingTag.profilesRefresh),
+                  ),
+                  label: appLocalizations.update,
+                  enabled: state.profiles.isNotEmpty,
+                ),
           title: appLocalizations.profiles,
-          iconActions: picker
-              ? const []
-              : _buildActions(state.profiles, isMobile: isMobile),
+          iconActions: picker ? const [] : _buildActions(state.profiles),
           actions: state.profiles.isEmpty || picker
               ? null
               : [_addButton(isMobile)],
@@ -139,15 +135,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                 ),
               ),
             ),
-            child: picker
-                ? grid
-                : PullRefresh(
-                    enabled: pullable,
-                    onRefresh: () => unawaited(_updateAll()),
-                    refreshing: isLoading,
-                    semanticLabel: appLocalizations.update,
-                    child: grid,
-                  ),
+            child: grid,
           ),
         );
       },

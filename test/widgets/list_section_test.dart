@@ -60,40 +60,73 @@ void main() {
     );
   });
 
-  for (final title in [null, 'title']) {
-    testWidgets(
-      'a page opening on a ${title ?? 'bare'} section starts it where content '
-      'starts',
-      (tester) async {
-        late double contentTop;
-        await tester.pumpWidget(
-          TestApp(
-            child: HostScaffold(
-              body: Builder(
-                builder: (context) {
-                  contentTop = context.contentTopPadding;
-                  return ListView(
-                    padding: EdgeInsets.only(top: context.sectionsTopPadding),
-                    children: [
-                      generateSection(
-                        title: title,
-                        items: [const DecorationListItem(title: Text('row'))],
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-        );
+  Future<void> pumpSections(WidgetTester tester, List<Widget> children) =>
+      tester.pumpWidget(
+        TestApp(
+          child: HostScaffold(body: SectionsView(children: children)),
+        ),
+      );
 
-        final opening = title == null
-            ? rowRect(tester, 'row')
-            : tester.getRect(find.text(title));
-        expect(opening.top, contentTop);
-      },
+  Widget section(String row, {String? title}) => generateSection(
+    title: title,
+    items: [DecorationListItem(title: Text(row))],
+  );
+
+  testWidgets('a page lands its first card at one place, titled or not', (
+    tester,
+  ) async {
+    await pumpSections(tester, [section('titled', title: 'title')]);
+    final context = tester.element(find.byType(ListView));
+    expect(tester.getRect(find.text('title')).top, context.contentTopPadding);
+    final titled = rowRect(tester, 'titled').top;
+
+    await pumpSections(tester, [section('bare')]);
+
+    expect(rowRect(tester, 'bare').top, titled);
+  });
+
+  testWidgets('only the opening section keeps a header\'s room', (
+    tester,
+  ) async {
+    await pumpSections(tester, [
+      SectionColumn(children: [section('first'), section('second')]),
+      section('third'),
+    ]);
+    final context = tester.element(find.byType(ListView));
+    final gap = listHeaderPaddingOf(context).top;
+
+    expect(
+      rowRect(tester, 'second').top,
+      rowRect(tester, 'first').bottom + gap,
     );
-  }
+    expect(
+      rowRect(tester, 'third').top,
+      rowRect(tester, 'second').bottom + gap,
+    );
+  });
+
+  testWidgets('sections among slivers land where a page of them does', (
+    tester,
+  ) async {
+    await pumpSections(tester, [section('box')]);
+    final box = rowRect(tester, 'box').top;
+
+    await tester.pumpWidget(
+      TestApp(
+        child: HostScaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverSections(
+                slivers: [SliverToBoxAdapter(child: section('sliver'))],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(rowRect(tester, 'sliver').top, box);
+  });
 
   testWidgets('a group under its caller\'s header keeps no space of its own', (
     tester,

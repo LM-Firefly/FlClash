@@ -1142,6 +1142,7 @@ enum QueryTag { proxies, access }
 
 enum LoadingTag {
   profiles,
+  profilesRefresh,
   scripts,
   ruleProviders,
   iconSets,

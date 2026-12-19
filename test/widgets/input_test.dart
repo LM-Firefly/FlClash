@@ -816,7 +816,7 @@ void main() {
       expect(input.autocorrect, isFalse);
       expect(input.enableIMEPersonalizedLearning, isFalse);
     }
-    await tester.tap(find.byTooltip('Confirm'));
+    await tester.tap(find.widgetWithText(TextButton, 'Confirm'));
     await tester.pumpAndSettle();
     expect(find.text('Key cannot be empty'), findsOneWidget);
     await tester.enterText(fields.first, 'a');
@@ -824,7 +824,7 @@ void main() {
     expect(find.text('Key already exists'), findsOneWidget);
     await tester.enterText(fields.first, 'ccccc');
     await tester.enterText(fields.last, '33333');
-    await tester.tap(find.byTooltip('Confirm'));
+    await tester.tap(find.widgetWithText(TextButton, 'Confirm'));
     await tester.pumpAndSettle();
     expect(find.text('cccc'), findsOneWidget);
     expect(find.text('3333'), findsOneWidget);

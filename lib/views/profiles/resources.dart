@@ -17,11 +17,7 @@ class ProfileResourcesView extends StatelessWidget {
     final appLocalizations = context.appLocalizations;
     return Scaffold(
       title: appLocalizations.profileResources,
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.sectionsTopPadding,
-          bottom: 16 + context.bottomInset,
-        ),
+      body: SectionsView(
         children: [
           generateSection(
             title: appLocalizations.resourcesBasic,

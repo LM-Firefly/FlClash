@@ -539,12 +539,9 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
     final rule = ref.watch(ruleProvider);
     return Scaffold(
       confirmationAction: customSaveAction(context, onPressed: _handleSave),
-      body: ListView(
+      body: SectionsView(
         shrinkWrap: true,
-        padding: context.listInsets.page().copyWith(
-          bottom: 20 + context.bottomInset,
-          top: context.sectionsTopPadding,
-        ),
+        bottom: 20,
         children: [
           generateSection(
             title: appLocalizations.basicInfo,

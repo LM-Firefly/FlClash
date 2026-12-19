@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -78,9 +81,8 @@ void main() {
     );
 
     Future<void> pump(WidgetTester tester, {required bool isMobile}) async {
-      tester.view.physicalSize = isMobile
-          ? const Size(390, 900)
-          : const Size(1400, 900);
+      final size = isMobile ? const Size(390, 900) : const Size(1400, 900);
+      tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -91,6 +93,7 @@ void main() {
       );
       addTearDown(container.dispose);
       globalState.container = container;
+      container.read(viewSizeProvider.notifier).value = size;
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -141,6 +144,50 @@ void main() {
 
       expect(find.text('Basic'), findsOneWidget);
       expect(find.text('Added rules'), findsOneWidget);
+    });
+
+    testWidgets('a pull while a profile is being added still updates all, '
+        'shown in the gap while the bar shows the adding', (tester) async {
+      await pump(tester, isMobile: true);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProfilesView)),
+      );
+      bool barLoading() =>
+          tester.widget<LoadingBar>(find.byType(LoadingBar)).active;
+      final gap = find.descendant(
+        of: find.byType(PullRefresh),
+        matching: find.byType(ActivityIndicator),
+      );
+      final adding = container.read(
+        loadingProvider(LoadingTag.profiles).notifier,
+      )..start();
+      await tester.pump();
+      expect(barLoading(), isTrue);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(ProfileItem)),
+      );
+      for (var i = 0; i < 50; i++) {
+        await gesture.moveBy(const Offset(0, 8));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+
+      expect(
+        container.read(loadingProvider(LoadingTag.profilesRefresh)),
+        isTrue,
+      );
+      expect(gap, findsOneWidget);
+      expect(barLoading(), isTrue);
+
+      unawaited(adding.stop());
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(gap, findsNothing);
+      expect(barLoading(), isFalse);
     });
   });
 }

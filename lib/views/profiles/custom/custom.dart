@@ -309,19 +309,12 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
                 builder: (cacheExtent) => CustomScrollView(
                   scrollCacheExtent: cacheExtent,
                   slivers: [
-                    SliverToBoxAdapter(
-                      child: SizedBox(height: context.sectionsTopPadding),
-                    ),
-                    SliverPadding(
-                      padding: context.listInsets.page().copyWith(
-                        bottom: 24 + context.bottomInset,
-                      ),
-                      sliver: SliverMainAxisGroup(
-                        slivers: [
-                          SliverToBoxAdapter(child: _overview),
-                          NextFrame.sliver(child: _groups),
-                        ],
-                      ),
+                    SliverSections(
+                      bottom: 24,
+                      slivers: [
+                        SliverToBoxAdapter(child: _overview),
+                        NextFrame.sliver(child: _groups),
+                      ],
                     ),
                   ],
                 ),
@@ -516,11 +509,7 @@ class _MoreSectionsView extends ConsumerWidget {
     );
     return Scaffold(
       title: appLocalizations.more,
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.sectionsTopPadding,
-          bottom: 16 + context.bottomInset,
-        ),
+      body: SectionsView(
         children: [
           generateSection(
             items: [

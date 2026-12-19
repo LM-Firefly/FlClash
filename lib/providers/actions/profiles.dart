@@ -128,6 +128,8 @@ class ProfilesAction extends _$ProfilesAction {
   Future<void> updateProfiles() async {
     if (_updatingAll) return;
     _updatingAll = true;
+    final loading = loadingProvider(LoadingTag.profilesRefresh);
+    ref.read(loading.notifier).start();
     final failures = <UpdatingMessage>[];
     try {
       await Future.wait([
@@ -144,6 +146,7 @@ class ProfilesAction extends _$ProfilesAction {
       ]);
     } finally {
       _updatingAll = false;
+      unawaited(ref.read(loading.notifier).stop());
     }
     dialogs.showFailures(failures);
   }

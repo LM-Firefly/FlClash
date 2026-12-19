@@ -32,11 +32,7 @@ class MitmOptionsView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       title: context.appLocalizations.options,
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.sectionsTopPadding,
-          bottom: 16 + context.bottomInset,
-        ),
+      body: SectionsView(
         children: [
           generateSection(
             items: [

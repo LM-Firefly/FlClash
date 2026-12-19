@@ -43,36 +43,30 @@ class CustomProvidersView extends ConsumerWidget {
         ),
         child: CustomScrollView(
           slivers: [
-            SliverPadding(
-              padding: context.listInsets.page().copyWith(
-                top: context.sectionsTopPadding,
-                bottom: 16 + context.bottomInset,
-              ),
-              sliver: SliverMainAxisGroup(
-                slivers: [
-                  generateSliverSection(
-                    title: appLocalizations.proxies,
-                    items: proxy,
-                    itemBuilder: (name) => _ProxyProviderItem(
-                      profileId: profileId,
-                      name: name,
-                      profile: profiles[name],
-                      invalid:
-                          data != null && !data.proxyProviders.contains(name),
-                    ),
+            SliverSections(
+              bottom: 16,
+              slivers: [
+                generateSliverSection(
+                  title: appLocalizations.proxies,
+                  items: proxy,
+                  itemBuilder: (name) => _ProxyProviderItem(
+                    profileId: profileId,
+                    name: name,
+                    profile: profiles[name],
+                    invalid:
+                        data != null && !data.proxyProviders.contains(name),
                   ),
-                  generateSliverSection(
-                    title: appLocalizations.rules,
-                    items: rule,
-                    itemBuilder: (name) => _RuleProviderItem(
-                      name: name,
-                      provider: ruleProviders[name],
-                      invalid:
-                          data != null && !data.ruleProviders.contains(name),
-                    ),
+                ),
+                generateSliverSection(
+                  title: appLocalizations.rules,
+                  items: rule,
+                  itemBuilder: (name) => _RuleProviderItem(
+                    name: name,
+                    provider: ruleProviders[name],
+                    invalid: data != null && !data.ruleProviders.contains(name),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -606,12 +600,7 @@ class _ProxyProviderOptionsViewState
       confirmationAction: customSaveAction(context, onPressed: _handleSave),
       body: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: context.listInsets.page().copyWith(
-              top: context.sectionsTopPadding,
-            ),
-            sliver: const ProxyProviderFiltersSliver(),
-          ),
+          const SliverSections(slivers: [ProxyProviderFiltersSliver()]),
           SliverPadding(
             padding: context.listInsets.page().copyWith(
               bottom: 20 + context.bottomInset,

@@ -280,6 +280,7 @@ void main() {
   testWidgets('a selection keeps its actions grouped beside the search', (
     tester,
   ) async {
+    setTestView(tester, const Size(400, 800));
     final taps = await _pumpBar(
       tester,
       hasSearch: true,
@@ -316,6 +317,7 @@ void main() {
   testWidgets('a selection groups two actions and stands the rest apart', (
     tester,
   ) async {
+    setTestView(tester, const Size(400, 800));
     await _pumpBar(
       tester,
       hasSearch: true,

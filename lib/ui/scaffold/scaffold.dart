@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter, lerpDouble;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
+import 'package:fl_clash/ui/icons/app_glyphs.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -34,6 +35,22 @@ class ScaffoldKeyword {
   final VoidCallback onDeleted;
 }
 
+/// Pulled and shown in the pull's gap on a phone, a bar button shown in the
+/// bar's loading line wider; never both indicators at once.
+class ScaffoldRefresh {
+  const ScaffoldRefresh({
+    required this.onRefresh,
+    required this.refreshing,
+    required this.label,
+    this.enabled = true,
+  });
+
+  final VoidCallback onRefresh;
+  final bool refreshing;
+  final String label;
+  final bool enabled;
+}
+
 typedef AppBarSearchStateBuilder =
     AppBarSearchState? Function(AppBarSearchState? state);
 
@@ -44,6 +61,7 @@ class Scaffold extends StatefulWidget {
   final Widget? titleWidget;
   final List<PopupMenuItem> titleMenuItems;
   final bool isLoading;
+  final ScaffoldRefresh? refresh;
   final List<Widget>? actions;
 
   /// Reports of the page's state that stand before its buttons and never fold.
@@ -95,6 +113,7 @@ class Scaffold extends StatefulWidget {
     this.statusActions = const [],
     this.backAction,
     this.isLoading = false,
+    this.refresh,
     this.searchState,
     this.searchActions = const [],
     this.searchInBar = false,
@@ -146,6 +165,7 @@ class ScaffoldState extends State<Scaffold>
   var _searchFillsBar = true;
   var _searchDocked = false;
   var _sorting = false;
+  SheetCover? _cover;
 
   bool get _isSearch {
     return _appBarState.value?.query != null;
@@ -155,7 +175,6 @@ class ScaffoldState extends State<Scaffold>
   void initState() {
     super.initState();
     _appBarState = ValueNotifier(widget.searchState);
-    _loadingNotifier.value = widget.isLoading;
     _searchFocusNode.addListener(_handleSearchFocusChange);
     _searchMotion.addStatusListener((status) {
       if (!status.isAnimating) {
@@ -281,6 +300,30 @@ class ScaffoldState extends State<Scaffold>
     return true;
   }
 
+  bool get _pulls =>
+      widget.refresh?.enabled == true && ViewScope.isMobileOf(context);
+
+  bool get _inSheet => ScaffoldSurface.of(context).isModal;
+
+  bool get _loading =>
+      widget.isLoading || (widget.refresh?.refreshing == true && !_pulls);
+
+  void _syncLoading([AnimationStatus? _]) {
+    _loadingNotifier.value =
+        _loading && !_inSheet && (_cover?.isDismissed ?? true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cover = sheetCoverOf(context);
+    if (!identical(cover, _cover)) {
+      _cover?.removeStatusListener(_syncLoading);
+      _cover = cover..addStatusListener(_syncLoading);
+    }
+    _syncLoading();
+  }
+
   @override
   void didUpdateWidget(Scaffold oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -292,9 +335,7 @@ class ScaffoldState extends State<Scaffold>
         _searchCovered.value = false;
       }
     }
-    if (oldWidget.isLoading != widget.isLoading) {
-      _loadingNotifier.value = widget.isLoading;
-    }
+    _syncLoading();
     if (oldWidget.canSort && !widget.canSort) {
       _sorting = false;
     }
@@ -345,6 +386,7 @@ class ScaffoldState extends State<Scaffold>
     _searchMotion.dispose();
     _searchOrigin.dispose();
     _searchCovered.dispose();
+    _cover?.removeStatusListener(_syncLoading);
     _loadingNotifier.dispose();
     super.dispose();
   }
@@ -436,10 +478,17 @@ class ScaffoldState extends State<Scaffold>
     final widgets = widget.actions ?? const <Widget>[];
     final selection = _SelectionButtons(widget.selectionActions);
     final atFoot = form.pop?.atFoot == true;
+    final refresh = widget.refresh;
     final fold = _foldBarActions(
       hasLead: lead != null,
       primary: primaryAction,
       icons: [
+        if (refresh != null && refresh.enabled && !_pulls)
+          IconButtonData(
+            glyph: AppGlyphs.sync,
+            tooltip: refresh.label,
+            onPressed: refresh.onRefresh,
+          ),
         if (widget.canSort)
           sortModeAction(context, sorting: false, onPressed: _toggleSorting),
         ...widget.iconActions,
@@ -450,6 +499,12 @@ class ScaffoldState extends State<Scaffold>
       menuItems: widget.menuItems,
     );
     final shown = [?lead, ...fold.shown];
+    final busySlot = _markBusy(
+      shown,
+      loading: _loading && _inSheet && !atFoot,
+      lastIsButton:
+          widgets.isEmpty && selection.slots + fold.overflow.length == 0,
+    );
     final grouped = shown.length > 1 ? shown.take(_maxGroupedActions) : null;
     final actions = [
       if (grouped != null)
@@ -479,6 +534,7 @@ class ScaffoldState extends State<Scaffold>
       for (final action in widgets) ElasticPress(child: action),
       if (fold.overflow.isNotEmpty)
         ElasticPress(child: _OverflowMenuButton(items: fold.overflow)),
+      if (busySlot) const _BusySlot(),
     ];
     if (lead != null) {
       actions.first = KeyedSubtree(
@@ -671,6 +727,20 @@ class ScaffoldState extends State<Scaffold>
     );
   }
 
+  Widget _buildBody() {
+    final refresh = widget.refresh;
+    if (refresh == null) {
+      return widget.body;
+    }
+    return PullRefresh(
+      enabled: _pulls,
+      onRefresh: refresh.onRefresh,
+      refreshing: refresh.refreshing,
+      semanticLabel: refresh.label,
+      child: widget.body,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     assert(widget.title != null || widget.titleWidget != null);
@@ -688,7 +758,7 @@ class ScaffoldState extends State<Scaffold>
     final docked = form.dockedSearch;
     return PrismScaffold(
       bar: _buildAppBar(backAction, form),
-      body: SortModeScope(sorting: _sorting, child: widget.body),
+      body: SortModeScope(sorting: _sorting, child: _buildBody()),
       headerListenable: keywords,
       headerBuilder: header != null
           ? (_) => header
@@ -719,6 +789,7 @@ class ScaffoldState extends State<Scaffold>
           ? _buildFootActions(
               context,
               confirmation: widget.confirmationAction!,
+              loading: _loading,
               onCancel: _closeSheet,
             )
           : null,

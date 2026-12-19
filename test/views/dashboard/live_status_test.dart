@@ -1649,12 +1649,12 @@ void main() {
 
   testWidgets('centers the front card where an alert sits', (tester) async {
     container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-    await pumpButton(tester);
+    await pumpButton(tester, size: const Size(600, 900));
     await open(tester);
 
     expect(
       tester.getCenter(find.byKey(const ValueKey<Object>(CoreLiveStatus)).last),
-      const Offset(400, 450),
+      const Offset(300, 450),
     );
   });
 

@@ -89,23 +89,6 @@ class CustomIssuesBanner extends StatelessWidget {
   }
 }
 
-class SliverCustomIssuesBanner extends StatelessWidget {
-  final List<CustomIssue> issues;
-
-  const SliverCustomIssuesBanner({super.key, required this.issues});
-
-  @override
-  Widget build(BuildContext context) {
-    return PinnedHeaderSliver(
-      child: Padding(
-        padding: context.listInsets.page(top: context.sectionsTopPadding),
-        child: CustomIssuesBanner(issues: issues),
-      ),
-    );
-  }
-}
-
-/// Opens a page of sections, keeping the gap above it that they keep.
 class ErrorBanner extends StatelessWidget {
   final String? message;
 

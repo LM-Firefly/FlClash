@@ -85,8 +85,10 @@ Widget _buildKeywordsBar(
 Widget _buildFootActions(
   BuildContext context, {
   required IconButtonData confirmation,
+  required bool loading,
   required VoidCallback onCancel,
 }) {
+  final busy = loading || confirmation.isLoading;
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
     child: AlertActions(
@@ -96,8 +98,8 @@ Widget _buildFootActions(
           child: Text(UiLocalizations.of(context).cancel),
         ),
         TextButton(
-          onPressed: confirmation.isLoading ? null : confirmation.onPressed,
-          child: confirmation.isLoading
+          onPressed: busy ? null : confirmation.onPressed,
+          child: busy
               ? ActivityIndicator(size: TonalButtonSize.bar.icon)
               : Text(confirmation.tooltip!),
         ),
@@ -143,6 +145,41 @@ const _maxGroupedActions = 2;
 
 Widget _presentAction(Widget action, {required bool gap}) =>
     gap ? action : BarItemPresence(child: action);
+
+bool _markBusy(
+  List<IconButtonData> shown, {
+  required bool loading,
+  required bool lastIsButton,
+}) {
+  if (!loading) {
+    return false;
+  }
+  if (!lastIsButton || shown.isEmpty) {
+    return true;
+  }
+  shown.last = shown.last.busy;
+  return false;
+}
+
+extension on IconButtonData {
+  IconButtonData get busy => IconButtonData(
+    glyph: glyph,
+    onPressed: onPressed,
+    tooltip: tooltip,
+    isLoading: true,
+    isSelected: isSelected,
+    menuItems: menuItems,
+  );
+}
+
+class _BusySlot extends StatelessWidget {
+  const _BusySlot();
+
+  @override
+  Widget build(BuildContext context) => const AppBarActionButton(
+    data: IconButtonData(glyph: Glyphs.more, onPressed: null, isLoading: true),
+  );
+}
 
 Widget _barButton(IconButtonData data, {Widget? icon}) => ElasticPress(
   enabled:

@@ -194,36 +194,46 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('a toggled list header action stands on a filled circle and '
-      'reads as selected', (tester) async {
+  testWidgets('a toggled list header action shows a bare check, keeps the '
+      'header\'s height and reads as selected', (tester) async {
     final semantics = tester.ensureSemantics();
-    await _pumpHeader(
-      tester,
-      const ListHeader(
-        title: 'Rules',
-        actions: [
-          IconButtonData(
-            glyph: AppGlyphs.delete,
-            tooltip: 'Sort',
-            isSelected: true,
-            onPressed: _noop,
-          ),
-        ],
-      ),
+    Widget header({required bool selected}) => ListHeader(
+      title: 'Rules',
+      actions: [
+        IconButtonData(
+          glyph: AppGlyphs.delete,
+          tooltip: 'Sort',
+          isSelected: selected,
+          onPressed: _noop,
+        ),
+      ],
     );
-    final context = tester.element(find.byType(ListHeader));
-    final circle = find.ancestor(
-      of: find.byGlyph(AppGlyphs.delete),
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is DecoratedBox &&
-            widget.decoration is ShapeDecoration &&
-            (widget.decoration as ShapeDecoration).color ==
-                context.colorScheme.primary,
-      ),
-    );
+    await _pumpHeader(tester, header(selected: false));
+    final height = tester.getSize(find.byType(ListHeader)).height;
+    await _pumpHeader(tester, header(selected: true));
 
-    expect(circle, findsOneWidget);
+    expect(find.byGlyph(AppGlyphs.delete), findsNothing);
+    expect(find.byGlyph(Glyphs.check), findsOneWidget);
+    expect(tester.getSize(find.byGlyph(Glyphs.check)), const Size.square(22));
+    final primary = tester.element(find.byType(ListHeader)).colorScheme.primary;
+    expect(
+      find.ancestor(
+        of: find.byGlyph(Glyphs.check),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is ShapeDecoration &&
+              (widget.decoration as ShapeDecoration).color == primary,
+        ),
+      ),
+      findsNothing,
+    );
+    expect(
+      tester.widget<GlyphIcon>(find.byGlyph(Glyphs.check)).color ??
+          IconTheme.of(tester.element(find.byGlyph(Glyphs.check))).color,
+      primary,
+    );
+    expect(tester.getSize(find.byType(ListHeader)).height, height);
     expect(
       tester.getSemantics(find.byTooltip('Sort')),
       isSemantics(isButton: true, isSelected: true),
