@@ -369,7 +369,7 @@ hooks:
     final context = _context(ReleaseOs.linux);
     final spec = rpmSpec(context, context.makeConfig('rpm'));
 
-    expect(spec, contains('cp -r %{_builddir}/FlClash/* '));
+    expect(spec, contains('cp -r %{_topdir}/BUILD/FlClash/* '));
     expect(spec, isNot(contains('cp -r FlClash/')));
   });
 
