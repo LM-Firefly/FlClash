@@ -26,7 +26,7 @@ COMMENT_FILES = $(or $(FILES),$(shell git diff HEAD --name-only --diff-filter=d;
 .PHONY: help setup submodules pub-get doctor hooks worktrees \
 	gen gen-watch l10n icons status-icons frb site \
 	fmt fmt-check analyze test coverage lint hooks-test comment-density plugins-check setup-hooks-test \
-	rust-check changelog-verify check \
+	rust-check changelog-verify check precommit \
 	core-build core-fmt core-check core-test core-sent-config core-gate core-schema \
 	package package-android package-windows package-macos package-linux package-dry manifest \
 	run release-plan clean clean-core
@@ -127,6 +127,9 @@ changelog-verify: ## Check changelog.json and CHANGELOG.md against the commits
 	dart run tool/changelog.dart verify
 
 check: hooks-test pub-get fmt-check analyze coverage ## Run CI's dart job: hooks, format, analyze, tests with coverage
+
+precommit: ## Run the host checks the staged, unstaged and untracked changes need
+	bash tool/check_changed.sh
 
 ##@ Concord
 

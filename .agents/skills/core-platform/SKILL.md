@@ -52,7 +52,7 @@ a key in the profile `makeRealProfileTask` builds or in `configPatchOf`:
 1. Change the setting in `test/core/sent_config_golden_test.dart` if it is new, so every platform's golden carries
    it with a non-default value.
 2. Run `flutter test --update-goldens test/core/sent_config_golden_test.dart`, read the diff of
-   `test/fixtures/sent_config/` and `.agents/sent-config-keys.md`, and commit both.
+   `test/fixtures/sent_config/` and `test/fixtures/sent_config_keys.md`, and commit both.
 3. Run `make core-sent-config`. Each golden must load under `concord -t` with no `unknown_key` or
    `not_applied`; a key the Core cannot honour on some platform is not sent there, as `transparentPortsOf` does.
 4. An exception goes into `_allowed` in that script with the reason it is sent anyway.

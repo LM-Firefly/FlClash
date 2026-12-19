@@ -17,7 +17,7 @@ const _fixtures = 'test/fixtures/sent_config';
 
 const _platforms = ['android', 'macos', 'windows', 'linux'];
 
-const _table = '.agents/sent-config-keys.md';
+const _table = 'test/fixtures/sent_config_keys.md';
 
 const _sections = {
   'dns',

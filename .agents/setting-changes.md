@@ -19,20 +19,6 @@ reads takes no path.
 `configPatchOf(PatchClashConfig, ...)` to the Core's `config.patch`. It writes the fields into the
 running config and calls the runtime setter for each one, or rebinds the inbounds. Nothing is re-parsed.
 
-The update path carries these fields:
-
-- From `PatchClashConfig`: `mode`, `log-level`, `mixed-port`, `allow-lan`, `find-process-mode`, `external-controller`,
-  `secret`, `geo-auto-update`, `geo-update-interval`, `geox-url`, and the `tun` keys of `Tun.coreJson`: `enable`,
-  `device`, `stack`, and `auto-route`, always on.
-- From `PatchClashConfig`, only while picked in `generalOverrideKeys`: `ipv6`, `tcp-concurrent` and `unified-delay`.
-  Unpicked, they go as null and the Core leaves the profile's value running.
-- `AppSettingProps.trafficStatistics`, which sends `find-process-mode` as `always` while on and leaves the saved
-  mode as picked.
-- `NetworkProps.authentication`, and `coreOptionsProvider`'s `CoreOptions`, sent as `options`:
-  `PatchClashConfig.testUrl`, `AppSettingProps.checkCertificate` as `skip-cert-verify`, and `Mitm.capture` as
-  `mitm-capture`, which `setupOnly` resets and `coreJson` leaves out of the `mitm` section.
-  `SetupParams.options` carries the same object, so a Core holds them from its first config.
-
 On desktop, the Core rebuilds the TUN from the patched `tun`. Enabling TUN may need authorization first. When
 `requestAdmin` gets it newly granted, `updateConfig` restarts the Core instead of patching it. On Android,
 the Core skips TUN, so a `tun` update reaches the VPN only through a restart.
@@ -58,25 +44,15 @@ Prefer update whenever the Core has a setter for the setting, because an apply r
 `CoreManager` answers each change of `setupPatchProvider` with `applyProfileDebounce(silence: true)`. That call
 rebuilds the profile YAML and hands it to the Core's `config.apply` through `setupConfig`.
 
-`ConfigInputs` is everything the profile build takes from the settings. The build gets it as its argument,
+`ConfigInputs` is everything the profile build takes from the settings: the build gets it as its argument,
 `inputsApplied` compares it, and `setupPatchProvider` is it with what update carries reset, `authentication`
-included. That leaves:
+included. A new `PatchClashConfig` field written by `_makeRealProfileTask` lands here without further work; a value the
+profile build takes from another settings object is added to `ConfigInputs`.
 
-- `PatchClashConfig.setupOnly`: the config with every field that update carries reset to its default.
-- `NetworkProps.appendSystemDns`.
-- `Config.tailscale`. The task writes it as the whole `mesh` section, or removes the section while it is off, whatever
-  the profile says, so only the app joins a network. A backup carries no auth key. Its inbound ports are not in the
-  YAML: `config.apply` carries them as `tailscaleInbound`, and the applied md5 takes them in so that a change of them
-  alone is sent.
-- `NetworkProps.bypassPrivateRoute` on desktop, where the task adds the private ranges to the TUN's final
-  `route-exclude-address`.
-
-A change to anything else in `PatchClashConfig` therefore reaches it. Today that is the DNS, TUN and general overrides
-(`dns`, `dnsOverrideKeys`, `tunOverride`, `tunOverrideKeys`, `generalOverrideKeys`), `hosts`, the
-extra inbound ports (`port`, `socks-port`, `redir-port`, `tproxy-port`), the dialer options (`keep-alive-*`,
-`disable-keep-alive`, `interface-name`, its mode, `routing-mark`), `global-ua` and `mitm` but its `capture`, which the
-task writes over the profile's own section. A new `PatchClashConfig` field written by `_makeRealProfileTask` lands here without further
-work. A value the profile build takes from another settings object is added to `ConfigInputs`.
+The task writes `Config.tailscale` as the whole `mesh` section, or removes the section while it is off, whatever the
+profile says, so only the app joins a network. A backup carries no auth key. Its inbound ports are not in the YAML:
+`config.apply` carries them as `tailscaleInbound`, and the applied md5 takes them in so that a change of them alone is
+sent.
 
 `applyProfileDebounce` waits for the changes to stop for at least 2 s, and no less than the last push to the Core
 took, up to 10 s. The floor takes in a few switches flipped in a row and keeps a change made just before leaving a page
@@ -126,21 +102,8 @@ target against both the synced and current options. A stale tap leaves preload t
 The host checks the controller and RunId before replacing the native request. A new run gets its own start time.
 A current successful restart receipt resets traffic unless a terminal report already did so.
 
-| `VpnOptions` field     | Taken from                                                    | The service reads it                   |
-|------------------------|---------------------------------------------------------------|----------------------------------------|
-| `enable`               | `VpnProps.enable`, off in safe mode                           | always                                 |
-| `ipv6`, `dnsHijacking` | `VpnProps`                                                    | with the VPN                           |
-| `allowBypass`          | `VpnProps`                                                    | with the VPN                           |
-| `accessControlProps`   | `VpnProps.accessControlProps`                                 | `enable`, `mode` and that mode's list  |
-| `systemProxy`          | `VpnProps.systemProxy`, off under local auth or safe mode     | with the VPN                           |
-| `port`                 | `PatchClashConfig.mixedPort`                                  | with `systemProxy`                     |
-| `bypassDomain`         | `NetworkProps.bypassDomain`                                   | with `systemProxy`                     |
-| `routeAddress`         | `Tun.routeAddress` and `bypassPrivateRoute`                   | with the VPN                           |
-| `mtu`                  | `Tun`                                                         | with the VPN                           |
-| `congestionController` | `Tun`                                                         | with the VPN                           |
-
-The service never reads the access list's sort and filter fields. `effective` resets them, along with every field
-the table does not mark as read, so changing them does not ask for a restart.
+`VpnOptions.effective` resets every field the service does not read under the options it holds, such as the access
+list's sort and filter, so changing one does not ask for a restart.
 
 To add a VPN option:
 
