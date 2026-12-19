@@ -39,7 +39,7 @@ class CoreService extends CoreBackend {
     final lifecycle = DesktopCoreLifecycle(
       transport: IpcCoreTransport(address: address),
       launcherResolver: HelperLauncherResolver(
-        hasHelper: system.hasHelperService && !safeModeBuild,
+        hasHelper: system.hasHelperService && !developerBuild,
         directLauncher: directLauncher,
         helperLauncher: HelperLauncher(helperClient),
         helperReady: () => helperClient.readiness(),

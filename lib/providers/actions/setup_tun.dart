@@ -118,7 +118,7 @@ mixin _SetupTunAuthorization on _$SetupAction {
   bool get tunNeedsAuthorization => system.isDesktop;
 
   bool _tunWanted(bool enableTun) =>
-      enableTun && tunNeedsAuthorization && !ref.read(safeModeProvider);
+      enableTun && tunNeedsAuthorization && !ref.read(isDeveloperBuildProvider);
 
   @visibleForTesting
   Future<TunGrant?> requestAdmin(

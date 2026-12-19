@@ -21,7 +21,7 @@ build hooks, system proxy, tray, VPN, TUN, or platform-specific desktop/mobile b
 - `concord/AGENTS.md` and `concord/.agents/`: for a change inside `concord/`, Concord's own layering, fix rules,
   performance gate and known gaps. This skill covers only the integration side.
 - `.agents/architecture.md`: Core Integration, Lifecycle Ownership And Convergence, Core Protocol And Event Delivery,
-  Safe Mode, Build System, and Rust Helper Service describe the current mechanisms, including the Helper protocol,
+  Developer Build, Build System, and Rust Helper Service describe the current mechanisms, including the Helper protocol,
   the applied/coalesced/superseded outcomes, and the leftover lease.
 
 ## Owners

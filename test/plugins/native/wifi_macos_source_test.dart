@@ -13,7 +13,7 @@ void main() {
   late String source;
 
   setUpAll(() {
-    source = File('plugins/rust_api/rust/src/wifi/macos.rs').readAsStringSync();
+    source = File('plugins/native/rust/src/wifi/macos.rs').readAsStringSync();
   });
 
   test('macOS reads the SSID off the main thread', () {

@@ -493,11 +493,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get systemProxy => '系统代理';
 
   @override
-  String get safeMode => '安全模式';
+  String get developerNoSystemChanges => '不修改系统设置';
 
   @override
-  String safeModeAppTitle(Object appName) {
-    return '$appName（安全模式）';
+  String developerAppTitle(Object appName) {
+    return '$appName Developer';
   }
 
   @override

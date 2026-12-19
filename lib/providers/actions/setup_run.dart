@@ -63,7 +63,7 @@ final class _DesktopRun extends _RunDispatch {
     bool policy = false,
     bool preload = false,
   }) async {
-    if (!_setup._isCurrent(run) || _ref.read(safeModeProvider)) return;
+    if (!_setup._isCurrent(run) || _ref.read(isDeveloperBuildProvider)) return;
     final suspended = _ref.read(suspendProvider);
     bool wanted() =>
         _setup._isCurrent(run) &&

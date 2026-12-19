@@ -473,7 +473,7 @@ class _MitmOptionsViewState extends ConsumerState<MitmOptionsView>
     final certificate = ref.watch(mitmCaProvider);
     final canTrust =
         ref.watch(mitmTrustStoreProvider) != null &&
-        !ref.watch(safeModeProvider);
+        !ref.watch(isDeveloperBuildProvider);
     final check = certificate.value == null
         ? null
         : ref.watch(mitmTrustStateProvider).value;

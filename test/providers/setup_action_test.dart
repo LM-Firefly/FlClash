@@ -576,33 +576,36 @@ void main() {
       expect(action.applyProfileCalls, 1);
     });
 
-    test('safe mode runs the profile but never touches the listener', () async {
-      final scopedAction = TestSetupAction();
-      final scoped = ProviderContainer(
-        overrides: [
-          profilesProvider.overrideWith(TestProfiles.new),
-          setupActionProvider.overrideWith(() => scopedAction),
-          commonActionProvider.overrideWith(TestCommonAction.new),
-          safeModeProvider.overrideWithValue(true),
-        ],
-      );
-      addTearDown(scoped.dispose);
-      globalState.container = scoped;
-      scoped.read(setupActionProvider.notifier);
+    test(
+      'a Developer build runs the profile but never touches the listener',
+      () async {
+        final scopedAction = TestSetupAction();
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(TestProfiles.new),
+            setupActionProvider.overrideWith(() => scopedAction),
+            commonActionProvider.overrideWith(TestCommonAction.new),
+            isDeveloperBuildProvider.overrideWithValue(true),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.read(setupActionProvider.notifier);
 
-      await scoped
-          .read(setupActionProvider.notifier)
-          .setRunning(true, initialize: true);
+        await scoped
+            .read(setupActionProvider.notifier)
+            .setRunning(true, initialize: true);
 
-      expect(scopedAction.coreRunningCalls, isEmpty);
-      expect(scopedAction.applyProfileCalls, 1);
-      expect(scoped.read(isStartProvider), isTrue);
+        expect(scopedAction.coreRunningCalls, isEmpty);
+        expect(scopedAction.applyProfileCalls, 1);
+        expect(scoped.read(isStartProvider), isTrue);
 
-      await scoped.read(setupActionProvider.notifier).setRunning(false);
+        await scoped.read(setupActionProvider.notifier).setRunning(false);
 
-      expect(scopedAction.coreRunningCalls, isEmpty);
-      expect(scoped.read(isStartProvider), isFalse);
-    });
+        expect(scopedAction.coreRunningCalls, isEmpty);
+        expect(scoped.read(isStartProvider), isFalse);
+      },
+    );
 
     test('starts the core once initialization is done', () async {
       markInitialized();
@@ -2360,22 +2363,25 @@ void main() {
       expect(container.read(tunAuthorizationStateProvider), isA<TunUnasked>());
     });
 
-    test('safe mode never asks, whatever the tun setting says', () async {
-      final scopedAction = TestSetupAction();
-      final scoped = ProviderContainer(
-        overrides: [
-          profilesProvider.overrideWith(TestProfiles.new),
-          setupActionProvider.overrideWith(() => scopedAction),
-          safeModeProvider.overrideWithValue(true),
-        ],
-      );
-      addTearDown(scoped.dispose);
-      scoped.read(setupActionProvider.notifier);
+    test(
+      'a Developer build never asks, whatever the tun setting says',
+      () async {
+        final scopedAction = TestSetupAction();
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(TestProfiles.new),
+            setupActionProvider.overrideWith(() => scopedAction),
+            isDeveloperBuildProvider.overrideWithValue(true),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.read(setupActionProvider.notifier);
 
-      expect(await scopedAction.requestAdmin(true), isNull);
-      expect(scopedAction.authorizeCalls, 0);
-      expect(scoped.read(tunAuthorizationStateProvider), isA<TunUnasked>());
-    });
+        expect(await scopedAction.requestAdmin(true), isNull);
+        expect(scopedAction.authorizeCalls, 0);
+        expect(scoped.read(tunAuthorizationStateProvider), isA<TunUnasked>());
+      },
+    );
 
     test(
       'a grant answered after TUN was turned off for this run is dropped',
@@ -2666,7 +2672,42 @@ void main() {
   });
 
   group('updateConfig', () {
-    test('safe mode pushes tun disabled even once authorized', () async {
+    test(
+      'a Developer build pushes tun disabled even once authorized',
+      () async {
+        final mocks = coreMocks();
+        when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
+        final scopedAction = TestSetupAction();
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(TestProfiles.new),
+            setupActionProvider.overrideWith(() => scopedAction),
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+            isDeveloperBuildProvider.overrideWithValue(true),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.read(setupActionProvider.notifier);
+        scoped
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(tun: state.tun.copyWith(enable: true)),
+            );
+        scoped.read(tunAuthorizationStateProvider.notifier).value = TunGrant(
+          null,
+        );
+
+        await scopedAction.updateConfig();
+
+        final patch =
+            verify(() => mocks.api.patchConfig(captureAny())).captured.single
+                as ConfigPatch;
+        expect(patch.tun?.enable, isFalse);
+        expect(scopedAction.authorizeCalls, 0);
+      },
+    );
+
+    test('a Developer build closes the external controller', () async {
       final mocks = coreMocks();
       when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
       final scopedAction = TestSetupAction();
@@ -2675,39 +2716,7 @@ void main() {
           profilesProvider.overrideWith(TestProfiles.new),
           setupActionProvider.overrideWith(() => scopedAction),
           coreHandlerProvider.overrideWithValue(mocks.controller),
-          safeModeProvider.overrideWithValue(true),
-        ],
-      );
-      addTearDown(scoped.dispose);
-      scoped.read(setupActionProvider.notifier);
-      scoped
-          .read(patchClashConfigProvider.notifier)
-          .update(
-            (state) => state.copyWith(tun: state.tun.copyWith(enable: true)),
-          );
-      scoped.read(tunAuthorizationStateProvider.notifier).value = TunGrant(
-        null,
-      );
-
-      await scopedAction.updateConfig();
-
-      final patch =
-          verify(() => mocks.api.patchConfig(captureAny())).captured.single
-              as ConfigPatch;
-      expect(patch.tun?.enable, isFalse);
-      expect(scopedAction.authorizeCalls, 0);
-    });
-
-    test('safe mode closes the external controller', () async {
-      final mocks = coreMocks();
-      when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
-      final scopedAction = TestSetupAction();
-      final scoped = ProviderContainer(
-        overrides: [
-          profilesProvider.overrideWith(TestProfiles.new),
-          setupActionProvider.overrideWith(() => scopedAction),
-          coreHandlerProvider.overrideWithValue(mocks.controller),
-          safeModeProvider.overrideWithValue(true),
+          isDeveloperBuildProvider.overrideWithValue(true),
         ],
       );
       addTearDown(scoped.dispose);
@@ -4008,13 +4017,13 @@ void main() {
       Future<BuiltProfile> build(
         ProfileType type, {
         bool trusted = false,
-        bool safeMode = false,
+        bool developerBuild = false,
       }) {
         final scoped = ProviderContainer(
           overrides: [
             coreHandlerProvider.overrideWithValue(mocksReading().controller),
             setupActionProvider.overrideWith(SetupAction.new),
-            safeModeProvider.overrideWithValue(safeMode),
+            isDeveloperBuildProvider.overrideWithValue(developerBuild),
           ],
         );
         addTearDown(scoped.dispose);
@@ -4053,15 +4062,18 @@ void main() {
         expectSystemEffectsOff(built);
       });
 
-      test('of a trusted subscription are closed in safe mode', () async {
-        final built = await build(
-          ProfileType.url,
-          trusted: true,
-          safeMode: true,
-        );
+      test(
+        'of a trusted subscription are closed in a Developer build',
+        () async {
+          final built = await build(
+            ProfileType.url,
+            trusted: true,
+            developerBuild: true,
+          );
 
-        expect(inboundsOf(built), closed);
-      });
+          expect(inboundsOf(built), closed);
+        },
+      );
 
       test('of a local profile are left as written', () async {
         final built = await build(ProfileType.file);
@@ -4836,7 +4848,7 @@ void main() {
     );
 
     test(
-      'safe mode writes a closed external controller into the profile',
+      'a Developer build writes a closed external controller into the profile',
       () async {
         final profile = Profile.normal(label: 'p');
         final mocks = coreMocks();
@@ -4859,7 +4871,7 @@ void main() {
             ),
             coreHandlerProvider.overrideWithValue(mocks.controller),
             setupActionProvider.overrideWith(SetupAction.new),
-            safeModeProvider.overrideWithValue(true),
+            isDeveloperBuildProvider.overrideWithValue(true),
           ],
         );
         addTearDown(scoped.dispose);

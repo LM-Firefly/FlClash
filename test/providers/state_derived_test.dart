@@ -912,12 +912,12 @@ void main() {
     expect(container.read(proxyStateProvider).isStart, isFalse);
   });
 
-  test('safe mode keeps every host integration off', () async {
+  test('a Developer build keeps every host integration off', () async {
     loadAppLocalizations(const Locale('en'));
     final scoped = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
-        safeModeProvider.overrideWithValue(true),
+        isDeveloperBuildProvider.overrideWithValue(true),
       ],
     );
     addTearDown(scoped.dispose);
@@ -955,7 +955,7 @@ void main() {
         );
 
     final tray = scoped.read(trayStateProvider);
-    expect(tray.safeMode, isTrue);
+    expect(tray.developerBuild, isTrue);
     expect(tray.showTrayTitle, isTrue);
     expect(tray.hotKeys.keys, [HotAction.view]);
     expect(scoped.read(trayTitleStateProvider).showTrayTitle, isTrue);
@@ -966,13 +966,13 @@ void main() {
   });
 
   test('the shared state carries the controller a native start replays, '
-      'and safe mode keeps it closed', () {
+      'and a Developer build keeps it closed', () {
     loadAppLocalizations(const Locale('en'));
-    ProviderContainer scopedWith({required bool safeMode}) {
+    ProviderContainer scopedWith({required bool developerBuild}) {
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(TestProfiles.new),
-          safeModeProvider.overrideWithValue(safeMode),
+          isDeveloperBuildProvider.overrideWithValue(developerBuild),
           hostCredentialProvider.overrideWithValue('h:s'),
         ],
       );
@@ -990,11 +990,11 @@ void main() {
       return scoped;
     }
 
-    final open = scopedWith(safeMode: false).read(sharedStateProvider);
+    final open = scopedWith(developerBuild: false).read(sharedStateProvider);
     expect(open.externalController, '127.0.0.1:9090');
     expect(open.externalControllerCors, isTrue);
     expect(open.toJson(), isNot(contains('secret')));
-    final safe = scopedWith(safeMode: true).read(sharedStateProvider);
+    final safe = scopedWith(developerBuild: true).read(sharedStateProvider);
     expect(safe.externalController, '');
   });
 

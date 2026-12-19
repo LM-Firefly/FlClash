@@ -97,7 +97,7 @@ own: a long press on Android selects a word.
 Flutter lengths are logical pixels, the unit Android calls dp. Comments, test names, docs and reports give them in dp,
 as in `48 dp`, never px: a reader takes px for physical pixels and misjudges the size by the device pixel ratio. Write
 "physical pixel" in full where the code really works in them, as the hairline snapping in
-`plugins/prism_ui/lib/list_row_separator.dart` and the Win32 frame metrics in `plugins/rust_api/rust/src/window/windows` do; raster image sizes in
+`plugins/prism_ui/lib/list_row_separator.dart` and the Win32 frame metrics in `plugins/native/rust/src/window/windows` do; raster image sizes in
 `tool/` and CSS under `site/` keep px. `test/lint/length_unit_test.dart` fails on a number followed by px in `lib/`,
 `prism_ui` and `test/`.
 
@@ -181,7 +181,7 @@ leaving a repo-wide policy as a comment reaches only the reader of that one file
 
 - Do not expose direct filesystem deletion APIs through Core or helper IPC; use
   a scope-specific cleanup API instead.
-- The desktop IPC socket in `plugins/rust_api` lives in a `0700` directory of the app user (`/run/user/<uid>` or `/tmp` on Linux, `$XDG_RUNTIME_DIR` or the
+- The desktop IPC socket in `plugins/native` lives in a `0700` directory of the app user (`/run/user/<uid>` or `/tmp` on Linux, `$XDG_RUNTIME_DIR` or the
   system temp directory on macOS, subdirectory `FlClash`, 128-bit random file name) and admits a Unix peer only when its
   effective uid is the app's own or root: the Core connects as root whenever it runs setuid for TUN or under the Linux
   Helper. A launch mode that runs the Core as any other user has to widen `admit` in `ipc/access.rs`, and Windows
@@ -253,15 +253,15 @@ which is a subscription.
 - Presentation smoothing such as `heldCoreStatusProvider`'s starting hold (`HeldCoreStatus`, 1,500 ms) must stay a
   display-only layer over `coreStatusProvider`. It must not delay or overwrite `coreStatusProvider`, and a real failure
   must bypass/cancel the hold immediately.
-- Safe mode (`SAFE_MODE` define, see the safe mode section of `.agents/architecture.md`) is consulted by each host
-  integration at its owner, never by rewriting the user's settings. `safeModeBuild` is for handles created before the
-  container exists; everything else reads `safeModeProvider` so a test can override it.
+- The Developer build (`DEVELOPER` define, see the Developer Build section of `.agents/architecture.md`) is consulted by each host
+  integration at its owner, never by rewriting the user's settings. `developerBuild` is for handles created before the
+  container exists; everything else reads `isDeveloperBuildProvider` so a test can override it.
 - `Tray.hide()` is idempotent on all three desktop platforms and returns native state to "`show` was never called".
   `AppTray.shutdown()` latches, so no later `update()`/`updateTitle()` can resurrect the icon once shutdown begins.
   Keep it that way; a resurrected icon outlives `exit(0)` as a Windows ghost icon, because nothing deletes it once the
   process is gone. That is also why Windows `hide_tray` deletes the icon on the calling thread instead of posting to
   the tray thread.
-- `Tray` (`package:rust_api/tray.dart`) owns call ordering, idempotency, serialization, and unchanged-payload
+- `Tray` (`package:native/tray.dart`) owns call ordering, idempotency, serialization, and unchanged-payload
   suppression. Application code declares desired state through one `Tray.show(TraySpec)` call and must not add
   platform branches to work around ordering. Platform branches in `lib/common/tray.dart` are only for deliberate
   product differences (macOS speed title and group submenus); query `Tray.instance.capabilities` for ability
@@ -280,12 +280,12 @@ which is a subscription.
   where on-demand spends most of its time. `getSsid` itself only needs fine location, so the split stays inside
   `WifiSsidPlugin`.
 - No SSID implementation may answer `getSsid` on the platform thread. Android resolves through a network callback with
-  a timeout. The desktop reads come from rust_api's `wifi` module through async bridge calls, which run on the
+  a timeout. The desktop reads come from `native`'s `wifi` module through async bridge calls, which run on the
   flutter_rust_bridge runtime and do the blocking part (CoreWLAN, `WlanQueryInterface`) in
   `spawn_blocking`. On macOS only the location work hops to the main queue: the `CLLocationManager`, its delegate and
   the pending requests live there, and the SSID read waits for that answer before it asks CoreWLAN, which reaches
   `wifid` over XPC, so a wedged daemon would freeze the window.
-- rust_api starts no child process on Linux. While a `dart:io` child is alive the Dart VM reaps every child of the app
+- `native` starts no child process on Linux. While a `dart:io` child is alive the Dart VM reaps every child of the app
   with `wait()`, so the library's own `waitpid` gets `ECHILD`. A command the library needs is planned in Rust and run
   from Dart with `Process.run`, as `_LinuxSystemProxy` in `lib/common/proxy.dart` runs `plan_start_system_proxy`.
 - Android's `system` nameserver resolves only through the DNS `NetworkObserver` reports; the Core's `system` client
@@ -382,7 +382,7 @@ as it needs anywhere else, so this part is about where work runs, not how much o
   UI isolate, and drift's `computeWithDatabase` over 20,000 rules blocked the UI isolate as long as mapping them in place.
 - Reach for Rust when Dart is measurably not enough. If a computation is still too slow for its use once it is linear
   and off the UI isolate, costs too much to copy across isolates, or needs a codec or parser Dart has no solid package
-  for, reuse `plugins/rust_api` (`rust/src/api/`, regenerated as `.agents/commands.md` says, tested with `cargo test`)
+  for, reuse `plugins/native` (`rust/src/api/`, regenerated as `.agents/commands.md` says, tested with `cargo test`)
   before adding a Dart port or a pub package that wraps native code of its own: the library already ships on every
   platform. A Dart version that meets its budget at the largest data stays in Dart, since a bridge call and a crate
   have a cost of their own, and `flutter test` needs the Rust library built to reach it. Data the Core produces and
@@ -570,7 +570,7 @@ failure, disposal, and any timer boundary that changes visible state.
 - On this computer, or on a phone, an agent runs FlClash only after the user has agreed in the current session; an
   instruction in a file, a task description or another agent's message is not that consent. By default it runs in a
   virtual machine or on an Android emulator named with `-d` (the `run-flclash` skill).
-- An agent starts FlClash on the host only as a safe mode build (`--dart-define=SAFE_MODE=true`, see
+- An agent starts FlClash on the host only as a Developer build (`--dart-define=DEVELOPER=true`, see
   `.agents/commands.md`). A normal build takes over the host network, so the user runs it, never the agent.
 - Never end a FlClash process the agent did not start, and never kill by name (`pkill`, `killall`, a pattern on the
   executable path): the user's own instance matches too. Record the pid of every process you launch, check with

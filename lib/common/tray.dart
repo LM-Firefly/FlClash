@@ -2,7 +2,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter/foundation.dart' show VoidCallback, visibleForTesting;
-import 'package:rust_api/tray.dart';
+import 'package:native/tray.dart';
 
 import 'app_localizations.dart';
 import 'l10n_labels.dart';
@@ -64,11 +64,11 @@ class AppTray implements TrayPort {
   String getTrayIcon({
     required bool isStart,
     required bool tunEnable,
-    required bool safeMode,
+    required bool developerBuild,
     bool monochrome = true,
   }) {
     final status = switch ((
-      safeMode,
+      developerBuild,
       _isTemplate(monochrome) || !isStart,
       tunEnable,
     )) {
@@ -106,14 +106,15 @@ class AppTray implements TrayPort {
           getTrayIcon(
             isStart: trayState.isStart && !trayState.suspended,
             tunEnable: trayState.tunEnable,
-            safeMode: trayState.safeMode,
+            developerBuild: trayState.developerBuild,
             monochrome: trayState.monochromeTrayIcon,
           ),
           isTemplate: _isTemplate(trayState.monochromeTrayIcon),
           size: isMacOS ? 18 : 16,
         ),
-        toolTip: trayState.safeMode
-            ? currentAppLocalizations.safeModeAppTitle(appName)
+        toolTip: trayState.developerBuild
+            ? '${appTitle(developerBuild: true)}\n'
+                  '${currentAppLocalizations.developerNoSystemChanges}'
             : appName,
         menu: _buildMenu(trayState: trayState, read: read),
       ),

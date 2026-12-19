@@ -108,7 +108,7 @@ hooks:
   user_defines:
     setup:
       build_assets: false
-    rust_api:
+    native:
       build_assets: true
 ''';
 

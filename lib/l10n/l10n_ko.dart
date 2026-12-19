@@ -494,11 +494,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get systemProxy => '시스템 프록시';
 
   @override
-  String get safeMode => '안전 모드';
+  String get developerNoSystemChanges => '시스템 설정을 변경하지 않음';
 
   @override
-  String safeModeAppTitle(Object appName) {
-    return '$appName (안전 모드)';
+  String developerAppTitle(Object appName) {
+    return '$appName Developer';
   }
 
   @override

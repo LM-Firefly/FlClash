@@ -38,7 +38,7 @@ abstract class TrayState with _$TrayState {
     @Default({}) Map<String, String> selectedNames,
     required bool showTrayTitle,
     @Default(true) bool monochromeTrayIcon,
-    required bool safeMode,
+    required bool developerBuild,
     @Default({}) Map<HotAction, HotKeyAction> hotKeys,
   }) = _TrayState;
 }
@@ -226,7 +226,7 @@ abstract class MakeRealProfileState with _$MakeRealProfileState {
     /// The profile's own outbounds when [rawConfig] does not carry them.
     Set<String>? outboundNames,
     String? defaultExitTarget,
-    @Default(false) bool safeMode,
+    @Default(false) bool developerBuild,
     @Default([]) List<MitmModuleSource> mitmModules,
     @Default(defaultTailscale) Tailscale tailscale,
   }) = _MakeRealProfileState;

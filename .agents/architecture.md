@@ -21,7 +21,7 @@ Android:
 
 Desktop:
 
-- rust_api's `ipc` module is only a byte pipe (a Unix domain socket on macOS and Linux, a named pipe on Windows). Dart
+- `native`'s `ipc` module is only a byte pipe (a Unix domain socket on macOS and Linux, a named pipe on Windows). Dart
   owns the transport state, RPC correlation, process ownership and lifecycle convergence above it, and the mutual HMAC
   that proves both ends hold the session token (`IpcHandshake`) runs in Dart before `TransportConnected`; the Core side
   is `concord_ipc::initiate`.
@@ -72,7 +72,7 @@ quick edit, which opens `overrideYaml` in an `EditorPage` and rebuilds the key s
 mihomo upper-cases sniff protocol names and ignores the deprecated `sniffing` list once `sniff` holds anything, so
 `mergeSnifferOverride` drops the profile's entry for an overridden protocol in any case and first carries `sniffing`
 into `sniff`. A `rule-set:` key of a custom profile's DNS policy counts as a use of that rule provider, so
-`_resolveInjectedProviders` injects it like one a rule names. Safe mode forces `write-to-system` off on whatever `ntp`
+`_resolveInjectedProviders` injects it like one a rule names. A Developer build forces `write-to-system` off on whatever `ntp`
 section reaches the core, because setting the system clock is a host change; the Concord engine also drops
 it on Android, where the seccomp policy kills the process for `settimeofday`.
 
@@ -120,12 +120,12 @@ at. The user can trust one subscription (`Profile.trustInbounds`, off for new an
 five inbound keys and nothing else of that list. When an apply drops inbounds, `ignoredInboundsProvider` carries their
 count to a banner that opens the profile's settings.
 
-A local file or custom profile is not sanitized: outside safe mode it keeps those inbound keys, `iptables`,
+A local file or custom profile is not sanitized: outside a Developer build it keeps those inbound keys, `iptables`,
 `dns.listen` and `ntp.write-to-system`. Extra inbounds can bypass the app's LAN and authentication settings, and a TUN
 listener can change routing independently of the app's TUN toggle. These network and clock effects are an accepted
 boundary for a config the user wrote or trusted; they are not treated as arbitrary filesystem modification. The task
 disables `iptables` when its `inbound-interface` contains a space, because mihomo interpolates it into commands and
-splits their arguments on spaces. Safe mode clears the extra inbounds and iptables of every profile, trusted or not,
+splits their arguments on spaces. A Developer build clears the extra inbounds and iptables of every profile, trusted or not,
 closes DNS listening and disables NTP system time writes even after local overrides.
 
 The editor completes a key, proxy type, group type or rule type only where Concord applies it (T0 or
@@ -140,7 +140,7 @@ to a running Core, which restarts the controller when it changes. `ensureControl
 (an open controller gets a generated secret, a closed one drops it, so every opening rotates it) and runs where a
 config enters the app: the settings toggle, startup, and `writeConfig` for a restored backup. `effectiveConfigOf`
 reports a controller without a secret as closed, and `_makeRealProfileTask` independently closes it without a secret
-or in safe mode, so a writer that skips `ensureControllerSecret` opens nothing. The settings page shows the secret in
+or in a Developer build, so a writer that skips `ensureControllerSecret` opens nothing. The settings page shows the secret in
 an editable row, which refuses an empty value.
 
 The loopback listener takes local connections without authentication by default: mandatory credentials would lock out
@@ -652,7 +652,7 @@ force or is being asked again. The mechanism has three parts.
   connectivity event moves, and `synced`, which is false until `route.watch` has returned a snapshot and again after
   a Core disconnect. `proxied`, which decides whether the routed target is asked through the rules or pinned to
   `DIRECT`, follows the Core's `running`. Android can accept a start intent before the VPN exists.
-  Probes sent at that point can leave ahead of the route they describe. Only safe mode, which never starts the listeners, follows the run the app shows. Nothing is fresh while
+  Probes sent at that point can leave ahead of the route they describe. Only a Developer build, which never starts the listeners, follows the run the app shows. Nothing is fresh while
   unsynced, so a cache never judges
   answers against counters it made up. The tracker subscribes when the first target is watched and releases the Core
   when the last one goes; an answer newer than the state means an event was evicted, and the cache asks for a resync.
@@ -1371,7 +1371,7 @@ autostart entry, the tray and the permission prompts.
 
 `lib/common/common.dart` deliberately does not export `tray.dart`, `window.dart`,
 `launch.dart`, or `system_dns.dart`. Two of those modules import
-`package:rust_api/tray.dart` and `package:rust_api/window.dart`, and `launch.dart` writes the
+`package:native/tray.dart` and `package:native/window.dart`, and `launch.dart` writes the
 autostart entry; exporting them would put those packages in the compile graph of
 every file that imports the barrel for a string helper. Import the specific module instead.
 
@@ -1623,16 +1623,16 @@ invariant, not a policy, and it must stay inside the notifier where no warm-up o
 only the policy half: the periodic sweep that discards a key stuck past `updatingStaleTimeout`. Do not move the
 timeout back into `UpdatingKeys`, and do not widen the disconnect reset to every scope.
 
-## Safe Mode
+## Developer Build
 
-`--dart-define=SAFE_MODE=true` builds a FlClash that never changes the host network, so a development build can run
-next to an installed one. It is a compile-time constant with two faces: `safeModeBuild` in `lib/common/constant.dart`
-for the process-wide handles that exist before the provider container, and `safeModeProvider` in
+`--dart-define=DEVELOPER=true` builds a FlClash that never changes the host network, so a development build can run
+next to an installed one. It is a compile-time constant with two faces: `developerBuild` in `lib/common/constant.dart`
+for the process-wide handles that exist before the provider container, and `isDeveloperBuildProvider` in
 `lib/providers/app.dart` for everything reached through Riverpod, which is also what tests override. Settings are never
 rewritten; each owner reads the flag where it would otherwise act:
 
 - Core config: `effectiveConfigOf` is the one place the profile path and `updateConfig` derive what
-  the Core receives from the user's `PatchClashConfig`. In safe mode it reports `tun.enable: false` and
+  the Core receives from the user's `PatchClashConfig`. In a Developer build it reports `tun.enable: false` and
   `ExternalControllerStatus.close`, so the generated profile and every `updateConfig` carry no TUN and an empty
   `external-controller`, which binds no controller port, while the settings keep the
   user's values and the installed app keeps `127.0.0.1:9090`. `SetupAction.requestAdmin` skips authorization.
@@ -1657,7 +1657,7 @@ rewritten; each owner reads the flag where it would otherwise act:
   foreground service runs without a `VpnService`.
 - Wi-Fi SSID: `ConnectivityManager` never reads the SSID and `LocationPermissions.refresh` neither checks
   nor requests location authorization, so `currentSSIDProvider` stays `null` and the excluded-network suspend never
-  trips. rust_api's macOS `wifi` module builds its `CLLocationManager` on the first call, so a build that never
+  trips. `native`'s macOS `wifi` module builds its `CLLocationManager` on the first call, so a build that never
   asks never reaches locationd or wifid.
 - Global hotkeys: `HotKeyManager` neither subscribes to hotkey events nor registers the configured shortcuts with the
   OS; the in-window `Shortcuts` (close window, escape) stay.
@@ -1666,11 +1666,11 @@ rewritten; each owner reads the flag where it would otherwise act:
 - Trust store: `MitmTrustState` neither installs a CA nor removes the one a new CA replaces, and the HTTPS
   decryption page offers no install row, so no CA reaches or leaves the keychain, the Windows root store, the Linux
   anchors and NSS databases, or Android's installer; the read-only trust check and the export still work.
-- Presentation: `AppEnvManager` shows a `SAFE MODE` banner ahead of the channel banner, and `TrayState.safeMode` gives
-  the tray the `status_4` bug icon and a suffixed tooltip; the menu and the macOS traffic title are the normal ones.
+- Presentation: `AppEnvManager` shows a `DEVELOPER` banner ahead of the channel banner, and `TrayState.developerBuild` gives
+  the tray the `status_4` bug icon and a tooltip of `developerAppTitle` over `developerNoSystemChanges`; the menu and the macOS traffic title are the normal ones.
 
 A new host integration, anything that changes the OS's routes, proxy, DNS, login items, privileges or VPN state, or
-that asks the OS for a permission, a global shortcut or a registration, must consult the flag at its owner in the same way and get a test that overrides `safeModeProvider`.
+that asks the OS for a permission, a global shortcut or a registration, must consult the flag at its owner in the same way and get a test that overrides `isDeveloperBuildProvider`.
 
 ## Build System
 
@@ -1680,7 +1680,7 @@ that asks the OS for a permission, a global shortcut or a registration, must con
 
 The desktop Concord core and the Rust helper are built by a Dart build hook; Android's Core is built by Gradle (see Android
 Core Build). `plugins/setup/hook/build.dart` only constructs
-`CoreBuilder`, a `package:hooks` `Builder` in `plugins/setup/setup_hooks/`, the same shape `rust_api` uses. Flutter
+`CoreBuilder`, a `package:hooks` `Builder` in `plugins/setup/setup_hooks/`, the same shape `native` uses. Flutter
 runs it for every platform build and for `flutter test`, once per target architecture. `CoreBuilder` turns the hook
 input into a `BuildRequest` (repository root, `Target`) and hands it to `buildPlatform`. It lives in
 `setup_hooks` so `dart test` there can cover it; a test run of `plugins/setup` itself would execute the hook.
@@ -1886,7 +1886,7 @@ library, in every variant and whether or not Flutter started the build. The task
 - A caret the input method moves has to set `selection` on the change record like any other move, or the renderer
   neither repaints nor follows it.
 - A line's fold comes from the renderer's `_computeFoldRangeForLine` up to 10000 lines and from `compute_all` in
-  `rust_api`'s `editor/folds.rs` past that, and the two must find the same ranges; `folding_test.dart` compares them on
+  `native`'s `editor/folds.rs` past that, and the two must find the same ranges; `folding_test.dart` compares them on
   one document. The per-line pass reads the lines below a line in batches that grow as it goes: one call into the
   rope per line spends a frame on a key heading thousands of lines. A folded range, and the folded ranges inside it
   that it folds again when it opens, outlive an edit
@@ -1910,7 +1910,7 @@ library, in every variant and whether or not Flutter started the build. The task
 
 ## Desktop Window
 
-`package:rust_api/window.dart` exposes `desktopWindow` (`DesktopWindow`) over rust_api's `window/` module.
+`package:native/window.dart` exposes `desktopWindow` (`DesktopWindow`) over `native`'s `window/` module.
 `lib/common/window.dart` and
 `lib/manager/window_manager.dart` are the only application callers; tests swap in `FakeDesktopWindow`
 (`test/helpers/fake_desktop_window.dart`) through `DesktopWindow.instance`. Coordinates and sizes are logical pixels with
@@ -1923,7 +1923,7 @@ a Dock reopen asked for the window) shows nothing natively.
   Flutter 3.50 runs the UI isolate on that thread: a resize or a drag runs a nested loop that services engine tasks,
   which must not find Dart in the middle of an FFI call. State lives in a thread-local on the main thread in `Cell`s,
   never borrowed across a platform call, because those calls re-enter the module's own handlers synchronously.
-- Finding the window and its messages: Windows' runner loads `rust_api.dll` before the engine (`windows/runner/rust_api.h`)
+- Finding the window and its messages: Windows' runner loads `native.dll` before the engine (`windows/runner/native.h`)
   and keeps it, so Dart's later load gets the same module. `FlutterWindow::MessageHandler` calls the exported
   `flclash_window_message` after `HandleTopLevelWindowProc`, where a plugin's top-level delegate ran, rather than
   `SetWindowSubclass`, which would run first and consume the minimize `WM_SIZE` before the runner forwards it to the
@@ -1981,8 +1981,8 @@ a Dock reopen asked for the window) shows nothing natively.
   taken waits up to ten seconds for the other instance's window instead of exiting on the data-directory lock with its
   link, and an elevated owner's mutex, which a non-elevated launch is denied, counts as taken. The runner's window
   exists before its engine, and a message it gets until then is dropped with the default answer 0, so each link and the
-  activate message are resent until rust_api answers `HANDLED`.
-- Links (`package:rust_api/link.dart`) share one buffer in `window/link.rs`: a link that
+  activate message are resent until `native` answers `HANDLED`.
+- Links (`package:native/link.dart`) share one buffer in `window/link.rs`: a link that
   arrives while no Dart listener can take it waits for the next listener, so each is delivered once. The first listen
   adds the process's own `://` arguments on Windows and Linux. A relaunch forwards its arguments: on Windows by
   `WM_COPYDATA` from `flclash_forward_links`; on Linux the runner's `command_line` handler activates the `open-link`
@@ -2021,9 +2021,9 @@ a Dock reopen asked for the window) shows nothing natively.
   from `ensureInitialized` until the first `setEffect`, so the `none` request is what makes the window opaque and
   parks the effect view.
 
-## rust_api
+## `native`
 
-`plugins/rust_api` has no platform folders: its Dart build hook (`hook/build.dart`) compiles the crate with Cargo for
+`plugins/native` has no platform folders: its Dart build hook (`hook/build.dart`) compiles the crate with Cargo for
 every platform build and for `flutter test` and registers the library as a code asset that Flutter bundles and signs.
 The build runs `rustup run <channel>`, so `rust/rust-toolchain.toml` must pin an exact channel and list every target
 the project ships; the hook refuses `stable` and a target missing from that list.
@@ -2072,12 +2072,12 @@ the project ships; the hook refuses `stable` and a target missing from that list
   only refreshes the Core's interface and DNS readings. The Core's own wintun or TUN never counts as a VPN.
 - The system proxy on Linux is only planned in Rust (`plan_start_system_proxy`, `plan_stop_system_proxy`) and run by
   `_LinuxSystemProxy` with `Process.run`: while any `dart:io` child is alive, the Dart VM's exit code thread
-  (`process_linux.cc`) reaps every child of the app, so a command rust_api started itself lost its exit status to
+  (`process_linux.cc`) reaps every child of the app, so a command `native` started itself lost its exit status to
   `ECHILD`. PAC mode serves the script from a loopback listener and adds a new `?v=` query on each start, so a system
   that caches PAC files by URL fetches the edited script. On Windows a hidden window turns a proxy this run set back
   off at `WM_ENDSESSION`, since shutdown kills the process before the Dart exit path runs.
 - The package installer and uninstaller kill the app and then run `FlClash.exe --clear-stale-proxy` (the installer once
-  the new files are in place); the runner calls rust_api's `flclash_clear_stale_proxy` before any engine starts, which
+  the new files are in place); the runner calls `native`'s `flclash_clear_stale_proxy` before any engine starts, which
   turns off only a proxy or `/flclash.pac` URL still set to FlClash's `127.0.0.1:<port>` with nothing listening on that
   port. In the app `SystemProxyQueue` sets the system proxy when the Core starts with it on, and stops it on a stop or
   exit only when this run set it, since a stop also clears a proxy, PAC or auto-detect setting someone else made.
@@ -2241,7 +2241,7 @@ without that check any local account would host a SYSTEM Core. What no per-conne
 runs as the owner itself, on either platform. Lifecycle safety also comes from the fixed executable/hash, the strict
 address namespace (`\\.\pipe\FlClashCore_<32 hex>` on Windows, `/run/user/<uid>/FlClash/<32 hex>.sock` or
 `/tmp/FlClash/<32 hex>.sock` on Linux, the directory owned by the Helper owner and closed to others), the session-scoped
-stop contract, Dart-side peer-PID verification on Windows and, on Unix, the Core socket that `plugins/rust_api` sets to
+stop contract, Dart-side peer-PID verification on Windows and, on Unix, the Core socket that `plugins/native` sets to
 mode `0600` in a `0700` directory so only the owning user (and the root-effective Core) can connect, and the transport
 handshake that a listener without the token cannot complete. When the Helper service itself shuts down, it marks shutdown monotonically so no new `/start` can commit, clears any
 `Verifying` slot, marks any `Spawning` slot cancelled (preserving ownership so a returning child is bound and retired),

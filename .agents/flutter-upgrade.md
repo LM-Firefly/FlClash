@@ -47,7 +47,7 @@ be checked against the new SDK with a plain `diff` of that file between the two 
 - **Fix upstream:** [flutter/flutter#192522](https://github.com/flutter/flutter/pull/192522), still open; 3.50.3
   ships the same `FlutterSurfaceManager.mm` as 3.47.9, whose `removeSurfaceForSize:` compares only the first cached
   surface's size.
-- **Workaround:** `plugins/rust_api/rust/src/window/macos/back_buffer.rs`, installed from the window module's
+- **Workaround:** `plugins/native/rust/src/window/macos/back_buffer.rs`, installed from the window module's
   `ensureInitialized`, replaces
   `-[FlutterBackBufferCache removeSurfaceForSize:]` at runtime and answers nil when the cached surface is not the
   requested size, so the engine allocates a new one. It does nothing if the engine no longer has that class or
@@ -59,7 +59,7 @@ be checked against the new SDK with a plain `diff` of that file between the two 
 ## Windows view visibility forwarded by the runner
 
 - **Bug:** the Windows embedder's `WindowsLifecycleManager` counts the Flutter view as a window of its own and keeps
-  it visible until the view is sized to zero. Hiding the top-level window never resizes the view, and rust_api's
+  it visible until the view is sized to zero. Hiding the top-level window never resizes the view, and `native`'s
   window module keeps it sized while minimized, so the app was never told `hidden`: animations kept rendering in the tray
   and `appVisibleProvider` stayed true.
 - **Workaround:** `FlutterWindow::MessageHandler` in `windows/runner/flutter_window.cpp` hands the top-level
@@ -76,9 +76,9 @@ be checked against the new SDK with a plain `diff` of that file between the two 
   `NSApp.windows` is visible, and the tray's `NSStatusBarWindow` always is. Activating the app while its window was
   minimized or hidden, such as Cmd-Tab back to a minimized window, reported `resumed`, and the next deactivation
   `inactive`, so frames ran until the window was shown again.
-- **Workaround:** rust_api's window module observes will-become-active and will-resign-active and, once the engine
+- **Workaround:** `native`'s window module observes will-become-active and will-resign-active and, once the engine
   has answered, has `AppLifecycleState.hidden` sent on `flutter/lifecycle` while its window is not visible
-  (`applicationActivityChanged:` in `plugins/rust_api/rust/src/window/macos/mod.rs`). A window brought back without another activation change
+  (`applicationActivityChanged:` in `plugins/native/rust/src/window/macos/mod.rs`). A window brought back without another activation change
   would then wait on an occlusion notification macOS does not always post, keeping its last frame, so `show` and a
   deminiaturize hand the state back (`became_visible`).
 - **Remove when:** the engine ignores status item windows on activation; 3.50.3's `handleWillBecomeActive` still
@@ -91,7 +91,7 @@ be checked against the new SDK with a plain `diff` of that file between the two 
 - **Bug:** the Linux engine reports `hidden` for `GDK_WINDOW_STATE_ICONIFIED`, but xdg-shell has no minimized state,
   so GTK 3 never sets it on Wayland. A minimized window reported only its focus loss, as `inactive`, and kept
   rendering at the display rate (GNOME 46).
-- **Workaround:** rust_api's Linux window module records the time of `minimize`, and a focus loss within 500 ms of it sends
+- **Workaround:** `native`'s Linux window module records the time of `minimize`, and a focus loss within 500 ms of it sends
   `AppLifecycleState.hidden`. Its `window-state-event` handler is connected after the engine's, so that message
   follows the engine's `inactive`; the compositor focuses the window when it restores it, which the engine reports as
   `resumed`. A minimize the compositor starts itself (Super+H, the dock) is not covered.
@@ -106,8 +106,8 @@ be checked against the new SDK with a plain `diff` of that file between the two 
   `map` and `size_allocate` handlers, but `map` runs before GDK has made the surface, so a window shown again at the
   size it had gets no subsurface: the view paints its background and nothing else until the window is resized.
   Hiding to the tray and showing again left the window black (3.50.0, GNOME 46 Wayland).
-- **Workaround:** the `map-event` handler of rust_api's Linux window module (`on_map_event` in
-  `plugins/rust_api/rust/src/window/linux.rs`), which runs once the surface exists, queues a resize of every widget
+- **Workaround:** the `map-event` handler of `native`'s Linux window module (`on_map_event` in
+  `plugins/native/rust/src/window/linux.rs`), which runs once the surface exists, queues a resize of every widget
   under the Flutter view, so the renderer is allocated again even at an unchanged size.
 - **Remove when:** `fl_view_renderer_subsurface.cc` finds the new parent surface without an allocation. 3.50.2
   rewrote that file to present without waiting on GTK, but as of 3.50.3 a realized window that is shown again still looks for

@@ -11,7 +11,7 @@ const _coreSet = 'libclash/macos/current';
 const _builds = [
   _coreSet,
   'concord/target/.keep',
-  'plugins/rust_api/rust/target/.keep',
+  'plugins/native/rust/target/.keep',
 ];
 
 String _hostCoreSet() {
@@ -75,7 +75,7 @@ void main() {
     write('pubspec.yaml', 'name: fl_clash\n');
     write(
       '.gitignore',
-      'bin/\ncalls.log\nlibclash/\nconcord/target/\nplugins/rust_api/rust/target/\n',
+      'bin/\ncalls.log\nlibclash/\nconcord/target/\nplugins/native/rust/target/\n',
     );
     for (final build in _builds) {
       write(build == _coreSet ? _hostCoreSet() : build);
@@ -179,7 +179,7 @@ void main() {
   test('Rust and Concord changes are listed, never built', () {
     final result = check([
       'concord',
-      'plugins/rust_api/rust/src/lib.rs',
+      'plugins/native/rust/src/lib.rs',
       'services/helper/src/main.rs',
       'android/core/jni/src/lib.rs',
     ]);
@@ -240,14 +240,14 @@ void main() {
     );
   });
 
-  test('a tree without the rust_api build lists its tests as not run', () {
+  test('a tree without the native build lists its tests as not run', () {
     Directory(
-      p.join(repo.path, 'plugins/rust_api/rust/target'),
+      p.join(repo.path, 'plugins/native/rust/target'),
     ).deleteSync(recursive: true);
 
     final result = check(['lib/a/b.dart']);
 
-    expect(result.stdout, contains('no build of the rust_api library'));
+    expect(result.stdout, contains('no build of the native library'));
     expect(result.stdout, isNot(contains('Concord Core')));
     expect(
       invoked().where((line) => line.startsWith('dart run tool/test.dart')),
@@ -269,7 +269,7 @@ void main() {
           '  user_defines:\n'
           '    setup:\n'
           '      build_assets: false\n'
-          '    rust_api:\n'
+          '    native:\n'
           '      build_assets: false\n',
     );
 

@@ -561,8 +561,8 @@ void main() {
     },
   );
 
-  test('makeRealProfileTask keeps safe mode off the host', () async {
-    Future<YamlMap> build({required bool safeMode}) async {
+  test('makeRealProfileTask keeps a Developer build off the host', () async {
+    Future<YamlMap> build({required bool developerBuild}) async {
       final result = await makeRealProfileTask(
         MakeRealProfileState(
           profilesPath: '/profiles',
@@ -577,17 +577,17 @@ void main() {
           rules: const [],
           addedRules: const [],
           defaultUA: 'FlClash-Test',
-          safeMode: safeMode,
+          developerBuild: developerBuild,
         ),
       );
       return loadYaml(result.yaml) as YamlMap;
     }
 
-    final normal = await build(safeMode: false);
+    final normal = await build(developerBuild: false);
     expect(normal['dns']['listen'], '0.0.0.0:53');
     expect(normal['ntp']['write-to-system'], true);
 
-    final safe = await build(safeMode: true);
+    final safe = await build(developerBuild: true);
     expect(safe['dns']['listen'], '');
     expect(safe['ntp']['write-to-system'], false);
     expect(safe['ntp']['enable'], true);
@@ -596,7 +596,7 @@ void main() {
   test(
     'makeRealProfileTask does not let a profile open a controller',
     () async {
-      for (final safeMode in [false, true]) {
+      for (final developerBuild in [false, true]) {
         final result = await makeRealProfileTask(
           MakeRealProfileState(
             profilesPath: '/profiles',
@@ -614,7 +614,7 @@ void main() {
             rules: const [],
             addedRules: const [],
             defaultUA: 'FlClash-Test',
-            safeMode: safeMode,
+            developerBuild: developerBuild,
           ),
         );
         final config = loadYaml(result.yaml) as YamlMap;
@@ -655,9 +655,9 @@ void main() {
   );
 
   test(
-    'profile listeners and host changes are disabled only in safe mode',
+    'profile listeners and host changes are disabled only in a Developer build',
     () async {
-      for (final safeMode in [false, true]) {
+      for (final developerBuild in [false, true]) {
         final result = await makeRealProfileTask(
           MakeRealProfileState(
             profilesPath: '/profiles',
@@ -690,11 +690,11 @@ void main() {
             rules: const [],
             addedRules: const [],
             defaultUA: 'FlClash-Test',
-            safeMode: safeMode,
+            developerBuild: developerBuild,
           ),
         );
         final config = loadYaml(result.yaml) as YamlMap;
-        if (safeMode) {
+        if (developerBuild) {
           expect(config['listeners'], isEmpty);
           expect(config['tunnels'], isEmpty);
           expect(config['ss-config'], '');

@@ -16,7 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:rust_api/rust_api.dart' show NetworkState;
+import 'package:native/native.dart' show NetworkState;
 
 import 'pages/pages.dart';
 
@@ -77,7 +77,7 @@ class ApplicationState extends ConsumerState<Application> {
       }
       _autoUpdateProfilesTask();
       _initLink();
-      if (!safeModeBuild) {
+      if (!developerBuild) {
         unawaited(app?.initShortcuts());
       }
     });
@@ -172,7 +172,7 @@ class ApplicationState extends ConsumerState<Application> {
               child: child!,
             );
           },
-          title: appName,
+          title: appTitle(developerBuild: ref.watch(isDeveloperBuildProvider)),
           locale: getLocaleForString(locale),
           supportedLocales: AppLocalizations.supportedLocales,
           themeMode: themeProps.themeMode,

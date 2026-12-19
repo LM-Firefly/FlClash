@@ -102,7 +102,7 @@ class _SetupProfileBuilder {
         defaultExitTarget: profileBase == null
             ? null
             : lastMatchTarget(profileBase.base.matchRules),
-        safeMode: _ref.read(safeModeProvider),
+        developerBuild: _ref.read(isDeveloperBuildProvider),
         mitmModules: setupState.mitmModules,
         tailscale: await inputs.tailscale.withDefaultHostname(
           () => _ref.read(tailnetDefaultHostnameProvider.future),
@@ -130,7 +130,7 @@ class _SetupProfileBuilder {
   String _appliedMd5(String yaml, String? digest, Tailscale tailscale) {
     final config = digest == null ? yaml : '$yaml$digest'.toMd5();
     final inbound = tailscale.openInbound(
-      safeMode: _ref.read(safeModeProvider),
+      developerBuild: _ref.read(isDeveloperBuildProvider),
     );
     return inbound == const TailscaleInbound()
         ? config

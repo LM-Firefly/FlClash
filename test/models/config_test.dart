@@ -754,12 +754,15 @@ void main() {
       expect(read.inbound, const TailscaleInbound(tcp: [], udp: []));
     });
 
-    test('open only while Tailscale is on and outside safe mode', () {
+    test('open only while Tailscale is on and outside a Developer build', () {
       const on = Tailscale(enable: true, inbound: ports);
       const none = TailscaleInbound();
-      expect(on.openInbound(safeMode: false), ports);
-      expect(on.openInbound(safeMode: true), none);
-      expect(on.copyWith(enable: false).openInbound(safeMode: false), none);
+      expect(on.openInbound(developerBuild: false), ports);
+      expect(on.openInbound(developerBuild: true), none);
+      expect(
+        on.copyWith(enable: false).openInbound(developerBuild: false),
+        none,
+      );
     });
   });
 

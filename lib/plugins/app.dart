@@ -12,7 +12,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app_icon.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
-import 'package:rust_api/rust_api.dart' show NetworkState;
+import 'package:native/native.dart' show NetworkState;
 
 const _platformProbeTimeout = Duration(seconds: 2);
 

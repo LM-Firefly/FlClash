@@ -111,7 +111,7 @@ To add a VPN option:
 2. If the service reads it only under a condition, put that condition in `VpnOptions.effective`, which mirrors
    `ServiceController.start` and `VpnService.handleStart`.
 
-The notice stays off while nothing runs, during on-demand suspension, in safe mode, and on desktop, where
+The notice stays off while nothing runs, during on-demand suspension, in a Developer build, and on desktop, where
 `VpnManager` is not mounted. An unknown observation retains the last run for display but disables restart until
 the service reports its state again.
 

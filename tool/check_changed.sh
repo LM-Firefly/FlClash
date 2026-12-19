@@ -149,7 +149,7 @@ for file in ${files[@]+"${files[@]}"}; do
         add_skip "dart run tool/generate_concord_tiers.dart: it rewrites generated files; run it after moving the concord pointer"
       fi
       ;;
-    plugins/rust_api/rust/*)
+    plugins/native/rust/*)
       add_cargo "make rust-check, then the root tests that load the library: test/plugins/code_forge test/core/desktop/ipc_native_test.dart"
       ;;
     services/helper/*)
@@ -205,7 +205,7 @@ for file in ${files[@]+"${files[@]}"}; do
   esac
   [ -f "$file" ] && density_files+=("$file")
   case "$file" in
-    concord | concord/* | plugins/rust_api/rust/* | services/helper/* | android/*) ;;
+    concord | concord/* | plugins/native/rust/* | services/helper/* | android/*) ;;
     *) related_tests "$file" ;;
   esac
 done
@@ -295,8 +295,8 @@ unbuilt_hooks() {
   if hook_builds setup && { [ ! -f "libclash/$key/current" ] || [ ! -d concord/target ]; }; then
     echo "the Concord Core (libclash/$key/current, concord/target)"
   fi
-  if hook_builds rust_api && [ ! -d plugins/rust_api/rust/target ]; then
-    echo 'the rust_api library (plugins/rust_api/rust/target)'
+  if hook_builds native && [ ! -d plugins/native/rust/target ]; then
+    echo 'the native library (plugins/native/rust/target)'
   fi
 }
 

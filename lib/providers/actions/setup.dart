@@ -71,7 +71,7 @@ class SetupAction extends _$SetupAction
     _clock.setRunning(running);
   }
 
-  late final _RunDispatch _dispatch = switch (ref.read(safeModeProvider)
+  late final _RunDispatch _dispatch = switch (ref.read(isDeveloperBuildProvider)
       ? null
       : _core.androidService) {
     final service? => _AndroidRun(this, ref, service),

@@ -13,9 +13,9 @@ Verify) and `make help`; this skill decides which of them a change runs and wher
 | Change under | Checks | Where |
 |---|---|---|
 | `lib/`, `test/`, `arb/`, `assets/` | Which Tests below, `flutter analyze --no-fatal-infos` | host |
-| `plugins/prism_ui`, `plugins/code_forge`, `plugins/dynamic_color`, Dart in `plugins/rust_api` | `make plugins-check`; the root `test/plugins/` files for the plugin | host |
+| `plugins/prism_ui`, `plugins/code_forge`, `plugins/dynamic_color`, Dart in `plugins/native` | `make plugins-check`; the root `test/plugins/` files for the plugin | host |
 | `plugins/setup` | `dart analyze` and `dart test` in `plugins/setup/setup_hooks` | host |
-| `plugins/rust_api/rust` | `make rust-check`; the root tests that load the library, such as `test/plugins/code_forge/` and `test/core/desktop/ipc_native_test.dart` | host; Linux for `cfg(target_os = "linux")` |
+| `plugins/native/rust` | `make rust-check`; the root tests that load the library, such as `test/plugins/code_forge/` and `test/core/desktop/ipc_native_test.dart` | host; Linux for `cfg(target_os = "linux")` |
 | `services/helper` | `make rust-check` | host; Windows for `--features windows-service` |
 | Concord sources in `concord/` | Concord's own scope, Test Scope in `concord/.agents/commands.md` | host; another platform where Concord's scope says so |
 | the `concord` pointer | `make core-gate`; `dart run tool/generate_concord_tiers.dart`, then `test/features/clash_schema_test.dart`, `test/core/sent_config_golden_test.dart` and `test/core/api/`; root tests that read `concord/`, such as `test/models/` | host |
@@ -53,7 +53,7 @@ below.
   push to a public repository (Verify in `.agents/commands.md`), but a private copy runs it only when started by hand,
   so it is not the only check.
 - Run a test that only runs on another platform, such as a `cfg(target_os = "linux")` Rust test in
-  `plugins/rust_api/rust` or a test that needs a display, on a machine of that platform, not on the host.
+  `plugins/native/rust` or a test that needs a display, on a machine of that platform, not on the host.
 - A host test never starts the real app or Core and never changes the host's network, proxy or system settings; see
   Running the App Locally and the `@visibleForTesting` seams under Shared Test Isolate in `.agents/rules.md`.
 
@@ -85,7 +85,7 @@ The build hook builds Concord for every `flutter test`, which needs `cargo` and 
    `test/core/api/`, `test/models/`, `test/features/` and `test/providers/` read `concord/schema/` and Concord's
    config goldens.
 2. Turn off only the `setup` hook:
-   `perl -0pi -e 's/(setup:\n\s+build_assets:) true/$1 false/' pubspec.yaml`. Keep `rust_api` on: the editor tests in
+   `perl -0pi -e 's/(setup:\n\s+build_assets:) true/$1 false/' pubspec.yaml`. Keep `native` on: the editor tests in
    `test/plugins/code_forge/` and `test/core/desktop/ipc_native_test.dart` load the Rust library (see
    `.agents/commands.md`).
 3. Set it back before staging, and never commit `false`.

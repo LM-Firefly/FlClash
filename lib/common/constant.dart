@@ -40,7 +40,7 @@ final helperProtocolVersion = Platform.isWindows ? '10' : '7';
 const maxTextScale = 1.4;
 const minTextScale = 0.8;
 
-const safeModeBuild = bool.fromEnvironment('SAFE_MODE');
+const developerBuild = bool.fromEnvironment('DEVELOPER');
 
 const disclaimerVersion = 1;
 

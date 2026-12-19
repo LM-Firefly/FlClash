@@ -62,7 +62,7 @@ npm install -g appdmg
 - `lib/common/yaml_writer.dart` quotes every key that the Core's YAML parser would otherwise read as a parse error or
   a non-string, such as `!a`, `'a` or `0x1F`. A merge key `<<` stays plain on purpose, because `package:yaml` keeps it
   as an ordinary key and the Core applies the merge.
-- `plugins/code_forge` and the `editor/` module of `plugins/rust_api` are upstream code_forge trimmed to what FlClash
+- `plugins/code_forge` and the `editor/` module of `plugins/native` are upstream code_forge trimmed to what FlClash
   uses: `plugins/code_forge/README.md` records what was kept and removed, and upstream's MIT notice stays in
   `plugins/code_forge/LICENSE`.
 

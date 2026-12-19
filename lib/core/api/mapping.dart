@@ -312,28 +312,36 @@ models.PatchClashConfig effectiveConfigOf(
   models.PatchClashConfig config, {
   required bool trafficStatistics,
   required bool tunAllowed,
-  required bool safeMode,
+  required bool developerBuild,
 }) {
   final base = config.forTrafficStatistics(trafficStatistics);
   return base.copyWith(
-    tun: base.tun.copyWith(enable: base.tun.enable && tunAllowed && !safeMode),
-    externalController: _effectiveControllerOf(base, safeMode: safeMode),
+    tun: base.tun.copyWith(
+      enable: base.tun.enable && tunAllowed && !developerBuild,
+    ),
+    externalController: _effectiveControllerOf(
+      base,
+      developerBuild: developerBuild,
+    ),
   );
 }
 
 ExternalControllerStatus _effectiveControllerOf(
   models.PatchClashConfig config, {
-  required bool safeMode,
-}) => safeMode || config.secret.isEmpty
+  required bool developerBuild,
+}) => developerBuild || config.secret.isEmpty
     ? ExternalControllerStatus.close
     : config.externalController;
 
 HostSettings hostSettingsOf(
   models.PatchClashConfig config, {
   required String credential,
-  required bool safeMode,
+  required bool developerBuild,
 }) => HostSettings(
-  externalController: _effectiveControllerOf(config, safeMode: safeMode).value,
+  externalController: _effectiveControllerOf(
+    config,
+    developerBuild: developerBuild,
+  ).value,
   secret: config.secret,
   // Off is an empty list: a patch without the field keeps the grant in force.
   externalControllerCors: ControllerCorsArg(
@@ -370,7 +378,11 @@ ConfigPatch configPatchOf(
       GeneralOverrideKey.tcpConcurrent,
       config.tcpConcurrent,
     ),
-    host: hostSettingsOf(config, credential: hostCredential, safeMode: false),
+    host: hostSettingsOf(
+      config,
+      credential: hostCredential,
+      developerBuild: false,
+    ),
     unifiedDelay: picked(GeneralOverrideKey.unifiedDelay, config.unifiedDelay),
     authentication: authentication,
     geoAutoUpdate: config.geoAutoUpdate,

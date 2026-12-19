@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn opening_a_missing_file_says_so() {
-        let path = std::env::temp_dir().join("rust_api_missing_editor_file.yaml");
+        let path = std::env::temp_dir().join("native_missing_editor_file.yaml");
         assert!(matches!(
             Buffer::open_file(path.to_str().unwrap()),
             Err(OpenError::NotFound(_))

@@ -508,11 +508,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get systemProxy => 'Системный прокси';
 
   @override
-  String get safeMode => 'Безопасный режим';
+  String get developerNoSystemChanges => 'Не изменяет системные настройки';
 
   @override
-  String safeModeAppTitle(Object appName) {
-    return '$appName (Безопасный режим)';
+  String developerAppTitle(Object appName) {
+    return '$appName Developer';
   }
 
   @override

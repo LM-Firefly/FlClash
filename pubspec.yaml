@@ -10,7 +10,7 @@ hooks:
   user_defines:
     setup:
       build_assets: true
-    rust_api:
+    native:
       build_assets: true
 
 dependencies:
@@ -51,8 +51,8 @@ dependencies:
   yaml: ^3.1.4
   drift: ^2.35.1
   drift_flutter: ^0.3.1
-  rust_api:
-    path: plugins/rust_api
+  native:
+    path: plugins/native
   dynamic_color:
     path: plugins/dynamic_color
   prism_ui:

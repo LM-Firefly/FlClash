@@ -127,7 +127,7 @@ final class MitmTrustStateProvider
   MitmTrustState create() => MitmTrustState();
 }
 
-String _$mitmTrustStateHash() => r'9142caad5821ea1cbc3d5b32ebda377d43521538';
+String _$mitmTrustStateHash() => r'b4427763542766ed26ff2d86b6aa9643f61e0773';
 
 /// Whether this device trusts the CA. A check records the CA it found
 /// trusted, which is the one the Core decrypts HTTPS with.

@@ -524,7 +524,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   _applySnifferAndMitm(rawConfig, data, tun);
   _applyProviders(rawConfig, data);
   _applyDnsAndNtp(rawConfig, data);
-  if (data.safeMode) {
+  if (data.developerBuild) {
     _disableHostEffects(rawConfig);
   }
   _applyRulesAndGroups(rawConfig, data);

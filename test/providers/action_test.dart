@@ -440,7 +440,7 @@ void main() {
             setupActionProvider.overrideWith(_BootSetup.new),
             updateActionProvider.overrideWith(_BootUpdate.new),
             resourcesActionProvider.overrideWith(_BootResources.new),
-            safeModeProvider.overrideWithValue(true),
+            isDeveloperBuildProvider.overrideWithValue(true),
           ],
         );
         addTearDown(container.dispose);

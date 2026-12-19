@@ -17,7 +17,7 @@ import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' show join;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:rust_api/rust_api.dart' show transcodeCharset;
+import 'package:native/native.dart' show transcodeCharset;
 
 import 'app.dart';
 import 'config.dart';
@@ -117,7 +117,7 @@ class MitmTrustState extends _$MitmTrustState {
   Future<MitmInstallOutcome?> install() async {
     final ca = await ref.read(mitmCaProvider.future);
     final store = ref.read(mitmTrustStoreProvider);
-    if (ca == null || store == null || ref.read(safeModeProvider)) {
+    if (ca == null || store == null || ref.read(isDeveloperBuildProvider)) {
       return null;
     }
     MitmInstallOutcome? outcome;
@@ -140,7 +140,7 @@ class MitmTrustState extends _$MitmTrustState {
   Future<MitmRemoveOutcome?> remove() async {
     final ca = await ref.read(mitmCaProvider.future);
     final store = ref.read(mitmTrustStoreProvider);
-    if (ca == null || store == null || ref.read(safeModeProvider)) {
+    if (ca == null || store == null || ref.read(isDeveloperBuildProvider)) {
       return null;
     }
     MitmRemoveOutcome outcome;
@@ -162,7 +162,7 @@ class MitmTrustState extends _$MitmTrustState {
   }
 
   /// False when the old CA is left in the trust store for the user to remove,
-  /// as safe mode always leaves it.
+  /// as a Developer build always leaves it.
   Future<bool> regenerate() async {
     final old = await ref.read(mitmCaProvider.future);
     final store = ref.read(mitmTrustStoreProvider);
@@ -173,7 +173,7 @@ class MitmTrustState extends _$MitmTrustState {
         (trust == MitmTrust.ready || trust == MitmTrust.untrusted)) {
       try {
         removed =
-            !ref.read(safeModeProvider) &&
+            !ref.read(isDeveloperBuildProvider) &&
             await store.remove(old) == MitmRemoveOutcome.removed;
       } catch (error) {
         commonPrint.log(

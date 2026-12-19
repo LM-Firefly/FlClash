@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/riverpod.dart';
-import 'package:rust_api/tray.dart';
+import 'package:native/tray.dart';
 
 import '../helpers/fake_tray_host.dart';
 
@@ -20,7 +20,7 @@ TrayState _trayState({bool isStart = false}) {
     isStart: isStart,
     groups: const [],
     showTrayTitle: false,
-    safeMode: false,
+    developerBuild: false,
   );
 }
 

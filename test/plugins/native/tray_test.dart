@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rust_api/tray.dart';
+import 'package:native/tray.dart';
 
 import '../../helpers/fake_tray_host.dart';
 

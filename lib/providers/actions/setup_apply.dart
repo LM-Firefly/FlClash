@@ -100,7 +100,7 @@ class _SetupConfigApplier {
     config,
     trafficStatistics: _ref.read(appSettingProvider).trafficStatistics,
     tunAllowed: _admitsTun(session),
-    safeMode: _ref.read(safeModeProvider),
+    developerBuild: _ref.read(isDeveloperBuildProvider),
   );
 
   ConfigInputs _effectiveInputs(DesktopCoreSession? session) {
@@ -165,7 +165,7 @@ class _SetupConfigApplier {
           host: hostSettingsOf(
             config,
             credential: _ref.read(hostCredentialProvider),
-            safeMode: _ref.read(safeModeProvider),
+            developerBuild: _ref.read(isDeveloperBuildProvider),
           ),
           options: coreOptionsArgOf(_ref.read(coreOptionsProvider)),
         ),
@@ -240,7 +240,7 @@ class _SetupConfigApplier {
         host: hostSettingsOf(
           _ref.read(patchClashConfigProvider),
           credential: _ref.read(hostCredentialProvider),
-          safeMode: _ref.read(safeModeProvider),
+          developerBuild: _ref.read(isDeveloperBuildProvider),
         ),
         tailscaleInbound: tailscaleInbound,
         generation: session?.connectionGeneration,
@@ -352,7 +352,7 @@ class _SetupConfigApplier {
           options = _ref.read(coreOptionsProvider);
           tailscaleInbound = switch (build) {
             _Built() => inputs.tailscale.openInbound(
-              safeMode: _ref.read(safeModeProvider),
+              developerBuild: _ref.read(isDeveloperBuildProvider),
             ),
             _Unbuilt() => const TailscaleInbound(),
           };

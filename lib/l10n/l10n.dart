@@ -1047,17 +1047,17 @@ abstract class AppLocalizations {
   /// **'System proxy'**
   String get systemProxy;
 
-  /// No description provided for @safeMode.
+  /// No description provided for @developerNoSystemChanges.
   ///
   /// In en, this message translates to:
-  /// **'Safe mode'**
-  String get safeMode;
+  /// **'Does not change system settings'**
+  String get developerNoSystemChanges;
 
-  /// No description provided for @safeModeAppTitle.
+  /// No description provided for @developerAppTitle.
   ///
   /// In en, this message translates to:
-  /// **'{appName} (Safe mode)'**
-  String safeModeAppTitle(Object appName);
+  /// **'{appName} Developer'**
+  String developerAppTitle(Object appName);
 
   /// No description provided for @project.
   ///

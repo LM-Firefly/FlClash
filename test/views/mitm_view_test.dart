@@ -108,7 +108,7 @@ void main() {
     MitmCertificate? certificate,
     Mitm mitm = defaultMitm,
     MitmTrustStore? store,
-    bool safeMode = false,
+    bool developerBuild = false,
     Widget view = const MitmOptionsView(isAndroid: false),
     List<(MitmModule, Future<MitmModuleDetails?> Function())> modules =
         const [],
@@ -143,7 +143,7 @@ void main() {
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
         coreHandlerProvider.overrideWithValue(mocks.controller),
-        safeModeProvider.overrideWithValue(safeMode),
+        isDeveloperBuildProvider.overrideWithValue(developerBuild),
         mitmTrustStoreProvider.overrideWithValue(store),
         mitmModulesProvider.overrideWith(
           () => TestMitmModules([for (final (module, _) in modules) module]),
@@ -379,13 +379,13 @@ void main() {
       expect(store.installed, [_certificate]);
     });
 
-    testWidgets('never installs in safe mode', (tester) async {
+    testWidgets('never installs in a Developer build', (tester) async {
       final store = _FakeStore(MitmTrust.notInstalled);
       await pumpView(
         tester,
         certificate: _certificate,
         store: store,
-        safeMode: true,
+        developerBuild: true,
       );
 
       await tester.tap(row());
@@ -452,12 +452,12 @@ void main() {
       expect(removeButton(), findsNothing);
     });
 
-    testWidgets('offers no removal in safe mode', (tester) async {
+    testWidgets('offers no removal in a Developer build', (tester) async {
       await pumpView(
         tester,
         certificate: _certificate,
         store: _FakeStore(MitmTrust.ready),
-        safeMode: true,
+        developerBuild: true,
       );
 
       await tester.tap(row());
@@ -627,34 +627,39 @@ void main() {
     expect(store.checks, before + 1);
   });
 
-  testWidgets('regenerating in safe mode leaves the trust store alone', (
-    tester,
-  ) async {
-    final store = _FakeStore(MitmTrust.ready);
-    await pumpView(
-      tester,
-      certificate: _certificate,
-      store: store,
-      safeMode: true,
-    );
-    when(
-      () => mocks.api.generateMitmCertificate(),
-    ).thenAnswer((_) async => _renewed.toJson());
+  testWidgets(
+    'regenerating in a Developer build leaves the trust store alone',
+    (tester) async {
+      final store = _FakeStore(MitmTrust.ready);
+      await pumpView(
+        tester,
+        certificate: _certificate,
+        store: store,
+        developerBuild: true,
+      );
+      when(
+        () => mocks.api.generateMitmCertificate(),
+      ).thenAnswer((_) async => _renewed.toJson());
 
-    await tester.tap(find.text(currentAppLocalizations.regenerateCertificate));
-    await tester.pumpAndSettle();
-    await tester.tap(button(currentAppLocalizations.confirm));
-    await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(currentAppLocalizations.regenerateCertificate),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(button(currentAppLocalizations.confirm));
+      await tester.pumpAndSettle();
 
-    expect(store.removed, isEmpty);
-    expect(store.installed, isEmpty);
-    expect(
-      find.text(
-        currentAppLocalizations.mitmOldCertificateLeftTip(_certificate.subject),
-      ),
-      findsOneWidget,
-    );
-  });
+      expect(store.removed, isEmpty);
+      expect(store.installed, isEmpty);
+      expect(
+        find.text(
+          currentAppLocalizations.mitmOldCertificateLeftTip(
+            _certificate.subject,
+          ),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('the hostname list counts and marks the lines the Core skips', (
     tester,

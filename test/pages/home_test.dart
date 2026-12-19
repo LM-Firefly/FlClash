@@ -2372,7 +2372,7 @@ void main() {
               ),
               home: const HotKeyManager(child: HomePage()),
               overrides: [
-                safeModeProvider.overrideWithValue(true),
+                isDeveloperBuildProvider.overrideWithValue(true),
                 setupActionProvider.overrideWith(_NoopSetupAction.new),
                 profilesActionProvider.overrideWith(() => validation),
               ],

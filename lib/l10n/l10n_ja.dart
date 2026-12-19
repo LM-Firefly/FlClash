@@ -495,11 +495,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get systemProxy => 'システムプロキシ';
 
   @override
-  String get safeMode => 'セーフモード';
+  String get developerNoSystemChanges => 'システム設定を変更しません';
 
   @override
-  String safeModeAppTitle(Object appName) {
-    return '$appName（セーフモード）';
+  String developerAppTitle(Object appName) {
+    return '$appName Developer';
   }
 
   @override

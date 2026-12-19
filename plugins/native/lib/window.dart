@@ -79,7 +79,7 @@ abstract mixin class WindowListener {
   void onWindowEvent(WindowEvent event) {}
 }
 
-/// The desktop window around the Flutter view, driven by rust_api's window
+/// The desktop window around the Flutter view, driven by `native`'s window
 /// module. Coordinates and sizes are logical pixels with a top-left origin.
 abstract class DesktopWindow {
   DesktopWindow();

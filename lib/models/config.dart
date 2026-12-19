@@ -662,8 +662,8 @@ List<String> meshOutboundsOf(bool tailscale) => [
 extension TailscaleExt on Tailscale {
   List<String> get outbounds => meshOutboundsOf(enable);
 
-  TailscaleInbound openInbound({required bool safeMode}) =>
-      enable && !safeMode ? inbound : const TailscaleInbound();
+  TailscaleInbound openInbound({required bool developerBuild}) =>
+      enable && !developerBuild ? inbound : const TailscaleInbound();
 
   Future<Tailscale> withDefaultHostname(
     Future<String> Function() defaultHostname,

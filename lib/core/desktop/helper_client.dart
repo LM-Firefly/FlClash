@@ -10,7 +10,7 @@ import 'package:fl_clash/common/print.dart';
 import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:path/path.dart' as p;
-import 'package:rust_api/rust_api.dart' as rust_api;
+import 'package:native/native.dart' as native;
 
 import 'core_manifest.dart';
 
@@ -120,7 +120,7 @@ final class HelperClient {
     if (!Platform.isWindows) {
       return helperPort;
     }
-    return rust_api.readLocalMachineDword(
+    return native.readLocalMachineDword(
           key: helperPortKey,
           value: helperPortValue,
         ) ??

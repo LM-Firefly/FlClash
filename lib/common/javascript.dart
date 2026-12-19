@@ -4,7 +4,7 @@ import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/clash_config.dart';
 import 'package:flutter/foundation.dart';
-import 'package:rust_api/rust_api.dart';
+import 'package:native/native.dart';
 
 typedef ScriptEvaluator =
     Future<String> Function({required String script, required String config});

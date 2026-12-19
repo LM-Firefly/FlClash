@@ -38,7 +38,7 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
       }
     });
     ref.listenManual(loadedLocaleProvider, (prev, next) {
-      if (prev != null && prev != next && !safeModeBuild) {
+      if (prev != null && prev != next && !developerBuild) {
         app?.initShortcuts();
       }
     });

@@ -516,11 +516,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get systemProxy => 'Proxy del sistema';
 
   @override
-  String get safeMode => 'Modo seguro';
+  String get developerNoSystemChanges => 'No modifica los ajustes del sistema';
 
   @override
-  String safeModeAppTitle(Object appName) {
-    return '$appName (Modo seguro)';
+  String developerAppTitle(Object appName) {
+    return '$appName Developer';
   }
 
   @override
