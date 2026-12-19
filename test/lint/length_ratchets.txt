@@ -31,7 +31,7 @@ file-lines test/core/desktop/transport_test.dart 714
 file-lines test/database/backup_task_test.dart 850
 file-lines test/database/dao_coverage_test.dart 1174
 file-lines test/database/migration_test.dart 725
-file-lines test/database/migration_v1_to_v2_test.dart 1248
+file-lines test/database/migration_v1_to_v2_test.dart 1242
 file-lines test/features/connection_rows_test.dart 895
 file-lines test/features/custom_profile_views_test.dart 2094
 file-lines test/features/custom_quick_edit_test.dart 1333

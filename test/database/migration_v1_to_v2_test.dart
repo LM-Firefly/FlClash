@@ -1138,7 +1138,7 @@ void main() {
   });
 
   test('the v25 upgrade turns the MATCH placeholder into a custom exit '
-      'that builds the same rules', () async {
+      'that sends the selected target directly', () async {
     raw.execute('ALTER TABLE rules DROP COLUMN custom_exit');
     raw.execute('ALTER TABLE profiles DROP COLUMN exit_targets');
     raw.execute(
@@ -1193,13 +1193,7 @@ void main() {
     );
     expect(
       patch.singleWhere((entry) => pointerOf(entry.path) == '/rules').value,
-      [
-        'DOMAIN,b.example,DIRECT',
-        {
-          'rule': 'DOMAIN,a.example',
-          ...outboundRef(['HK', 'MATCH'], otherwise: matchOutbound),
-        },
-      ],
+      ['DOMAIN,b.example,DIRECT', 'DOMAIN,a.example,HK'],
     );
   });
 

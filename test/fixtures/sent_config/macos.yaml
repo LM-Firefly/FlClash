@@ -380,6 +380,4 @@ compose:
           ephemeral: false
           exit-node-allow-lan-access: false
           hostname: "device"
-          dialer-proxy:
-            outbound:
-              - "g"
+          dialer-proxy: "g"

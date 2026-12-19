@@ -24,6 +24,7 @@ const concordKeyTiers = <String, Map<String, ConcordTier>>{
     'keep-alive-interval': ConcordTier.t0,
     'disable-keep-alive': ConcordTier.t0,
     'global-ua': ConcordTier.t0,
+    'etag-support': ConcordTier.t0,
     'proxies': ConcordTier.t0,
     'proxy-groups': ConcordTier.t0,
     'proxy-providers': ConcordTier.t0,
@@ -79,7 +80,6 @@ const concordKeyTiers = <String, Map<String, ConcordTier>>{
     'geodata-mode': ConcordTier.inert,
     'geodata-loader': ConcordTier.inert,
     'geosite-matcher': ConcordTier.inert,
-    'etag-support': ConcordTier.inert,
   },
   'dns': {
     'enable': ConcordTier.t0,
