@@ -168,16 +168,20 @@ dart run tool/generate_status_icons.dart  # tray icons only, after editing statu
 
 `app.svg` is the app icon: `#base` is the plate, an Apple continuous-corner square whose 234 units map to the
 824 px plate of the macOS template; `#plate-fill` is its color over the whole square; `#art` is the glyph with its
-shadows, scaled by the `#mask` factor so it stands 596/824 of the plate; `#body` is the glyph's own colors, `#face`
+shadows (`#halo`, the glow and drop shadow) and inner light, scaled by the `#mask` factor so it stands 596/824 of the plate; `#body` is the glyph's own colors, `#face`
 across the glyph and each shape's own light-to-dark gradient (`#relief1`–`#relief3`), the part of `#art` that needs
-no plate under it. `generate_app_icons.dart` renders every app icon from those layers.
+no plate under it. `generate_app_icons.dart` renders every app icon from those layers; it reads `app.svg` as XML and
+takes every other id, color and transform from the elements those layers reference, so any equivalent rewrite of the
+file gives the same outputs.
 
 | Output | Layout |
 | --- | --- |
 | `assets/images/icon.png`, `assets/images/icon.ico`, `windows/runner/resources/app_icon.ico` | `#body` alone on a clear canvas, 98.2% of its height: Windows and Linux icons carry no plate |
-| macOS `Runner/AppIcon.icon` | `#plate-fill` and `#art` as two full-bleed layers with glass, specular and shadow off; the dark icon style swaps the plate for `#plate-fill` recolored and dimmed by `_darkPlateColors` and the art for `#art` with the shadow and lights of `_darkArtLights` |
+| macOS `Runner/AppIcon.icon` | `#plate-fill` and `#art` as two full-bleed layers with glass, specular and shadow off; the dark icon style swaps the plate for `#plate-fill` with each gradient's stops recolored and dimmed by `_darkPlate` and the art for `#art` with each light, found by the filter or mask it is drawn through, set by `_darkLights` |
 | `site/icon.png`, the site's apple-touch icon | the same two layers flattened at 180 px: iOS rounds the corners and fills nothing in, so the image is opaque and square |
 | Android adaptive layers | `ic_launcher_plate` full bleed as a vector drawable of the `#plate-fill` gradients, `ic_launcher_art` inset to center a 45.69 dp tall glyph inside the 66 dp safe circle on a 108 dp canvas |
+| Android `ic_launcher_art` | a layer list: `ic_launcher_halo`, `#halo` faded out inside the safe circle as a 160 px bitmap, under `ic_launcher_glyph`, `#body` as a vector drawable with the inner light drawn as a clipped stroke |
+| Android splash icon `ic_splash` | `ic_splash_glyph`, `ic_launcher_glyph` without the inner light or halo, inset to the same share of the 288 dp splash canvas, inside its 192 dp circle |
 | Android monochrome layer | the glyph paths at the same 45.69 dp height |
 | Android TV foreground and TV launcher rasters | full bleed, glyph 70.12 of 108 dp |
 | Play Store image | full bleed, glyph 336 of 512 px |
@@ -187,12 +191,13 @@ no plate under it. `generate_app_icons.dart` renders every app icon from those l
 macOS shapes, lights and shadows the plate itself, differently on each release, so `AppIcon.icon` carries no frame
 either; `actool` renders the bitmaps for systems before macOS 26 from the same layers, which needs Xcode 26 or later.
 Launchers on Android 8 and later shape and shadow the adaptive layers themselves, so the layers carry no frame.
-The splash screen draws `ic_launcher_foreground` on `ic_launcher_background`, the middle stop of `#basecolor`, which
+The splash screen draws `ic_splash` on `ic_launcher_background`, the middle stop of `#basecolor`, which
 the script writes to `values/ic_launcher_background.xml`.
 
-The running state uses the app icon's colors: the script copies `#face` from `app.svg` as `fill`, with its geometry
+The running state uses the app icon's colors: the script copies the gradient `#body` fills the glyph with (`#face`) from `app.svg` as `fill`, with its geometry
 mapped from the scaled glyph back to the lattice, into `status_2.svg` and `glyph.svg`, so the running tray icon
-matches the Windows and Linux app icon beside it; the Android `ic_service.xml` takes `#face` too. Edit the running
+matches the Windows and Linux app icon beside it; the Android `ic_service.xml` takes that gradient too. The script rewrites these three files through `package:xml`, so
+they keep the library's layout: comments and other nodes stay, but a tag's attributes come out on one line. Edit the running
 gradient in `app.svg` only. Every tray icon carries the same two hand-set lights, `#sheen` and `#pearl`, tinted to its
 hue; `status_1` (stopped) and `status_3` (TUN) keep their own hand-set fills, and TUN is violet so it never reads as
 the running coral.

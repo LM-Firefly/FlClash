@@ -2,55 +2,87 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xml/xml.dart';
 
 import '../../tool/generate_app_icons.dart';
 
 void main() {
+  final source = File('assets_source/images/icon/app.svg').readAsStringSync();
+
   test('the dark plate draws the plate layer of app.svg as it stands', () {
-    final source = File('assets_source/images/icon/app.svg').readAsStringSync();
     const cool = 'fill="url(#cool)"';
     final edited = source.replaceFirst(cool, '$cool opacity="0.5"');
     expect(edited, isNot(source));
 
     final svg = darkPlateDocument(edited, 1024);
 
-    final layer = RegExp(r'<g id="plate-fill">[\s\S]*?</g>');
-    expect(layer.firstMatch(svg)![0], layer.firstMatch(edited)![0]);
     expect(svg, endsWith('</defs><use xlink:href="#plate-fill"/></svg>'));
-    expect(svg, contains('stop-color="#4a5684"'));
-    expect(svg, isNot(contains('#edf2ff')));
-    String? opacityOf(String id, String offset) {
-      final gradient = RegExp(
-        '<radialGradient id="$id"[\\s\\S]*?</radialGradient>',
-      ).firstMatch(svg)![0]!;
-      return RegExp(
-        '<stop offset="${RegExp.escape(offset)}" [^>]*stop-opacity="([^"]+)"',
-      ).firstMatch(gradient)?[1];
-    }
-
-    expect(opacityOf('warm', '0'), '0.2');
-    expect(opacityOf('warm', '0.45'), '0.13');
-    expect(opacityOf('cool', '0'), '0.15');
-    expect(opacityOf('cool', '0.45'), '0.1');
+    final dark = _ids(svg);
+    expect(
+      [
+        for (final rect in dark['plate-fill']!.childElements)
+          (rect.getAttribute('fill'), rect.getAttribute('opacity')),
+      ],
+      [('url(#basecolor)', null), ('url(#cool)', '0.5'), ('url(#warm)', null)],
+    );
+    List<(String?, String?)> stops(String id) => [
+      for (final stop in dark[id]!.findElements('stop'))
+        (stop.getAttribute('stop-color'), stop.getAttribute('stop-opacity')),
+    ];
+    expect(stops('basecolor'), [
+      ('#34303a', '1'),
+      ('#26232c', '1'),
+      ('#1d1b23', '1'),
+    ]);
+    expect(stops('cool'), [
+      ('#4a5684', '0.15'),
+      ('#4a5684', '0.1'),
+      ('#4a5684', '0'),
+    ]);
+    expect(stops('warm'), [
+      ('#7a4a4a', '0.2'),
+      ('#7a4a4a', '0.13'),
+      ('#7a4a4a', '0'),
+    ]);
   });
 
   test('the dark art changes only the shadow and lights of app.svg', () {
-    final source = File('assets_source/images/icon/app.svg').readAsStringSync();
+    final light = iconProducts(source)
+        .whereType<ImageProduct>()
+        .singleWhere((product) => product.path.endsWith('/Assets/art.png'))
+        .svg;
 
     final svg = darkArtDocument(source, 1024);
 
-    for (final light in [
-      'fill="#ff6a5c" transform="translate(0 19.72)" filter="url(#glow)" opacity="0.28"',
-      'fill="#120204" transform="translate(0 4.28)" filter="url(#drop)" opacity="0.7"',
-      'fill="#ffffff" mask="url(#innerlight)" opacity="0.15"',
-      'fill="#ffc2ae" mask="url(#toplight)" opacity="0.28"',
-    ]) {
-      expect(svg, contains(light));
+    Map<String, String?> drawnThrough(String id) {
+      final element = _drawnThrough(svg, id);
+      return {
+        for (final name in ['fill', 'opacity'])
+          name: element.getAttribute(name),
+      };
     }
-    final body = RegExp(r'<g id="body">[\s\S]*?\n    </g>');
-    expect(body.firstMatch(svg)![0], body.firstMatch(source)![0]);
+
+    expect(drawnThrough('glow'), {'fill': '#ff6a5c', 'opacity': '0.28'});
+    expect(drawnThrough('drop'), {'fill': '#120204', 'opacity': '0.7'});
+    expect(drawnThrough('innerlight'), {'fill': '#ffffff', 'opacity': '0.15'});
+    expect(drawnThrough('toplight'), {'fill': '#ffc2ae', 'opacity': '0.28'});
     expect(
-      () => darkArtDocument(source.replaceFirst('#ff9789', '#ff9788'), 1024),
+      _ids(svg)['body']!.toXmlString(),
+      _ids(light)['body']!.toXmlString(),
+    );
+  });
+
+  test('the dark art follows its lights, not their light colors', () {
+    final recolored = darkArtDocument(
+      source.replaceFirst('#ff9789', '#ff9788'),
+      1024,
+    );
+    expect(_drawnThrough(recolored, 'drop').getAttribute('fill'), '#120204');
+    expect(
+      () => darkArtDocument(
+        source.replaceFirst('filter="url(#drop)" ', ''),
+        1024,
+      ),
       throwsStateError,
     );
   });
@@ -84,3 +116,15 @@ void main() {
     }
   });
 }
+
+Map<String, XmlElement> _ids(String svg) => {
+  for (final element in XmlDocument.parse(svg).descendantElements)
+    ?element.getAttribute('id'): element,
+};
+
+XmlElement _drawnThrough(String svg, String id) =>
+    XmlDocument.parse(svg).descendantElements.singleWhere(
+      (element) =>
+          element.getAttribute('filter') == 'url(#$id)' ||
+          element.getAttribute('mask') == 'url(#$id)',
+    );
