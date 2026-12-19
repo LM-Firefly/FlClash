@@ -1101,6 +1101,23 @@ enum RuleTarget {
   ]);
 
   static final Set<String> ruleTargets = Set.unmodifiable(ruleTargetNames);
+
+  /// Surge's and Loon's REJECT variants, which the core takes as it takes
+  /// REJECT though no picker offers them.
+  static const rejectReplies = {
+    'REJECT-NO-DROP',
+    'REJECT-TINYGIF',
+    'REJECT-IMG',
+    'REJECT-DICT',
+    'REJECT-ARRAY',
+    'REJECT-200',
+    'REJECT-VIDEO',
+  };
+
+  static final Set<String> builtinTargets = Set.unmodifiable({
+    ...ruleTargetNames,
+    ...rejectReplies,
+  });
 }
 
 enum ProviderKind { proxy, rule }

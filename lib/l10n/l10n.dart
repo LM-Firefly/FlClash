@@ -3609,6 +3609,12 @@ abstract class AppLocalizations {
   /// **'Custom exit'**
   String get customExit;
 
+  /// No description provided for @existingExits.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing exits'**
+  String get existingExits;
+
   /// No description provided for @inputExitName.
   ///
   /// In en, this message translates to:

@@ -2242,6 +2242,17 @@ Set<String> customExitsOf(Iterable<Rule> rules) => {
     if (rule.customExit && rule.ruleTarget != null) rule.ruleTarget!,
 };
 
+/// Whether the Core's load finds [name] in a profile whose groups and
+/// top-level nodes are [defined], with [mesh] the outbounds its tailnet adds.
+bool outboundDefined(
+  String name, {
+  required Set<String> defined,
+  required Iterable<String> mesh,
+}) =>
+    RuleTarget.builtinTargets.contains(name) ||
+    mesh.contains(name) ||
+    defined.contains(name);
+
 final class RuleLineException implements Exception {
   final int line;
 

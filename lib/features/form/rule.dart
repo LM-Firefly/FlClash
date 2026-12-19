@@ -262,9 +262,9 @@ class RuleStatusItem extends StatelessWidget {
 
 enum _RuleField { content, target, exit }
 
-typedef _Target = ({String name, bool exit});
+typedef OutboundPick = ({String name, bool exit});
 
-const _Target _newExit = (name: '', exit: true);
+const OutboundPick _newExit = (name: '', exit: true);
 
 class RuleForm extends StatefulWidget {
   final Rule? rule;
@@ -273,11 +273,20 @@ class RuleForm extends StatefulWidget {
   final Iterable<String> exits;
   final List<String> meshOutbounds;
 
+  /// Picks the target from what the profile has, in place of [exits] and
+  /// [meshOutbounds]; no new exit can be named then.
+  final Future<OutboundPick?> Function(
+    BuildContext context,
+    OutboundPick current,
+  )?
+  pickTarget;
+
   const RuleForm({
     super.key,
     this.rule,
     this.exits = const [],
     this.meshOutbounds = const [],
+    this.pickTarget,
   });
 
   @override
@@ -286,7 +295,7 @@ class RuleForm extends StatefulWidget {
 
 class _RuleFormState extends State<RuleForm> {
   late RuleAction _ruleAction;
-  late _Target _target;
+  late OutboundPick _target;
   late final TextEditingController _contentController;
   final _exitController = TextEditingController();
   late bool _noResolve;
@@ -378,13 +387,69 @@ class _RuleFormState extends State<RuleForm> {
     );
   }
 
-  String _targetLabel(_Target target) =>
+  String _targetLabel(OutboundPick target) =>
       target == _newExit ? context.appLocalizations.customExit : target.name;
 
-  void _handleTarget(_Target target) {
+  void _handleTarget(OutboundPick target) {
     setState(() {
       _target = target;
     });
+  }
+
+  Future<void> _handlePickTarget(
+    Future<OutboundPick?> Function(BuildContext, OutboundPick) pick,
+  ) async {
+    final target = await pick(context, _target);
+    if (target != null && mounted) {
+      _handleTarget(target);
+    }
+  }
+
+  Widget _buildTargetRow() {
+    final appLocalizations = context.appLocalizations;
+    if (widget.pickTarget case final pick?) {
+      return FormRow(
+        title: appLocalizations.splitStrategy,
+        onPressed: () => _handlePickTarget(pick),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: TooltipLabel(
+                _target.name,
+                style: context.listValueStyle,
+                maxLines: 1,
+              ),
+            ),
+            const GlyphIcon(AppGlyphs.chevronForward),
+          ],
+        ),
+      );
+    }
+    final basic = [
+      for (final name in {
+        ...RuleTarget.ruleTargetNames,
+        ...widget.meshOutbounds,
+        if (!_target.exit && _target.name == tailscaleOutbound) _target.name,
+      })
+        (name: name, exit: false),
+    ];
+    final exits = [
+      for (final name in {
+        ...widget.exits,
+        if (_target.exit && _target != _newExit) _target.name,
+      })
+        (name: name, exit: true),
+    ];
+    final targets = [...basic, ...exits, _newExit];
+    return ListItem<OutboundPick>.options(
+      title: Text(appLocalizations.splitStrategy),
+      options: [if (!targets.contains(_target)) _target, ...targets],
+      value: _target,
+      textBuilder: _targetLabel,
+      sectionStarts: {?exits.firstOrNull, _newExit},
+      onChanged: _handleTarget,
+    );
   }
 
   Widget _buildSwitchRow({
@@ -403,22 +468,6 @@ class _RuleFormState extends State<RuleForm> {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final issue = _attempted ? _issue() : null;
-    final basic = [
-      for (final name in {
-        ...RuleTarget.ruleTargetNames,
-        ...widget.meshOutbounds,
-        if (!_target.exit && _target.name == tailscaleOutbound) _target.name,
-      })
-        (name: name, exit: false),
-    ];
-    final exits = [
-      for (final name in {
-        ...widget.exits,
-        if (_target.exit && _target != _newExit) _target.name,
-      })
-        (name: name, exit: true),
-    ];
-    final targets = [...basic, ...exits, _newExit];
     return FormPage(
       title: widget.rule != null
           ? appLocalizations.editRule
@@ -456,14 +505,7 @@ class _RuleFormState extends State<RuleForm> {
                 onFieldSubmitted: (_) => _handleSubmit(),
               ),
             ),
-            ListItem<_Target>.options(
-              title: Text(appLocalizations.splitStrategy),
-              options: [if (!targets.contains(_target)) _target, ...targets],
-              value: _target,
-              textBuilder: _targetLabel,
-              sectionStarts: {?exits.firstOrNull, _newExit},
-              onChanged: _handleTarget,
-            ),
+            _buildTargetRow(),
             if (_target == _newExit)
               FormRow(
                 title: appLocalizations.name,

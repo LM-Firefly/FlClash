@@ -1885,6 +1885,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get customExit => 'Sortie personnalisée';
 
   @override
+  String get existingExits => 'Sorties existantes';
+
+  @override
   String get inputExitName => 'Saisissez le nom de la sortie';
 
   @override

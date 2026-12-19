@@ -7,36 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/core_compose.dart';
 
-Future<Map<String, dynamic>> _compose(
-  Map<String, Object?> source, {
-  PatchClashConfig patchConfig = const PatchClashConfig(),
-  ProfileOverrides overrides = const ProfileOverrides(),
-  bool appendSystemDns = false,
-  String? os,
-  List<Rule> addedRules = const [],
-  List<String> authentication = const [],
-  Map<String, String> exitTargets = const {},
-  List<MitmModuleSource> mitmModules = const [],
-  Tailscale tailscale = defaultTailscale,
-}) => composedByCore(
-  source,
-  android: os == 'android',
-  recipePatchOf(
-    PatchInputs(
-      patchConfig: patchConfig,
-      overrides: overrides,
-      appendSystemDns: appendSystemDns,
-      os: os,
-      addedRules: addedRules,
-      defaultUA: 'FlClash-Test',
-      authentication: authentication,
-      exitTargets: exitTargets,
-      mitmModules: mitmModules,
-      tailscale: tailscale,
-    ),
-  ),
-);
-
 void main() {
   group('a recipe', () {
     test('leaves out what the Core takes by default', () {
@@ -108,7 +78,7 @@ void main() {
   composedTest(
     'the patch puts the app settings and the added rules over a profile',
     () async {
-      final config = await _compose(
+      final config = await composedWithPatch(
         {
           'dns': {
             'enable': true,
@@ -165,208 +135,8 @@ void main() {
     },
   );
 
-  group('custom exits', () {
-    Rule exitRule(String content, String exit) => Rule(
-      ruleAction: RuleAction.DOMAIN_SUFFIX,
-      content: content,
-      ruleTarget: exit,
-      customExit: true,
-    );
-
-    Future<List<Object?>> addedRulesOf({
-      List<String> groups = const [],
-      Map<String, String> exitTargets = const {},
-      List<Rule>? addedRules,
-    }) async {
-      final rules =
-          (await _compose(
-                {
-                  'proxies': [
-                    {'name': 'HK', 'type': 'direct'},
-                  ],
-                  'proxy-groups': [
-                    for (final name in ['Proxy', ...groups])
-                      {
-                        'name': name,
-                        'type': 'select',
-                        'proxies': ['DIRECT'],
-                      },
-                  ],
-                  'rules': ['DOMAIN,existing.example,DIRECT', 'MATCH,Proxy'],
-                },
-                addedRules:
-                    addedRules ??
-                    [
-                      exitRule('a.example', 'Media'),
-                      exitRule('b.example', 'AI'),
-                    ],
-                exitTargets: exitTargets,
-              ))['rules']
-              as List;
-      return rules.take(rules.length - 2).toList();
-    }
-
-    composedTest('go where each is mapped', () async {
-      expect(await addedRulesOf(exitTargets: {'Media': 'HK', 'AI': 'DIRECT'}), [
-        'DOMAIN-SUFFIX,a.example,HK',
-        'DOMAIN-SUFFIX,b.example,DIRECT',
-      ]);
-    });
-
-    composedTest('go by default where the last MATCH rule goes', () async {
-      expect(await addedRulesOf(exitTargets: {'AI': 'HK'}), [
-        'DOMAIN-SUFFIX,a.example,Proxy',
-        'DOMAIN-SUFFIX,b.example,HK',
-      ]);
-    });
-
-    composedTest(
-      'take a group of their name only while left on default',
-      () async {
-        expect(
-          await addedRulesOf(
-            groups: ['Media', 'AI'],
-            exitTargets: {'AI': 'HK'},
-          ),
-          ['DOMAIN-SUFFIX,a.example,Media', 'DOMAIN-SUFFIX,b.example,HK'],
-        );
-      },
-    );
-
-    composedTest(
-      'fall back in the same order from a target that is gone',
-      () async {
-        expect(
-          await addedRulesOf(
-            groups: ['AI'],
-            exitTargets: {'Media': 'Gone', 'AI': 'Gone'},
-          ),
-          ['DOMAIN-SUFFIX,a.example,Proxy', 'DOMAIN-SUFFIX,b.example,AI'],
-        );
-      },
-    );
-
-    composedTest('keep their rule options', () async {
-      expect(
-        await addedRulesOf(
-          addedRules: const [
-            Rule(
-              ruleAction: RuleAction.IP_CIDR,
-              content: '10.0.0.0/8',
-              ruleTarget: 'Media',
-              customExit: true,
-              noResolve: true,
-            ),
-          ],
-          exitTargets: {'Media': 'HK'},
-        ),
-        ['IP-CIDR,10.0.0.0/8,HK,no-resolve'],
-      );
-    });
-
-    composedTest('leave a rule that names its target alone', () async {
-      expect(
-        await addedRulesOf(
-          groups: ['Media'],
-          addedRules: const [
-            Rule(
-              ruleAction: RuleAction.DOMAIN,
-              content: 'c.example',
-              ruleTarget: 'Media',
-            ),
-          ],
-          exitTargets: {'Media': 'HK'},
-        ),
-        ['DOMAIN,c.example,Media'],
-      );
-    });
-  });
-
-  group('module exits', () {
-    const module = MitmModuleSource(
-      name: '1',
-      path: 'modules/1.sgmodule',
-      policies: {'Media', 'PROXY', 'AI'},
-    );
-
-    Future<Map<String, dynamic>> composed(
-      Map<String, Object?> source,
-      Map<String, String> exitTargets,
-    ) => _compose(
-      source,
-      patchConfig: const PatchClashConfig(mitm: Mitm(enable: true)),
-      exitTargets: exitTargets,
-      mitmModules: const [module],
-    );
-
-    Map<String, Object?> subscription(List<String> groups, String match) => {
-      'proxies': [
-        {'name': 'HK', 'type': 'direct'},
-      ],
-      'proxy-groups': [
-        for (final name in groups)
-          {
-            'name': name,
-            'type': 'select',
-            'proxies': ['DIRECT'],
-          },
-      ],
-      'rules': ['MATCH,$match'],
-    };
-
-    composedTest(
-      'go to a group of their name, then where MATCH goes',
-      () async {
-        final config = await composed(
-          subscription(['Proxy', 'Media'], 'Proxy'),
-          {},
-        );
-
-        expect(config['mitm']['module-policy'], {
-          'Media': 'Media',
-          'PROXY': 'Proxy',
-          'AI': 'Proxy',
-        });
-        expect(config['rules'], ['MATCH,Proxy']);
-      },
-    );
-
-    composedTest(
-      'go where the profile maps them, and back from a target gone',
-      () async {
-        final config = await composed(
-          subscription(['Proxy', 'Media'], 'Proxy'),
-          {'PROXY': 'HK', 'AI': 'DIRECT', 'Media': 'Gone'},
-        );
-
-        expect(config['mitm']['module-policy'], {
-          'Media': 'Media',
-          'PROXY': 'HK',
-          'AI': 'DIRECT',
-        });
-      },
-    );
-
-    composedTest('in a custom profile go to its own groups', () async {
-      final config = await composed(
-        subscription(['Media', 'Select'], 'Select'),
-        {'AI': 'Media'},
-      );
-
-      expect(config['mitm']['module-policy'], {
-        'Media': 'Media',
-        'PROXY': 'Select',
-        'AI': 'Media',
-      });
-    });
-  });
-
-  // The Core re-reads these two keys out of the profile on every apply, so a
-  // subscription that ships them would otherwise decide whether GEO databases
-  // auto-update, even switching the updater back on after the user turned it
-  // off.
   composedTest('the app setting owns the geo updater', () async {
-    final config = await _compose(
+    final config = await composedWithPatch(
       {'geo-auto-update': true, 'geo-update-interval': 6},
       patchConfig: const PatchClashConfig(
         geoAutoUpdate: false,
@@ -384,14 +154,14 @@ void main() {
       'skip-auth-prefixes': ['127.0.0.1/32'],
     };
 
-    final enabled = await _compose(
+    final enabled = await composedWithPatch(
       profile,
       authentication: const ['user:pass'],
     );
     expect(enabled['authentication'], ['user:pass']);
     expect(enabled['skip-auth-prefixes'], isEmpty);
 
-    final disabled = await _compose(profile);
+    final disabled = await composedWithPatch(profile);
     expect(disabled['authentication'], isEmpty);
     expect(disabled['skip-auth-prefixes'], isEmpty);
   });
@@ -411,7 +181,7 @@ void main() {
       'a profile with its DNS on keeps the keys the app cannot edit',
       () async {
         expect(
-          (await _compose({'dns': profileDns}))['dns'],
+          (await composedWithPatch({'dns': profileDns}))['dns'],
           (await unpatchedByCore({'dns': profileDns}))['dns'],
         );
       },
@@ -424,9 +194,9 @@ void main() {
           'dns': defaultDnsSection,
         }))['dns'];
 
-        expect((await _compose({}))['dns'], fallback);
+        expect((await composedWithPatch({}))['dns'], fallback);
         expect(
-          (await _compose({
+          (await composedWithPatch({
             'dns': {...profileDns, 'enable': false},
           }))['dns'],
           fallback,
@@ -437,7 +207,11 @@ void main() {
 
   group('interface-name mode', () {
     Future<Map<String, dynamic>> composed(PatchClashConfig config) =>
-        _compose({'interface-name': 'en0'}, patchConfig: config, os: 'linux');
+        composedWithPatch(
+          {'interface-name': 'en0'},
+          patchConfig: config,
+          os: 'linux',
+        );
 
     // The default mode, so a subscription value must not reach the Core.
     composedTest('clear forces interface-name empty', () async {
@@ -487,7 +261,7 @@ void main() {
 
   group('network settings', () {
     composedTest('tun leaves the stack and the rest to the profile', () async {
-      final config = await _compose({
+      final config = await composedWithPatch({
         'tun': {
           'stack': 'system',
           'mtu': 1500,
@@ -510,7 +284,7 @@ void main() {
     composedTest(
       'tun detects the outbound interface over the profile',
       () async {
-        final config = await _compose({
+        final config = await composedWithPatch({
           'tun': {'auto-detect-interface': false},
         });
 
@@ -519,14 +293,14 @@ void main() {
     );
 
     composedTest('outbound settings start at the core defaults', () async {
-      final config = await _compose({'routing-mark': 1}, os: 'linux');
+      final config = await composedWithPatch({'routing-mark': 1}, os: 'linux');
 
       expect(config['keep-alive-idle'], 15);
       expect(config['routing-mark'], 0);
     });
 
     composedTest('set outbound values replace the profile ones', () async {
-      final config = await _compose(
+      final config = await composedWithPatch(
         {'routing-mark': 1, 'disable-keep-alive': false},
         patchConfig: const PatchClashConfig(
           routingMark: 6666,
@@ -548,7 +322,7 @@ void main() {
       const profile = {'interface-name': 'wlan0', 'routing-mark': 1};
 
       composedTest('binds and marks nothing on Android', () async {
-        final config = await _compose(
+        final config = await composedWithPatch(
           profile,
           patchConfig: desktop,
           os: 'android',
@@ -559,7 +333,7 @@ void main() {
       });
 
       composedTest('keeps both on Linux', () async {
-        final config = await _compose(
+        final config = await composedWithPatch(
           profile,
           patchConfig: desktop,
           os: 'linux',
@@ -600,7 +374,7 @@ void main() {
     composedTest(
       'the mitm section is the app setting, never the profile',
       () async {
-        final config = await _compose(
+        final config = await composedWithPatch(
           {
             'mitm': {
               'enable': true,
@@ -623,7 +397,7 @@ void main() {
     );
 
     composedTest('HTTPS is decrypted with the CA the device trusts', () async {
-      final config = await _compose(
+      final config = await composedWithPatch(
         {},
         patchConfig: const PatchClashConfig(
           mitm: Mitm(enable: true, trustedFingerprint: 'AB:CD'),
@@ -637,7 +411,7 @@ void main() {
     composedTest(
       'modules are handed to the Core with their values, files and the text read',
       () async {
-        final config = await _compose(
+        final config = await composedWithPatch(
           {
             'rules': ['MATCH,DIRECT'],
           },
@@ -682,12 +456,12 @@ void main() {
     composedTest(
       'the module list goes only while MITM is on, empty or not',
       () async {
-        final on = await _compose(
+        final on = await composedWithPatch(
           {},
           patchConfig: const PatchClashConfig(mitm: Mitm(enable: true)),
         );
         expect(on['mitm']['modules'], isEmpty);
-        final off = await _compose({});
+        final off = await composedWithPatch({});
         expect(off['mitm'] as Map, isNot(contains('modules')));
       },
     );
@@ -715,7 +489,7 @@ void main() {
       Future<Map<String, dynamic>> composed(
         Map<String, Object?> tun, [
         ProfileOverrides overrides = const ProfileOverrides(),
-      ]) => _compose(
+      ]) => composedWithPatch(
         {
           'dns': {
             'enable': true,
@@ -781,7 +555,7 @@ void main() {
     composedTest(
       'a profile cannot turn MITM on while the app has it off',
       () async {
-        final config = await _compose({
+        final config = await composedWithPatch({
           'mitm': {
             'enable': true,
             'hostname': ['*'],
@@ -795,25 +569,33 @@ void main() {
   });
 
   group('the tailnet setting', () {
-    Future<Map<String, dynamic>> composed(Tailscale tailscale) => _compose(
-      {
-        'proxies': [
-          {'name': 'node', 'type': 'direct'},
-        ],
-        'mesh': {
-          'tailscale': {'enable': true, 'auth-key': 'from-the-profile'},
-        },
-        'rules': ['MATCH,DIRECT'],
-      },
-      addedRules: const [
-        Rule(
-          ruleAction: RuleAction.DOMAIN_SUFFIX,
-          content: 'ts.net',
-          ruleTarget: tailscaleOutbound,
-        ),
-      ],
-      tailscale: tailscale,
-    );
+    Future<Map<String, dynamic>> composed(Tailscale tailscale) =>
+        composedWithPatch(
+          {
+            'proxies': [
+              {'name': 'node', 'type': 'direct'},
+            ],
+            'mesh': {
+              'tailscale': {'enable': true, 'auth-key': 'from-the-profile'},
+            },
+            'rules': ['MATCH,DIRECT'],
+          },
+          addedRules: const [
+            Rule(
+              ruleAction: RuleAction.DOMAIN_SUFFIX,
+              content: 'ts.net',
+              ruleTarget: tailscaleOutbound,
+            ),
+            Rule(
+              ruleAction: RuleAction.DOMAIN_SUFFIX,
+              content: 'corp.example',
+              ruleTarget: 'Office',
+              customExit: true,
+            ),
+          ],
+          exitTargets: const {'Office': tailscaleOutbound},
+          tailscale: tailscale,
+        );
 
     test('Tailscale upstream only accepts static targets by category', () {
       const excluded = [
@@ -858,7 +640,7 @@ void main() {
     });
 
     composedTest(
-      'dials through the picked group only while the profile has it',
+      'dials through the picked group and refuses a profile without it',
       () async {
         const inputs = PatchInputs(
           patchConfig: PatchClashConfig(),
@@ -880,10 +662,13 @@ void main() {
             }, recipePatchOf(inputs)))['mesh']['tailscale']['dialer-proxy'];
 
         expect(await dialerOf(['Exit']), 'Exit');
-        expect(await dialerOf(['Other']), isNull);
+        await expectLater(
+          dialerOf(['Other']),
+          refusedWith('mesh.tailscale dialer-proxy [Exit] not found'),
+        );
         expect(
           jsonEncode(recipePatchOf(inputs).last),
-          contains('"dialer-proxy":{"outbound":["Exit"]}'),
+          contains('"dialer-proxy":"Exit"'),
         );
       },
     );
@@ -914,6 +699,7 @@ void main() {
       });
       expect(config['rules'], [
         'DOMAIN-SUFFIX,ts.net,TAILSCALE',
+        'DOMAIN-SUFFIX,corp.example,TAILSCALE',
         'MATCH,DIRECT',
       ]);
     });

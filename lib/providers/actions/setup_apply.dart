@@ -270,19 +270,17 @@ class SetupConfigApplier {
     }
   }
 
-  /// The group the tailnet dials through, unless the profile lacked it.
+  /// The group the tailnet dials through; the Core refuses a profile that
+  /// lacks it.
   String? _tailnetDialerOf(
     SetupState state,
     ConfigInputs inputs,
     ComposeReport? report,
   ) {
-    final dialer = state.overrides.tailscaleDialerProxy;
-    if (!inputs.tailscale.enable ||
-        report == null ||
-        report.unresolved.contains(tailnetDialerPointer)) {
+    if (!inputs.tailscale.enable || report == null) {
       return null;
     }
-    return dialer;
+    return state.overrides.tailscaleDialerProxy;
   }
 
   void recordConfig(AppliedConfig value) {
@@ -351,8 +349,6 @@ class SetupConfigApplier {
     _Unbuilt() => const AppliedFallback(),
   };
 
-  /// What the Core runs after it took [applied]: the digest it answered for
-  /// the config it saved, and the tailnet dialer its report left.
   AppliedConfig _pushedOf(
     AppliedConfig applied,
     _Build build,

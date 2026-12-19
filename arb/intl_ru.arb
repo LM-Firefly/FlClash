@@ -583,6 +583,7 @@
   "ruleTarget": "Цель правила",
   "exitDefault": "По умолчанию",
   "customExit": "Свой выход",
+  "existingExits": "Существующие выходы",
   "inputExitName": "Введите название выхода",
   "scriptFailed": "Не удалось выполнить скрипт",
   "noResolve": "Не разрешать IP",

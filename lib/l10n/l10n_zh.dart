@@ -1816,6 +1816,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get customExit => '自定义出口';
 
   @override
+  String get existingExits => '已有出口';
+
+  @override
   String get inputExitName => '输入出口名称';
 
   @override

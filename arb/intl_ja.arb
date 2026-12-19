@@ -583,6 +583,7 @@
   "ruleTarget": "ルールターゲット",
   "exitDefault": "デフォルト",
   "customExit": "カスタム出口",
+  "existingExits": "既存の出口",
   "inputExitName": "出口名を入力してください",
   "scriptFailed": "スクリプトの実行に失敗しました",
   "noResolve": "IPを解決しない",

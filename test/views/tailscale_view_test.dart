@@ -252,6 +252,33 @@ void main() {
     },
   );
 
+  testWidgets('an upstream GLOBAL the subscription dropped shows red', (
+    tester,
+  ) async {
+    const profile = Profile(
+      id: 1,
+      autoUpdateDuration: Duration.zero,
+      label: 'only',
+      overrides: ProfileOverrides(tailscaleDialerProxy: 'GLOBAL'),
+    );
+    await pumpView(
+      tester,
+      overrides: [
+        profilesProvider.overrideWith(() => TestProfiles([profile])),
+        currentProfileIdProvider.overrideWithBuild((_, _) => 1),
+        tailnetTargetsProvider.overrideWith(
+          (_, _) async =>
+              (groups: {'Group': 'select'}, nodes: <String, String>{}),
+        ),
+        initProvider.overrideWithBuild((_, _) => true),
+      ],
+    );
+    expect(
+      tester.widget<Text>(find.text('GLOBAL')).style!.color,
+      tester.element(find.text('GLOBAL')).colorScheme.error,
+    );
+  });
+
   testWidgets('an empty field says what leaving it empty means', (
     tester,
   ) async {

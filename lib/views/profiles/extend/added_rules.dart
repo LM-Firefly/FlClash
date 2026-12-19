@@ -22,18 +22,39 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
   final _key = uniqueId;
   late int _profileId;
 
+  Future<OutboundPick?> _pickTarget(
+    BuildContext context,
+    OutboundPick current,
+  ) {
+    final profileId = _profileId;
+    final disabled =
+        (ref.read(profileDisabledRuleIdsProvider(profileId)).value ??
+                const <int>[])
+            .toSet();
+    final exits = {
+      ...customExitsOf([
+        ...?ref
+            .read(globalRulesProvider)
+            .value
+            ?.where((rule) => !disabled.contains(rule.id)),
+      ]),
+      if (current.exit) current.name,
+    };
+    return showNestedSheet<OutboundPick>(
+      context,
+      builder: (_) => _OutboundSheet(
+        profileId: profileId,
+        title: context.appLocalizations.splitStrategy,
+        exits: exits,
+        selectedOf: (_) => current,
+      ),
+    );
+  }
+
   Future<void> _handleAddOrUpdate([Rule? rule]) async {
-    final exits = customExitsOf([
-      ...?ref.read(profileRulesProvider(_profileId)).value,
-      ...?ref.read(globalRulesProvider).value,
-    ]);
     final res = await showFormSheet<Rule>(
       context: context,
-      builder: (_) => RuleForm(
-        rule: rule,
-        exits: exits,
-        meshOutbounds: ref.read(meshOutboundsProvider),
-      ),
+      builder: (_) => RuleForm(rule: rule, pickTarget: _pickTarget),
     );
     if (res == null) {
       return;
@@ -102,6 +123,7 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
     int index,
     Set<dynamic> selected,
     List<String> meshOutbounds,
+    Set<String>? names,
   ) {
     final rule = rules[index];
     return ReorderDragStartListener(
@@ -116,6 +138,16 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
             isSelected: selected.contains(rule.id),
             rule: rule,
             meshOutbounds: meshOutbounds,
+            invalidMessageOf: (rule) =>
+                names == null ||
+                    rule.customExit ||
+                    outboundDefined(
+                      rule.ruleTarget ?? '',
+                      defined: names,
+                      mesh: meshOutbounds,
+                    )
+                ? null
+                : context.appLocalizations.invalidPolicy(rule.ruleTarget ?? ''),
             onSelected: () {
               _handleSelected(rule.id);
             },
@@ -135,6 +167,8 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
     final addedRules = ref.watch(profileRulesProvider(_profileId)).value ?? [];
     final selectedRules = ref.watch(itemsProvider(_key));
     final meshOutbounds = ref.watch(meshOutboundsProvider);
+    final outbounds = _watchOutbounds(ref, _profileId);
+    final names = outbounds == null ? null : _namesOf(outbounds);
     return PopGuard(
       onPop: selectedRules.isEmpty
           ? null
@@ -180,10 +214,21 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
           ),
           SliverPrismReorderableList(
             itemCount: addedRules.length,
-            itemBuilder: (_, index) =>
-                _buildRuleItem(addedRules, index, selectedRules, meshOutbounds),
+            itemBuilder: (_, index) => _buildRuleItem(
+              addedRules,
+              index,
+              selectedRules,
+              meshOutbounds,
+              names,
+            ),
             proxyDecorator: (child, index, animation) => commonProxyDecorator(
-              _buildRuleItem(addedRules, index, selectedRules, meshOutbounds),
+              _buildRuleItem(
+                addedRules,
+                index,
+                selectedRules,
+                meshOutbounds,
+                names,
+              ),
               index,
               animation,
             ),
@@ -257,6 +302,104 @@ Set<String> _namesOf(ClashConfig config) => {
   for (final item in config.proxies) item.name,
 };
 
+class _OutboundSheet extends ConsumerWidget {
+  final int profileId;
+  final String title;
+  final OutboundPick? Function(WidgetRef ref) selectedOf;
+
+  /// The exit being mapped, whose default then leads the sheet.
+  final String? exit;
+  final Iterable<String> exits;
+
+  const _OutboundSheet({
+    required this.profileId,
+    required this.title,
+    required this.selectedOf,
+    this.exit,
+    this.exits = const [],
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
+    final exit = this.exit;
+    const defaultPick = (name: '', exit: false);
+    final outbounds = ref.watch(profileProvider(profileId).select(_runsScript))
+        ? ref.watch(clashConfigProvider(profileId))
+        : const AsyncData(ClashConfig());
+    if (outbounds case AsyncError(:final error)) {
+      return Scaffold(
+        title: title,
+        body: NullStatus(
+          label: appLocalizations.scriptFailed,
+          description: switch (error) {
+            CoreMethodException(:final rejection) => rejection,
+            _ => '$error',
+          },
+          illustration: NullStatusIllustration.error,
+          action: exit == null
+              ? null
+              : TonalButton(
+                  size: TonalButtonSize.bar,
+                  label: appLocalizations.exitDefault,
+                  onPressed: () => Navigator.of(context).pop(defaultPick),
+                ),
+        ),
+      );
+    }
+    final clashConfig = _watchOutbounds(ref, profileId);
+    final fallback = _watchFallback(ref, profileId);
+    final groups = clashConfig?.proxyGroups ?? const [];
+    final proxies = clashConfig?.proxies ?? const [];
+    final groupTypes = {for (final item in groups) item.name: item.type.name};
+    final proxyTypes = {for (final item in proxies) item.name: item.type};
+    OutboundPick outbound(String name) => (name: name, exit: false);
+    return SelectionSheet<OutboundPick>(
+      title: title,
+      sections: [
+        if (exit != null)
+          SelectionSection(
+            items: const [defaultPick],
+            subtitleBuilder: (_, _) =>
+                groupTypes.containsKey(exit) || proxyTypes.containsKey(exit)
+                ? exit
+                : fallback,
+          ),
+        SelectionSection(
+          label: appLocalizations.basicStrategy,
+          items: [
+            for (final name in RuleTarget.ruleTargetNames)
+              if (!groupTypes.containsKey(name)) outbound(name),
+            ...ref.watch(meshOutboundsProvider).map(outbound),
+          ],
+        ),
+        SelectionSection(
+          label: appLocalizations.ruleTarget,
+          items: groupTypes.keys.map(outbound).toList(),
+          subtitleBuilder: (_, item) => groupTypes[item.name] ?? '',
+        ),
+        SelectionSection(
+          label: appLocalizations.proxies,
+          items: proxyTypes.keys.map(outbound).toList(),
+          subtitleBuilder: (_, item) => proxyTypes[item.name] ?? '',
+        ),
+        if (exits.isNotEmpty)
+          SelectionSection(
+            label: appLocalizations.existingExits,
+            items: [for (final name in exits) (name: name, exit: true)],
+          ),
+      ],
+      labelBuilder: (item) =>
+          item.name.isEmpty ? appLocalizations.exitDefault : item.name,
+      selectedOf: selectedOf,
+      onSelected: (item) => Navigator.of(context).pop(item),
+      loadingStatus: outbounds is AsyncLoading
+          ? const NullStatus(illustration: NullStatusIllustration.proxies)
+          : null,
+    );
+  }
+}
+
 class ExitsSection extends ConsumerWidget {
   final int? profileId;
   final Set<String>? policies;
@@ -292,86 +435,23 @@ class ExitsSection extends ConsumerWidget {
     int profileId,
     String exit,
   ) async {
-    final res = await showNestedSheet<String>(
+    final pick = await showNestedSheet<OutboundPick>(
       context,
-      builder: (context) => Consumer(
-        builder: (_, ref, _) {
-          final appLocalizations = context.appLocalizations;
-          final outbounds =
-              ref.watch(profileProvider(profileId).select(_runsScript))
-              ? ref.watch(clashConfigProvider(profileId))
-              : const AsyncData(ClashConfig());
-          if (outbounds case AsyncError(:final error)) {
-            return Scaffold(
-              title: exit,
-              body: NullStatus(
-                label: appLocalizations.scriptFailed,
-                description: switch (error) {
-                  CoreMethodException(:final rejection) => rejection,
-                  _ => '$error',
-                },
-                illustration: NullStatusIllustration.error,
-                action: TonalButton(
-                  size: TonalButtonSize.bar,
-                  label: appLocalizations.exitDefault,
-                  onPressed: () => Navigator.of(context).pop(''),
-                ),
-              ),
-            );
-          }
-          final clashConfig = _watchOutbounds(ref, profileId);
-          final fallback = _watchFallback(ref, profileId);
-          final groups = clashConfig?.proxyGroups ?? const [];
-          final proxies = clashConfig?.proxies ?? const [];
-          final groupTypes = {
-            for (final item in groups) item.name: item.type.name,
-          };
-          final proxyTypes = {for (final item in proxies) item.name: item.type};
-          final defaultTarget =
-              groupTypes.containsKey(exit) || proxyTypes.containsKey(exit)
-              ? exit
-              : fallback;
-          return SelectionSheet<String>(
-            title: exit,
-            sections: [
-              SelectionSection(
-                items: const [''],
-                subtitleBuilder: (_, _) => defaultTarget,
-              ),
-              SelectionSection(
-                label: appLocalizations.basicStrategy,
-                items: [
-                  for (final name in RuleTarget.ruleTargetNames)
-                    if (!groupTypes.containsKey(name)) name,
-                  ...ref.watch(meshOutboundsProvider),
-                ],
-              ),
-              SelectionSection(
-                label: appLocalizations.ruleTarget,
-                items: groupTypes.keys.toList(),
-                subtitleBuilder: (_, name) => groupTypes[name] ?? '',
-              ),
-              SelectionSection(
-                label: appLocalizations.proxies,
-                items: proxyTypes.keys.toList(),
-                subtitleBuilder: (_, name) => proxyTypes[name] ?? '',
-              ),
-            ],
-            labelBuilder: (item) =>
-                item.isEmpty ? appLocalizations.exitDefault : item,
-            selectedOf: (ref) => ref.watch(
-              profileProvider(
-                profileId,
-              ).select((state) => state?.exitTargets[exit] ?? ''),
-            ),
-            onSelected: (item) => Navigator.of(context).pop(item),
-            loadingStatus: outbounds is AsyncLoading
-                ? const NullStatus(illustration: NullStatusIllustration.proxies)
-                : null,
-          );
-        },
+      builder: (_) => _OutboundSheet(
+        profileId: profileId,
+        title: exit,
+        exit: exit,
+        selectedOf: (ref) => (
+          name: ref.watch(
+            profileProvider(
+              profileId,
+            ).select((state) => state?.exitTargets[exit] ?? ''),
+          ),
+          exit: false,
+        ),
       ),
     );
+    final res = pick?.name;
     if (res == null || !context.mounted) {
       return;
     }
@@ -400,9 +480,11 @@ class ExitsSection extends ConsumerWidget {
   }) {
     bool usable(String? name) =>
         name != null &&
-        (RuleTarget.ruleTargets.contains(name) ||
-            ref.watch(meshOutboundsProvider).contains(name) ||
-            names!.contains(name));
+        outboundDefined(
+          name,
+          defined: names!,
+          mesh: ref.watch(meshOutboundsProvider),
+        );
     final invalid = names != null && target != null && !usable(target);
     final value = target ?? context.appLocalizations.exitDefault;
     final onTap = profileId == null
@@ -432,7 +514,7 @@ class ExitsSection extends ConsumerWidget {
       );
       return profileId == null ? Opacity(opacity: 0.38, child: row) : row;
     }
-    final actual = names == null || (target != null && !invalid)
+    final actual = names == null || target != null
         ? null
         : names.contains(exit)
         ? exit

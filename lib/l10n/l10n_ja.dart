@@ -1823,6 +1823,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get customExit => 'カスタム出口';
 
   @override
+  String get existingExits => '既存の出口';
+
+  @override
   String get inputExitName => '出口名を入力してください';
 
   @override

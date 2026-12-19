@@ -226,6 +226,10 @@ When a configured value cannot be honored, refuse it visibly, naming the entry a
 default only when the user chose it. Never silently substitute, drop, or keep running something other than what the
 UI shows.
 
+The client passes what the user wrote through as written: it neither validates a value that will not work, such as an
+unreachable DNS server, nor rewrites one the format cannot carry, such as a rule target whose name holds a comma. The
+Core then treats it as mihomo would.
+
 ## Lifecycle Rules
 
 - Crash recovery is owned by `BootGuard` (`lib/common/boot_guard.dart`), and the signal it acts on is the persisted

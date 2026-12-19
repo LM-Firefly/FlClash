@@ -377,7 +377,7 @@ Iterable<PatchEntry> _mitmEntries(PatchInputs data) {
         if (policies.isNotEmpty)
           'module-policy': {
             for (final policy in policies)
-              policy: _exitRef(policy, data.exitTargets),
+              policy: data.exitTargets[policy] ?? _defaultExit(policy),
           },
       },
     ),
@@ -442,22 +442,26 @@ Iterable<PatchEntry> _dnsAndNtpEntries(PatchInputs data) {
   ];
 }
 
-/// Falls back to the source's last MATCH target; mihomo sends DIRECT what no
-/// rule matches.
-Map<String, Object?> _exitRef(String exit, Map<String, String> targets) =>
-    outboundRef([?targets[exit], exit], otherwise: matchOutbound);
+/// A mapped exit goes out as the bare name, which the Core's load refuses when
+/// the profile lacks it. One left on default goes to a group of its name, else
+/// to the source's last MATCH target; mihomo sends DIRECT what no rule matches.
+Map<String, Object?> _defaultExit(String exit) =>
+    outboundRef([exit], otherwise: matchOutbound);
 
 Object _ruleItem(Rule rule, Map<String, String> targets) {
   final exit = rule.ruleTarget;
   if (!rule.customExit || exit == null) {
     return rule.rawValue;
   }
+  if (targets[exit] case final target?) {
+    return rule.copyWith(ruleTarget: target, customExit: false).rawValue;
+  }
   return {
     'rule': [
       rule.ruleAction.value,
       if (rule.realContent case final content? when content.isNotEmpty) content,
     ].join(','),
-    ..._exitRef(exit, targets),
+    ..._defaultExit(exit),
     if (rule.ruleAction.hasParams && (rule.src || rule.noResolve))
       'params': [if (rule.src) 'src', if (rule.noResolve) 'no-resolve'],
   };
@@ -466,9 +470,11 @@ Object _ruleItem(Rule rule, Map<String, String> targets) {
 Iterable<PatchEntry> _ruleEntries(PatchInputs data) {
   final rules = [
     for (final rule in data.addedRules)
-      if (rule.customExit ||
-          rule.ruleTarget != tailscaleOutbound ||
-          data.tailscale.enable)
+      if (data.tailscale.enable ||
+          (rule.customExit
+                  ? data.exitTargets[rule.ruleTarget]
+                  : rule.ruleTarget) !=
+              tailscaleOutbound)
         _ruleItem(rule, data.exitTargets),
   ];
   return [
@@ -488,19 +494,8 @@ Iterable<PatchEntry> _meshEntries(PatchInputs data) {
     PatchEntry.replace(
       ['mesh'],
       {
-        'tailscale': {
-          ...tailscale.coreJson(),
-          if (dialer != null) 'dialer-proxy': outboundRef([dialer]),
-        },
+        'tailscale': {...tailscale.coreJson(), 'dialer-proxy': ?dialer},
       },
     ),
   ];
 }
-
-/// Where the dialer proxy of the tailnet stands in a recipe's patch, which the
-/// Core lists among what it could not resolve when the profile lacks it.
-final tailnetDialerPointer = pointerOf(const [
-  'mesh',
-  'tailscale',
-  'dialer-proxy',
-]);

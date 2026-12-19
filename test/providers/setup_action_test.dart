@@ -4943,7 +4943,7 @@ void main() {
       },
     );
 
-    test('custom exits go to the Core as references to resolve', () async {
+    test('custom exits go mapped, or to resolve by default', () async {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
       when(
@@ -4999,11 +4999,7 @@ void main() {
           'outbound': ['Media'],
           'otherwise': 'match',
         },
-        {
-          'rule': 'DOMAIN,b.example',
-          'outbound': ['HK', 'AI'],
-          'otherwise': 'match',
-        },
+        'DOMAIN,b.example,HK',
       ]);
     });
 
@@ -5368,13 +5364,20 @@ void main() {
             ? read
             : json.decode(json.encode(read).replaceAll('"X"', '"Z"'))
                   as Map<String, Object?>;
-        return composedByCore(
-          scripted,
-          recipe.patch,
-          inbounds: recipe.inbounds,
-          system: recipe.system,
-          hostEffects: recipe.hostEffects,
-        );
+        try {
+          return await composedByCore(
+            scripted,
+            recipe.patch,
+            inbounds: recipe.inbounds,
+            system: recipe.system,
+            hostEffects: recipe.hostEffects,
+          );
+        } on StateError catch (error) {
+          throw CoreMethodException.fromError({
+            'message': error.message,
+            'data': {'kind': 'rejected', 'fellBack': true},
+          });
+        }
       }
 
       List<OutboundRef> refsOf(Object? items) => [
@@ -5385,6 +5388,7 @@ void main() {
       Future<void> start({
         ProfileType type = ProfileType.file,
         Script? script,
+        bool applies = true,
       }) async {
         await mockPreferences();
         addTearDown(() => mockPreferences());
@@ -5426,16 +5430,9 @@ void main() {
               (call.namedArguments[#profile] as ComposeProfile).recipe;
           final config = await compose(recipe);
           pushes.add(config);
-          final sent = json.encode(recipe.toJson());
           return ConfigApplyResult(
             digest: json.encode(config).toMd5(),
-            compose: ComposeReport(
-              unresolved: [
-                if (sent.contains('dialer-proxy') &&
-                    config['mesh']['tailscale']['dialer-proxy'] == null)
-                  tailnetDialerPointer,
-              ],
-            ),
+            compose: const ComposeReport(),
           );
         });
         scoped = ProviderContainer(
@@ -5469,7 +5466,8 @@ void main() {
         scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
         setup = scoped.read(setupActionProvider.notifier);
         scoped.listen(tailnetStatusProvider, (_, _) {});
-        expect(await setup.applyProfile(force: true), isTrue);
+        expect(await setup.applyProfile(force: true), applies);
+        if (!applies) return;
         expect(scoped.read(tailnetAppliedProvider), isTrue);
         expect(
           (await scoped.read(tailnetStatusProvider.future))?.state,
@@ -5509,8 +5507,8 @@ void main() {
         () async {
           final script = Script.create(label: 's');
           await File(await script.path).writeAsStringAtomically('rename');
-          await start(type: ProfileType.url, script: script);
-          expect((globalState.appliedConfig as AppliedRunning).via, isNull);
+          await start(type: ProfileType.url, script: script, applies: false);
+          expect(globalState.appliedConfig, isA<AppliedFallback>());
           scoped.listen(tailnetTargetsProvider(id), (_, _) {});
           final names = await scoped.read(tailnetTargetsProvider(id).future);
           expect(names.nodes.keys, ['Z', 'Y']);
@@ -5560,47 +5558,24 @@ void main() {
         },
       );
 
-      composedTest(
-        'clearing a missing name follows the applied direct path',
-        () async {
-          await start();
-          source = const {};
-          expect(await setup.applyProfile(), isTrue);
-          expect((globalState.appliedConfig as AppliedRunning).via, isNull);
-          await setup.updateTailnet(
-            (s) => s.enable,
-            (s) => s,
-            pick: (profile: profile, name: null, valid: () => true),
-            confirm: (_, _, _) async => fail('already direct'),
-          );
-          expect(
-            scoped.read(currentProfileProvider)!.overrides.tailscaleDialerProxy,
-            isNull,
-          );
-        },
-      );
-
       for (final type in [ProfileType.url, ProfileType.file]) {
-        composedTest(
-          '$type uses the saved name only while present, and an unchanged '
-          'profile is not applied again',
-          () async {
-            await start(type: type);
-            expect(dialerOf(pushes.single), 'X');
-            expect(json.encode(pushes.single), isNot(contains('foreign')));
-            expect((globalState.appliedConfig as AppliedRunning).via, 'X');
-            source = const {};
-            expect(await setup.applyProfile(), isTrue);
-            expect(dialerOf(pushes.last), isNull);
-            expect((globalState.appliedConfig as AppliedRunning).via, isNull);
-            expect(scoped.read(currentProfileProvider)!.overrides, overrides);
-            source = raw;
-            expect(await setup.applyProfile(), isTrue);
-            expect(pushes.last, pushes.first);
-            expect(await setup.applyProfile(), isTrue);
-            expect(pushes, hasLength(3));
-          },
-        );
+        composedTest('$type is refused while the saved name is missing, and an '
+            'unchanged profile is not applied again', () async {
+          await start(type: type);
+          expect(dialerOf(pushes.single), 'X');
+          expect(json.encode(pushes.single), isNot(contains('foreign')));
+          expect((globalState.appliedConfig as AppliedRunning).via, 'X');
+          source = const {};
+          expect(await setup.applyProfile(), isFalse);
+          expect(globalState.appliedConfig, isA<AppliedFallback>());
+          expect(pushes, hasLength(1));
+          expect(scoped.read(currentProfileProvider)!.overrides, overrides);
+          source = raw;
+          expect(await setup.applyProfile(), isTrue);
+          expect(pushes.last, pushes.first);
+          expect(await setup.applyProfile(), isTrue);
+          expect(pushes, hasLength(2));
+        });
       }
     });
 

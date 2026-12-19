@@ -1864,6 +1864,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get customExit => 'Custom exit';
 
   @override
+  String get existingExits => 'Existing exits';
+
+  @override
   String get inputExitName => 'Enter the exit name';
 
   @override

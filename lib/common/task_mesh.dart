@@ -11,16 +11,7 @@ extension TailnetTargets on TailnetProxies {
 }
 
 TailnetProxies tailnetProxiesOf(Map raw) {
-  const reserved = {
-    tailscaleOutbound,
-    'REJECT-NO-DROP',
-    'REJECT-TINYGIF',
-    'REJECT-IMG',
-    'REJECT-DICT',
-    'REJECT-ARRAY',
-    'REJECT-200',
-    'REJECT-VIDEO',
-  };
+  const reserved = {tailscaleOutbound, ...RuleTarget.rejectReplies};
   Map<String, String> names(String key, Set<String> builtins) => {
     for (final entry in raw[key] as List? ?? const [])
       if (entry case {'name': final String name, 'type': final String type})

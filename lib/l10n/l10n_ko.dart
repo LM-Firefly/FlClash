@@ -1824,6 +1824,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get customExit => '사용자 지정 출구';
 
   @override
+  String get existingExits => '기존 출구';
+
+  @override
   String get inputExitName => '출구 이름을 입력하세요';
 
   @override

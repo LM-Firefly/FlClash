@@ -583,6 +583,7 @@
   "ruleTarget": "Cible de la règle",
   "exitDefault": "Par défaut",
   "customExit": "Sortie personnalisée",
+  "existingExits": "Sorties existantes",
   "inputExitName": "Saisissez le nom de la sortie",
   "scriptFailed": "Le script a échoué",
   "noResolve": "Ne pas résoudre l’IP",

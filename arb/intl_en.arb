@@ -632,6 +632,7 @@
   "ruleTarget": "Rule target",
   "exitDefault": "Default",
   "customExit": "Custom exit",
+  "existingExits": "Existing exits",
   "inputExitName": "Enter the exit name",
   "scriptFailed": "The script failed",
   "noResolve": "Don't resolve IP",

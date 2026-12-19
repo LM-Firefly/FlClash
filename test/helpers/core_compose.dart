@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/recipe.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
 import 'package:yaml/yaml.dart';
@@ -55,3 +56,41 @@ Future<Map<String, dynamic>> composedByCore(
     await dir.delete(recursive: true);
   }
 }
+
+Future<Map<String, dynamic>> composedWithPatch(
+  Map<String, Object?> source, {
+  PatchClashConfig patchConfig = const PatchClashConfig(),
+  ProfileOverrides overrides = const ProfileOverrides(),
+  bool appendSystemDns = false,
+  String? os,
+  List<Rule> addedRules = const [],
+  List<String> authentication = const [],
+  Map<String, String> exitTargets = const {},
+  List<MitmModuleSource> mitmModules = const [],
+  Tailscale tailscale = defaultTailscale,
+}) => composedByCore(
+  source,
+  android: os == 'android',
+  recipePatchOf(
+    PatchInputs(
+      patchConfig: patchConfig,
+      overrides: overrides,
+      appendSystemDns: appendSystemDns,
+      os: os,
+      addedRules: addedRules,
+      defaultUA: 'FlClash-Test',
+      authentication: authentication,
+      exitTargets: exitTargets,
+      mitmModules: mitmModules,
+      tailscale: tailscale,
+    ),
+  ),
+);
+
+Matcher refusedWith(String message) => throwsA(
+  isA<StateError>().having(
+    (error) => error.message,
+    'message',
+    contains(message),
+  ),
+);

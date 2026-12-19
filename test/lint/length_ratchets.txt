@@ -20,7 +20,7 @@ file-lines plugins/prism_ui/test/widgets/popup_test.dart 2527
 file-lines plugins/prism_ui/test/widgets/segmented_control_test.dart 1064
 file-lines plugins/prism_ui/test/widgets/text_selection_menu_test.dart 916
 file-lines test/common/dialog_test.dart 650
-file-lines test/common/recipe_test.dart 921
+file-lines test/common/recipe_test.dart 707
 file-lines test/common/request_test.dart 716
 file-lines test/core/api/core_client_test.dart 1549
 file-lines test/core/api/proxy_worker_test.dart 668
@@ -59,7 +59,7 @@ file-lines test/providers/mitm_modules_action_test.dart 1155
 file-lines test/providers/proxies_action_test.dart 1299
 file-lines test/providers/resource_refresh_test.dart 1284
 file-lines test/providers/routed_probe_test.dart 1345
-file-lines test/providers/setup_action_test.dart 8583
+file-lines test/providers/setup_action_test.dart 8558
 file-lines test/providers/state_derived_test.dart 1767
 file-lines test/views/access_test.dart 922
 file-lines test/views/clash_providers_view_test.dart 635
@@ -91,7 +91,7 @@ file-lines test/widgets/proxies_tab_test.dart 934
 file-lines test/widgets/route_motion_hold_test.dart 646
 file-lines test/widgets/sheet_keyboard_leaving_test.dart 1114
 file-lines test/widgets/snap_sheet_test.dart 1098
-file-lines test/widgets/uncovered_views_test.dart 1234
+file-lines test/widgets/uncovered_views_test.dart 1134
 file-lines test/widgets/update_dialog_test.dart 974
 fn-lines lib/database/database.dart::Database._migrateToCustomProfiles 133
 fn-lines lib/features/connection/mitm_exchange_detail.dart::_MitmExchangeDetail._buildOverview 127

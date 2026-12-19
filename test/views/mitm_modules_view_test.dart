@@ -734,7 +734,7 @@ void main() {
 
       await tester.tap(find.text('Loose').first);
       await tester.pumpAndSettle();
-      final sheet = find.byType(SelectionSheet<String>);
+      final sheet = find.byType(SelectionSheet<OutboundPick>);
       Finder option(String text) =>
           find.descendant(of: sheet, matching: find.text(text));
       expect(option('Used'), findsOneWidget);
@@ -779,7 +779,7 @@ void main() {
       );
       await tester.tap(find.text('Media'), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(find.byType(SelectionSheet<String>), findsNothing);
+      expect(find.byType(SelectionSheet<OutboundPick>), findsNothing);
     });
   });
 
