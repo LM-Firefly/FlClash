@@ -808,11 +808,9 @@ void main() {
     await _openRequest(tester);
     await _openTab(tester, currentAppLocalizations.response);
 
-    final header = find.ancestor(
-      of: find.text(currentAppLocalizations.responseBody),
-      matching: find.byType(ListHeader),
-    );
-    expect(tester.widget<ListHeader>(header).atTop, isTrue);
+    final title = find.text(currentAppLocalizations.responseBody);
+    final header = find.ancestor(of: title, matching: find.byType(ListHeader));
+    expect(tester.getTopLeft(title).dy, tester.getTopLeft(header).dy);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

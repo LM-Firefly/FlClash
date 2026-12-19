@@ -130,10 +130,7 @@ class _Banner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      margin: EdgeInsets.only(
-        top: listHeaderPaddingOf(context).top,
-        bottom: 16,
-      ),
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: ShapeDecoration(color: color, shape: AppShape.xl),
       child: Row(

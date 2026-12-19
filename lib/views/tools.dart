@@ -93,18 +93,12 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
+    final navigation = ref
+        .watch(moreToolsSelectorStateProvider)
+        .navigationItems;
     final items = [
-      Consumer(
-        builder: (_, ref, _) {
-          final state = ref.watch(moreToolsSelectorStateProvider);
-          if (state.navigationItems.isEmpty) {
-            return Container();
-          }
-          return generateSection(
-            items: state.navigationItems.map(_buildNavigationMenuItem),
-          );
-        },
-      ),
+      if (navigation.isNotEmpty)
+        generateSection(items: navigation.map(_buildNavigationMenuItem)),
       _getCoreList(),
       const MitmSection(),
       _getSettingList(),

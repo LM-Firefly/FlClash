@@ -597,7 +597,7 @@ void main() {
         onAdd: () {},
         emptyLabel: 'Empty',
         idOf: (item) => item,
-        sectionsOf: (ref, query, {required atTop}) => const [],
+        sectionsOf: (ref, query) => const [],
       );
       await tester.pumpWidget(
         TestApp(
@@ -663,7 +663,7 @@ void main() {
             emptyLabel: 'Empty',
             idOf: (item) => item,
             itemsTitle: 'Custom',
-            sectionsOf: (ref, query, {required atTop}) => arrived,
+            sectionsOf: (ref, query) => arrived,
           ),
         ),
       ),

@@ -188,9 +188,8 @@ class _MitmHostnameView extends ConsumerWidget {
   List<Widget>? _moduleSections(
     WidgetRef ref,
     AppLocalizations appLocalizations,
-    SearchQuery query, {
-    required bool atTop,
-  }) {
+    SearchQuery query,
+  ) {
     final modules = [
       for (final module
           in ref.watch(mitmModulesProvider).value ?? const <MitmModule>[])
@@ -202,13 +201,7 @@ class _MitmHostnameView extends ConsumerWidget {
     }
     final sections = <Widget>[];
     for (final (module, content) in modules) {
-      final section = _moduleSection(
-        module,
-        content,
-        appLocalizations,
-        query,
-        atTop: atTop && sections.isEmpty,
-      );
+      final section = _moduleSection(module, content, appLocalizations, query);
       if (section != null) {
         sections.add(section);
       }
@@ -220,14 +213,12 @@ class _MitmHostnameView extends ConsumerWidget {
     MitmModule module,
     AsyncValue<MitmModuleDetails?> content,
     AppLocalizations appLocalizations,
-    SearchQuery query, {
-    required bool atTop,
-  }) {
+    SearchQuery query,
+  ) {
     if (!content.hasValue) {
       return switch (content.error) {
         final error? when query.isEmpty => generateSliverSection(
           title: module.name,
-          atTop: atTop,
           items: [error],
           itemBuilder: MitmUnreadHostsItem.new,
         ),
@@ -250,7 +241,6 @@ class _MitmHostnameView extends ConsumerWidget {
         ? null
         : generateSliverSection(
             title: module.name,
-            atTop: atTop,
             items: matches,
             addAutomaticKeepAlives: false,
             itemBuilder: (row) => MemoBuilder(
@@ -326,8 +316,8 @@ class _MitmHostnameView extends ConsumerWidget {
       ]),
       searchFieldsOf: (line) => [line],
       itemsTitle: context.appLocalizations.custom,
-      sectionsOf: (ref, query, {required atTop}) =>
-          _moduleSections(ref, context.appLocalizations, query, atTop: atTop),
+      sectionsOf: (ref, query) =>
+          _moduleSections(ref, context.appLocalizations, query),
       emptyLabel: context.appLocalizations.nullTip(title),
     );
   }

@@ -46,17 +46,18 @@ class CustomProvidersView extends ConsumerWidget {
             SliverSections(
               bottom: 16,
               slivers: [
-                generateSliverSection(
-                  title: appLocalizations.proxies,
-                  items: proxy,
-                  itemBuilder: (name) => _ProxyProviderItem(
-                    profileId: profileId,
-                    name: name,
-                    profile: profiles[name],
-                    invalid:
-                        data != null && !data.proxyProviders.contains(name),
+                if (proxy.isNotEmpty)
+                  generateSliverSection(
+                    title: appLocalizations.proxies,
+                    items: proxy,
+                    itemBuilder: (name) => _ProxyProviderItem(
+                      profileId: profileId,
+                      name: name,
+                      profile: profiles[name],
+                      invalid:
+                          data != null && !data.proxyProviders.contains(name),
+                    ),
                   ),
-                ),
                 generateSliverSection(
                   title: appLocalizations.rules,
                   items: rule,

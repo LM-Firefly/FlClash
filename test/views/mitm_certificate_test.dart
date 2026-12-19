@@ -189,6 +189,19 @@ void main() {
     });
   });
 
+  testWidgets('status opens at the content inset', (tester) async {
+    await harness.pumpView(tester, certificate: testMitmCertificate);
+    final sheet = find.byType(MitmCertificateSheet);
+    final status = find.widgetWithText(
+      DecorationListItem,
+      currentAppLocalizations.status,
+    );
+    expect(
+      tester.getTopLeft(status).dy - tester.getTopLeft(sheet).dy,
+      tester.element(sheet).contentTopPadding,
+    );
+  });
+
   testWidgets('the certificate sheet stays open and rechecks on coming back', (
     tester,
   ) async {

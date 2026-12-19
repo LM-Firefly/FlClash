@@ -324,8 +324,15 @@ void main() {
       );
     });
 
-    bool headsPage(WidgetTester tester, String title) =>
-        tester.widget<ListHeader>(find.widgetWithText(ListHeader, title)).atTop;
+    bool headsPage(WidgetTester tester, String title) {
+      final header = find.widgetWithText(ListHeader, title);
+      return tester
+              .getTopLeft(
+                find.descendant(of: header, matching: find.text(title)),
+              )
+              .dy ==
+          tester.getTopLeft(header).dy;
+    }
 
     testWidgets('the first section shown heads the page', (tester) async {
       await harness.pumpView(

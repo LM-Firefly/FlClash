@@ -22,13 +22,8 @@ final _proxyTypes = Expando<Map<String, String>>();
 /// by, each hop with what it is.
 class TrackerPathSection extends ConsumerWidget {
   final TrackerInfo trackerInfo;
-  final bool atTop;
 
-  const TrackerPathSection({
-    super.key,
-    required this.trackerInfo,
-    this.atTop = false,
-  });
+  const TrackerPathSection({super.key, required this.trackerInfo});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,7 +36,6 @@ class TrackerPathSection extends ConsumerWidget {
     };
     final hops = trackerInfo.chains.indexed.toList().reversed.toList();
     return generateSection(
-      atTop: atTop,
       title: appLocalizations.connectionPath,
       items: [
         if (metadata.process.isNotEmpty || metadata.uid != 0)
@@ -153,22 +147,18 @@ class TrackerInfoDetailView extends StatelessWidget {
       builder: (context, width) {
         final columns = width >= _infoColumnsMinWidth;
         final route = [
-          TrackerPathSection(trackerInfo: trackerInfo, atTop: failure == null),
+          TrackerPathSection(trackerInfo: trackerInfo),
           ListHeader(title: appLocalizations.traffic),
           TrackerTrafficSummary(trackerInfo: trackerInfo),
           MitmHostSection(metadata: trackerInfo.metadata, last: columns),
         ];
-        final address = _buildAddress(
-          context,
-          atTop: columns && failure == null,
-        );
-        return ListView(
-          padding: detailTabPaddingOf(context),
+        final address = _buildAddress(context);
+        return SectionsView(
+          bottom: context.listInsets.margin,
           children: [
             if (failure != null)
               generateSection(
                 title: appLocalizations.connectionsFailed,
-                atTop: true,
                 items: [
                   DetailRow.stacked(
                     leading: GlyphIcon(
@@ -186,7 +176,7 @@ class TrackerInfoDetailView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: infoSectionSpacing,
                 children: [
-                  Expanded(child: Column(children: route)),
+                  Expanded(child: SectionColumn(children: route)),
                   Expanded(child: address),
                 ],
               )
@@ -200,13 +190,12 @@ class TrackerInfoDetailView extends StatelessWidget {
     );
   }
 
-  Widget _buildAddress(BuildContext context, {required bool atTop}) {
+  Widget _buildAddress(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final metadata = trackerInfo.metadata;
     final endedAt = trackerInfo.endedAt;
     return generateSection(
       title: appLocalizations.address,
-      atTop: atTop,
       items: [
         ..._buildRows(copyable: true, [
           (
@@ -241,8 +230,8 @@ class TrackerInfoDetailView extends StatelessWidget {
   }
 
   Widget _buildTimeline(BuildContext context, {required bool capturing}) {
-    return ListView(
-      padding: detailTabPaddingOf(context),
+    return SectionsView(
+      bottom: context.listInsets.margin,
       children: [
         TrackerTimeline(
           trackerInfo: trackerInfo,

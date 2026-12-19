@@ -1078,13 +1078,10 @@ title where it stands and grow the header so the buttons keep 6 dp clear of the 
 actions while shown. A group with a selection swaps them for delete and select all, never a text button.
 `generateSection` is the only section builder. Pages and sheets lay their groups inside `context.listInsets.page()`,
 the width rule of the Inset grouped list section in `.agents/ios-measurements.md`, never a literal margin.
-Every section keeps the same space above it, `ListSectionGap`, title or not, with its title standing in that space, and
-sections are never spaced where they are placed. A page or sheet that opens on a section lays its sections in
-`SectionsView` (`SliverSections` among other slivers), which owns the top: the first title lands where every page, the
-root tabs included, starts its content, and an untitled first section keeps a header's room so its card lands where a
-titled one's does, as iOS sizes a grouped list's first section either way. Only the first child opens the page; a
-widget that builds several sections passes that on with `SectionColumn`. An `ErrorBanner` stands in the `banner` slot,
-above the sections and outside that landing. A detail sheet (`DetailSheet`) and a list editor keep their own top.
+A grouped page or sheet starts at `contentTopPadding`. `SectionsView` and `SliverSections` mark the opening
+section after any banner. Its title or untitled card starts there without a gap. Subsequent sections get the
+usual spacing from `ListHeader` or `ListSectionGap`. Omit empty sections and use `SectionColumn` when a
+single child builds several sections. Keep an `ErrorBanner` in the banner slot, pinned for slivers.
 `generateGroup` gives the rows alone, for a group under a header its caller lays out, such as an `InfoHeader`.
 Such self-drawn sections stand `infoSectionSpacing` apart with their content `infoSectionContentGap` below the header,
 never `listSectionGap`. A row's own padding starts at `listInsets.leading` and ends a trailing glyph at

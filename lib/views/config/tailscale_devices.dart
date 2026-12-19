@@ -137,14 +137,9 @@ class _PeerSheet extends ConsumerWidget {
     return DetailSheet(
       title: name,
       child: Builder(
-        builder: (context) => ListView(
-          padding: context.listInsets.page().copyWith(
-            top: context.contentTopPadding,
-            bottom: 16 + context.bottomInset,
-          ),
+        builder: (context) => SectionsView(
           children: [
             generateSection(
-              atTop: true,
               last: !peer.online || address == null,
               items: [
                 DetailRow.text(
