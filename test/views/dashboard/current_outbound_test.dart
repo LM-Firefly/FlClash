@@ -15,11 +15,13 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
+import 'package:fl_clash/views/dashboard/widgets/exit_flag_globe.dart';
 import 'package:fl_clash/views/dashboard/widgets/status_card.dart';
 import 'package:fl_clash/views/dashboard/widgets/su_access_glow.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -75,6 +77,23 @@ class _HeldFlags extends CachingAssetBundle {
   Future<ByteData> load(String key) async {
     if (key.startsWith('packages/circle_flags/')) await release.future;
     return rootBundle.load(key);
+  }
+}
+
+class _SphereFlags extends CachingAssetBundle {
+  var release = Completer<void>()..complete();
+  String? missing;
+  var loads = 0;
+
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async {
+    loads++;
+    await release.future;
+    if (key.endsWith('/$missing.svg')) throw FlutterError('no asset $key');
+    return rootBundle.loadString(key, cache: false);
   }
 }
 
@@ -251,14 +270,14 @@ double _flagOpacity(WidgetTester tester, String code) => tester
     .opacity
     .value;
 
-double _flagScale(WidgetTester tester, String code) => tester
-    .widget<ScaleTransition>(
-      find
-          .ancestor(of: _flag(code), matching: find.byType(ScaleTransition))
-          .first,
-    )
-    .scale
-    .value;
+Finder _globe() => find.byWidgetPredicate(
+  (widget) => widget is CustomPaint && widget.painter is FlagGlobePainter,
+);
+
+double _turned(WidgetTester tester) =>
+    (tester.widget<CustomPaint>(_globe()).painter! as FlagGlobePainter)
+        .progress
+        .value;
 
 Finder _checkingRing() =>
     find.descendant(of: _badge(), matching: find.byType(ActivityIndicator));
@@ -815,7 +834,19 @@ void main() {
       expect(_flagOpacity(tester, 'GB'), 1);
     });
 
-    testWidgets('fades through to a drawn flag of another country', (
+    Future<void> awaitGlobe(WidgetTester tester) async {
+      for (var i = 0; i < 100 && _globe().evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(_globe(), findsOneWidget);
+    }
+
+    const midway = Duration(milliseconds: 400);
+
+    testWidgets('turns to a drawn flag of another country on a sphere', (
       tester,
     ) async {
       final flags = _HeldFlags()..release.complete();
@@ -829,51 +860,97 @@ void main() {
       ipsOf(tester).moveTo('KR');
       await load(tester);
       await tester.pump(commonDuration);
+      expect(_globe(), findsNothing);
       expect(_flagOpacity(tester, 'GB'), 1);
       expect(_flagOpacity(tester, 'KR'), lessThan(0.01));
 
       next.complete();
-      await load(tester);
-      await tester.pump();
-      await tester.pump(commonDuration ~/ 6);
-      expect(_flagOpacity(tester, 'GB'), inExclusiveRange(0, 1));
+      await awaitGlobe(tester);
+      expect(_flagOpacity(tester, 'GB'), 0);
       expect(_flagOpacity(tester, 'KR'), 0);
 
-      await tester.pump(commonDuration ~/ 2);
-      expect(_flagOpacity(tester, 'GB'), 0);
-      expect(_flagOpacity(tester, 'KR'), inExclusiveRange(0, 1));
-      expect(_flagScale(tester, 'KR'), inExclusiveRange(0.92, 1));
+      await tester.pump();
+      await tester.pump(midway);
+      expect(_turned(tester), inExclusiveRange(0, 1));
 
       await tester.pumpAndSettle();
+      expect(_globe(), findsNothing);
       expect(_flags(), findsOneWidget);
       expect(_flagOpacity(tester, 'KR'), 1);
     });
 
-    testWidgets('finishes a fade before it starts the next', (tester) async {
+    testWidgets('draws its sphere still for a frame before it turns', (
+      tester,
+    ) async {
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      ipsOf(tester).moveTo('NL');
+      await awaitGlobe(tester);
+      expect(_turned(tester), 0);
+      await tester.pump(midway);
+      expect(_turned(tester), 0);
+      await tester.pump(midway);
+      expect(_turned(tester), inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('paints nothing but its sphere while it turns', (tester) async {
+      await tester.pumpWidget(movableApp());
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      ipsOf(tester).moveTo('ES');
+      await awaitGlobe(tester);
+      await tester.pump();
+      await tester.pump(midway);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final painted = <String>[];
+      debugProfilePaintsEnabled = true;
+      debugOnProfilePaint = (object) => painted.add('${object.runtimeType}');
+      try {
+        await tester.pump(const Duration(milliseconds: 16));
+      } finally {
+        debugProfilePaintsEnabled = false;
+        debugOnProfilePaint = null;
+      }
+      expect(painted, ['RenderCustomPaint']);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('finishes a turn before it starts the next', (tester) async {
       await tester.pumpWidget(movableApp());
       await load(tester);
       await tester.pumpAndSettle();
 
       ipsOf(tester).moveTo('DE');
-      await load(tester);
+      await awaitGlobe(tester);
       await tester.pump();
-      await tester.pump(commonDuration * 2 ~/ 3);
-      final reached = _flagOpacity(tester, 'DE');
+      await tester.pump(midway);
+      final reached = _turned(tester);
       expect(reached, inExclusiveRange(0, 1));
 
       ipsOf(tester).moveTo('FR');
       await tester.pump();
-      expect(_flagOpacity(tester, 'DE'), reached);
+      expect(_turned(tester), reached);
       expect(_flag('FR'), findsNothing);
 
-      await tester.pump(commonDuration);
-      await load(tester);
+      await tester.pump(GlobeMotion.duration);
+      await awaitGlobe(tester);
+      expect(_turned(tester), 0);
+      expect(_flag('DE'), findsOneWidget);
+      expect(_flag('FR'), findsOneWidget);
+
+      await tester.pump();
       await tester.pumpAndSettle();
+      expect(_globe(), findsNothing);
       expect(_flags(), findsOneWidget);
       expect(_flagOpacity(tester, 'FR'), 1);
     });
 
-    testWidgets('lands a fade once animations are turned off', (tester) async {
+    testWidgets('lands a turn once animations are turned off', (tester) async {
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
@@ -882,18 +959,131 @@ void main() {
       await tester.pumpAndSettle();
 
       ipsOf(tester).moveTo('IT');
-      await load(tester);
+      await awaitGlobe(tester);
       await tester.pump();
-      await tester.pump(commonDuration * 2 ~/ 3);
-      expect(_flagOpacity(tester, 'IT'), inExclusiveRange(0, 1));
+      await tester.pump(midway);
 
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
       await tester.pump();
 
+      expect(_globe(), findsNothing);
       expect(_flags(), findsOneWidget);
       expect(_flagOpacity(tester, 'IT'), 1);
-      expect(_flagScale(tester, 'IT'), 1);
+    });
+
+    testWidgets('cuts to another country when its sphere cannot load', (
+      tester,
+    ) async {
+      final flags = _SphereFlags()..missing = 'pt';
+      await tester.pumpWidget(
+        DefaultAssetBundle(bundle: flags, child: movableApp()),
+      );
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      ipsOf(tester).moveTo('PT');
+      for (var i = 0; i < 10 && _flag('GB').evaluate().isNotEmpty; i++) {
+        await load(tester);
+      }
+
+      expect(flags.loads, 2);
+      expect(_globe(), findsNothing);
+      expect(_flags(), findsOneWidget);
+      expect(_flagOpacity(tester, 'PT'), 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a sphere that cannot load releases the flag it had', (
+      tester,
+    ) async {
+      final created = <ui.Image>[];
+      final onCreate = ui.Image.onCreate;
+      ui.Image.onCreate = created.add;
+      try {
+        final globe = await tester.runAsync(
+          () => FlagGlobe.load(
+            bundle: _SphereFlags()..missing = 'pt',
+            from: 'gb',
+            to: 'pt',
+            pixels: 8,
+          ),
+        );
+        expect(globe, isNull);
+      } finally {
+        ui.Image.onCreate = onCreate;
+      }
+      expect(created, isNotEmpty);
+      expect(created.where((image) => !image.debugDisposed), isEmpty);
+    });
+
+    testWidgets('pixels that cannot be decoded fail their upload', (
+      tester,
+    ) async {
+      final failed = await tester.runAsync(
+        () => FlagGlobe.upload(Uint8List(4), 8)
+            .then((_) => false, onError: (Object _) => true)
+            .timeout(const Duration(seconds: 5)),
+      );
+      expect(failed, isTrue);
+    });
+
+    testWidgets('turns to a country an abandoned turn was loading', (
+      tester,
+    ) async {
+      final flags = _SphereFlags();
+      await tester.pumpWidget(
+        DefaultAssetBundle(bundle: flags, child: movableApp()),
+      );
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      final held = flags.release = Completer<void>();
+      ipsOf(tester).moveTo('KR');
+      await load(tester);
+      expect(flags.loads, 1);
+
+      ipsOf(tester).moveTo('');
+      await tester.pump();
+      ipsOf(tester).moveTo('FR');
+      await load(tester);
+      await tester.pump();
+      ipsOf(tester).moveTo('KR');
+      await load(tester);
+
+      held.complete();
+      await awaitGlobe(tester);
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(_flags(), findsOneWidget);
+      expect(_flagOpacity(tester, 'KR'), 1);
+    });
+
+    testWidgets('drops a turn still loading once the exit is looked up again', (
+      tester,
+    ) async {
+      final flags = _SphereFlags();
+      await tester.pumpWidget(
+        DefaultAssetBundle(bundle: flags, child: movableApp()),
+      );
+      await load(tester);
+      await tester.pumpAndSettle();
+
+      final held = flags.release = Completer<void>();
+      ipsOf(tester).moveTo('KR');
+      await load(tester);
+      expect(flags.loads, 1);
+
+      ipsOf(tester).search();
+      await tester.pump();
+      held.complete();
+      for (var i = 0; i < 5; i++) {
+        await load(tester);
+      }
+
+      expect(_globe(), findsNothing);
+      expect(_flags(), findsOneWidget);
+      expect(_flagOpacity(tester, 'GB'), 1);
     });
 
     testWidgets('cuts to another country without animations', (tester) async {
@@ -902,7 +1092,10 @@ void main() {
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
-      await tester.pumpWidget(movableApp());
+      final flags = _SphereFlags();
+      await tester.pumpWidget(
+        DefaultAssetBundle(bundle: flags, child: movableApp()),
+      );
       await load(tester);
       await tester.pump();
 
@@ -911,6 +1104,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      expect(flags.loads, 0);
       expect(_flags(), findsOneWidget);
       expect(_flagOpacity(tester, 'SE'), 1);
     });

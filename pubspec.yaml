@@ -80,6 +80,8 @@ dev_dependencies:
 
 flutter:
   generate: true
+  shaders:
+    - shaders/flag_globe.frag
   assets:
     - assets/data/
     - assets/fonts/

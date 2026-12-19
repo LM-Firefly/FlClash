@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:fl_clash/common/common.dart';
@@ -17,6 +18,7 @@ import 'package:vector_graphics/vector_graphics_compat.dart'
     show RenderingStrategy;
 
 import 'card.dart';
+import 'exit_flag_globe.dart';
 
 const _ipChipGap = 4.0;
 
@@ -252,6 +254,28 @@ class _QualityChip extends StatelessWidget {
   }
 }
 
+sealed class _Change {
+  const _Change(this.to);
+
+  final String to;
+}
+
+class _Drawing extends _Change {
+  const _Drawing(super.to);
+}
+
+class _Preparing extends _Change {
+  const _Preparing(super.to, this.globe);
+
+  final Future<FlagGlobe?> globe;
+}
+
+class _Turning extends _Change {
+  const _Turning(super.to, this.globe);
+
+  final FlagGlobe globe;
+}
+
 class _CountryBadge extends StatefulWidget {
   const _CountryBadge({
     required this.flag,
@@ -273,34 +297,20 @@ class _CountryBadge extends StatefulWidget {
 
 class _CountryBadgeState extends State<_CountryBadge>
     with SingleTickerProviderStateMixin {
-  static final _outOpacity = TweenSequence<double>([
-    TweenSequenceItem(
-      tween: Tween(
-        begin: 1.0,
-        end: 0.0,
-      ).chain(CurveTween(curve: const Cubic(0.4, 0, 1, 1))),
-      weight: 6,
-    ),
-    TweenSequenceItem(tween: ConstantTween(0.0), weight: 14),
-  ]);
-  static final _inCurve = CurveTween(
-    curve: const Interval(0.3, 1, curve: Cubic(0, 0, 0.2, 1)),
-  );
-  static final _inScale = Tween(begin: 0.92, end: 1.0).chain(_inCurve);
   // Above zero, or the incoming flag is not painted and so not rasterized.
   static const _primed = AlwaysStoppedAnimation(1 / 255);
 
   var _hovered = false;
   var _focused = false;
   late final AnimationController _swap =
-      AnimationController(vsync: this, duration: commonDuration)
+      AnimationController(vsync: this, duration: GlobeMotion.duration)
         ..addStatusListener((status) {
           if (status.isCompleted) {
             setState(_land);
           }
         });
   String? _shown;
-  String? _incoming;
+  _Change? _change;
   var _drawn = false;
 
   @override
@@ -314,7 +324,7 @@ class _CountryBadgeState extends State<_CountryBadge>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (context.disableAnimations && _swap.isAnimating) {
+    if (context.disableAnimations && _change is _Turning) {
       _land();
     }
   }
@@ -322,17 +332,19 @@ class _CountryBadgeState extends State<_CountryBadge>
   @override
   void didUpdateWidget(_CountryBadge oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // A turn under way runs out first, or its half turned flag would jump.
     switch (widget.flag) {
       case AwaitedFlag():
-        break;
+        if (_change is! _Turning) {
+          _change = null;
+        }
       case UnknownFlag():
         _swap.reset();
+        _dropChange();
         _shown = null;
-        _incoming = null;
         _drawn = false;
       case CountryFlag(:final code):
-        // A swap under way runs out first, or its half faded flag would jump.
-        if (!_swap.isAnimating) {
+        if (_change is! _Turning) {
           _take(code);
         }
     }
@@ -340,19 +352,26 @@ class _CountryBadgeState extends State<_CountryBadge>
 
   void _take(String code) {
     if (code == _shown) {
-      _incoming = null;
+      _change = null;
     } else if (_shown == null || !_drawn) {
       _shown = code;
-      _incoming = null;
+      _change = null;
       _drawn = false;
-    } else {
-      _incoming = code;
+    } else if (code != _change?.to) {
+      _change = _Drawing(code);
     }
   }
 
+  void _dropChange() {
+    if (_change case _Turning(:final globe)) {
+      globe.dispose();
+    }
+    _change = null;
+  }
+
   void _land() {
-    _shown = _incoming;
-    _incoming = null;
+    _shown = _change?.to;
+    _dropChange();
     _swap.reset();
     if (widget.flag case CountryFlag(:final code)) {
       _take(code);
@@ -361,6 +380,7 @@ class _CountryBadgeState extends State<_CountryBadge>
 
   @override
   void dispose() {
+    _dropChange();
     _swap.dispose();
     super.dispose();
   }
@@ -372,44 +392,67 @@ class _CountryBadgeState extends State<_CountryBadge>
       }
       if (code == _shown) {
         _drawn = true;
-      } else if (code == _incoming && !_swap.isAnimating) {
-        setState(() {
-          if (context.disableAnimations) {
-            _land();
-          } else {
-            _swap.forward(from: 0);
-          }
-        });
+      } else if (_change case _Drawing(:final to) when to == code) {
+        if (context.disableAnimations) {
+          setState(_land);
+        } else {
+          unawaited(_turnTo(code));
+        }
+      }
+    });
+  }
+
+  Future<void> _turnTo(String code) async {
+    final preparing = _Preparing(
+      code,
+      FlagGlobe.load(
+        bundle: DefaultAssetBundle.of(context),
+        from: _shown!,
+        to: code,
+        pixels: (widget.size * MediaQuery.devicePixelRatioOf(context) * 1.5)
+            .ceil(),
+      ),
+    );
+    _change = preparing;
+    final globe = await preparing.globe;
+    if (!mounted || !identical(_change, preparing)) {
+      globe?.dispose();
+      return;
+    }
+    if (globe == null || context.disableAnimations) {
+      globe?.dispose();
+      setState(_land);
+      return;
+    }
+    final turning = _Turning(code, globe);
+    setState(() => _change = turning);
+    // One still frame first: it compiles the pipeline and uploads the flags.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (identical(_change, turning)) {
+        _swap.forward(from: 0);
       }
     });
   }
 
   Widget _buildFlag(String code, Widget fallback) {
-    final incoming = code == _incoming;
-    final swapping = _swap.isAnimating;
-    final (Animation<double> opacity, Animation<double> scale) = switch ((
-      incoming,
-      swapping,
-    )) {
-      (true, false) => (_primed, kAlwaysCompleteAnimation),
-      (true, true) => (_swap.drive(_inCurve), _swap.drive(_inScale)),
-      (false, true) => (_swap.drive(_outOpacity), kAlwaysCompleteAnimation),
-      (false, false) => (kAlwaysCompleteAnimation, kAlwaysCompleteAnimation),
-    };
+    final incoming = code == _change?.to;
+    final opacity = _change is _Turning
+        ? kAlwaysDismissedAnimation
+        : incoming
+        ? _primed
+        : kAlwaysCompleteAnimation;
     return ExcludeSemantics(
       key: ValueKey(code),
       excluding: incoming,
       child: FadeTransition(
         opacity: opacity,
-        child: ScaleTransition(
-          scale: scale,
-          child: _CircleFlag(
-            code: code,
-            size: widget.size,
-            fallback: fallback,
-            placeholder: !incoming,
-            onReady: () => _onReady(code),
-          ),
+        alwaysIncludeSemantics: !incoming,
+        child: _CircleFlag(
+          code: code,
+          size: widget.size,
+          fallback: fallback,
+          placeholder: !incoming,
+          onReady: () => _onReady(code),
         ),
       ),
     );
@@ -464,10 +507,25 @@ class _CountryBadgeState extends State<_CountryBadge>
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          if (_incoming case final code?)
+                          if (_change?.to case final code?)
                             _buildFlag(code, unknown),
                           if (_shown case final code?)
                             _buildFlag(code, unknown),
+                          if (_change case _Turning(:final globe))
+                            Positioned.fill(
+                              key: const ValueKey(FlagGlobe),
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: FlagGlobePainter(
+                                    globe: globe,
+                                    progress: _swap,
+                                    shadows: DashboardShadows.mark(context),
+                                    devicePixelRatio:
+                                        MediaQuery.devicePixelRatioOf(context),
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
