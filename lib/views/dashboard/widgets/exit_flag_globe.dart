@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -130,11 +129,10 @@ class FlagGlobe {
     } finally {
       rendered.dispose();
     }
-    return upload(bytes!.buffer.asUint8List(), pixels);
+    return _upload(bytes!.buffer.asUint8List(), pixels);
   }
 
-  @visibleForTesting
-  static Future<ui.Image> upload(Uint8List rgba, int side) async {
+  static Future<ui.Image> _upload(Uint8List rgba, int side) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(rgba);
     try {
       final descriptor = ui.ImageDescriptor.raw(

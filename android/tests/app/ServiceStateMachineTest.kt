@@ -2140,13 +2140,13 @@ class ServiceStateMachineTest {
         testScheduler.runCurrent()
         app.runPosted()
 
-        assertEquals(RunState.STOPPED, machine.tileState.value)
+        assertEquals(TileState.INACTIVE, machine.tileState.value)
         assertEquals(RunState.STARTING, machine.runState.value)
 
         app.consent.onResult(app.requestCode, true)
         start.await()
 
-        assertEquals(RunState.STARTED, machine.tileState.value)
+        assertEquals(TileState.ACTIVE, machine.tileState.value)
     }
 
     @Test
@@ -2156,7 +2156,7 @@ class ServiceStateMachineTest {
         host.app = app
         val machine = host.machine
         machine.sync(configuredState())
-        var duringStart: RunState? = null
+        var duringStart: TileState? = null
         host.service.beforeStart = { duringStart = machine.tileState.value }
         val start = machine.startAsFlutter()
         testScheduler.runCurrent()
@@ -2165,7 +2165,7 @@ class ServiceStateMachineTest {
         app.consent.onResult(app.requestCode, true)
         start.await()
 
-        assertEquals(RunState.STARTING, duringStart)
+        assertEquals(TileState.UNAVAILABLE, duringStart)
     }
 
     @Test
@@ -2181,7 +2181,7 @@ class ServiceStateMachineTest {
 
         app.runPosted()
 
-        assertEquals(RunState.STARTED, machine.tileState.value)
+        assertEquals(TileState.ACTIVE, machine.tileState.value)
         assertEquals(RunState.STARTING, machine.runState.value)
 
         app.consent.onResult(app.requestCode, true)

@@ -1017,15 +1017,34 @@ void main() {
       expect(created.where((image) => !image.debugDisposed), isEmpty);
     });
 
-    testWidgets('pixels that cannot be decoded fail their upload', (
+    testWidgets('a sphere holds just the two flags it uploaded', (
       tester,
     ) async {
-      final failed = await tester.runAsync(
-        () => FlagGlobe.upload(Uint8List(4), 8)
-            .then((_) => false, onError: (Object _) => true)
-            .timeout(const Duration(seconds: 5)),
-      );
-      expect(failed, isTrue);
+      final created = <ui.Image>[];
+      final onCreate = ui.Image.onCreate;
+      ui.Image.onCreate = created.add;
+      final FlagGlobe? globe;
+      try {
+        globe = await tester.runAsync<FlagGlobe?>(
+          () => FlagGlobe.load(
+            bundle: _SphereFlags(),
+            from: 'gb',
+            to: 'pt',
+            pixels: 8,
+          ),
+        );
+      } finally {
+        ui.Image.onCreate = onCreate;
+      }
+      final held = created.where((image) => !image.debugDisposed).toList();
+      expect(held.map((image) => (image.width, image.height)), [
+        (8, 8),
+        (8, 8),
+      ]);
+      expect(created.length, greaterThan(held.length));
+
+      globe!.dispose();
+      expect(held.where((image) => !image.debugDisposed), isEmpty);
     });
 
     testWidgets('turns to a country an abandoned turn was loading', (

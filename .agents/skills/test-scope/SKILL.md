@@ -29,7 +29,8 @@ Verify) and `make help`; this skill decides which of them a change runs and wher
 | `.github/scripts/`, `.github/ISSUE_TEMPLATE/` | `node --test .github/scripts/` | host |
 | `.github/workflows/` | none locally; only a run proves it | CI |
 
-- On the private `origin` every CI job runs only when started by hand, so the rows above are what runs before a merge.
+- In a private copy of the repository every CI job runs only when started by hand (`workflow_dispatch`), so there the
+  rows above are what runs before a merge.
 - Gradle, which also builds Concord for Android, a cold `cargo` build, a Concord release build, a desktop debug build
   and the build hook's first Concord build each take long and load the whole machine.
 - Report a check you could not run as skipped, with the reason: a missing toolchain (`make doctor` names it), another
@@ -37,17 +38,17 @@ Verify) and `make help`; this skill decides which of them a change runs and wher
 
 ## Which Tests
 
-The root package's Flutter and Dart tests, sized to the change; the full suite runs only on `dev`, as below.
+The root package's Flutter and Dart tests, sized to the change; the full suite runs in CI, as below.
 
 - While editing, run only the tests of the files you changed: the mirrored path (`lib/a/b.dart` →
   `test/a/b_test.dart`), test files named for the same feature, and tests that import a changed file directly.
 - Before sending a change for review, run the test directories it touches with `dart run tool/test.dart <dir>...`,
   adding `test/lint` whenever `lib/` changed, since those tests scan all of `lib/`. Name the directories and the test
   count from the run's last line in the report.
-- Run the full suite (`dart run tool/test.dart`) on `dev` before it is squashed into `main`; no review round of a
-  branch runs it, its last round included. A change to a shared base, such as `pubspec.yaml`, the build hook in
+- The full suite (`dart run tool/test.dart`) is CI's `dart` job (Verify in `.agents/commands.md`); no review round of a
+  branch runs it locally, its last round included. A change to a shared base, such as `pubspec.yaml`, the build hook in
   `plugins/setup`, regenerated models, `lib/common/`, a barrel file, `plugins/prism_ui`, the lint options or
-  `test/helpers/`, still runs only the directories it touches plus `test/lint`, and the `dev` run catches the rest.
+  `test/helpers/`, still runs only the directories it touches plus `test/lint`, and CI catches the rest.
 - Run a test that only runs on another platform, such as a `cfg(target_os = "linux")` Rust test in
   `plugins/rust_api/rust` or a test that needs a display, on a machine of that platform, not on the host.
 - A host test never starts the real app or Core and never changes the host's network, proxy or system settings; see

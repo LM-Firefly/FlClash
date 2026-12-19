@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/database/usage.dart';
@@ -11,6 +12,8 @@ import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show DateFormat;
+
+import 'usage_bars.dart';
 
 String usageRangeTitle(BuildContext context, UsageRange range) =>
     _usageRangeName(context, range) ?? usageRangeDates(context, range);
@@ -193,83 +196,6 @@ class UsageSplit extends StatelessWidget {
   }
 }
 
-class UsageBars extends StatelessWidget {
-  const UsageBars({
-    super.key,
-    required this.range,
-    required this.bars,
-    required this.selected,
-    required this.height,
-    this.onSelect,
-    this.wide = false,
-  });
-
-  final UsageRange range;
-  final List<UsageSum> bars;
-  final int? selected;
-  final double height;
-  final ValueChanged<int?>? onSelect;
-  final bool wide;
-
-  static double spacingOf(UsageRange range, {required bool wide}) =>
-      switch ((range.period, wide)) {
-        (UsagePeriod.week, false) => 14,
-        (UsagePeriod.week, true) => 28,
-        (_, false) => 3,
-        (_, true) => 6,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final peak = bars.fold(0, (value, bar) => math.max(value, bar.total));
-    final primary = context.colorScheme.primary;
-    final direct = DashboardColors.of(context).series2;
-    final onSelect = this.onSelect;
-    return SizedBox(
-      height: height,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: spacingOf(range, wide: wide),
-        children: [
-          for (final (index, bar) in bars.indexed)
-            Expanded(
-              child: () {
-                final alpha = selected == null || selected == index
-                    ? 1.0
-                    : 0.35;
-                final drawn = UsageBar(
-                  sum: bar,
-                  peak: peak,
-                  height: height,
-                  maxWidth: wide ? 44 : 28,
-                  proxy: primary.withValues(alpha: alpha),
-                  direct: direct.withValues(alpha: alpha),
-                );
-                if (onSelect == null) {
-                  return drawn;
-                }
-                return Semantics(
-                  button: bar.total > 0,
-                  selected: index == selected,
-                  label:
-                      '${usageBarName(context, range, index)}, '
-                      '${dashboardTraffic(bar.total)}',
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: bar.total == 0
-                        ? null
-                        : () => onSelect(index == selected ? null : index),
-                    child: drawn,
-                  ),
-                );
-              }(),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class UsageBar extends StatelessWidget {
   const UsageBar({
     super.key,
@@ -327,13 +253,15 @@ class UsageBar extends StatelessWidget {
 }
 
 /// Rounds a bar by its width, so a thin one and a wide one keep one shape.
+RSuperellipse usageBarShape(Rect rect) => AppRadius.all(
+  math.min(AppCorner.sm, (rect.width / 4).roundToDouble()),
+).toRSuperellipse(rect);
+
 class _BarClipper extends CustomClipper<RSuperellipse> {
   const _BarClipper();
 
   @override
-  RSuperellipse getClip(Size size) => AppRadius.all(
-    math.min(AppCorner.sm, (size.width / 4).roundToDouble()),
-  ).toRSuperellipse(Offset.zero & size);
+  RSuperellipse getClip(Size size) => usageBarShape(Offset.zero & size);
 
   @override
   bool shouldReclip(_BarClipper oldClipper) => false;
@@ -515,32 +443,31 @@ class _Chart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final peak = bars.fold(0, (value, bar) => math.max(value, bar.total));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 2 * _peakClearance,
-          child: Row(
-            spacing: 8,
-            children: [
-              Text(
-                dashboardTraffic(peak),
-                style: AppTextStyle.caption2
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
-              ),
-              const Expanded(child: Divider(height: 1)),
-            ],
+        RepaintBoundary(
+          child: UsageBars(
+            range: range,
+            bars: bars,
+            selected: selected,
+            onSelect: onSelect,
+            height: wide ? _wideBarsHeight : 132,
+            wide: wide,
+            peakLabelHeight: 2 * _peakClearance,
+            peakLabel: (context, peak) => Row(
+              spacing: 8,
+              children: [
+                DefaultTextStyle(
+                  style: AppTextStyle.caption2
+                      .of(context)
+                      .copyWith(color: context.colorScheme.onSurfaceVariant),
+                  child: peak,
+                ),
+                const Expanded(child: Divider(height: 1)),
+              ],
+            ),
           ),
-        ),
-        UsageBars(
-          range: range,
-          bars: bars,
-          selected: selected,
-          onSelect: onSelect,
-          height: wide ? _wideBarsHeight : 132,
-          wide: wide,
         ),
         const SizedBox(height: 6),
         Row(
@@ -611,46 +538,73 @@ class _UsageRing extends StatelessWidget {
     final colors = DashboardColors.of(context);
     final empty = sum.total == 0;
     final percent = sum.proxyPercent;
+    final on = context.colorScheme.primary;
+    final target = (
+      value: percent / 100,
+      off: empty ? colors.track : colors.series2,
+    );
+    Widget paint(_Ring ring, Widget? child) => CustomPaint(
+      painter: PercentRingPainter(
+        value: ring.value,
+        strokeScale: 1.12,
+        on: on,
+        off: ring.off,
+      ),
+      child: child,
+    );
+    final label = Padding(
+      padding: EdgeInsets.all(size * 0.22),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              empty ? '—' : '$percent%',
+              style: AppTextStyle.headline
+                  .of(context, emphasized: true)
+                  .toTabular,
+            ),
+            if (!empty)
+              Text(
+                l.usageProxy,
+                style: AppTextStyle.caption2
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+          ],
+        ),
+      ),
+    );
     return Semantics(
       label: empty ? l.usageNoTraffic : l.usageProxyShare(percent),
       excludeSemantics: true,
       child: SizedBox.square(
         dimension: size,
-        child: CustomPaint(
-          painter: PercentRingPainter(
-            value: percent / 100,
-            strokeScale: 1.12,
-            on: context.colorScheme.primary,
-            off: empty ? colors.track : colors.series2,
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(size * 0.22),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    empty ? '—' : '$percent%',
-                    style: AppTextStyle.headline
-                        .of(context, emphasized: true)
-                        .toTabular,
-                  ),
-                  if (!empty)
-                    Text(
-                      l.usageProxy,
-                      style: AppTextStyle.caption2
-                          .of(context)
-                          .copyWith(
-                            color: context.colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+        child: RepaintBoundary(
+          child: context.disableAnimations
+              ? paint(target, label)
+              : TweenAnimationBuilder(
+                  tween: _RingTween(end: target),
+                  duration: usageMorphDuration,
+                  curve: usageMorphCurve,
+                  builder: (context, ring, child) => paint(ring, child),
+                  child: label,
+                ),
         ),
       ),
     );
   }
+}
+
+typedef _Ring = ({double value, Color off});
+
+class _RingTween extends Tween<_Ring> {
+  _RingTween({super.end});
+
+  @override
+  _Ring lerp(double t) => (
+    value: lerpDouble(begin!.value, end!.value, t)!,
+    off: Color.lerp(begin!.off, end!.off, t)!,
+  );
 }

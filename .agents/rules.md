@@ -616,7 +616,7 @@ Write what the change does, not that something changed: `perf(views): stop redoi
 `Optimize more details`.
 
 Install the hooks once with `pre-commit install --hook-type pre-commit --hook-type commit-msg`. No hook runs on push.
-CI analyzes every pushed branch only in the public repository; on the private `origin` its jobs are started by hand.
+CI analyzes every pushed branch of a public repository; a private copy starts its jobs by hand.
 
 ### Fixup Commits
 

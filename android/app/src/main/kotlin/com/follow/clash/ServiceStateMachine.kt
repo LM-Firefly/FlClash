@@ -31,6 +31,13 @@ enum class RunState {
     STOPPED,
 }
 
+/** An unavailable tile takes no taps, so a start stays tappable while it waits on a permission dialog. */
+enum class TileState {
+    ACTIVE,
+    INACTIVE,
+    UNAVAILABLE,
+}
+
 internal typealias RunRequest = RunIntentArbiter.Token
 
 internal data class ServiceRuntime(
@@ -76,7 +83,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     val changes = publications.asStateFlow()
 
     private val mutableRunState = MutableStateFlow(RunState.STOPPED)
-    private val mutableTileState = MutableStateFlow(RunState.STOPPED)
+    private val mutableTileState = MutableStateFlow(TileState.INACTIVE)
     private val transitionLock = Mutex()
     private val startPreparationLock = Mutex()
     private val sharedStateLock = Any()
@@ -101,7 +108,6 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     val runState = mutableRunState.asStateFlow()
 
-    /** An unavailable tile takes no taps, so a start stays tappable while it waits on a permission dialog. */
     val tileState = mutableTileState.asStateFlow()
 
     val isRunRequested: Boolean
@@ -672,10 +678,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             (problem as? ServiceFailure.Tun)?.message,
         )
         mutableRunState.value = state
-        mutableTileState.value = transition ?: when {
-            runtime == null -> RunState.STOPPED
-            current.running -> RunState.STARTED
-            else -> RunState.STOPPING
+        mutableTileState.value = when {
+            transition != null -> TileState.UNAVAILABLE
+            runtime == null -> TileState.INACTIVE
+            current.running -> TileState.ACTIVE
+            else -> TileState.UNAVAILABLE
         }
     }
 

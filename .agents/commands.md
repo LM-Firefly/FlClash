@@ -572,8 +572,8 @@ release matrix in `build.yaml`, so a renamed artifact needs the same change in `
 
 ## Verify
 
-In the public repository every branch push runs the `dart` job; in the private
-`origin` every check job runs only when started by hand (`workflow_dispatch`).
+In a public repository every branch push runs the `dart` job; in a private copy
+every check job runs only when started by hand (`workflow_dispatch`).
 The `dart` job performs these root-package checks in order:
 
 ```bash

@@ -395,8 +395,9 @@ Android publishes the service state to Flutter on the service observation EventC
   transitions.
 - `RunState` is derived, never assigned by a step: `ServiceStateMachine.publish` computes it from the transition in
   flight, the latest intent, and `runtime`. A service that is up under a stop intent reads `STOPPING`, a start still
-  waiting on a permission reads `STARTING`, and `STARTED` needs both a running intent and a runtime. The tile reads this
-  value and `restore` reads the same `runtime`, so they cannot disagree with the service.
+  waiting on a permission reads `STARTING`, and `STARTED` needs both a running intent and a runtime. The same `publish`
+  projects `TileState` for the tile from the same inputs, and `restore` reads the same `runtime`. The two projections
+  are separate flows delivered on their own, so a collector of one can briefly see a newer value than the other.
 - Each fact about a run has one owner. `ServiceStateMachine` holds the newest intent, the committed `runtime` (which
   run, the options it runs on, since when, and the request it `satisfiedBy`) and the published state; `ManagedRuns`
   holds what a service took for a run and whether it has ended it; `ServiceRunner`'s binding holds whether it was ever
@@ -501,8 +502,9 @@ Quick Settings, notification, revoke, and Always-on VPN paths converge on the sa
   The main thread shows nothing for a request already withdrawn, and asks `VpnService.prepare` once: granted, shown,
   or no activity to show it. `VpnConsent` keeps one system dialog at a time and finishes it when its request ends
   or its activity detaches; each dialog has its own request code, since a finished dialog's result can arrive after
-  the next one opened. An unavailable tile takes no taps, so `tileState` turns transitional only once a service start
-  or stop is under way: a start still waiting on setup or a permission dialog reads as whether a run exists.
+  the next one opened. An unavailable tile takes no taps, so `TileState` is `UNAVAILABLE` only while a service start
+  or stop is under way, which includes a stop intent published while a run still exists. A start still waiting on
+  setup or a permission dialog reads as whether a run exists.
   A proxy run asks for no consent.
 - `ServiceBroadcastReceiver` uses `goAsync()` and an atomic one-shot completion. Normal completion or a nine-second
   watchdog calls `PendingResult.finish()` exactly once; the watchdog releases Android's broadcast lease and does not
