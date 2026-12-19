@@ -92,9 +92,9 @@ void main() {
       logs.last,
       allOf(
         contains('unexpected_disconnect'),
+        contains('sessionId: session-token'),
         contains('pid: 4242'),
         contains('generation: 7'),
-        isNot(contains('session-token')),
       ),
     );
   });

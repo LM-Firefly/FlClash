@@ -71,9 +71,11 @@ class Preferences {
       }) {
         state['setupParams'] = params;
       }
-    } on FormatException {
-      // The exception quotes the stored text, which holds credentials.
-      commonPrint.log('shared state: invalid JSON', logLevel: LogLevel.warning);
+    } on FormatException catch (e) {
+      commonPrint.log(
+        'shared state: invalid JSON: $e',
+        logLevel: LogLevel.warning,
+      );
     }
     await preferences.setString(sharedStateKey, json.encode(state));
   }

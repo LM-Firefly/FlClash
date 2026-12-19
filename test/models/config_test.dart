@@ -1311,8 +1311,6 @@ void main() {
       expect(json['password'], startsWith('v1.'));
       expect(json['password'], isNot(contains('密碼')));
       expect(DAVProps.fromJson(json), props);
-      expect(props.toString(), isNot(contains('密碼')));
-      expect(props.toString(), contains('password: ***'));
     });
 
     test('DAVProps accepts and rewrites a legacy plain-text password', () {

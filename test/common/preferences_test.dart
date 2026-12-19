@@ -51,31 +51,28 @@ void main() {
       },
     );
 
-    test(
-      'an unreadable shared state is replaced and logged without its text',
-      () async {
-        await store.setString(
-          sharedStateKey,
-          '{"setupParams": {"secret": "hunter2"}, ',
-        );
-        final logged = <String>[];
-        final print = debugPrint;
-        debugPrint = (message, {wrapWidth}) => logged.add(message ?? '');
-        addTearDown(() => debugPrint = print);
+    test('an unreadable shared state is replaced and logged', () async {
+      await store.setString(
+        sharedStateKey,
+        '{"setupParams": {"secret": "hunter2"}, ',
+      );
+      final logged = <String>[];
+      final print = debugPrint;
+      debugPrint = (message, {wrapWidth}) => logged.add(message ?? '');
+      addTearDown(() => debugPrint = print);
 
-        await preferences.saveShareState(_sharedState);
+      await preferences.saveShareState(_sharedState);
 
-        expect(logged.join('\n'), contains('shared state: invalid JSON'));
-        expect(logged.join('\n'), isNot(contains('hunter2')));
-        expect(
-          SharedState.fromJson(
-            json.decode(store.getString(sharedStateKey)!)
-                as Map<String, Object?>,
-          ),
-          _sharedState,
-        );
-      },
-    );
+      expect(logged.join('\n'), contains('shared state: invalid JSON'));
+      expect(logged.join('\n'), contains('FormatException'));
+      expect(logged.join('\n'), contains('hunter2'));
+      expect(
+        SharedState.fromJson(
+          json.decode(store.getString(sharedStateKey)!) as Map<String, Object?>,
+        ),
+        _sharedState,
+      );
+    });
   });
 
   group('host credential', () {

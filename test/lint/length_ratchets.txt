@@ -7,7 +7,7 @@ file-exempt lib/features/editor/clash_schema.dart
 file-exempt lib/models/clash_config.dart
 file-exempt lib/models/config.dart
 file-exempt lib/ui/icons/app_glyphs.dart
-file-lines lib/models/common.dart 1070
+file-lines lib/models/common.dart 1064
 file-lines lib/providers/database.dart 1109
 file-lines lib/views/dashboard/widgets/connections_table.dart 902
 file-lines lib/views/proxies/list.dart 804
