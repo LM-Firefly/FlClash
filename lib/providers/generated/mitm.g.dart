@@ -18,7 +18,7 @@ final class MitmCaProvider
     : super(
         from: null,
         argument: null,
-        retry: null,
+        retry: _noRetry,
         name: r'mitmCaProvider',
         isAutoDispose: false,
         dependencies: null,
@@ -33,7 +33,7 @@ final class MitmCaProvider
   MitmCa create() => MitmCa();
 }
 
-String _$mitmCaHash() => r'fbb31e73365ab11543816ccd768fd109f1243e1d';
+String _$mitmCaHash() => r'b9eb891bad648d39542a4fbb520ebabad8a02267';
 
 abstract class _$MitmCa extends $AsyncNotifier<MitmCertificate?> {
   FutureOr<MitmCertificate?> build();
@@ -127,7 +127,7 @@ final class MitmTrustStateProvider
   MitmTrustState create() => MitmTrustState();
 }
 
-String _$mitmTrustStateHash() => r'b4427763542766ed26ff2d86b6aa9643f61e0773';
+String _$mitmTrustStateHash() => r'd41588f155c00b9ab68e160a1d6f87f537e06b94';
 
 /// Whether this device trusts the CA. A check records the CA it found
 /// trusted, which is the one the Core decrypts HTTPS with.

@@ -29,18 +29,46 @@ part 'generated/mitm.g.dart';
 
 const _exchangesRefreshInterval = Duration(seconds: 2);
 
-@Riverpod(keepAlive: true)
+@Riverpod(keepAlive: true, retry: _noRetry)
 class MitmCa extends _$MitmCa {
+  CoreApi get _api => ref.read(coreHandlerProvider).api;
+
   @override
-  Future<MitmCertificate?> build() {
-    return ref.read(coreHandlerProvider).api.getMitmCertificate();
+  Future<MitmCertificate?> build() => _api.getMitmCertificate();
+
+  /// A failed read waits for the next caller to read again.
+  Future<MitmCertificate?> current() {
+    if (state.hasError && !state.isLoading) {
+      ref.invalidateSelf();
+    }
+    return future;
   }
 
-  Future<void> generate() async {
-    final certificate = await ref
-        .read(coreHandlerProvider)
-        .api
-        .createMitmCertificate();
+  Future<MitmCertificate> ensure() async {
+    await current();
+    if (state.isLoading) {
+      return ensure();
+    }
+    if (state.value case final certificate?) {
+      return certificate;
+    }
+    state = const AsyncLoading();
+    try {
+      final certificate = await _api.createMitmCertificate();
+      if (ref.mounted) {
+        state = AsyncData(certificate);
+      }
+      return certificate;
+    } catch (error, stackTrace) {
+      if (ref.mounted) {
+        state = AsyncError(error, stackTrace);
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> regenerate() async {
+    final certificate = await _api.createMitmCertificate();
     if (!ref.mounted) {
       return;
     }
@@ -186,7 +214,7 @@ class MitmTrustState extends _$MitmTrustState {
         ref.invalidate(rootAccessProvider);
       }
     }
-    await ref.read(mitmCaProvider.notifier).generate();
+    await ref.read(mitmCaProvider.notifier).regenerate();
     return removed;
   }
 }

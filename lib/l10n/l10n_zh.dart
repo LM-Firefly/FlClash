@@ -1801,9 +1801,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get none => '无';
 
   @override
-  String get advancedConfig => '进阶配置';
-
-  @override
   String get addRule => '添加规则';
 
   @override
@@ -2283,9 +2280,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get customProfile => '自定义';
-
-  @override
-  String get customResources => '自定义';
 
   @override
   String get unknownNetworkError => '未知网络错误';
@@ -4772,9 +4766,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get httpConditionTip => '同一字段的条件满足其一即可，不同字段的都要满足。';
 
   @override
-  String get meshNetworks => '组网';
-
-  @override
   String get enableTailscale => '启用 Tailscale';
 
   @override
@@ -5078,4 +5069,31 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get profileResources => '配置资源';
+
+  @override
+  String get resourcesBasic => '基础';
+
+  @override
+  String get resourcesAdvanced => '进阶';
+
+  @override
+  String get coreGroup => '核心';
+
+  @override
+  String get mitmTrustUnknown => '状态未知';
+
+  @override
+  String get certificate => '证书';
+
+  @override
+  String get mitmNoCertificateTip => '解密 HTTPS 需要 FlClash 在本机生成的根证书。';
+
+  @override
+  String get generate => '生成';
+
+  @override
+  String get mitmTrustNotGenerated => '未生成';
 }

@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'add.dart';
 import 'edit.dart';
 import 'preview.dart';
+import 'resources.dart';
 
 Future<void> syncProfile(WidgetRef ref, Profile profile) async {
   await globalState.loadingRun(() async {
@@ -43,56 +44,86 @@ class ProfilesView extends ConsumerStatefulWidget {
 }
 
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
-  List<IconButtonData> _buildActions(List<Profile> profiles) {
-    return profiles.isNotEmpty
-        ? [
-            IconButtonData(
-              glyph: AppGlyphs.sync,
-              onPressed: () => unawaited(
-                ref.read(profilesActionProvider.notifier).updateProfiles(),
-              ),
-              tooltip: context.appLocalizations.update,
-            ),
-            IconButtonData(
-              glyph: AppGlyphs.sort,
-              onPressed: () {
-                showNestedSheet(
-                  context,
-                  builder: (_) {
-                    return ReorderableProfilesSheet(profiles: profiles);
-                  },
-                );
-              },
-              tooltip: context.appLocalizations.profilesSort,
-            ),
-          ]
-        : [];
+  List<IconButtonData> _buildActions(
+    List<Profile> profiles, {
+    required bool isMobile,
+  }) {
+    final resources = IconButtonData(
+      glyph: AppGlyphs.resourceBox,
+      onPressed: () =>
+          BaseNavigator.push(context, const ProfileResourcesView()),
+      tooltip: context.appLocalizations.profileResources,
+    );
+    if (profiles.isEmpty) {
+      return [resources];
+    }
+    return [
+      if (!isMobile)
+        IconButtonData(
+          glyph: AppGlyphs.sync,
+          onPressed: () => unawaited(_updateAll()),
+          tooltip: context.appLocalizations.update,
+        ),
+      IconButtonData(
+        glyph: AppGlyphs.sort,
+        onPressed: () {
+          showNestedSheet(
+            context,
+            builder: (_) {
+              return ReorderableProfilesSheet(profiles: profiles);
+            },
+          );
+        },
+        tooltip: context.appLocalizations.profilesSort,
+      ),
+      resources,
+    ];
+  }
+
+  Future<void> _updateAll() => globalState.loadingRun(
+    () => ref.read(profilesActionProvider.notifier).updateProfiles(),
+    tag: LoadingTag.profiles,
+  );
+
+  Widget _addButton(bool isMobile) {
+    final appLocalizations = context.appLocalizations;
+    return AddProfileMenu(
+      builder: (open) => IconButton(
+        tooltip: appLocalizations.addProfile,
+        onPressed: open,
+        icon: GlyphIcon(isMobile ? AppGlyphs.add : AppGlyphs.addCircle),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Consumer(
-      builder: (_, ref, _) {
+      builder: (context, ref, _) {
         final appLocalizations = context.appLocalizations;
         final isLoading = ref.watch(loadingProvider(LoadingTag.profiles));
         final state = ref.watch(profilesStateProvider);
         final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
         final picker = widget.picker;
+        final isMobile =
+            getViewMode(MediaQuery.sizeOf(context).width) == ViewMode.mobile;
+        final pullable = isMobile && state.profiles.isNotEmpty;
+        final grid = _ProfilesGrid(
+          profiles: state.profiles,
+          currentProfileId: state.currentProfileId,
+          spacing: spacing,
+          revealsSelected: !picker,
+          bounces: !picker,
+        );
         return Scaffold(
           isLoading: isLoading,
           title: appLocalizations.profiles,
-          iconActions: picker ? const [] : _buildActions(state.profiles),
+          iconActions: picker
+              ? const []
+              : _buildActions(state.profiles, isMobile: isMobile),
           actions: state.profiles.isEmpty || picker
               ? null
-              : [
-                  AddProfileMenu(
-                    builder: (open) => IconButton(
-                      tooltip: appLocalizations.addProfile,
-                      onPressed: open,
-                      icon: const GlyphIcon(AppGlyphs.addCircle),
-                    ),
-                  ),
-                ],
+              : [_addButton(isMobile)],
           body: NullStatusSwitcher(
             isEmpty: state.profiles.isEmpty,
             nullStatus: NullStatus(
@@ -108,12 +139,15 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                 ),
               ),
             ),
-            child: _ProfilesGrid(
-              profiles: state.profiles,
-              currentProfileId: state.currentProfileId,
-              spacing: spacing,
-              revealsSelected: !picker,
-            ),
+            child: picker
+                ? grid
+                : PullRefresh(
+                    enabled: pullable,
+                    onRefresh: () => unawaited(_updateAll()),
+                    refreshing: isLoading,
+                    semanticLabel: appLocalizations.update,
+                    child: grid,
+                  ),
           ),
         );
       },
@@ -127,12 +161,15 @@ class _ProfilesGrid extends ConsumerStatefulWidget {
     required this.currentProfileId,
     required this.spacing,
     required this.revealsSelected,
+    required this.bounces,
   });
 
   final List<Profile> profiles;
   final int? currentProfileId;
   final double spacing;
   final bool revealsSelected;
+
+  final bool bounces;
 
   @override
   ConsumerState<_ProfilesGrid> createState() => _ProfilesGridState();
@@ -241,6 +278,11 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
         builder: (cacheExtent) => GridView.custom(
           key: profilesStoreKey,
           controller: _controller,
+          physics: widget.bounces
+              ? const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                )
+              : null,
           padding: _padding,
           scrollCacheExtent: cacheExtent,
           semanticChildCount: profiles.length,

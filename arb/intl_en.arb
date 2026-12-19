@@ -627,7 +627,6 @@
   "redo": "Redo",
   "lineWrap": "Word wrap",
   "none": "None",
-  "advancedConfig": "Advanced configuration",
   "addRule": "Add rule",
   "content": "Content",
   "ruleTarget": "Rule target",
@@ -796,7 +795,6 @@
   "speedStatistics": "Speed statistics",
   "resetPageChangesTip": "This page has changes. Are you sure you want to reset?",
   "customProfile": "Custom",
-  "customResources": "Custom",
   "unknownNetworkError": "Unknown network error",
   "backupFromNewerVersion": "This backup comes from a newer version of the app. Update the app before restoring it",
   "networkTimeoutError": "The request timed out. Check your network or proxy, then try again",
@@ -1659,7 +1657,6 @@
     }
   },
   "httpConditionTip": "Conditions on one field match any of them, on different fields all.",
-  "meshNetworks": "Mesh network",
   "enableTailscale": "Enable Tailscale",
   "tailnetProxy": "Upstream proxy",
   "tailnetProxyNote": "Tailscale uses this proxy for its own connections. This setting applies only to “{name}”. Each profile has its own setting.",
@@ -1755,5 +1752,14 @@
   },
   "trustSubscription": "Trust this subscription",
   "trustSubscriptionDesc": "A trusted subscription keeps its inbounds, which may be open to your local network without authentication. Trust only your own config or a source you trust.",
-  "ignoredInbounds": "{count, plural, =1{1 inbound of this subscription was ignored. You can trust the subscription in its settings.} other{{count} inbounds of this subscription were ignored. You can trust the subscription in its settings.}}"
+  "ignoredInbounds": "{count, plural, =1{1 inbound of this subscription was ignored. You can trust the subscription in its settings.} other{{count} inbounds of this subscription were ignored. You can trust the subscription in its settings.}}",
+  "profileResources": "Profile resources",
+  "resourcesBasic": "Basic",
+  "resourcesAdvanced": "Advanced",
+  "coreGroup": "Core",
+  "mitmTrustUnknown": "Status unknown",
+  "certificate": "Certificate",
+  "mitmNoCertificateTip": "Decrypting HTTPS needs a root certificate that FlClash generates on this device.",
+  "generate": "Generate",
+  "mitmTrustNotGenerated": "Not generated"
 }

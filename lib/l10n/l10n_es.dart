@@ -1869,9 +1869,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get none => 'Ninguno';
 
   @override
-  String get advancedConfig => 'Configuración avanzada';
-
-  @override
   String get addRule => 'Añadir regla';
 
   @override
@@ -2421,9 +2418,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get customProfile => 'Personalizado';
-
-  @override
-  String get customResources => 'Personalizado';
 
   @override
   String get unknownNetworkError => 'Error de red desconocido';
@@ -5093,9 +5087,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Las condiciones de un mismo campo se cumplen con una de ellas; las de campos distintos, todas.';
 
   @override
-  String get meshNetworks => 'Red en malla';
-
-  @override
   String get enableTailscale => 'Activar Tailscale';
 
   @override
@@ -5425,4 +5416,32 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get profileResources => 'Recursos de perfil';
+
+  @override
+  String get resourcesBasic => 'Básicos';
+
+  @override
+  String get resourcesAdvanced => 'Avanzados';
+
+  @override
+  String get coreGroup => 'Núcleo';
+
+  @override
+  String get mitmTrustUnknown => 'Estado desconocido';
+
+  @override
+  String get certificate => 'Certificado';
+
+  @override
+  String get mitmNoCertificateTip =>
+      'Descifrar HTTPS requiere un certificado raíz que FlClash genera en este dispositivo.';
+
+  @override
+  String get generate => 'Generar';
+
+  @override
+  String get mitmTrustNotGenerated => 'No generado';
 }

@@ -1850,9 +1850,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get none => 'Нет';
 
   @override
-  String get advancedConfig => 'Расширенная конфигурация';
-
-  @override
   String get addRule => 'Добавить правило';
 
   @override
@@ -2397,9 +2394,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get customProfile => 'Пользовательский';
-
-  @override
-  String get customResources => 'Пользовательские';
 
   @override
   String get unknownNetworkError => 'Неизвестная сетевая ошибка';
@@ -5043,9 +5037,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Условия по одному полю объединяются через «или», по разным полям — через «и».';
 
   @override
-  String get meshNetworks => 'Mesh-сеть';
-
-  @override
   String get enableTailscale => 'Включить Tailscale';
 
   @override
@@ -5373,4 +5364,32 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get profileResources => 'Ресурсы профилей';
+
+  @override
+  String get resourcesBasic => 'Основные';
+
+  @override
+  String get resourcesAdvanced => 'Расширенные';
+
+  @override
+  String get coreGroup => 'Ядро';
+
+  @override
+  String get mitmTrustUnknown => 'Статус неизвестен';
+
+  @override
+  String get certificate => 'Сертификат';
+
+  @override
+  String get mitmNoCertificateTip =>
+      'Для расшифровки HTTPS нужен корневой сертификат, который FlClash создаёт на этом устройстве.';
+
+  @override
+  String get generate => 'Создать';
+
+  @override
+  String get mitmTrustNotGenerated => 'Не создан';
 }

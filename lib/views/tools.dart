@@ -13,7 +13,10 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'config/advanced.dart';
+import 'config/dns.dart';
+import 'config/mitm.dart';
+import 'config/network.dart';
+import 'config/tailscale.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
@@ -60,6 +63,18 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     );
   }
 
+  Widget _getCoreList() {
+    return generateSection(
+      title: context.appLocalizations.coreGroup,
+      items: [
+        const _NetworkItem(),
+        const _DnsItem(),
+        if (system.isAndroid) const _AccessItem(),
+        const TailscaleEntry(),
+      ],
+    );
+  }
+
   Widget _getSettingList() {
     return generateSection(
       title: context.appLocalizations.settings,
@@ -67,9 +82,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         const _LocaleItem(),
         const _ThemeItem(),
         if (system.isDesktop) const _HotkeyItem(),
-        if (system.isAndroid) const _AccessItem(),
         const _BackupItem(),
-        const _AdvancedConfigItem(),
         const _GeneralItem(),
       ],
     );
@@ -92,11 +105,14 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           );
         },
       ),
+      _getCoreList(),
+      const MitmSection(),
       _getSettingList(),
       _getOtherList(developerMode),
     ];
     return Scaffold(
       title: context.appLocalizations.tools,
+      isLoading: ref.watch(loadingProvider(LoadingTag.mitm)),
       body: Builder(
         builder: (context) => PrismListView(
           key: toolsStoreKey,
@@ -211,15 +227,29 @@ class _GeneralItem extends StatelessWidget {
   }
 }
 
-class _AdvancedConfigItem extends StatelessWidget {
-  const _AdvancedConfigItem();
+class _NetworkItem extends StatelessWidget {
+  const _NetworkItem();
+
+  @override
+  Widget build(BuildContext context) {
+    final title = context.appLocalizations.network;
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.key),
+      title: Text(title),
+      widget: BaseScaffold(title: title, body: const NetworkListView()),
+    );
+  }
+}
+
+class _DnsItem extends StatelessWidget {
+  const _DnsItem();
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.wrench),
-      title: Text(context.appLocalizations.advancedConfig),
-      widget: const AdvancedConfigView(),
+      leading: const GlyphIcon(AppGlyphs.dns),
+      title: const Text('DNS'),
+      widget: const DnsView(),
     );
   }
 }

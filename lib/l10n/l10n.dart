@@ -3579,12 +3579,6 @@ abstract class AppLocalizations {
   /// **'None'**
   String get none;
 
-  /// No description provided for @advancedConfig.
-  ///
-  /// In en, this message translates to:
-  /// **'Advanced configuration'**
-  String get advancedConfig;
-
   /// No description provided for @addRule.
   ///
   /// In en, this message translates to:
@@ -4442,12 +4436,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Custom'**
   String get customProfile;
-
-  /// No description provided for @customResources.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom'**
-  String get customResources;
 
   /// No description provided for @unknownNetworkError.
   ///
@@ -8871,12 +8859,6 @@ abstract class AppLocalizations {
   /// **'Conditions on one field match any of them, on different fields all.'**
   String get httpConditionTip;
 
-  /// No description provided for @meshNetworks.
-  ///
-  /// In en, this message translates to:
-  /// **'Mesh network'**
-  String get meshNetworks;
-
   /// No description provided for @enableTailscale.
   ///
   /// In en, this message translates to:
@@ -9416,6 +9398,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 inbound of this subscription was ignored. You can trust the subscription in its settings.} other{{count} inbounds of this subscription were ignored. You can trust the subscription in its settings.}}'**
   String ignoredInbounds(num count);
+
+  /// No description provided for @profileResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile resources'**
+  String get profileResources;
+
+  /// No description provided for @resourcesBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get resourcesBasic;
+
+  /// No description provided for @resourcesAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get resourcesAdvanced;
+
+  /// No description provided for @coreGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Core'**
+  String get coreGroup;
+
+  /// No description provided for @mitmTrustUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Status unknown'**
+  String get mitmTrustUnknown;
+
+  /// No description provided for @certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate'**
+  String get certificate;
+
+  /// No description provided for @mitmNoCertificateTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrypting HTTPS needs a root certificate that FlClash generates on this device.'**
+  String get mitmNoCertificateTip;
+
+  /// No description provided for @generate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate'**
+  String get generate;
+
+  /// No description provided for @mitmTrustNotGenerated.
+  ///
+  /// In en, this message translates to:
+  /// **'Not generated'**
+  String get mitmTrustNotGenerated;
 }
 
 class _AppLocalizationsDelegate

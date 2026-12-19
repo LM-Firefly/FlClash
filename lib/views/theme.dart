@@ -166,7 +166,7 @@ class _NavigationBarItem extends ConsumerWidget {
     return PreviewChoiceGroup<bool>(
       info: Info(
         label: appLocalizations.navigationBarStyle,
-        glyph: AppGlyphs.layers,
+        glyph: AppGlyphs.appsList,
       ),
       value: floatingBar,
       choices: [

@@ -1809,9 +1809,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get none => '없음';
 
   @override
-  String get advancedConfig => '고급 구성';
-
-  @override
   String get addRule => '규칙 추가';
 
   @override
@@ -2347,9 +2344,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get customProfile => '사용자 지정';
-
-  @override
-  String get customResources => '사용자 지정';
 
   @override
   String get unknownNetworkError => '알 수 없는 네트워크 오류';
@@ -4901,9 +4895,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '같은 필드의 조건은 하나만 맞으면 되고, 다른 필드의 조건은 모두 맞아야 합니다.';
 
   @override
-  String get meshNetworks => '메시 네트워크';
-
-  @override
   String get enableTailscale => 'Tailscale 사용';
 
   @override
@@ -5212,4 +5203,32 @@ class AppLocalizationsKo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get profileResources => '프로필 리소스';
+
+  @override
+  String get resourcesBasic => '기본';
+
+  @override
+  String get resourcesAdvanced => '고급';
+
+  @override
+  String get coreGroup => '코어';
+
+  @override
+  String get mitmTrustUnknown => '상태 알 수 없음';
+
+  @override
+  String get certificate => '인증서';
+
+  @override
+  String get mitmNoCertificateTip =>
+      'HTTPS를 복호화하려면 FlClash가 이 기기에서 생성하는 루트 인증서가 필요합니다.';
+
+  @override
+  String get generate => '생성';
+
+  @override
+  String get mitmTrustNotGenerated => '생성되지 않음';
 }

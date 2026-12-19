@@ -43,7 +43,7 @@ file-lines test/manager/window_manager_test.dart 792
 file-lines test/models/config_test.dart 1786
 file-lines test/pages/editor_keyboard_test.dart 710
 file-lines test/pages/editor_load_test.dart 836
-file-lines test/pages/home_test.dart 3134
+file-lines test/pages/home_test.dart 2863
 file-lines test/pages/scan_test.dart 850
 file-lines test/plugins/code_forge/editing_test.dart 1697
 file-lines test/plugins/code_forge/folding_test.dart 855
@@ -72,7 +72,6 @@ file-lines test/views/dashboard/run_status_test.dart 631
 file-lines test/views/dashboard/service_status_test.dart 1324
 file-lines test/views/dns_view_test.dart 607
 file-lines test/views/mitm_modules_view_test.dart 1789
-file-lines test/views/mitm_view_test.dart 1087
 file-lines test/views/proxy_providers_view_test.dart 939
 file-lines test/views/requests_dns_test.dart 1135
 file-lines test/views/requests_http_test.dart 827
@@ -94,7 +93,6 @@ file-lines test/widgets/sheet_keyboard_leaving_test.dart 1114
 file-lines test/widgets/snap_sheet_test.dart 1098
 file-lines test/widgets/uncovered_views_test.dart 1234
 file-lines test/widgets/update_dialog_test.dart 974
-file-lines test/widgets/views_smoke_test.dart 614
 fn-lines lib/database/database.dart::Database._migrateToCustomProfiles 133
 fn-lines lib/features/connection/mitm_exchange_detail.dart::_MitmExchangeDetail._buildOverview 127
 fn-lines lib/features/connection/tracker_timeline.dart::trackerTimelineEvents 158
