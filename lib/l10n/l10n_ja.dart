@@ -4850,6 +4850,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tailnetStartHint => 'FlClash サービスの起動後に Tailscale が自動的に接続します。';
 
   @override
+  String get tailnetSuspendedDesc => 'FlClash の一時停止が終わると、Tailscale は自動的に接続します。';
+
+  @override
   String get tailnetRetryHint => '再試行すると、再接続せずに Tailscale の状態を再取得します。';
 
   @override

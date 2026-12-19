@@ -1471,6 +1471,7 @@
   "tailnetLoginFailed": "未能登录",
   "tailnetNewLink": "重新获取链接",
   "tailnetStartHint": "FlClash 服务启动后，Tailscale 会自动连接。",
+  "tailnetSuspendedDesc": "FlClash 挂起结束后，Tailscale 会自动连接。",
   "tailnetRetryHint": "重试会重新读取 Tailscale 状态，不会重新连接。",
   "tailnetFailureHint": "请检查网络连接和控制服务器地址。",
   "tailnetWatchFailed": "无法读取网络状态",

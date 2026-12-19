@@ -1471,6 +1471,7 @@
   "tailnetLoginFailed": "로그인 실패",
   "tailnetNewLink": "새 링크 받기",
   "tailnetStartHint": "FlClash 서비스가 시작되면 Tailscale이 자동으로 연결됩니다.",
+  "tailnetSuspendedDesc": "FlClash의 일시 중지가 끝나면 Tailscale이 자동으로 연결됩니다.",
   "tailnetRetryHint": "다시 시도하면 재연결 없이 Tailscale 상태만 다시 확인합니다.",
   "tailnetFailureHint": "네트워크 연결과 제어 서버 주소를 확인하세요.",
   "tailnetWatchFailed": "네트워크 상태를 가져올 수 없음",

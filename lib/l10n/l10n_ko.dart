@@ -4934,6 +4934,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tailnetStartHint => 'FlClash 서비스가 시작되면 Tailscale이 자동으로 연결됩니다.';
 
   @override
+  String get tailnetSuspendedDesc =>
+      'FlClash의 일시 중지가 끝나면 Tailscale이 자동으로 연결됩니다.';
+
+  @override
   String get tailnetRetryHint => '다시 시도하면 재연결 없이 Tailscale 상태만 다시 확인합니다.';
 
   @override

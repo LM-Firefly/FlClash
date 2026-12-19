@@ -7,6 +7,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/tailscale.dart';
 import 'package:fl_clash/views/dashboard/widgets/tailnet_hero.dart';
+import 'package:fl_clash/views/dashboard/widgets/tailnet_status.dart';
 import 'package:fl_clash/widgets/widgets.dart'
     show Card, FigureCard, pushNestedPage;
 import 'package:flutter/widgets.dart';
@@ -46,6 +47,7 @@ void main() {
     Size size,
     MeshStatus status, {
     Widget view = const TailnetView(),
+    bool paused = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -59,6 +61,7 @@ void main() {
         coreHandlerProvider.overrideWithValue(core.controller),
         tailnetDefaultHostnameProvider.overrideWith((_) async => 'desk'),
         isStartProvider.overrideWithValue(true),
+        servicePausedProvider.overrideWithValue(paused),
         coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
         tailscaleSettingProvider.overrideWithBuild(
           (_, _) => const Tailscale(enable: true),
@@ -123,6 +126,66 @@ void main() {
         await tester.tap(find.text('Open settings'));
         await tester.pumpAndSettle();
         expect(tester.getSize(find.byType(TailscaleView)).width, width);
+      },
+    );
+  }
+
+  for (final state in [MeshState.starting, MeshState.stopped]) {
+    testWidgets('a suspended service is not shown as ${state.name}', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const Size(390, 844),
+        MeshStatus(state: state),
+        paused: true,
+      );
+      expect(find.text('Suspended…'), findsOneWidget);
+      expect(
+        find.text(
+          'Tailscale will connect automatically when FlClash is no longer suspended.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+      snapshots.add(_connected);
+      await tester.pumpAndSettle();
+      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('Suspended…'), findsNothing);
+    });
+  }
+
+  testWidgets('the settings status row shows a suspended service', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const Size(390, 844),
+      const MeshStatus(state: MeshState.starting),
+      paused: true,
+      view: const TailscaleView(isAndroid: true),
+    );
+    expect(find.text('Suspended…'), findsOneWidget);
+    expect(find.text('Connecting…'), findsNothing);
+  });
+
+  for (final paused in [false, true]) {
+    testWidgets(
+      'the dashboard ${paused ? 'drops' : 'keeps'} a connecting Tailscale '
+      '${paused ? 'while suspended' : 'while running'}',
+      (tester) async {
+        await pump(
+          tester,
+          const Size(390, 844),
+          const MeshStatus(state: MeshState.starting),
+          paused: paused,
+          view: Consumer(
+            builder: (_, ref, _) =>
+                Text('live ${watchTailnetStatuses(ref).length}'),
+          ),
+        );
+        expect(find.text('live ${paused ? 0 : 1}'), findsOneWidget);
       },
     );
   }

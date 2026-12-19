@@ -4805,6 +4805,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tailnetStartHint => 'FlClash 服务启动后，Tailscale 会自动连接。';
 
   @override
+  String get tailnetSuspendedDesc => 'FlClash 挂起结束后，Tailscale 会自动连接。';
+
+  @override
   String get tailnetRetryHint => '重试会重新读取 Tailscale 状态，不会重新连接。';
 
   @override

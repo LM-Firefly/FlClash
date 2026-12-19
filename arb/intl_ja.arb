@@ -1471,6 +1471,7 @@
   "tailnetLoginFailed": "ログインできませんでした",
   "tailnetNewLink": "新しいリンクを取得",
   "tailnetStartHint": "FlClash サービスの起動後に Tailscale が自動的に接続します。",
+  "tailnetSuspendedDesc": "FlClash の一時停止が終わると、Tailscale は自動的に接続します。",
   "tailnetRetryHint": "再試行すると、再接続せずに Tailscale の状態を再取得します。",
   "tailnetFailureHint": "ネットワーク接続とコントロールサーバーのアドレスを確認してください。",
   "tailnetWatchFailed": "ネットワークの状態を取得できません",

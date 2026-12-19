@@ -228,6 +228,12 @@ class _ConnectionPrompt extends ConsumerWidget {
           l.tailnetApprovalDesc,
         ].join('\n'),
       ),
+      TailnetPhase.suspended => _prompt(
+        context,
+        scene: TailnetPhase.idle,
+        label: l.suspended,
+        description: l.tailnetSuspendedDesc,
+      ),
       _ when snapshot.hasError || stopped => _prompt(
         context,
         scene: stopped ? TailnetPhase.idle : TailnetPhase.failed,

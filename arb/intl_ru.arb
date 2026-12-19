@@ -1471,6 +1471,7 @@
   "tailnetLoginFailed": "Не удалось войти",
   "tailnetNewLink": "Получить новую ссылку",
   "tailnetStartHint": "Tailscale подключится автоматически после запуска службы FlClash.",
+  "tailnetSuspendedDesc": "Tailscale подключится автоматически, когда FlClash выйдет из режима приостановки.",
   "tailnetRetryHint": "При повторной попытке приложение проверит состояние Tailscale без переподключения.",
   "tailnetFailureHint": "Проверьте подключение к сети и адрес сервера управления.",
   "tailnetWatchFailed": "Не удалось получить состояние сети",

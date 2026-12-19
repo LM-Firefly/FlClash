@@ -5076,6 +5076,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tailscale will connect automatically when the FlClash service starts.';
 
   @override
+  String get tailnetSuspendedDesc =>
+      'Tailscale will connect automatically when FlClash is no longer suspended.';
+
+  @override
   String get tailnetRetryHint =>
       'Retrying checks the Tailscale status again without restarting the connection.';
 

@@ -5078,6 +5078,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Tailscale подключится автоматически после запуска службы FlClash.';
 
   @override
+  String get tailnetSuspendedDesc =>
+      'Tailscale подключится автоматически, когда FlClash выйдет из режима приостановки.';
+
+  @override
   String get tailnetRetryHint =>
       'При повторной попытке приложение проверит состояние Tailscale без переподключения.';
 

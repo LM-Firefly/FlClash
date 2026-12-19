@@ -199,7 +199,10 @@ TailnetPhase tailnetPhase(Ref ref) {
   final status = ref.watch(tailnetStatusProvider);
   if (status.hasError) return TailnetPhase.failed;
   return switch (status.current?.state) {
-    null || MeshState.starting || MeshState.stopped => TailnetPhase.connecting,
+    null || MeshState.starting || MeshState.stopped =>
+      ref.watch(servicePausedProvider)
+          ? TailnetPhase.suspended
+          : TailnetPhase.connecting,
     MeshState.needsLogin => TailnetPhase.needsLogin,
     MeshState.needsApproval => TailnetPhase.needsApproval,
     MeshState.running => TailnetPhase.connected,

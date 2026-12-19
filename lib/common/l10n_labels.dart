@@ -218,6 +218,7 @@ extension TailnetPhaseL10n on TailnetPhase {
       TailnetPhase.off => appLocalizations.tailnetOff,
       TailnetPhase.idle => appLocalizations.tailnetIdle,
       TailnetPhase.connecting => appLocalizations.connecting,
+      TailnetPhase.suspended => appLocalizations.suspended,
       TailnetPhase.needsLogin => appLocalizations.needsSignIn,
       TailnetPhase.needsApproval => appLocalizations.needsApproval,
       TailnetPhase.connected => appLocalizations.connected,

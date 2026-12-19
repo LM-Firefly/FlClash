@@ -1471,6 +1471,7 @@
   "tailnetLoginFailed": "Error al iniciar sesión",
   "tailnetNewLink": "Obtener otro enlace",
   "tailnetStartHint": "Tailscale se conectará automáticamente cuando se inicie el servicio de FlClash.",
+  "tailnetSuspendedDesc": "Tailscale se conectará automáticamente cuando FlClash deje de estar suspendido.",
   "tailnetRetryHint": "Al reintentar, se consulta el estado de Tailscale sin reiniciar la conexión.",
   "tailnetFailureHint": "Comprueba la conexión de red y la dirección del servidor de control.",
   "tailnetWatchFailed": "No se pudo obtener el estado de la red",

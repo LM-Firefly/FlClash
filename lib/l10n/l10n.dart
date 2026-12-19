@@ -8937,6 +8937,12 @@ abstract class AppLocalizations {
   /// **'Tailscale will connect automatically when the FlClash service starts.'**
   String get tailnetStartHint;
 
+  /// No description provided for @tailnetSuspendedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailscale will connect automatically when FlClash is no longer suspended.'**
+  String get tailnetSuspendedDesc;
+
   /// No description provided for @tailnetRetryHint.
   ///
   /// In en, this message translates to:

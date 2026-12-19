@@ -392,7 +392,7 @@ final class TailnetPhaseProvider
   }
 }
 
-String _$tailnetPhaseHash() => r'8f4550513f7d190a91296a272277637ad4c29df3';
+String _$tailnetPhaseHash() => r'c06bf62f71d692eca4bfb9de15dceca98228d53c';
 
 @ProviderFor(tailnetLive)
 final tailnetLiveProvider = TailnetLiveProvider._();

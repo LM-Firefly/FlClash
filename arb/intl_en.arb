@@ -1670,6 +1670,7 @@
   "tailnetLoginFailed": "Sign-in failed",
   "tailnetNewLink": "Get a new link",
   "tailnetStartHint": "Tailscale will connect automatically when the FlClash service starts.",
+  "tailnetSuspendedDesc": "Tailscale will connect automatically when FlClash is no longer suspended.",
   "tailnetRetryHint": "Retrying checks the Tailscale status again without restarting the connection.",
   "tailnetFailureHint": "Check your network connection and control server address.",
   "tailnetWatchFailed": "Could not read the network status",

@@ -33,6 +33,7 @@ final class TailnetLiveStatus extends LiveStatus {
     TailnetPhase.failed => appLocalizations.tailnetFailedTitle,
     TailnetPhase.off ||
     TailnetPhase.idle ||
+    TailnetPhase.suspended ||
     TailnetPhase.connecting => appLocalizations.tailnetConnectingTitle,
   };
 
@@ -69,6 +70,7 @@ final class TailnetLiveStatus extends LiveStatus {
       TailnetPhase.failed => status?.error ?? '',
       TailnetPhase.off ||
       TailnetPhase.idle ||
+      TailnetPhase.suspended ||
       TailnetPhase.connecting => appLocalizations.tailnetConnectingDesc,
     };
   }
@@ -110,7 +112,7 @@ final class TailnetLiveStatus extends LiveStatus {
         background: colorScheme.errorFill,
         foreground: colorScheme.onErrorFill,
       ),
-      TailnetPhase.off || TailnetPhase.idle => null,
+      TailnetPhase.off || TailnetPhase.idle || TailnetPhase.suspended => null,
     };
   }
 
@@ -147,11 +149,10 @@ final class TailnetLiveStatus extends LiveStatus {
 
 List<LiveStatus> watchTailnetStatuses(WidgetRef ref) {
   if (!ref.watch(tailnetLiveProvider)) return const [];
+  final phase = ref.watch(tailnetPhaseProvider);
+  if (phase == TailnetPhase.suspended) return const [];
   return [
-    TailnetLiveStatus(
-      ref.watch(tailnetPhaseProvider),
-      status: ref.watch(tailnetStatusProvider).current,
-    ),
+    TailnetLiveStatus(phase, status: ref.watch(tailnetStatusProvider).current),
   ];
 }
 
