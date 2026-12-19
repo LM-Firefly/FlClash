@@ -124,7 +124,11 @@ Future<UpdateCheckOutcome> checkUpdate(
   bool user = false,
 }) => container.read(updateActionProvider.notifier).checkUpdate(user: user);
 
-Future<ProviderContainer> pumpApp(WidgetTester tester, {Locale? locale}) async {
+Future<ProviderContainer> pumpApp(
+  WidgetTester tester, {
+  Locale? locale,
+  bool remote = false,
+}) async {
   final container = ProviderContainer();
   addTearDown(container.dispose);
   globalState.container = container;
@@ -140,12 +144,24 @@ Future<ProviderContainer> pumpApp(WidgetTester tester, {Locale? locale}) async {
       container: container,
       child: TestApp(
         locale: locale,
+        remoteFocus: remote,
         child: const HostScaffold(body: SizedBox.shrink()),
       ),
     ),
   );
   await tester.pump();
   return container;
+}
+
+String? focusedButtonLabel() {
+  final button = FocusManager.instance.primaryFocus?.context
+      ?.findAncestorWidgetOfExactType<TextButton>();
+  if (button == null) return null;
+  final label = find.descendant(
+    of: find.byWidget(button),
+    matching: find.byType(Text),
+  );
+  return (label.evaluate().single.widget as Text).data;
 }
 
 /// The dialog blocks until the user answers, so tests must close it before
@@ -226,6 +242,29 @@ void main() {
     await shown;
 
     expect(container.read(appSettingProvider).autoCheckUpdate, isFalse);
+  });
+
+  testWidgets('on a remote, the automatic prompt opens on its confirm action', (
+    tester,
+  ) async {
+    final resolve = resolveSelfUpdateAsset;
+    resolveSelfUpdateAsset = () => null;
+    addTearDown(() => resolveSelfUpdateAsset = resolve);
+    // English labels stack in the test font, which puts confirm first anyway.
+    final container = await pumpApp(
+      tester,
+      locale: const Locale('zh', 'CN'),
+      remote: true,
+    );
+
+    _serveRelease(_bulletsOnly);
+    final shown = checkUpdate(container);
+    await tester.pumpAndSettle();
+
+    expect(focusedButtonLabel(), currentAppLocalizations.goDownload);
+
+    await tapCancel(tester);
+    await shown;
   });
 
   group('the update check', () {
@@ -552,9 +591,11 @@ void main() {
       });
 
       Future<(ProviderContainer, UpdateReady)> downloaded(
-        WidgetTester tester,
-      ) async {
-        final container = await pumpApp(tester);
+        WidgetTester tester, {
+        Locale? locale,
+        bool remote = false,
+      }) async {
+        final container = await pumpApp(tester, locale: locale, remote: remote);
         final file = File('${home.path}/update/$asset')
           ..createSync(recursive: true)
           ..writeAsBytesSync(package);
@@ -620,6 +661,34 @@ void main() {
         expect(find.text('Update failed'), findsOneWidget);
         expect(container.read(appUpdateStateProvider), same(ready));
         expect(File(ready.path).existsSync(), isTrue);
+        await tapCancel(tester);
+      });
+
+      testWidgets('on a remote, both prompts open on their confirm action', (
+        tester,
+      ) async {
+        allowed = false;
+        settingsOpen = false;
+        final (container, _) = await downloaded(
+          tester,
+          locale: const Locale('zh', 'CN'),
+          remote: true,
+        );
+        final l = currentAppLocalizations;
+        await install(
+          tester,
+          container,
+          () => shows(l.updateInstallPermissionRequired),
+        );
+
+        expect(focusedButtonLabel(), l.openSettings);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pumpAndSettle();
+
+        expect(calls, contains('openInstallPermissionSettings'));
+        expect(find.text(l.updateFailed), findsOneWidget);
+        expect(focusedButtonLabel(), l.goDownload);
         await tapCancel(tester);
       });
 

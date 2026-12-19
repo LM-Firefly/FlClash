@@ -93,6 +93,7 @@ class UpdateAction extends _$UpdateAction {
             ? currentAppLocalizations.goDownload
             : currentAppLocalizations.update,
         cancelText: user ? null : currentAppLocalizations.noLongerRemind,
+        autofocusConfirm: true,
       );
     } finally {
       _state = const UpdateIdle();
@@ -330,6 +331,7 @@ class UpdateAction extends _$UpdateAction {
           text: currentAppLocalizations.updateInstallPermissionDesc,
         ),
         confirmText: currentAppLocalizations.openSettings,
+        autofocusConfirm: true,
       );
       if (open != true || await android.openInstallPermissionSettings()) {
         return false;
@@ -395,6 +397,7 @@ class UpdateAction extends _$UpdateAction {
       title: currentAppLocalizations.updateFailed,
       message: TextSpan(text: message),
       confirmText: currentAppLocalizations.goDownload,
+      autofocusConfirm: true,
     );
     if (res == true) {
       _openReleasePage(tag);
