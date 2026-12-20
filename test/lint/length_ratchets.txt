@@ -20,7 +20,7 @@ file-lines plugins/prism_ui/test/widgets/popup_test.dart 2527
 file-lines plugins/prism_ui/test/widgets/segmented_control_test.dart 1064
 file-lines plugins/prism_ui/test/widgets/text_selection_menu_test.dart 916
 file-lines test/common/dialog_test.dart 650
-file-lines test/common/recipe_test.dart 707
+file-lines test/common/recipe_test.dart 706
 file-lines test/common/request_test.dart 716
 file-lines test/core/api/core_client_test.dart 1549
 file-lines test/core/api/proxy_worker_test.dart 668

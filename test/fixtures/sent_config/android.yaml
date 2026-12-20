@@ -247,7 +247,7 @@ compose:
           - "119.29.29.29"
           - "8.8.4.4"
           - "1.0.0.1"
-        append-system: true
+          - "system://"
       if:
         path: "/dns/enable"
         is-not: true
@@ -350,6 +350,13 @@ compose:
     - op: "replace"
       path: "/dns/fallback-filter/domain"
       value: []
+    - op: "append"
+      path: "/dns/nameserver"
+      value:
+        - "system://"
+      if:
+        path: "/dns/enable"
+        is: true
     - op: "replace"
       path: "/ntp/enable"
       value: true
@@ -367,9 +374,6 @@ compose:
       value: ""
     - op: "replace"
       path: "/ntp/write-to-system"
-      value: true
-    - op: "replace"
-      path: "/dns/append-system"
       value: true
     - op: "replace"
       path: "/mesh"

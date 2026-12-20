@@ -53,6 +53,60 @@ Future<Map<String, Object?>> _unpatchedDns(Map<String, Object?> source) async =>
     (await unpatchedByCore(source))['dns'] as Map<String, Object?>;
 
 void main() {
+  group('DNS', () {
+    composedTest(
+      'the default has one system resolver with either setting',
+      () async {
+        for (final enabled in [false, true]) {
+          final config = await composedWithPatch({}, appendSystemDns: enabled);
+          expect(config['dns']['nameserver'], [
+            '223.5.5.5',
+            '119.29.29.29',
+            '8.8.4.4',
+            '1.0.0.1',
+            'system://',
+          ]);
+        }
+      },
+    );
+
+    composedTest(
+      'the setting appends even to a profile with a system resolver',
+      () async {
+        final config = await composedWithPatch({
+          'dns': {
+            ..._profileDns,
+            'nameserver': ['system://', '9.9.9.9'],
+          },
+        }, appendSystemDns: true);
+        expect(config['dns']['nameserver'], [
+          'system://',
+          '9.9.9.9',
+          'system://',
+        ]);
+      },
+    );
+
+    for (final enabled in [false, true]) {
+      composedTest(
+        'the setting appends after a nameserver override with profile DNS $enabled',
+        () async {
+          final config = await composedWithPatch(
+            {
+              'dns': {..._profileDns, 'enable': enabled},
+            },
+            appendSystemDns: true,
+            overrides: const ProfileOverrides(
+              dns: Dns(nameserver: ['1.1.1.1']),
+              dnsOverrideKeys: {DnsOverrideKey.nameserver},
+            ),
+          );
+          expect(config['dns']['nameserver'], ['1.1.1.1', 'system://']);
+        },
+      );
+    }
+  });
+
   composedTest(
     'overrides only the selected DNS keys of an enabled profile',
     () async {

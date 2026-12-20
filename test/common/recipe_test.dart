@@ -121,8 +121,7 @@ void main() {
       expect(config['allow-lan'], true);
       expect(config['global-ua'], 'FlClash-Test');
       expect(config['profile']['store-selected'], false);
-      expect(config['dns']['nameserver'], ['1.1.1.1']);
-      expect(config['dns']['append-system'], true);
+      expect(config['dns']['nameserver'], ['1.1.1.1', 'system://']);
       expect(config['hosts'], {
         'kept.local': '10.0.0.1',
         'router.local': ['192.168.1.1', '192.168.1.2'],

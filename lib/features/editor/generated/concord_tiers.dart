@@ -92,7 +92,6 @@ const concordKeyTiers = <String, Map<String, ConcordTier>>{
     'direct-nameserver-follow-policy': ConcordTier.t0,
     'use-hosts': ConcordTier.t0,
     'use-system-hosts': ConcordTier.t0,
-    'append-system': ConcordTier.t0,
     'respect-rules': ConcordTier.t0,
     'fake-ip-range': ConcordTier.t0,
     'fake-ip-filter': ConcordTier.t0,

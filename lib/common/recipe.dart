@@ -194,8 +194,13 @@ const Map<String, Object?> defaultDnsSection = {
     '*.mcdn.bilivideo.cn',
     'WORKGROUP',
   ],
-  'nameserver': ['223.5.5.5', '119.29.29.29', '8.8.4.4', '1.0.0.1'],
-  'append-system': true,
+  'nameserver': [
+    '223.5.5.5',
+    '119.29.29.29',
+    '8.8.4.4',
+    '1.0.0.1',
+    'system://',
+  ],
 };
 
 @immutable
@@ -422,7 +427,15 @@ Set<DnsOverrideKey> _sentDnsKeys(ProfileOverrides overrides) => {
 
 Iterable<PatchEntry> _dnsAndNtpEntries(PatchInputs data) {
   final overrides = data.overrides;
+  final dnsKeys = _sentDnsKeys(overrides);
+  final replacesServers = dnsKeys.contains(DnsOverrideKey.nameserver);
+  const append = PatchEntry.append(
+    ['dns', 'nameserver'],
+    ['system://'],
+    condition: PatchCondition.equals(['dns', 'enable'], true),
+  );
   return [
+    if (data.appendSystemDns && !replacesServers) append,
     const PatchEntry.replace(
       ['dns'],
       defaultDnsSection,
@@ -430,15 +443,14 @@ Iterable<PatchEntry> _dnsAndNtpEntries(PatchInputs data) {
     ),
     ..._overrideEntries(
       'dns',
-      overrides.dns.overrideJson(_sentDnsKeys(overrides)),
+      overrides.dns.overrideJson(dnsKeys),
       nested: DnsOverrideKey.fallbackFilterSection,
     ),
+    if (data.appendSystemDns && replacesServers) append,
     ..._overrideEntries(
       'ntp',
       overrides.ntp.overrideJson(overrides.ntpOverrideKeys),
     ),
-    if (data.appendSystemDns)
-      const PatchEntry.replace(['dns', 'append-system'], true),
   ];
 }
 
