@@ -883,9 +883,13 @@ class ServiceStateMachineTest {
     fun `handleStartAction loads the stored configuration and sets the core up`() = runTest {
         val host = FakeHost(backgroundScope)
         val machine = host.machine
+        val sent = JsonParser.parseString(File("../../test/fixtures/vpn_routes.json").readText()).asJsonObject
+        host.storedSharedState = storedStateFrom("""{"vpnOptions":${sent["all"]}}""").shared
 
         machine.handleStartAction().await()
 
+        assertEquals("10.1.2.1/24", host.service.lastOptions?.inet4Address)
+        assertEquals("fd12::1/64", host.service.lastOptions?.inet6Address)
         assertEquals(1, host.setupCalls)
         assertEquals(1, host.startCalls)
         assertEquals(RunState.STARTED, machine.runState.value)

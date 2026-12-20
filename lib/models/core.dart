@@ -315,6 +315,8 @@ abstract class VpnOptions with _$VpnOptions {
     required int port,
     required bool ipv6,
     required bool dnsHijacking,
+    @Default('') String inet4Address,
+    @Default('') String inet6Address,
     required AccessControlProps accessControlProps,
     required bool allowBypass,
     required bool systemProxy,
@@ -346,6 +348,7 @@ extension VpnOptionsExt on VpnOptions {
     final accessControl = accessControlProps;
     final accepts = accessControl.mode == AccessControlMode.acceptSelected;
     return copyWith(
+      inet6Address: ipv6 ? inet6Address : '',
       port: systemProxy ? port : 0,
       bypassDomain: systemProxy ? bypassDomain : const [],
       accessControlProps: accessControl.enable

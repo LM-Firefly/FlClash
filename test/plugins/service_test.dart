@@ -159,6 +159,8 @@ void main() {
         final options = _options.copyWith(
           enable: true,
           ipv6: ipv6,
+          inet4Address: name == 'all' ? '10.1.2.1/24' : '',
+          inet6Address: name == 'all' ? 'fd12::1/64' : '',
           routeAddress: await tun.vpnRouteAddress(bypassPrivateRoute: bypass),
         );
         await Service().syncState(

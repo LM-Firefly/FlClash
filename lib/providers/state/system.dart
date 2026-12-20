@@ -359,6 +359,8 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     port: clashConfig.mixedPort,
     ipv6: vpnSetting.ipv6,
     dnsHijacking: vpnSetting.dnsHijacking,
+    inet4Address: vpnSetting.inet4Address,
+    inet6Address: vpnSetting.inet6Address,
     accessControlProps: vpnSetting.accessControlProps,
     allowBypass: vpnSetting.allowBypass,
     bypassDomain:

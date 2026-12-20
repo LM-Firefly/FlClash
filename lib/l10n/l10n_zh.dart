@@ -2647,6 +2647,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invalidDscpContent => 'DSCP 标记不能超过 63';
 
   @override
+  String vpnAddress(Object family) {
+    return '$family 地址（CIDR）';
+  }
+
+  @override
+  String invalidVpnAddress(Object family) {
+    return '请输入有效的 $family 地址和前缀。';
+  }
+
+  @override
+  String get vpnAddressHint => '自定义地址需避开 fake-ip 范围。';
+
+  @override
+  String get vpnAddressSpace4 => '地址和 DNS（+1）须为可用主机地址';
+
+  @override
+  String get vpnAddressSpace6 => 'DNS（+1）超出网段';
+
+  @override
   String get invalidCidrContent => '请输入 CIDR 格式的 IP 段，如 192.168.0.0/16';
 
   @override

@@ -2818,6 +2818,25 @@ class AppLocalizationsEs extends AppLocalizations {
   String get invalidDscpContent => 'Una marca DSCP no puede superar 63';
 
   @override
+  String vpnAddress(Object family) {
+    return 'CIDR de $family';
+  }
+
+  @override
+  String invalidVpnAddress(Object family) {
+    return 'Introduce una dirección y un prefijo $family válidos.';
+  }
+
+  @override
+  String get vpnAddressHint => 'Elige direcciones fuera del rango fake-ip.';
+
+  @override
+  String get vpnAddressSpace4 => 'IP y DNS (+1) necesitan dos hosts.';
+
+  @override
+  String get vpnAddressSpace6 => 'DNS (+1) fuera de la subred.';
+
+  @override
   String get invalidCidrContent =>
       'Introduce un rango de IP en formato CIDR, como 192.168.0.0/16';
 

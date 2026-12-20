@@ -146,6 +146,58 @@ class Ipv6Item extends ConsumerWidget {
   }
 }
 
+class _VpnAddressItem extends ConsumerWidget {
+  const _VpnAddressItem({required this.ipv6});
+
+  final bool ipv6;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final family = ipv6 ? 'IPv6' : 'IPv4';
+    final title = l.vpnAddress(family);
+    final enabled =
+        !ipv6 || ref.watch(vpnSettingProvider.select((s) => s.ipv6));
+    final address = ref.watch(
+      vpnSettingProvider.select((s) => ipv6 ? s.inet6Address : s.inet4Address),
+    );
+    final subtitle = Text(address.isEmpty ? l.defaultText : address);
+    if (!enabled) {
+      return Opacity(
+        opacity: 0.38,
+        child: ListItem(title: Text(title), subtitle: subtitle),
+      );
+    }
+    return ListItem.input(
+      title: Text(title),
+      subtitle: subtitle,
+      dialogTitle: title,
+      value: address,
+      resetValue: '',
+      hintText: l.defaultText,
+      keyboardType: TextInputType.url,
+      validator: (text) =>
+          switch (vpnAddressError(text?.trim() ?? '', ipv6: ipv6)) {
+            VpnAddressError.invalid => l.invalidVpnAddress(family),
+            VpnAddressError.noRoom =>
+              ipv6 ? l.vpnAddressSpace6 : l.vpnAddressSpace4,
+            null => null,
+          },
+      onChanged: (text) {
+        final value = text?.trim();
+        if (!context.mounted || value == null || value == address) return;
+        ref
+            .read(vpnSettingProvider.notifier)
+            .update(
+              (s) => ipv6
+                  ? s.copyWith(inet6Address: value)
+                  : s.copyWith(inet4Address: value),
+            );
+      },
+    );
+  }
+}
+
 class DNSHijackingItem extends ConsumerWidget {
   const DNSHijackingItem({super.key});
 
@@ -505,13 +557,16 @@ class VpnSections extends ConsumerWidget {
             VpnSystemProxyItem(),
             BypassDomainItem(),
             AllowBypassItem(),
+            _VpnAddressItem(ipv6: false),
             Ipv6Item(),
+            _VpnAddressItem(ipv6: true),
             DNSHijackingItem(),
           ],
           footer: [
             if (authenticationEnable)
               appLocalizations.authenticationSystemProxyDesc,
             appLocalizations.bypassDomainDesc,
+            appLocalizations.vpnAddressHint,
           ].join('\n'),
         ),
       ],

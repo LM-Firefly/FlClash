@@ -2665,6 +2665,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get invalidDscpContent => 'DSCP マークは 63 を超えられません';
 
   @override
+  String vpnAddress(Object family) {
+    return '$family アドレス（CIDR）';
+  }
+
+  @override
+  String invalidVpnAddress(Object family) {
+    return '有効な $family アドレスとプレフィックスを入力してください。';
+  }
+
+  @override
+  String get vpnAddressHint => 'カスタムアドレスは fake-ip の範囲外にしてください。';
+
+  @override
+  String get vpnAddressSpace4 => 'IP と DNS（+1）に使えるホストが必要です';
+
+  @override
+  String get vpnAddressSpace6 => 'DNS（+1）がサブネット範囲外です';
+
+  @override
   String get invalidCidrContent =>
       '192.168.0.0/16 のような CIDR 形式の IP 範囲を入力してください';
 

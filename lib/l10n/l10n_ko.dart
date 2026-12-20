@@ -2717,6 +2717,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get invalidDscpContent => 'DSCP 마크는 63을 넘을 수 없습니다';
 
   @override
+  String vpnAddress(Object family) {
+    return '$family 주소(CIDR)';
+  }
+
+  @override
+  String invalidVpnAddress(Object family) {
+    return '유효한 $family 주소와 접두사를 입력하세요.';
+  }
+
+  @override
+  String get vpnAddressHint => '사용자 지정 주소는 fake-ip 범위를 피하세요.';
+
+  @override
+  String get vpnAddressSpace4 => 'IP와 DNS(+1)에 호스트 두 개가 필요합니다.';
+
+  @override
+  String get vpnAddressSpace6 => 'DNS(+1)가 서브넷 범위를 벗어납니다.';
+
+  @override
   String get invalidCidrContent => '192.168.0.0/16과 같은 CIDR 형식의 IP 범위를 입력하세요';
 
   @override
