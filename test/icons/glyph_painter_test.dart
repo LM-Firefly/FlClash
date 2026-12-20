@@ -57,6 +57,7 @@ final _glyphs = {
   'moreCircle': AppGlyphs.moreCircle,
   'dragHandle': AppGlyphs.dragHandle,
   'sort': AppGlyphs.sort,
+  'sortDone': AppGlyphs.sortDone,
   'filter': AppGlyphs.filter,
   'textShort': AppGlyphs.textShort,
   'wrap': AppGlyphs.wrap,

@@ -536,7 +536,6 @@ void main() {
     testWidgets('a row only drags by its handle in sort mode', (tester) async {
       final notifier = await _pumpProxyGroups(tester);
       final rowHeight = tester.getSize(find.byType(DecorationListItem).first);
-
       final pressed = await tester.startGesture(
         tester.getCenter(find.text('Group 0')),
         kind: PointerDeviceKind.mouse,
@@ -551,7 +550,6 @@ void main() {
       await tester.tap(find.byGlyph(AppGlyphs.sort));
       await tester.pumpAndSettle();
       expect(find.byType(Checkbox).hitTestable(), findsNothing);
-
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(SortHandle).first),
       );
@@ -565,7 +563,9 @@ void main() {
 
       expect(menu, findsNothing);
       expect(notifier.orders.single.$1, 0);
-
+      await tester.tap(find.byGlyph(AppGlyphs.sortDone));
+      await tester.pumpAndSettle();
+      expect(find.byGlyph(AppGlyphs.sort), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

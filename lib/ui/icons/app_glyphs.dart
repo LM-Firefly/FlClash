@@ -498,6 +498,12 @@ abstract final class AppGlyphs {
   static const dragHandle = Glyphs.dragHandle;
 
   static const sort = Glyphs.sort;
+  static const sortDone = Glyph([
+    GlyphPath(
+      'M4 7H20 M4 12H13 M4 17H9 M12.5 16L15.5 19L21 12.5',
+      role: GlyphRole.line,
+    ),
+  ], matchTextDirection: true);
 
   static const filter = Glyph([
     GlyphPolyline([

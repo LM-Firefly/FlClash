@@ -168,6 +168,7 @@ extension on IconButtonData {
     tooltip: tooltip,
     isLoading: true,
     isSelected: isSelected,
+    selectedGlyph: selectedGlyph,
     menuItems: menuItems,
   );
 }
@@ -395,6 +396,7 @@ IconButtonData sortModeAction(
   final localizations = UiLocalizations.of(context);
   return IconButtonData(
     glyph: Glyphs.sort,
+    selectedGlyph: AppGlyphs.sortDone,
     onPressed: onPressed,
     tooltip: localizations.sort,
     isSelected: sorting,

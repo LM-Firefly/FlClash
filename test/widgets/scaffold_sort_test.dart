@@ -55,6 +55,7 @@ Finder _inBar(Finder finder) =>
 
 void _expectIdle(WidgetTester tester) {
   expect(find.text('idle'), findsOneWidget);
+  expect(_inBar(find.byGlyph(AppGlyphs.sort)), findsOneWidget);
   expect(_back.hitTestable(), findsOneWidget);
   expect(find.byType(SearchField), findsOneWidget);
   expect(_inBar(find.text('Add')), findsOneWidget);
@@ -65,7 +66,7 @@ void _expectSorting(WidgetTester tester) {
   expect(_back.hitTestable(), findsNothing);
   expect(find.byType(SearchField), findsNothing);
   expect(_inBar(find.text('Add')), findsNothing);
-  final toggle = _inBar(find.widgetWithGlyph(IconButton, AppGlyphs.sort));
+  final toggle = _inBar(find.widgetWithGlyph(IconButton, AppGlyphs.sortDone));
   expect(tester.widget<IconButton>(toggle).isSelected, isTrue);
 }
 
