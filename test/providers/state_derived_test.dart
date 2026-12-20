@@ -899,7 +899,7 @@ void main() {
     container
         .read(tunAuthorizationStateProvider.notifier)
         .update((_) => const TunDisabled());
-    expect(container.read(trayStateProvider).tunEnable, isFalse);
+    expect(container.read(trayStateProvider).tunEnable, isTrue);
     expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
 
     final vpn = await container.read(vpnOptionsProvider.future);

@@ -494,6 +494,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get systemProxy => '시스템 프록시';
 
   @override
+  String systemProxyFailed(Object reason) {
+    return '시스템 프록시 설정 실패: $reason';
+  }
+
+  @override
   String get developerNoSystemChanges => '시스템 설정을 변경하지 않음';
 
   @override

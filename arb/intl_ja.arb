@@ -156,6 +156,7 @@
   "show": "表示",
   "exit": "終了",
   "systemProxy": "システムプロキシ",
+  "systemProxyFailed": "システムプロキシの設定に失敗しました：{reason}",
   "developerNoSystemChanges": "システム設定を変更しません",
   "developerAppTitle": "{appName} Developer",
   "project": "プロジェクト",

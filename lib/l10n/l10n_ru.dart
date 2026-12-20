@@ -508,6 +508,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get systemProxy => 'Системный прокси';
 
   @override
+  String systemProxyFailed(Object reason) {
+    return 'Не удалось настроить системный прокси: $reason';
+  }
+
+  @override
   String get developerNoSystemChanges => 'Не изменяет системные настройки';
 
   @override

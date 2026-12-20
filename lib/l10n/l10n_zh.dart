@@ -493,6 +493,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get systemProxy => '系统代理';
 
   @override
+  String systemProxyFailed(Object reason) {
+    return '系统代理设置失败：$reason';
+  }
+
+  @override
   String get developerNoSystemChanges => '不修改系统设置';
 
   @override

@@ -105,7 +105,7 @@ class AppTray implements TrayPort {
         icon: TrayIcon.asset(
           getTrayIcon(
             isStart: trayState.isStart && !trayState.suspended,
-            tunEnable: trayState.tunEnable,
+            tunEnable: trayState.tunActive,
             developerBuild: trayState.developerBuild,
             monochrome: trayState.monochromeTrayIcon,
           ),

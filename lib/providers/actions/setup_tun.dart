@@ -99,6 +99,7 @@ mixin _SetupTunAuthorization on _$SetupAction {
         .update((state) => state.copyWith.tun(enable: enable));
   }
 
+  /// Failure affects only this run and leaves the saved option and switch unchanged.
   void disableTunThisRun(String message) {
     if (_tun is TunDisabled) {
       return;

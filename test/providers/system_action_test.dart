@@ -10,7 +10,6 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/actions/system_exit.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/riverpod.dart';
@@ -451,8 +450,7 @@ void main() {
       expect(container.read(patchClashConfigProvider).tun.enable, !before);
     });
 
-    test('updateTun turns on a TUN this run disabled instead of saving it '
-        'off', () {
+    test('updateTun flips the saved TUN after a failure', () {
       container
           .read(patchClashConfigProvider.notifier)
           .update((state) => state.copyWith.tun(enable: true));
@@ -461,9 +459,8 @@ void main() {
 
       container.read(systemActionProvider.notifier).updateTun();
 
-      expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
-      expect(container.read(tunAuthorizationStateProvider), isA<TunUnasked>());
-      expect(container.read(effectiveTunProvider), isTrue);
+      expect(container.read(patchClashConfigProvider).tun.enable, isFalse);
+      expect(container.read(tunAuthorizationStateProvider), isA<TunDisabled>());
     });
 
     test('updateSystemProxy flips the system proxy flag', () {

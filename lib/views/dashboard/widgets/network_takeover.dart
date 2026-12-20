@@ -67,7 +67,7 @@ class _TakeoverRow extends ConsumerWidget {
     final title = _titleOf(context, kind);
     final value = systemProxy
         ? ref.watch(networkSettingProvider.select((state) => state.systemProxy))
-        : ref.watch(effectiveTunProvider);
+        : ref.watch(patchClashConfigProvider.select((s) => s.tun.enable));
     final on = systemProxy
         ? appLocalizations.portValue(
             ref.watch(

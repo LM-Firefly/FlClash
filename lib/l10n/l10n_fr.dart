@@ -516,6 +516,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get systemProxy => 'Proxy système';
 
   @override
+  String systemProxyFailed(Object reason) {
+    return 'Échec de la configuration du proxy système : $reason';
+  }
+
+  @override
   String get developerNoSystemChanges =>
       'Ne modifie pas les réglages du système';
 

@@ -129,8 +129,7 @@ void main() {
     });
   }
 
-  testWidgets('a TUN this run disabled reads off, and turning it on asks '
-      'again', (tester) async {
+  testWidgets('the saved TUN stays on and cycling it retries', (tester) async {
     container
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith.tun(enable: true));
@@ -139,6 +138,9 @@ void main() {
     await pumpCard(tester, const NetworkTakeoverCard());
     final tun = switchOf(_rowCases[1]);
 
+    expect(tester.widget<DashboardSwitch>(tun).value, isTrue);
+    await tester.tap(tun);
+    await tester.pumpAndSettle();
     expect(tester.widget<DashboardSwitch>(tun).value, isFalse);
 
     await tester.tap(tun);

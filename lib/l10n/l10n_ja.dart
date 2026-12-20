@@ -495,6 +495,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get systemProxy => 'システムプロキシ';
 
   @override
+  String systemProxyFailed(Object reason) {
+    return 'システムプロキシの設定に失敗しました：$reason';
+  }
+
+  @override
   String get developerNoSystemChanges => 'システム設定を変更しません';
 
   @override

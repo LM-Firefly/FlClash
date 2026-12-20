@@ -102,7 +102,7 @@ void main() {
   String? hintOfDialog(WidgetTester tester) =>
       tester.widget<InputDialog>(find.byType(InputDialog)).hintText;
 
-  testWidgets('a TUN this run disabled shows the TUN off note', (tester) async {
+  testWidgets('the TUN off note follows the saved TUN option', (tester) async {
     final container = await pumpView(
       tester,
       view: const TailscaleView(isAndroid: false),
@@ -122,7 +122,7 @@ void main() {
     container.read(tunAuthorizationStateProvider.notifier).value =
         const TunDisabled();
     await tester.pumpAndSettle();
-    expect(note, findsOneWidget);
+    expect(note, findsNothing);
   });
 
   testWidgets('inbound ports are checked, deduplicated and saved', (

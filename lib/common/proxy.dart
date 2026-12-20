@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/constant.dart';
+import 'package:fl_clash/common/dialog.dart';
 import 'package:fl_clash/common/print.dart';
 import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart' show ProxyState;
+import 'package:fl_clash/ui/ui.dart' show BannerLevel;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:native/native.dart' as native;
 
@@ -181,6 +184,7 @@ class SystemProxyQueue {
           state.pacScript,
         );
         if (failure != null) {
+          // Failure affects only this attempt and leaves the saved option and switch unchanged.
           _logFailure(failure);
         }
       } else {
@@ -210,6 +214,10 @@ class SystemProxyQueue {
     commonPrint.log(
       'update system proxy failed: $failure',
       logLevel: LogLevel.warning,
+    );
+    dialogs.showBanner(
+      currentAppLocalizations.systemProxyFailed(failure.reason),
+      level: BannerLevel.error,
     );
   }
 

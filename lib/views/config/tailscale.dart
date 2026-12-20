@@ -117,7 +117,9 @@ class TailscaleView extends StatelessWidget {
             builder: (context, ref, _) {
               final tun = (isAndroid ?? system.isAndroid)
                   ? ref.watch(vpnSettingProvider.select((s) => s.enable))
-                  : ref.watch(effectiveTunProvider);
+                  : ref.watch(
+                      patchClashConfigProvider.select((s) => s.tun.enable),
+                    );
               return generateSection(
                 footer: tun ? null : l.meshTunOffNote,
                 items: [

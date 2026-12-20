@@ -103,6 +103,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('the saved TUN switch stays on after a failure', (tester) async {
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith.tun(enable: true));
+    await pumpItem(tester, const TUNItem());
+    container.read(tunAuthorizationStateProvider.notifier).value =
+        const TunDisabled();
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+  });
+
   testWidgets('VPN addresses validate and preserve the disabled IPv6 address', (
     tester,
   ) async {

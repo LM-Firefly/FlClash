@@ -1047,6 +1047,12 @@ abstract class AppLocalizations {
   /// **'System proxy'**
   String get systemProxy;
 
+  /// No description provided for @systemProxyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to set the system proxy: {reason}'**
+  String systemProxyFailed(Object reason);
+
   /// No description provided for @developerNoSystemChanges.
   ///
   /// In en, this message translates to:

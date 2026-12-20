@@ -156,6 +156,7 @@
   "show": "Показать",
   "exit": "Выход",
   "systemProxy": "Системный прокси",
+  "systemProxyFailed": "Не удалось настроить системный прокси: {reason}",
   "developerNoSystemChanges": "Не изменяет системные настройки",
   "developerAppTitle": "{appName} Developer",
   "project": "Проект",

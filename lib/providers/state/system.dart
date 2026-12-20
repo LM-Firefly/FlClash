@@ -1,13 +1,5 @@
 part of '../state.dart';
 
-/// What every TUN switch shows: the saved setting, unless this run disabled it.
-@riverpod
-bool effectiveTun(Ref ref) =>
-    ref.watch(patchClashConfigProvider.select((state) => state.tun.enable)) &&
-    ref.watch(
-      tunAuthorizationStateProvider.select((state) => state is! TunDisabled),
-    );
-
 @riverpod
 ConfigPatch updateParams(Ref ref) {
   final authentication = ref.watch(
@@ -104,7 +96,11 @@ TrayState trayState(Ref ref) {
   );
   final clashConfig = ref.watch(
     patchClashConfigProvider.select(
-      (state) => (mode: state.mode, mixedPort: state.mixedPort),
+      (state) => (
+        mode: state.mode,
+        mixedPort: state.mixedPort,
+        tunEnable: state.tun.enable,
+      ),
     ),
   );
   final appSetting = ref.watch(
@@ -128,7 +124,10 @@ TrayState trayState(Ref ref) {
     port: clashConfig.mixedPort,
     autoLaunch: appSetting.autoLaunch,
     systemProxy: systemProxy,
-    tunEnable: ref.watch(effectiveTunProvider),
+    tunEnable: clashConfig.tunEnable,
+    tunActive: ref.watch(
+      updateParamsProvider.select((patch) => patch.tun?.enable ?? false),
+    ),
     isStart: isStart,
     suspended: isStart && suspended,
     groups: groups,

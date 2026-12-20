@@ -261,11 +261,11 @@ callers must not try to reuse a closed platform implementation.
   the config waits for a restart in progress, or fails when there is none. Once disabled,
   `requestAdmin` passes without asking again, and the failure banner shows when it flips. Only one request is out at a
   time: TUN turned on again while one is out, even after a fault disabled it, waits on that request, whose answer or
-  exception is settled once, by its own caller. The dashboard, settings and tray switches show
-  `effectiveTunProvider`, the saved setting unless this run disabled it, the tray and the hotkey toggle from it, and
-  all of them write through `SetupAction.setTun`: turning on a TUN this run disabled clears that and asks again, so
-  each attempt that fails shows its banner and the switch reads off again. A restart of the app retries too. The copy
-  says TUN is not used this run, never that the switch was turned off.
+  exception is settled once, by its own caller. The dashboard, settings and tray switches show the saved
+  `tun.enable` option. The tray and hotkey toggle that option, and the mesh page uses it for the TUN off note.
+  The color tray icon follows the TUN value in `updateParamsProvider` for this run.
+  Disabling TUN for this run stays internal. Only the banner reports the failure. All switches write through
+  `SetupAction.setTun`. Turning TUN off and back on retries authorization, as does restarting the app.
 - `SetupAction.restartCore()`, which `CoreAction.restartCore()` forwards to, coalesces overlapping callers behind one
   worker and one `CoreRestart`; every caller waits for its final result. `CoreAction` takes part only to replace the
   Core (`_relaunch`) and to show a restart that threw as stopped (`_markStopped`). What is pending is one step:

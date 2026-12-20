@@ -2551,8 +2551,7 @@ void main() {
       expect(restarted.read(tunAuthorizationStateProvider), isA<TunUnasked>());
     });
 
-    test('a switch turned on again after a failed authorization asks again, '
-        'shows each failure and reads off', () async {
+    test('cycling TUN after failed authorization asks again', () async {
       loadAppLocalizations(const Locale('en'));
       final printed = <String>[];
       final previousPrint = debugPrint;
@@ -2576,14 +2575,15 @@ void main() {
 
       scopedAction.setTun(true);
       await scopedAction.updateConfig();
-      expect(scoped.read(effectiveTunProvider), isFalse);
+      expect(scoped.read(trayStateProvider).tunEnable, isTrue);
       expect(banners(), hasLength(1));
 
+      scopedAction.setTun(false);
       scopedAction.setTun(true);
       await scopedAction.updateConfig();
       expect(scopedAction.authorizeCalls, 2);
       expect(banners(), hasLength(2));
-      expect(scoped.read(effectiveTunProvider), isFalse);
+      expect(scoped.read(trayStateProvider).tunEnable, isTrue);
       expect(scoped.read(patchClashConfigProvider).tun.enable, isTrue);
 
       expect(

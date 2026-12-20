@@ -156,6 +156,7 @@
   "show": "Afficher",
   "exit": "Quitter",
   "systemProxy": "Proxy système",
+  "systemProxyFailed": "Échec de la configuration du proxy système : {reason}",
   "developerNoSystemChanges": "Ne modifie pas les réglages du système",
   "developerAppTitle": "{appName} Developer",
   "project": "Projet",
