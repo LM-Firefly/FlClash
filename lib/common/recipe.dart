@@ -408,8 +408,8 @@ Iterable<PatchEntry> _mitmTunEntries(MitmNetwork network) {
         condition: const PatchCondition.isNot(routes, null),
       ),
     ],
-    if (edit != null && edit.replace)
-      PatchEntry.replace(excluded, edit.values.toSet().toList())
+    if (edit?.replacement case final replacement?)
+      PatchEntry.replace(excluded, replacement)
     else if (edit != null) ...[
       if (edit.before.isNotEmpty) PatchEntry.prepend(excluded, edit.before),
       if (edit.after.isNotEmpty) PatchEntry.append(excluded, edit.after),

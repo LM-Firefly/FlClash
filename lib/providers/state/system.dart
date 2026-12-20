@@ -315,17 +315,20 @@ Future<List<String>> vpnRouteAddress(Ref ref) async {
     networkSettingProvider.select((state) => state.bypassPrivateRoute),
   );
   final network = await modules;
+  final edit = network.routeExcludeAddress;
+  final replacement = edit?.replacement;
   return routes
       .copyWith(
         routeAddress: routes.routeAddress.isEmpty
             ? const []
             : {...routes.routeAddress, ...network.routeAddress}.toList(),
-        routeExcludeAddress: {
-          ...routes.routeExcludeAddress,
-          ...?network.routeExcludeAddress?.values,
-        }.toList(),
+        routeExcludeAddress:
+            replacement ??
+            {...routes.routeExcludeAddress, ...?edit?.values}.toList(),
       )
-      .vpnRouteAddress(bypassPrivateRoute: bypassPrivateRoute);
+      .vpnRouteAddress(
+        bypassPrivateRoute: replacement == null && bypassPrivateRoute,
+      );
 }
 
 @Riverpod(keepAlive: true)

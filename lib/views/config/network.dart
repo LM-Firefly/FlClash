@@ -425,7 +425,7 @@ class _NumberItem extends ConsumerWidget {
 
 // Android's VPN service starts from these rows; the desktop TUN takes the
 // same keys as overrides, so a profile's own values apply unless picked.
-List<Widget> tunItems() {
+List<Widget> tunItems({String? module}) {
   return [
     _NumberItem(
       title: (l) => 'MTU',
@@ -450,6 +450,7 @@ List<Widget> tunItems() {
     const RouteAddressItem(),
     ConfigListEditItem(
       title: (l) => l.routeExcludeAddress,
+      subtitle: module == null ? null : (l) => l.mitmChangeReplacedBy(module),
       itemMaxLength: TextInputLimits.cidr,
       itemValidator: validateCidr,
       selector: patchClashConfigProvider.select(
@@ -478,7 +479,15 @@ class TunSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     if (!isDesktop) {
-      return generateSection(title: appLocalizations.tun, items: tunItems());
+      final module = ref.watch(
+        mitmTakeoverProvider.select(
+          (value) => value.value?.keys[MitmNetworkKey.routeExcludeAddress],
+        ),
+      );
+      return generateSection(
+        title: appLocalizations.tun,
+        items: tunItems(module: module),
+      );
     }
     return OverrideSection(
       title: appLocalizations.tun,

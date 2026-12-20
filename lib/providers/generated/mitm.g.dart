@@ -670,7 +670,7 @@ final class MitmModuleNetworkChangesProvider
 }
 
 String _$mitmModuleNetworkChangesHash() =>
-    r'654762b2ec4332bb158e7de2d408e393edd4a05b';
+    r'e990132f63724db85416fc285457943fd3a5c793';
 
 final class MitmModuleNetworkChangesFamily extends $Family
     with
@@ -736,7 +736,7 @@ final class MitmTakeoverProvider
   }
 }
 
-String _$mitmTakeoverHash() => r'65f83338f5494bced3308743e28277161f7a1464';
+String _$mitmTakeoverHash() => r'b9bba6d95664184d5baaeb0725aafb1515de5d0f';
 
 @ProviderFor(mitmModuleNetwork)
 final mitmModuleNetworkProvider = MitmModuleNetworkProvider._();
