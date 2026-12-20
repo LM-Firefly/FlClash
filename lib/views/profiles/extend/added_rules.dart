@@ -54,7 +54,10 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
   Future<void> _handleAddOrUpdate([Rule? rule]) async {
     final res = await showFormSheet<Rule>(
       context: context,
-      builder: (_) => RuleForm(rule: rule, pickTarget: _pickTarget),
+      props: nestedPagedSheetProps,
+      builder: (_) => NestedPagedSheet(
+        builder: (_) => RuleForm(rule: rule, pickTarget: _pickTarget),
+      ),
     );
     if (res == null) {
       return;

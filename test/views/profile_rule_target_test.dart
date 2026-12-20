@@ -61,12 +61,20 @@ void main() {
     final sheet = find.byType(SelectionSheet<OutboundPick>);
     Finder inSheet(String text) =>
         find.descendant(of: sheet, matching: find.text(text));
+    await tester.dragUntilVisible(
+      inSheet('Media'),
+      sheet,
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
     expect(inSheet(l10n.existingExits), findsOneWidget);
     expect(inSheet('Media'), findsOneWidget);
     expect(inSheet('Off'), findsNothing);
     expect(inSheet('Own'), findsNothing);
     expect(inSheet(l10n.customExit), findsNothing);
     expect(inSheet(l10n.exitDefault), findsNothing);
+    await tester.ensureVisible(inSheet('Final'));
+    await tester.pumpAndSettle();
     await tester.tap(inSheet('Final'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'new.example');
@@ -88,10 +96,10 @@ void main() {
       own: own,
     );
     await openRuleTarget(tester);
-    final media = find.descendant(
-      of: find.byType(SelectionSheet<OutboundPick>),
-      matching: find.text('Media'),
-    );
+    final sheet = find.byType(SelectionSheet<OutboundPick>);
+    final media = find.descendant(of: sheet, matching: find.text('Media'));
+    await tester.dragUntilVisible(media, sheet, const Offset(0, -200));
+    await tester.pumpAndSettle();
     expect(media, findsOneWidget);
     await tester.tap(media);
     await tester.pumpAndSettle();
