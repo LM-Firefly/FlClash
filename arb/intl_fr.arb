@@ -1523,7 +1523,6 @@
   "meshDevices": "Appareils",
   "onlineOfTotal": "{online}/{total} en ligne",
   "meshExitNodeNote": "Le nœud de sortie ne sert qu’au trafic que les règles ou groupes envoient vers TAILSCALE.",
-  "meshSubnetBypassNote": "Tant que les adresses privées sont contournées, les routes en 10.0.0.0/8 et 192.168.0.0/16 ne passent pas par FlClash.",
   "deviceName": "Nom de l’appareil",
   "controlServer": "Serveur de contrôle",
   "authKey": "Clé d’authentification",

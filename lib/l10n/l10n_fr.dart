@@ -5318,10 +5318,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le nœud de sortie ne sert qu’au trafic que les règles ou groupes envoient vers TAILSCALE.';
 
   @override
-  String get meshSubnetBypassNote =>
-      'Tant que les adresses privées sont contournées, les routes en 10.0.0.0/8 et 192.168.0.0/16 ne passent pas par FlClash.';
-
-  @override
   String get deviceName => 'Nom de l’appareil';
 
   @override

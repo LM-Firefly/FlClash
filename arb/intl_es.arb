@@ -1523,7 +1523,6 @@
   "meshDevices": "Dispositivos",
   "onlineOfTotal": "{online}/{total} en línea",
   "meshExitNodeNote": "El nodo de salida solo se usa para el tráfico que las reglas o grupos envían a TAILSCALE.",
-  "meshSubnetBypassNote": "Mientras se omiten las direcciones privadas, las rutas en 10.0.0.0/8 y 192.168.0.0/16 no pasan por FlClash.",
   "deviceName": "Nombre del dispositivo",
   "controlServer": "Servidor de control",
   "authKey": "Clave de autenticación",

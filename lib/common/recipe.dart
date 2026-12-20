@@ -10,7 +10,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 
-enum PatchOp { replace, merge, delete, prepend, append }
+enum PatchOp { replace, merge, delete, fill, prepend, append }
 
 String pointerOf(List<String> segments) => segments
     .map((segment) => '/${segment.replaceAll('~', '~0').replaceAll('/', '~1')}')
@@ -46,6 +46,10 @@ final class PatchEntry {
     : op = PatchOp.delete,
       value = null;
 
+  const PatchEntry.fill(this.path, {this.condition})
+    : op = PatchOp.fill,
+      value = null;
+
   const PatchEntry.prepend(this.path, List<Object?> this.value)
     : op = PatchOp.prepend,
       condition = null;
@@ -61,7 +65,7 @@ final class PatchEntry {
   Map<String, Object?> toJson() => {
     'op': op.name,
     'path': pointerOf(path),
-    if (op != PatchOp.delete) 'value': value,
+    if (op != PatchOp.delete && op != PatchOp.fill) 'value': value,
     'if': ?condition?.toJson(),
   };
 }
@@ -429,13 +433,14 @@ Iterable<PatchEntry> _dnsAndNtpEntries(PatchInputs data) {
   final overrides = data.overrides;
   final dnsKeys = _sentDnsKeys(overrides);
   final replacesServers = dnsKeys.contains(DnsOverrideKey.nameserver);
-  const append = PatchEntry.append(
-    ['dns', 'nameserver'],
-    ['system://'],
-    condition: PatchCondition.equals(['dns', 'enable'], true),
-  );
+  const servers = ['dns', 'nameserver'];
+  const enabled = PatchCondition.equals(['dns', 'enable'], true);
+  const append = PatchEntry.append(servers, ['system://'], condition: enabled);
   return [
-    if (data.appendSystemDns && !replacesServers) append,
+    if (data.appendSystemDns && !replacesServers) ...[
+      const PatchEntry.fill(servers, condition: enabled),
+      append,
+    ],
     const PatchEntry.replace(
       ['dns'],
       defaultDnsSection,

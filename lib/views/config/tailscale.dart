@@ -146,33 +146,20 @@ class TailscaleView extends StatelessWidget {
               ),
             ],
           ),
-          Consumer(
-            builder: (context, ref, _) {
-              final note =
-                  ref.watch(
-                    networkSettingProvider.select((s) => s.bypassPrivateRoute),
-                  ) &&
-                  ref.watch(
-                    tailscaleSettingProvider.select((s) => s.acceptRoutes),
-                  );
-              return generateSection(
-                title: l.tailnetRouting,
-                footer: note ? l.meshSubnetBypassNote : null,
-                items: [
-                  _tailscaleToggle(
-                    title: (l) => l.acceptSubnetRoutes,
-                    select: (s) => s.acceptRoutes,
-                    update: (s, value) => s.copyWith(acceptRoutes: value),
-                  ),
-                  _tailscaleToggle(
-                    title: (l) => l.exitNodeLanAccess,
-                    select: (s) => s.exitNodeAllowLanAccess,
-                    update: (s, value) =>
-                        s.copyWith(exitNodeAllowLanAccess: value),
-                  ),
-                ],
-              );
-            },
+          generateSection(
+            title: l.tailnetRouting,
+            items: [
+              _tailscaleToggle(
+                title: (l) => l.acceptSubnetRoutes,
+                select: (s) => s.acceptRoutes,
+                update: (s, value) => s.copyWith(acceptRoutes: value),
+              ),
+              _tailscaleToggle(
+                title: (l) => l.exitNodeLanAccess,
+                select: (s) => s.exitNodeAllowLanAccess,
+                update: (s, value) => s.copyWith(exitNodeAllowLanAccess: value),
+              ),
+            ],
           ),
           const _InboundPortsSection(),
           generateSection(

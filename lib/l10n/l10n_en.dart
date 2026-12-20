@@ -5260,10 +5260,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The exit node only carries traffic that rules or proxy groups send to TAILSCALE.';
 
   @override
-  String get meshSubnetBypassNote =>
-      'While private addresses are bypassed, subnet routes in 10.0.0.0/8 and 192.168.0.0/16 do not go through FlClash.';
-
-  @override
   String get deviceName => 'Device name';
 
   @override

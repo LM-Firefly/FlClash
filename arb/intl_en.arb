@@ -1722,7 +1722,6 @@
   "meshDevices": "Devices",
   "onlineOfTotal": "{online}/{total} online",
   "meshExitNodeNote": "The exit node only carries traffic that rules or proxy groups send to TAILSCALE.",
-  "meshSubnetBypassNote": "While private addresses are bypassed, subnet routes in 10.0.0.0/8 and 192.168.0.0/16 do not go through FlClash.",
   "deviceName": "Device name",
   "controlServer": "Control server",
   "authKey": "Auth key",

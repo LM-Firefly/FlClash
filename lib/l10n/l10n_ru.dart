@@ -5263,10 +5263,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Выходной узел используется только для трафика, который правила или группы направляют в TAILSCALE.';
 
   @override
-  String get meshSubnetBypassNote =>
-      'Пока частные адреса идут в обход, маршруты в 10.0.0.0/8 и 192.168.0.0/16 не проходят через FlClash.';
-
-  @override
   String get deviceName => 'Имя устройства';
 
   @override

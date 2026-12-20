@@ -4977,10 +4977,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get meshExitNodeNote => '出口节点只用于规则或代理组中指向 TAILSCALE 的流量。';
 
   @override
-  String get meshSubnetBypassNote =>
-      '开启“绕过私有路由地址”时，10.0.0.0/8 和 192.168.0.0/16 内的子网路由不经过 FlClash。';
-
-  @override
   String get deviceName => '设备名称';
 
   @override

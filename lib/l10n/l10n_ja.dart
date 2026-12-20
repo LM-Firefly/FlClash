@@ -5024,10 +5024,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '出口ノードは、ルールやプロキシグループが TAILSCALE に向けた通信にのみ使われます。';
 
   @override
-  String get meshSubnetBypassNote =>
-      'プライベートアドレスをバイパス中は、10.0.0.0/8 と 192.168.0.0/16 のサブネットルートは FlClash を経由しません。';
-
-  @override
   String get deviceName => 'デバイス名';
 
   @override

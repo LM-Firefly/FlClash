@@ -1523,7 +1523,6 @@
   "meshDevices": "设备",
   "onlineOfTotal": "{online}/{total} 在线",
   "meshExitNodeNote": "出口节点只用于规则或代理组中指向 TAILSCALE 的流量。",
-  "meshSubnetBypassNote": "开启“绕过私有路由地址”时，10.0.0.0/8 和 192.168.0.0/16 内的子网路由不经过 FlClash。",
   "deviceName": "设备名称",
   "controlServer": "控制服务器",
   "authKey": "认证密钥",

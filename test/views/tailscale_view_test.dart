@@ -493,6 +493,10 @@ void main() {
         scoped.read(tailscaleSettingProvider),
         active.copyWith(acceptRoutes: true),
       );
+      expect(
+        find.textContaining('192.168.0.0/16', findRichText: true),
+        findsNothing,
+      );
       final root = tester.element(find.byType(TailscaleView));
       final scaffold = tester.element(find.byType(Scaffold).last);
       final rebuilt = <Element>[];

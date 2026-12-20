@@ -9249,12 +9249,6 @@ abstract class AppLocalizations {
   /// **'The exit node only carries traffic that rules or proxy groups send to TAILSCALE.'**
   String get meshExitNodeNote;
 
-  /// No description provided for @meshSubnetBypassNote.
-  ///
-  /// In en, this message translates to:
-  /// **'While private addresses are bypassed, subnet routes in 10.0.0.0/8 and 192.168.0.0/16 do not go through FlClash.'**
-  String get meshSubnetBypassNote;
-
   /// No description provided for @deviceName.
   ///
   /// In en, this message translates to:

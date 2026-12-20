@@ -5314,10 +5314,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'El nodo de salida solo se usa para el tráfico que las reglas o grupos envían a TAILSCALE.';
 
   @override
-  String get meshSubnetBypassNote =>
-      'Mientras se omiten las direcciones privadas, las rutas en 10.0.0.0/8 y 192.168.0.0/16 no pasan por FlClash.';
-
-  @override
   String get deviceName => 'Nombre del dispositivo';
 
   @override

@@ -55,6 +55,27 @@ Future<Map<String, Object?>> _unpatchedDns(Map<String, Object?> source) async =>
 void main() {
   group('DNS', () {
     composedTest(
+      'appends after the Core defaults only for an omitted list',
+      () async {
+        const source = {
+          'dns': {'enable': true},
+        };
+        final omitted = await composedWithPatch(source, appendSystemDns: true);
+        expect(omitted['dns']['nameserver'], [
+          ...defaultDns.nameserver,
+          'system://',
+        ]);
+
+        for (final cleared in [null, <String>[]]) {
+          final empty = await composedWithPatch({
+            'dns': {'enable': true, 'nameserver': cleared},
+          }, appendSystemDns: true);
+          expect(empty['dns']['nameserver'], ['system://']);
+        }
+      },
+    );
+
+    composedTest(
       'the default has one system resolver with either setting',
       () async {
         for (final enabled in [false, true]) {

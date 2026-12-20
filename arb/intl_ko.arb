@@ -1523,7 +1523,6 @@
   "meshDevices": "기기",
   "onlineOfTotal": "{online}/{total} 온라인",
   "meshExitNodeNote": "출구 노드는 규칙이나 프록시 그룹이 TAILSCALE로 보내는 트래픽에만 사용됩니다.",
-  "meshSubnetBypassNote": "사설 주소를 우회하는 동안에는 10.0.0.0/8 및 192.168.0.0/16의 서브넷 경로가 FlClash를 거치지 않습니다.",
   "deviceName": "기기 이름",
   "controlServer": "제어 서버",
   "authKey": "인증 키",

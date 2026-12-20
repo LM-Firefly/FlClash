@@ -1523,7 +1523,6 @@
   "meshDevices": "デバイス",
   "onlineOfTotal": "{online}/{total} オンライン",
   "meshExitNodeNote": "出口ノードは、ルールやプロキシグループが TAILSCALE に向けた通信にのみ使われます。",
-  "meshSubnetBypassNote": "プライベートアドレスをバイパス中は、10.0.0.0/8 と 192.168.0.0/16 のサブネットルートは FlClash を経由しません。",
   "deviceName": "デバイス名",
   "controlServer": "コントロールサーバー",
   "authKey": "認証キー",
