@@ -148,9 +148,30 @@ void main() {
     expect(_inGroup('More'), findsNothing);
   });
 
+  testWidgets('a wide bar keeps three actions beside overflow', (tester) async {
+    setTestView(tester, const Size(920, 600));
+    await _pumpBar(
+      tester,
+      hasSearch: true,
+      primary: 'Delay test',
+      icons: ['Locate', 'Filter'],
+      menuItems: ['Settings'],
+    );
+    expect(_barButtons(tester), ['Search', 'Delay test', 'Locate', 'More']);
+    expect(_inGroup('Search'), findsNothing);
+    expect(_inGroup('Delay test'), findsOneWidget);
+    expect(_inGroup('Locate'), findsOneWidget);
+    await _openMenu(tester);
+    expect(_menuLabels(tester, ['Locate', 'Filter', 'Settings']), [
+      'Filter',
+      'Settings',
+    ]);
+  });
+
   testWidgets('past three a bar without search keeps two actions', (
     tester,
   ) async {
+    setTestView(tester, const Size(390, 800));
     final taps = await _pumpBar(
       tester,
       primary: 'Add',
@@ -173,6 +194,7 @@ void main() {
   testWidgets('past three a searchable bar keeps its primary action', (
     tester,
   ) async {
+    setTestView(tester, const Size(390, 800));
     await _pumpBar(
       tester,
       hasSearch: true,
@@ -191,6 +213,7 @@ void main() {
   });
 
   testWidgets('a running action folds in disabled', (tester) async {
+    setTestView(tester, const Size(390, 800));
     final taps = await _pumpBar(
       tester,
       primary: 'Add',
@@ -264,6 +287,7 @@ void main() {
   testWidgets('a folded menu button opens its menu from the overflow', (
     tester,
   ) async {
+    setTestView(tester, const Size(390, 800));
     final taps = await pumpMenuAction(tester, icons: ['Locate']);
 
     expect(_barButtons(tester), ['Search', 'Locate', 'More']);
@@ -372,6 +396,7 @@ void main() {
   testWidgets('a status stands before the buttons and takes a slot', (
     tester,
   ) async {
+    setTestView(tester, const Size(390, 800));
     const status = Key('status');
     IconButtonData action(String label) =>
         IconButtonData(glyph: AppGlyphs.add, onPressed: () {}, tooltip: label);

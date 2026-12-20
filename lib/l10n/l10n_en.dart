@@ -328,6 +328,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get update => 'Update';
 
   @override
+  String get updatingProfiles => 'Updating profiles';
+
+  @override
   String get add => 'Add';
 
   @override
@@ -2496,6 +2499,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delayTest => 'Delay test';
+
+  @override
+  String get testingDelay => 'Testing latency';
 
   @override
   String get proxyGroupEmpty => 'Proxy group is empty';

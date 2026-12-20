@@ -45,7 +45,10 @@ class ProfilesView extends ConsumerStatefulWidget {
 }
 
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
-  List<IconButtonData> _buildActions(List<Profile> profiles) {
+  Future<void> _update() =>
+      ref.read(profilesActionProvider.notifier).updateProfiles();
+
+  List<IconButtonData> _buildActions(List<Profile> profiles, bool mobile) {
     final resources = IconButtonData(
       glyph: AppGlyphs.resourceBox,
       onPressed: () =>
@@ -56,6 +59,12 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
       return [resources];
     }
     return [
+      if (!mobile)
+        IconButtonData(
+          glyph: AppGlyphs.sync,
+          tooltip: context.appLocalizations.update,
+          onPressed: _update,
+        ),
       IconButtonData(
         glyph: AppGlyphs.sort,
         onPressed: () {
@@ -94,29 +103,23 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         final picker = widget.picker;
         final isMobile =
             getViewMode(MediaQuery.sizeOf(context).width) == ViewMode.mobile;
+        final refresh = !picker && state.profiles.isNotEmpty;
+        final refreshing =
+            refresh && ref.watch(loadingProvider(LoadingTag.profilesRefresh));
         final grid = _ProfilesGrid(
           profiles: state.profiles,
           currentProfileId: state.currentProfileId,
           spacing: spacing,
-          revealsSelected: !picker,
-          bounces: !picker,
+          picker: picker,
+          refreshing: refreshing,
+          onRefresh: isMobile && refresh ? _update : null,
         );
         return Scaffold(
-          isLoading: isLoading,
-          refresh: picker
-              ? null
-              : ScaffoldRefresh(
-                  onRefresh: () => unawaited(
-                    ref.read(profilesActionProvider.notifier).updateProfiles(),
-                  ),
-                  refreshing: ref.watch(
-                    loadingProvider(LoadingTag.profilesRefresh),
-                  ),
-                  label: appLocalizations.update,
-                  enabled: state.profiles.isNotEmpty,
-                ),
+          isLoading: isLoading || (!isMobile && refreshing),
           title: appLocalizations.profiles,
-          iconActions: picker ? const [] : _buildActions(state.profiles),
+          iconActions: picker
+              ? const []
+              : _buildActions(state.profiles, isMobile),
           actions: state.profiles.isEmpty || picker
               ? null
               : [_addButton(isMobile)],
@@ -148,16 +151,18 @@ class _ProfilesGrid extends ConsumerStatefulWidget {
     required this.profiles,
     required this.currentProfileId,
     required this.spacing,
-    required this.revealsSelected,
-    required this.bounces,
+    required this.picker,
+    required this.onRefresh,
+    required this.refreshing,
   });
 
   final List<Profile> profiles;
   final int? currentProfileId;
   final double spacing;
-  final bool revealsSelected;
+  final bool picker;
 
-  final bool bounces;
+  final Future<void> Function()? onRefresh;
+  final bool refreshing;
 
   @override
   ConsumerState<_ProfilesGrid> createState() => _ProfilesGridState();
@@ -263,31 +268,34 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
     }, childCount: profiles.length);
     final grid = WidthBuilder(
       builder: (_, width) => ArrivalCacheExtentBuilder(
-        builder: (cacheExtent) => GridView.custom(
+        builder: (cacheExtent) => RefreshScrollView(
           key: profilesStoreKey,
-          controller: _controller,
-          physics: widget.bounces
-              ? const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                )
-              : null,
+          controller: _controller!,
+          bounces: !widget.picker,
+          label: context.appLocalizations.update,
+          refreshingLabel: context.appLocalizations.updatingProfiles,
+          onArmed: HapticFeedback.selectionClick,
+          onRefresh: widget.onRefresh,
+          refreshing: widget.refreshing,
           padding: _padding,
           scrollCacheExtent: cacheExtent,
           semanticChildCount: profiles.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: _columnsFor(width),
-            mainAxisSpacing: widget.spacing,
-            crossAxisSpacing: widget.spacing,
-            mainAxisExtent: _profileItemHeight,
+          sliver: SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: _columnsFor(width),
+              mainAxisSpacing: widget.spacing,
+              crossAxisSpacing: widget.spacing,
+              mainAxisExtent: _profileItemHeight,
+            ),
+            delegate: children,
           ),
-          childrenDelegate: children,
         ),
       ),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
         if (!_revealed &&
-            widget.revealsSelected &&
+            !widget.picker &&
             PageActivityScope.isActiveOf(context)) {
           _revealed = true;
           WidgetsBinding.instance.addPostFrameCallback(

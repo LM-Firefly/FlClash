@@ -326,6 +326,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get update => '업데이트';
 
   @override
+  String get updatingProfiles => '프로필 업데이트 중';
+
+  @override
   String get add => '추가';
 
   @override
@@ -2445,6 +2448,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get delayTest => '지연 테스트';
+
+  @override
+  String get testingDelay => '지연 시간 테스트 중';
 
   @override
   String get proxyGroupEmpty => '프록시 그룹이 비어 있습니다';

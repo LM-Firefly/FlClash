@@ -326,6 +326,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get update => '更新';
 
   @override
+  String get updatingProfiles => '正在更新订阅';
+
+  @override
   String get add => '添加';
 
   @override
@@ -2377,6 +2380,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get delayTest => '延迟测试';
+
+  @override
+  String get testingDelay => '正在测试延迟';
 
   @override
   String get proxyGroupEmpty => '策略组为空';

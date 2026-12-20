@@ -330,6 +330,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get update => 'Обновить';
 
   @override
+  String get updatingProfiles => 'Обновление профилей';
+
+  @override
   String get add => 'Добавить';
 
   @override
@@ -2497,6 +2500,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get delayTest => 'Тест задержки';
+
+  @override
+  String get testingDelay => 'Проверка задержки';
 
   @override
   String get proxyGroupEmpty => 'Группа прокси пуста';

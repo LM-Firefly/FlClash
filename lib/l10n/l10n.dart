@@ -723,6 +723,12 @@ abstract class AppLocalizations {
   /// **'Update'**
   String get update;
 
+  /// No description provided for @updatingProfiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating profiles'**
+  String get updatingProfiles;
+
   /// No description provided for @add.
   ///
   /// In en, this message translates to:
@@ -4598,6 +4604,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delay test'**
   String get delayTest;
+
+  /// No description provided for @testingDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing latency'**
+  String get testingDelay;
 
   /// No description provided for @proxyGroupEmpty.
   ///

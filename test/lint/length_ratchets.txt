@@ -61,7 +61,7 @@ file-lines test/providers/resource_refresh_test.dart 1284
 file-lines test/providers/routed_probe_test.dart 1345
 file-lines test/providers/setup_action_test.dart 8558
 file-lines test/providers/state_derived_test.dart 1767
-file-lines test/views/access_test.dart 922
+file-lines test/views/access_test.dart 919
 file-lines test/views/clash_providers_view_test.dart 635
 file-lines test/views/custom_profile_edit_test.dart 1111
 file-lines test/views/dashboard/current_outbound_test.dart 1561
@@ -90,7 +90,7 @@ file-lines test/widgets/navigation_dock_test.dart 1444
 file-lines test/widgets/proxies_tab_test.dart 934
 file-lines test/widgets/route_motion_hold_test.dart 646
 file-lines test/widgets/snap_sheet_test.dart 1098
-file-lines test/widgets/uncovered_views_test.dart 1134
+file-lines test/widgets/uncovered_views_test.dart 1132
 file-lines test/widgets/update_dialog_test.dart 974
 fn-lines lib/database/database.dart::Database._migrateToCustomProfiles 133
 fn-lines lib/features/connection/mitm_exchange_detail.dart::_MitmExchangeDetail._buildOverview 125

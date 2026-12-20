@@ -35,22 +35,6 @@ class ScaffoldKeyword {
   final VoidCallback onDeleted;
 }
 
-/// Pulled and shown in the pull's gap on a phone, a bar button shown in the
-/// bar's loading line wider; never both indicators at once.
-class ScaffoldRefresh {
-  const ScaffoldRefresh({
-    required this.onRefresh,
-    required this.refreshing,
-    required this.label,
-    this.enabled = true,
-  });
-
-  final VoidCallback onRefresh;
-  final bool refreshing;
-  final String label;
-  final bool enabled;
-}
-
 typedef AppBarSearchStateBuilder =
     AppBarSearchState? Function(AppBarSearchState? state);
 
@@ -61,7 +45,6 @@ class Scaffold extends StatefulWidget {
   final Widget? titleWidget;
   final List<PopupMenuItem> titleMenuItems;
   final bool isLoading;
-  final ScaffoldRefresh? refresh;
   final List<Widget>? actions;
 
   /// Reports of the page's state that stand before its buttons and never fold.
@@ -113,7 +96,6 @@ class Scaffold extends StatefulWidget {
     this.statusActions = const [],
     this.backAction,
     this.isLoading = false,
-    this.refresh,
     this.searchState,
     this.searchActions = const [],
     this.searchInBar = false,
@@ -300,17 +282,11 @@ class ScaffoldState extends State<Scaffold>
     return true;
   }
 
-  bool get _pulls =>
-      widget.refresh?.enabled == true && ViewScope.isMobileOf(context);
-
   bool get _inSheet => ScaffoldSurface.of(context).isModal;
-
-  bool get _loading =>
-      widget.isLoading || (widget.refresh?.refreshing == true && !_pulls);
 
   void _syncLoading([AnimationStatus? _]) {
     _loadingNotifier.value =
-        _loading && !_inSheet && (_cover?.isDismissed ?? true);
+        widget.isLoading && !_inSheet && (_cover?.isDismissed ?? true);
   }
 
   @override
@@ -478,17 +454,11 @@ class ScaffoldState extends State<Scaffold>
     final widgets = widget.actions ?? const <Widget>[];
     final selection = _SelectionButtons(widget.selectionActions);
     final atFoot = form.pop?.atFoot == true;
-    final refresh = widget.refresh;
     final fold = _foldBarActions(
+      context,
       hasLead: lead != null,
       primary: primaryAction,
       icons: [
-        if (refresh != null && refresh.enabled && !_pulls)
-          IconButtonData(
-            glyph: AppGlyphs.sync,
-            tooltip: refresh.label,
-            onPressed: refresh.onRefresh,
-          ),
         if (widget.canSort)
           sortModeAction(context, sorting: false, onPressed: _toggleSorting),
         ...widget.iconActions,
@@ -501,12 +471,27 @@ class ScaffoldState extends State<Scaffold>
     final shown = [?lead, ...fold.shown];
     final busySlot = _markBusy(
       shown,
-      loading: _loading && _inSheet && !atFoot,
+      loading: widget.isLoading && _inSheet && !atFoot,
       lastIsButton:
           widgets.isEmpty && selection.slots + fold.overflow.length == 0,
     );
-    final grouped = shown.length > 1 ? shown.take(_maxGroupedActions) : null;
+    final separateSearch =
+        lead != null &&
+        (shown.length == 1 ||
+            (shown.length > _maxGroupedActions && fold.overflow.isNotEmpty));
+    final buttons = separateSearch ? shown.skip(1) : shown;
+    final grouped = buttons.length > 1
+        ? buttons.take(_maxGroupedActions)
+        : null;
     final actions = [
+      if (separateSearch)
+        _barButton(
+          lead,
+          icon: _SearchGlyph(
+            motion: _searchMotion,
+            child: GlyphIcon(lead.glyph),
+          ),
+        ),
       if (grouped != null)
         TonalButtonGroup(
           children: [
@@ -520,16 +505,7 @@ class ScaffoldState extends State<Scaffold>
                   : AppBarActionButton(data: data),
           ],
         ),
-      for (final data in shown.skip(grouped?.length ?? 0))
-        _barButton(
-          data,
-          icon: identical(data, lead)
-              ? _SearchGlyph(
-                  motion: _searchMotion,
-                  child: GlyphIcon(data.glyph),
-                )
-              : null,
-        ),
+      for (final data in buttons.skip(grouped?.length ?? 0)) _barButton(data),
       ...selection.build(),
       for (final action in widgets) ElasticPress(child: action),
       if (fold.overflow.isNotEmpty)
@@ -537,13 +513,15 @@ class ScaffoldState extends State<Scaffold>
       if (busySlot) const _BusySlot(),
     ];
     if (lead != null) {
+      final groupedSearch = grouped != null && !separateSearch;
       actions.first = KeyedSubtree(
         key: _searchButtonKey,
         child: _SearchSwell(
           motion: _searchMotion,
-          width: (grouped?.length ?? 1) * TonalButtonSize.bar.button,
-          slotWidth: grouped == null ? 0 : TonalButtonSize.bar.button,
-          droplet: grouped == null ? _searchOrigin : null,
+          width:
+              (groupedSearch ? grouped.length : 1) * TonalButtonSize.bar.button,
+          slotWidth: groupedSearch ? TonalButtonSize.bar.button : 0,
+          droplet: groupedSearch ? null : _searchOrigin,
           liftOf: (frame) => frame.glassLift + frame.groupSwell,
           child: actions.first,
         ),
@@ -558,6 +536,7 @@ class ScaffoldState extends State<Scaffold>
   Widget _buildBarSearch({required bool fills}) {
     final selection = _SelectionButtons(widget.selectionActions);
     final fold = _foldBarActions(
+      context,
       hasLead: fills,
       icons: widget.searchActions,
       widgetCount: selection.slots,
@@ -727,20 +706,6 @@ class ScaffoldState extends State<Scaffold>
     );
   }
 
-  Widget _buildBody() {
-    final refresh = widget.refresh;
-    if (refresh == null) {
-      return widget.body;
-    }
-    return PullRefresh(
-      enabled: _pulls,
-      onRefresh: refresh.onRefresh,
-      refreshing: refresh.refreshing,
-      semanticLabel: refresh.label,
-      child: widget.body,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     assert(widget.title != null || widget.titleWidget != null);
@@ -758,7 +723,7 @@ class ScaffoldState extends State<Scaffold>
     final docked = form.dockedSearch;
     return PrismScaffold(
       bar: _buildAppBar(backAction, form),
-      body: SortModeScope(sorting: _sorting, child: _buildBody()),
+      body: SortModeScope(sorting: _sorting, child: widget.body),
       headerListenable: keywords,
       headerBuilder: header != null
           ? (_) => header
@@ -789,7 +754,7 @@ class ScaffoldState extends State<Scaffold>
           ? _buildFootActions(
               context,
               confirmation: widget.confirmationAction!,
-              loading: _loading,
+              loading: widget.isLoading,
               onCancel: _closeSheet,
             )
           : null,

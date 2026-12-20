@@ -327,6 +327,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get update => '更新';
 
   @override
+  String get updatingProfiles => 'プロファイルを更新中';
+
+  @override
   String get add => '追加';
 
   @override
@@ -2390,6 +2393,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get delayTest => '遅延テスト';
+
+  @override
+  String get testingDelay => '遅延をテスト中';
 
   @override
   String get proxyGroupEmpty => 'プロキシグループが空です';

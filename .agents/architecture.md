@@ -833,13 +833,16 @@ pixel-aligned stroke of Windows' 10-pixel caption glyphs on every platform.
 
 ## App Bar Actions
 
-`Scaffold` (`lib/ui/scaffold/`) keeps at most three buttons in sight in its bar, the overflow menu button included. A page hands it
-what may fold as data: `primaryAction`, `iconActions`, `menuItems`, and `searchActions` while searching; custom widgets
-passed through `actions` never fold. Past three, two buttons stay beside the overflow menu: the search button when
-there is one, then foldable actions, primary action first;
-everything else goes into one overflow menu, primary action first, and a folded action that is loading shows as a
-disabled item. The bar reads as one button group of two beside a single button: the overflow menu button when
-something folds, otherwise the last action, so the proxies list shows a search and delay test group beside the menu.
+`Scaffold` (`lib/ui/scaffold/`) shows at most three bar buttons in the mobile view and four in other views,
+including the overflow menu button. `ViewScope.isMobileOf` follows the view width, so a narrow desktop window
+also uses the mobile limit. A page supplies foldable actions through `primaryAction`, `iconActions`, `menuItems`
+and, while searching, `searchActions`. Custom widgets in `actions` never fold. When actions overflow, reserve one
+button for the menu and keep search first, then the primary action, then as many other actions as fit. A folded
+action that is loading appears disabled. Group the first two buttons when possible and keep the menu separate.
+When three actions precede the menu and search leads, search stands alone and the next two form a group.
+On the proxies tab the mobile view shows search, locate and the menu, with a pull to test delays. Other views
+show search, a group with the filled delay bolt and locate, and the menu. The dashboard tab picker keeps
+the delay bolt at every width and omits locate.
 The bar holds `primaryAction` everywhere, a phone's home page above the fixed navigation bar included, and nothing in
 the app floats an action button: a secondary action such as selecting every app goes into `menuItems`. Saving or
 confirming, in a page, a side sheet or a form, is a check in `confirmationAction`, never among `iconActions`: it ends

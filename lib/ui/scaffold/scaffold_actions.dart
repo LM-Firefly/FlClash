@@ -140,7 +140,6 @@ class _KeywordStrip extends StatelessWidget {
   }
 }
 
-const _maxBarButtons = 3;
 const _maxGroupedActions = 2;
 
 Widget _presentAction(Widget action, {required bool gap}) =>
@@ -212,7 +211,8 @@ class _SelectionButtons {
   ];
 }
 
-({List<IconButtonData> shown, List<PopupMenuItem> overflow}) _foldBarActions({
+({List<IconButtonData> shown, List<PopupMenuItem> overflow}) _foldBarActions(
+  BuildContext context, {
   required bool hasLead,
   IconButtonData? primary,
   List<IconButtonData> icons = const [],
@@ -220,13 +220,14 @@ class _SelectionButtons {
   int widgetCount = 0,
   List<PopupMenuItem> menuItems = const [],
 }) {
+  final maxButtons = ViewScope.isMobileOf(context) ? 3 : 4;
   final foldable = [?primary, ...icons];
   final fixed =
       (hasLead ? 1 : 0) + widgetCount + (confirmation == null ? 0 : 1);
-  if (fixed + foldable.length + (menuItems.isEmpty ? 0 : 1) <= _maxBarButtons) {
+  if (fixed + foldable.length + (menuItems.isEmpty ? 0 : 1) <= maxButtons) {
     return (shown: [...foldable, ?confirmation], overflow: menuItems);
   }
-  final slots = _maxBarButtons - 1 - fixed;
+  final slots = maxButtons - 1 - fixed;
   final kept = foldable.take(slots < 0 ? 0 : slots).toList();
   bool isKept(IconButtonData data) => kept.any((it) => identical(it, data));
   return (
