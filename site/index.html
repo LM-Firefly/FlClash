@@ -1,27 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-accent="vermilion" data-style="vivid">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FlClash – Clash proxy client for Android, Windows, macOS and Linux</title>
   <meta name="description" content="FlClash is a free, open-source Clash proxy client for Android, Windows, macOS and Linux, built on the Concord core, with rule routing, TUN mode and subscription import. No ads.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f6ece9" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#171211" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6ebea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171212" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:title" content="FlClash">
-  <meta property="og:description" content="A multi-platform proxy client based on the Concord core. Simple to use, open source and ad-free.">
+  <meta property="og:description" content="A proxy client with its own core, written in Rust, and its own interface, drawn from scratch. One codebase runs it on phones and desktops.">
   <meta property="og:image" content="https://concord-net.github.io/FlClash/preview.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/google-sans-flex.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/palette.css">
   <link rel="stylesheet" href="assets/style.css">
   <script>
     (function () {
       var root = document.documentElement;
       var page = root.dataset.pageLang;
       var lang = null;
+      root.classList.add('js');
       try {
         lang = localStorage.getItem('flclash.lang');
       } catch (e) {}
@@ -44,114 +46,318 @@
 <body>
   <a class="skip" href="#download" data-i18n="skip">Skip to downloads</a>
 
-  <header class="bar" id="bar">
+  <header class="top eases" id="bar">
     <a class="brand" href="#top" aria-label="FlClash"><svg class="glyph" viewBox="0 0 240 240" aria-hidden="true"><g stroke="currentColor" stroke-width="46.32" stroke-linecap="round"><line x1="59.68" y1="100.95" x2="180.02" y2="31.47"/><line x1="90.56" y1="154.43" x2="150.74" y2="119.69"/></g><circle cx="121.44" cy="207.92" r="23.16" fill="currentColor"/></svg><span>FlClash</span></a>
     <div class="links">
-      <div class="segs"><a class="seg" href="https://github.com/concord-net/FlClash" id="gh-link" aria-label="GitHub"><span class="seg-icon"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-1.96c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg></span><span class="gh-name">GitHub</span><span id="stars" class="stars" hidden></span></a></div>
-      <div class="segs" id="langs" role="group" aria-label="Language"><button class="seg" type="button" data-lang="zh" lang="zh-CN">中文</button><button class="seg" type="button" data-lang="en" lang="en">EN</button></div>
+      <a class="pill" href="https://github.com/concord-net/FlClash" id="gh-link" aria-label="GitHub"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-1.96c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg><span class="gh-name">GitHub</span><span id="stars" class="stars" hidden></span></a>
+      <div class="segs small" id="langs" role="group" aria-label="Language"><button class="seg" type="button" data-lang="zh" lang="zh-CN">中文</button><button class="seg" type="button" data-lang="en" lang="en">EN</button></div>
     </div>
   </header>
 
-  <main class="stage" id="top">
-    <div class="dock" id="dock" aria-hidden="true">
-      <div class="dock-view">
-        <div class="emblem" id="emblem">
-          <div class="emblem-press">
-            <svg class="emblem-shape" viewBox="0 0 1 1"><path id="emblem-path" d="M1 .5A.5 .5 0 1 1 0 .5A.5 .5 0 1 1 1 .5Z"/></svg>
-            <svg class="emblem-glyph" viewBox="0 0 24 24"><path id="emblem-glyph" d="M8.3 5.6 18.8 12 8.3 18.4Z"/></svg>
-            <span class="emblem-count" id="emblem-count"><span>01</span><span>02</span></span>
-          </div>
-        </div>
-        <div class="dock-title">
-          <div class="dock-part"><p class="dock-name" data-i18n="dlTitle">Download</p><p class="dock-sub" id="dock-dl-meta"></p></div>
-          <div class="dock-part"><p class="dock-name" data-i18n="clTitle">Changelog</p><p class="dock-sub" id="dock-cl-meta"></p></div>
-        </div>
-      </div>
-    </div>
+  <nav class="rail eases" id="rail" aria-label="Sections">
+    <svg id="rail-ticks" aria-hidden="true"><path/><path class="rail-past"/><path class="rail-needle"/></svg>
+    <a href="#core" data-part="core"><span data-i18n="railCore">Core</span></a>
+    <a href="#platforms" data-part="platforms"><span data-i18n="railPlatforms">Platforms</span></a>
+    <a href="#interface" data-part="interface"><span data-i18n="railUi">Interface</span></a>
+    <a href="#theme" data-part="theme"><span data-i18n="railTheme">Theme</span></a>
+    <a href="#features" data-part="features"><span data-i18n="railFeatures">Features</span></a>
+    <a href="#download" data-part="download"><span data-i18n="railDownload">Download</span></a>
+    <a href="#changelog" data-part="changelog"><span data-i18n="railLog">Changelog</span></a>
+  </nav>
 
-    <section class="hero" id="hero">
-      <div class="spot" id="spot"></div>
-      <div class="hero-copy" id="hero-copy">
-        <a class="release-tag" id="hero-release" href="#changelog"><span class="latest" data-i18n="clLatest">Latest</span><span id="hero-release-text"></span></a>
-        <h1 class="title">
-          <span class="title-word">FlClash</span>
-          <span class="title-for"><span data-i18n="heroFor">for</span> <span id="hero-platform">Android</span></span>
-        </h1>
-        <p class="lede" data-i18n="heroLede">A multi-platform proxy client based on the Concord core. Simple to use, open source and ad-free.</p>
-        <div class="cta-block">
-          <a class="cta" id="cta" href="#download"><span class="cta-icon"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M10 3.5v11m0 0-4.5-4.5m4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="cta-title" data-i18n="ctaChoose">Choose a download</span></a>
-          <p class="cta-sub" id="cta-sub" hidden></p>
+  <main>
+    <section class="hero" id="top">
+      <div class="pin">
+        <svg class="form form-a" data-form="clover" data-to="clover8" viewBox="0 0 1000 1000" aria-hidden="true"><path/></svg>
+        <svg class="form form-b" data-form="flower" data-to="sunny" viewBox="0 0 1000 1000" aria-hidden="true"><path/></svg>
+        <svg class="form form-c" data-form="cookie6" data-to="burst" viewBox="0 0 1000 1000" aria-hidden="true"><path/></svg>
+
+        <svg class="form halo" id="halo" viewBox="0 0 1000 1000" aria-hidden="true"><path/></svg>
+
+        <h1 class="word" id="word" aria-label="FlClash"><span aria-hidden="true">F</span><span aria-hidden="true">l</span><span aria-hidden="true">C</span><span aria-hidden="true">l</span><span aria-hidden="true">a</span><span aria-hidden="true">s</span><span aria-hidden="true">h</span></h1>
+
+        <div class="hero-copy" id="hero-copy">
+          <p class="lede" data-i18n="heroLede">A proxy client with its own core, written in Rust, and its own interface, drawn from scratch. One codebase runs it on phones and desktops.</p>
+          <div class="cta-row">
+            <a class="cta" id="cta" href="#download"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 4.5v13m0 0-5.4-5.4m5.4 5.4 5.4-5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="cta-title" data-i18n="ctaChoose">Choose a download</span></a>
+            <p class="cta-sub"><span id="cta-sub"></span><span data-i18n="heroFree">Open source and free of ads</span></p>
+          </div>
           <p class="cta-note" id="cta-note" hidden></p>
         </div>
-      </div>
 
-      <p class="scroll-hint" id="scroll-hint" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 2.5v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="scrollHint">Scroll for downloads and the changelog</span></p>
+        <div class="portal" id="portal"></div>
+        <button class="start" id="start" type="button" aria-pressed="false" aria-label="Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="start-glyph" d="M8.3 5.6 18.8 12 8.3 18.4Z"/></svg></button>
+        <p class="chip" id="run-chip" aria-hidden="true"><i></i><span data-i18n="stopped">Stopped</span></p>
+        <a class="scroll-hint" id="scroll-hint" href="#core"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2.5v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="scrollHint">The core, platforms, themes and downloads are below</span></a>
+      </div>
     </section>
 
-    <div class="flow">
-      <section class="part" id="download" aria-labelledby="download-title">
-        <div class="part-head">
-          <h2 class="headline" id="download-title" data-i18n="dlTitle">Download</h2>
-          <p class="lead" data-i18n="dlLead">The build for this device is already selected. Each file says which devices it is for.</p>
-          <p class="meta" id="dl-meta"></p>
+    <section class="core field" id="core" data-accent-step="vermilion" aria-labelledby="core-title">
+      <div class="pin" id="core-pin">
+        <canvas class="engine" id="engine" aria-hidden="true"></canvas>
+        <div class="core-intro" id="core-intro">
+          <h2 class="giant" id="core-title">Concord</h2>
+          <p class="big" data-i18n="coreLede">Our own proxy core, written in Rust. It reads Clash profiles and hands every connection to the exit your rules choose.</p>
         </div>
-        <div class="segs tabs" id="platform-seg" role="tablist" aria-label="Platform">
-          <button class="seg" type="button" role="tab" id="tab-android" data-value="android" aria-controls="panel">Android</button>
-          <button class="seg" type="button" role="tab" id="tab-windows" data-value="windows" aria-controls="panel">Windows</button>
-          <button class="seg" type="button" role="tab" id="tab-macos" data-value="macos" aria-controls="panel">macOS</button>
-          <button class="seg" type="button" role="tab" id="tab-linux" data-value="linux" aria-controls="panel">Linux</button>
+        <div class="core-flow" id="core-flow">
+          <div class="flow-head">
+            <h3 class="title" data-i18n="flowTitle">Rules decide where each connection leaves</h3>
+            <p class="sub" data-i18n="flowSub">Match on domain, address, process or rule set, then send the connection to a group, straight out, or nowhere.</p>
+          </div>
+          <div class="flow-map" id="flow-map" aria-hidden="true">
+            <ul class="flow-src" id="flow-src">
+              <li><b>Safari</b><span>www.youtube.com</span></li>
+              <li><b>Telegram</b><span>149.154.167.51</span></li>
+              <li><b>git</b><span>github.com</span></li>
+              <li><b>Finder</b><span>nas.lan</span></li>
+              <li><b>Chrome</b><span>ads.example.com</span></li>
+            </ul>
+            <div class="flow-core" id="flow-core"><code id="flow-kind"></code></div>
+            <p class="flow-rule" id="flow-rule"></p>
+            <ul class="flow-dst" id="flow-dst">
+              <li><b data-i18n="uiStreaming">Streaming</b><span>Singapore 01</span></li>
+              <li><b data-i18n="uiProxy">Proxy</b><span>United States 01</span></li>
+              <li><b data-i18n="uiAuto">Auto</b><span>Hong Kong 01</span></li>
+              <li><b data-i18n="flowDirect">Direct</b><span>192.168.1.20</span></li>
+              <li><b data-i18n="flowReject">Reject</b><span>0 B</span></li>
+            </ul>
+          </div>
         </div>
-        <div class="panel" id="panel" role="tabpanel">
-          <div class="panel-top">
-            <p class="panel-hint" id="panel-hint"></p>
-            <div class="segs small" id="arch-seg" role="tablist" aria-label="Architecture" hidden>
+        <div class="core-perf" id="core-perf">
+          <h3 class="title" data-i18n="perfTitle">The same traffic for less CPU and memory</h3>
+          <div class="perf-metrics" id="perf-metrics" role="group" aria-label="Metric">
+            <button type="button" data-metric="memory" data-i18n="perfMemory">Memory</button>
+            <button type="button" data-metric="cpu" data-i18n="perfCpu">CPU time</button>
+            <button type="button" data-metric="throughput" data-i18n="perfThroughput">Throughput</button>
+          </div>
+          <div class="perf-rows" id="perf-rows" role="tabpanel">
+            <div class="perf-row" data-metric="memory"><p class="perf-name" data-i18n="perfMemory">Memory</p><p class="perf-fig"></p><i class="perf-spot"></i></div>
+            <div class="perf-row" data-metric="cpu"><p class="perf-name" data-i18n="perfCpu">CPU time</p><p class="perf-fig"></p><i class="perf-spot"></i></div>
+            <div class="perf-row" data-metric="throughput"><p class="perf-name" data-i18n="perfThroughput">Throughput</p><p class="perf-fig"></p><i class="perf-spot"></i></div>
+          </div>
+          <div class="perf-ctl">
+            <div class="segs" id="perf-seg" role="tablist" aria-label="Platform measured">
+            <button class="seg" type="button" role="tab" data-value="all" aria-controls="perf-rows" aria-selected="true" data-i18n="perfAll">Overall</button>
+            <button class="seg" type="button" role="tab" data-value="android" aria-controls="perf-rows">Android</button>
+            <button class="seg" type="button" role="tab" data-value="windows" aria-controls="perf-rows">Windows</button>
+            <button class="seg" type="button" role="tab" data-value="macos" aria-controls="perf-rows">macOS</button>
+            <button class="seg" type="button" role="tab" data-value="linux" aria-controls="perf-rows">Linux</button>
+            </div>
+            <p class="perf-scope" id="perf-scope" data-i18n="perfScopeAll">Against the Go cores mihomo and sing-box, all published results together</p>
+          </div>
+          <p class="perf-note"><span data-i18n="perfNote">Each figure is the geometric mean of the published results, including those where Concord trails.</span> <a href="https://github.com/concord-net/concord/blob/main/docs/performance.md" data-i18n="perfLink">Method and every result</a></p>
+          <div class="perf-stage" id="perf-stage"><p class="perf-key"><span class="key-use" data-i18n="perfConcord">Concord</span><span class="key-ref" data-i18n="perfReference">Reference</span></p></div>
+        </div>
+      </div>
+      <svg class="edge" data-edge preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    </section>
+
+    <section class="proto" id="proto" aria-labelledby="proto-title">
+      <h3 class="proto-title wrap" id="proto-title" data-i18n="protoTitle">Protocols it speaks</h3>
+      <ul class="proto-row" data-drift="-1"><li>Shadowsocks</li><li>VMess</li><li>VLESS REALITY</li><li>Trojan</li><li>Hysteria2</li><li>TUIC</li><li>WireGuard</li><li>AnyTLS</li><li>Snell</li></ul>
+      <ul class="proto-row" data-drift="1"><li>NaiveProxy</li><li>OpenVPN</li><li>MASQUE</li><li>ShadowQUIC</li><li>mieru</li><li>Tailscale</li><li>ShadowsocksR</li><li>SSH</li><li>SOCKS5</li><li>HTTP</li></ul>
+    </section>
+
+    <section class="plat" id="platforms" data-accent-step="blue" aria-labelledby="plat-title">
+      <svg class="edge edge-top" data-edge preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+      <div class="pin split">
+        <div class="side">
+          <h2 class="title" id="plat-title" data-i18n="platTitle">One codebase, many platforms</h2>
+          <p class="sub" data-i18n="platSub">Android, macOS, Windows and Linux share it. The layout follows the width of the window, not the system.</p>
+          <div class="views" id="plat-views">
+            <div class="view on"><h3><button type="button" aria-pressed="true" data-i18n="viewMobileTitle">Mobile view</button></h3><div class="view-text"><p data-i18n="viewMobileText">Cards in one column, navigation at the bottom. Phones use it, and so does a desktop window made narrow.</p></div></div>
+            <div class="view"><h3><button type="button" aria-pressed="false" data-i18n="viewDesktopTitle">Desktop view</button></h3><div class="view-text"><p data-i18n="viewDesktopText">Cards in a grid, navigation at the side. A tablet or any window that is wide enough gets it.</p></div></div>
+          </div>
+        </div>
+        <div class="split-stage" id="device" aria-hidden="true"></div>
+      </div>
+      <svg class="edge" data-edge preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    </section>
+
+    <section class="ui" id="interface" data-accent-step="purple">
+      <div class="pin">
+        <div class="ui-steps wrap" id="ui-steps">
+          <article><h2 class="title" data-i18n="uiTitle1">Every component is our own</h2><p class="sub" data-i18n="uiText1">The interface comes from prism_ui, a library built on Flutter’s widgets layer alone, with no Material or Cupertino components underneath. Buttons, switches and sheets look and behave the same on every system.</p><p><a class="more-link" href="https://github.com/chen08209/prism_ui" data-i18n="uiLink">prism_ui on GitHub</a></p></article>
+          <article><h2 class="title" data-i18n="uiTitle2">Depth comes from tone</h2><p class="sub" data-i18n="uiText2">Page, card and block each sit one step lighter or darker than the last. No outlines are needed, and light and dark are tuned separately so they read alike.</p><ul class="levels" id="levels"><li><span data-i18n="lvPage">Page</span><b>94</b></li><li><span data-i18n="lvCard">Card</span><b>98</b></li><li><span data-i18n="lvBlock">Block</span><b>94</b></li></ul></article>
+          <article><h2 class="title" data-i18n="uiTitle3">Corners keep a continuous curve</h2><p class="sub" data-i18n="uiText3">Every rounded corner is a superellipse, pills included, so the edge eases into the bend instead of snapping to an arc.</p></article>
+        </div>
+        <div class="ui-stage" id="ui-stage" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="theme" id="theme" aria-labelledby="theme-title">
+      <svg class="edge edge-top" data-edge preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+      <div class="pin split">
+        <div class="skins" id="skins" aria-hidden="true"></div>
+        <div class="side">
+          <h2 class="title" id="theme-title" data-i18n="themeTitle">Pick one color and the whole app follows</h2>
+          <p class="sub" data-i18n="themeSub">Eight presets or any color of your own, in four styles. Try one: this page uses the app’s real color schemes.</p>
+          <div class="swatches" id="swatches" role="radiogroup" aria-label="Theme color"></div>
+          <div class="theme-ctl">
+            <div class="segs" id="style-seg" role="radiogroup" aria-label="Color style">
+              <button class="seg" type="button" role="radio" data-value="vivid" data-i18n="styleVivid">Vivid</button>
+              <button class="seg" type="button" role="radio" data-value="tinted" data-i18n="styleTinted">Tinted</button>
+              <button class="seg" type="button" role="radio" data-value="soft" data-i18n="styleSoft">Soft</button>
+              <button class="seg" type="button" role="radio" data-value="monochrome" data-i18n="styleMonochrome">Monochrome</button>
+            </div>
+            <div class="segs" id="mode-seg" role="radiogroup" aria-label="Appearance">
+              <button class="seg" type="button" role="radio" data-value="system" data-i18n="modeSystem">Follow system</button>
+              <button class="seg" type="button" role="radio" data-value="light" data-i18n="modeLight">Light</button>
+              <button class="seg" type="button" role="radio" data-value="dark" data-i18n="modeDark">Dark</button>
+            </div>
+          </div>
+        </div>
+        <div class="split-stage" id="theme-stage" aria-hidden="true"></div>
+      </div>
+      <svg class="edge" data-edge preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    </section>
+
+    <section class="feat" id="features" data-accent-step="orange" aria-labelledby="feat-title">
+      <div class="pin split">
+        <div class="side">
+          <h2 class="title" id="feat-title" data-i18n="featTitle">What you can do with it</h2>
+          <div class="views" id="feat-views">
+            <div class="view on"><h3><button type="button" aria-pressed="true" data-i18n="feat1Title">See where every connection went</button></h3><div class="view-text"><p data-i18n="feat1Text">Live connections, HTTP requests, DNS queries and logs sit side by side. Open one to see the rule it matched, the exit it took and how long it lived. Usage adds up by app, domain and node, and stays on your device.</p></div></div>
+            <div class="view"><h3><button type="button" aria-pressed="false" data-i18n="feat2Title">Decrypt and rewrite HTTPS</button></h3><div class="view-text"><p data-i18n="feat2Text">Modules written for Surge, Loon, Quantumult X and Stash work as they are: rewrite headers, addresses and bodies, answer from a local file, or run a script. Only the hosts you list are ever decrypted.</p></div></div>
+            <div class="view"><h3><button type="button" aria-pressed="false" data-i18n="feat3Title">Shape a subscription your way</button></h3><div class="view-text"><p data-i18n="feat3Text">Import profiles from a link or a file and edit them in the built-in editor. Add your own rules, proxies and groups, or write a script that reworks the profile after every update.</p></div></div>
+            <div class="view"><h3><button type="button" aria-pressed="false" data-i18n="feat4Title">Join your own tailnet</button></h3><div class="view-text"><p data-i18n="feat4Text">Tailscale is built in. Reach your own devices by name while the proxy runs, and leave through one of them when you need its address.</p></div></div>
+            <div class="view"><h3><button type="button" aria-pressed="false" data-i18n="feat5Title">At home on each system</button></h3><div class="view-text"><p data-i18n="feat5Text">Android gets a quick settings tile and per-app proxying. Desktops get a tray menu and global hotkeys. Back up to WebDAV or a file and restore on another device.</p></div></div>
+          </div>
+        </div>
+        <div class="split-stage deck" id="deck" aria-hidden="true">
+          <div class="deck-card">
+            <p class="deck-name"><svg viewBox="0 0 1000 1000" data-form="cookie12"><path/></svg><span data-i18n="uiConnections">Connections</span></p>
+            <div class="v-table">
+              <div class="v-tr v-th"><span data-i18n="vApp">App</span><span data-i18n="vTarget">Target</span><span data-i18n="vExit">Exit</span><span data-i18n="vDown">Download</span></div>
+              <div class="v-tr"><span><i>S</i>Safari</span><span>www.youtube.com</span><span>Singapore 01</span><span>92 MB</span></div>
+              <div class="v-tr"><span><i>G</i>Chrome</span><span>github.com</span><span>United States 01</span><span>8.2 MB</span></div>
+              <div class="v-tr"><span><i>T</i>Telegram</span><span>149.154.167.51</span><span>Hong Kong 01</span><span>3 MB</span></div>
+              <div class="v-tr"><span><i>S</i>Spotify</span><span>audio-fa.scdn.co</span><span>Hong Kong 01</span><span>43.9 MB</span></div>
+              <div class="v-tr"><span><i>F</i>Finder</span><span>nas.lan</span><span data-i18n="flowDirect">Direct</span><span>1.4 GB</span></div>
+            </div>
+          </div>
+          <div class="deck-card">
+            <p class="deck-name"><svg viewBox="0 0 1000 1000" data-form="clover"><path/></svg><span data-i18n="deckModules">Modules</span></p>
+            <div class="v-list">
+              <div class="v-li"><span class="v-ext">.sgmodule</span><b data-i18n="vHeader">Header rewrite</b><i class="sw on"></i></div>
+              <div class="v-li"><span class="v-ext">.plugin</span><b data-i18n="vBody">Body rewrite</b><i class="sw on"></i></div>
+              <div class="v-li"><span class="v-ext">.snippet</span><b data-i18n="vMap">Map local</b><i class="sw"></i></div>
+              <div class="v-li"><span class="v-ext">.stoverride</span><b data-i18n="vScript">Script</b><i class="sw on"></i></div>
+            </div>
+          </div>
+          <div class="deck-card">
+            <p class="deck-name"><svg viewBox="0 0 1000 1000" data-form="sunny"><path/></svg><span data-i18n="deckScript">Script</span></p>
+<pre class="v-code"><code><i>const</i> main = (config) =&gt; {
+  config[<u>'proxy-groups'</u>].unshift({
+    name: <u>'Streaming'</u>,
+    type: <u>'smart'</u>,
+    <u>'include-all'</u>: <i>true</i>,
+  });
+  config.rules.unshift(
+    <u>'DOMAIN-SUFFIX,youtube.com,Streaming'</u>,
+  );
+  <i>return</i> config;
+}</code></pre>
+          </div>
+          <div class="deck-card">
+            <p class="deck-name"><svg viewBox="0 0 1000 1000" data-form="cookie6"><path/></svg><span data-i18n="deckTailscale">Tailscale</span></p>
+            <div class="v-net" id="v-net">
+              <svg class="v-net-wires"><path/></svg>
+              <div class="v-node" style="--x:50%;--y:20%"><svg viewBox="0 0 1000 1000" data-form="cookie9"><path/></svg><b>studio</b><span>100.101.102.10</span></div>
+              <div class="v-node main" style="--x:20%;--y:72%"><svg viewBox="0 0 1000 1000" data-form="cookie6"><path/></svg><b>phone</b><span>100.101.102.11</span></div>
+              <div class="v-node" style="--x:80%;--y:72%"><svg viewBox="0 0 1000 1000" data-form="clover"><path/></svg><b>nas</b><span data-i18n="vExitNode">Exit node</span></div>
+            </div>
+          </div>
+          <div class="deck-card">
+            <p class="deck-name"><svg viewBox="0 0 1000 1000" data-form="burst"><path/></svg><span data-i18n="deckSystem">System</span></p>
+            <div class="v-bits">
+              <div class="v-bit solid"><svg viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></svg><p><b>FlClash</b><span data-i18n="vTile">Quick settings tile</span></p></div>
+              <div class="v-bit"><p><b data-i18n="vPerApp">App access control</b><span data-i18n="vPerAppSub">12 apps use the proxy</span></p><i class="sw on"></i></div>
+              <div class="v-bit"><p><b data-i18n="vHotkey">Global hotkeys</b></p><kbd>⌥</kbd><kbd>⌘</kbd><kbd>P</kbd></div>
+              <div class="v-bit"><p><b data-i18n="vBackup">WebDAV backup</b><span data-i18n="vBackupSub">Finished today at 09:41</span></p></div>
+              <div class="v-bit"><p><b data-i18n="vTv">Android TV</b><span data-i18n="vTvSub">Works from the remote</span></p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="get field" id="download" data-accent-step="vermilion" aria-labelledby="download-title">
+      <svg class="edge edge-top" data-edge preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+      <div class="get-back" aria-hidden="true"><svg class="form form-get" data-form="cookie9" data-to="sunny" viewBox="0 0 1000 1000"><path/></svg></div>
+      <div class="get-in wrap">
+        <div class="get-head">
+          <h2 class="title" id="download-title" data-i18n="dlTitle">Download</h2>
+          <p class="get-ver" id="dl-version"></p>
+          <p class="get-date" id="dl-meta"></p>
+        </div>
+        <div class="get-body">
+          <div class="get-tabs">
+            <div class="segs" id="platform-seg" role="tablist" aria-label="Platform">
+              <button class="seg" type="button" role="tab" id="tab-android" data-value="android" aria-controls="panel">Android</button>
+              <button class="seg" type="button" role="tab" id="tab-windows" data-value="windows" aria-controls="panel">Windows</button>
+              <button class="seg" type="button" role="tab" id="tab-macos" data-value="macos" aria-controls="panel">macOS</button>
+              <button class="seg" type="button" role="tab" id="tab-linux" data-value="linux" aria-controls="panel">Linux</button>
+            </div>
+            <div class="segs" id="arch-seg" role="tablist" aria-label="Architecture" hidden>
               <button class="seg" type="button" role="tab" id="arch-x64" data-value="x64">x64</button>
               <button class="seg" type="button" role="tab" id="arch-arm64" data-value="arm64">ARM64</button>
             </div>
           </div>
-          <ul class="files" id="files"></ul>
-          <p class="dl-error" id="dl-error" hidden></p>
-          <div class="extras" id="extras"></div>
-          <p class="dl-links">
-            <a id="sums-link" href="https://github.com/concord-net/FlClash/releases/latest">SHA256SUMS</a>
-            <a href="https://github.com/concord-net/FlClash/releases" data-i18n="dlAll">All releases on GitHub</a>
-          </p>
+          <div class="panel" id="panel" role="tabpanel">
+            <p class="panel-hint" id="panel-hint" data-i18n="dlLead">The build for this device is already selected. Each file says which devices it is for.</p>
+            <ul class="files" id="files"></ul>
+            <p class="dl-error" id="dl-error" hidden></p>
+            <div class="extras" id="extras"></div>
+            <p class="dl-links">
+              <a id="sums-link" href="https://github.com/concord-net/FlClash/releases/latest">SHA256SUMS</a>
+              <a href="https://github.com/concord-net/FlClash/releases" data-i18n="dlAll">All releases on GitHub</a>
+            </p>
+          </div>
         </div>
-      </section>
+      </div>
+      <svg class="edge" data-edge preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    </section>
 
-      <section class="part" id="changelog" aria-labelledby="changelog-title">
-        <div class="part-head">
-          <h2 class="headline" id="changelog-title" data-i18n="clTitle">Changelog</h2>
+    <section class="log wrap" id="changelog" aria-labelledby="changelog-title">
+      <div class="log-head">
+        <div>
+          <h2 class="title" id="changelog-title" data-i18n="clTitle">Changelog</h2>
           <p class="section-sub" id="cl-meta"></p>
         </div>
         <label class="search" for="cl-search">
-          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="5.75" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13.25 13.25 3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="9" cy="9" r="5.75" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13.25 13.25 3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <input id="cl-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search changes or versions" data-i18n-placeholder="clSearch">
           <kbd aria-hidden="true">/</kbd>
         </label>
-        <p class="cl-status" id="cl-status" aria-live="polite"></p>
-        <div class="timeline" id="timeline"></div>
-        <button class="more" id="cl-more" type="button" hidden></button>
-      </section>
-    </div>
+      </div>
+      <p class="cl-status" id="cl-status" aria-live="polite"></p>
+      <div class="timeline" id="timeline"></div>
+      <button class="cl-more" id="cl-more" type="button" hidden></button>
+    </section>
   </main>
 
-  <footer class="foot">
-    <div class="foot-main">
-      <p class="foot-name">FlClash</p>
+  <footer class="foot" id="foot">
+    <svg class="edge edge-top" data-edge preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    <div class="wrap foot-in">
       <p class="foot-text"><span data-i18n="footLicense">Free and open source under GPL-3.0.</span> <span data-i18n="footUpdated">This page updates with every release.</span></p>
-      <p class="foot-text"><span data-i18n="footUi">Interface built with</span> <a href="https://github.com/chen08209/prism_ui">prism_ui</a></p>
+      <nav class="foot-links" aria-label="Links">
+        <a href="https://github.com/concord-net/FlClash">GitHub</a>
+        <a href="https://github.com/concord-net/FlClash/releases" data-i18n="footReleases">Releases</a>
+        <a href="https://github.com/concord-net/concord" data-i18n="footCore">Concord core</a>
+        <a href="https://github.com/chen08209/prism_ui">prism_ui</a>
+        <a href="https://t.me/FlClash" data-i18n="footTelegram">Telegram channel</a>
+      </nav>
     </div>
-    <nav class="foot-links segs" aria-label="Links">
-      <a class="seg" href="https://github.com/concord-net/FlClash"><span class="seg-icon"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-1.96c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg></span><span>GitHub</span></a>
-      <a class="seg" href="https://github.com/concord-net/FlClash/releases"><span class="seg-icon"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3.8 7.6 12 3.2l8.2 4.4v8.8L12 20.8l-8.2-4.4Zm0 0L12 12l8.2-4.4M12 12v8.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span><span data-i18n="footReleases">Releases</span></a>
-      <a class="seg" href="https://t.me/FlClash"><span class="seg-icon"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20.6 4.2 3.4 11l6.3 2.5m10.9-9.3-3 15.6-7.9-6.3m10.9-9.3L9.7 13.5v5.8l3-3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span data-i18n="footTelegram">Telegram channel</span></a>
-    </nav>
+    <p class="foot-word" id="foot-word" aria-hidden="true">FlClash</p>
   </footer>
 
   <script src="assets/shared.js"></script>
-  <script src="assets/app.js"></script>
   <script src="assets/shapes.js"></script>
+  <script src="assets/forms.js"></script>
+  <script src="assets/core.js"></script>
+  <script src="assets/dash.js"></script>
   <script src="assets/scene.js"></script>
+  <script src="assets/app.js"></script>
 </body>
 </html>

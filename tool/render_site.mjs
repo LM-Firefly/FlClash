@@ -17,7 +17,7 @@ const PAGES = [
 
 const sandbox = {};
 runInNewContext(readFileSync(join(out, 'assets/shared.js'), 'utf8'), sandbox);
-const { REPO, FIRST_PAGE, STRINGS, parseChangelog, changelogMeta, escapeHtml: escape, timelineHtml } =
+const { REPO, FIRST_PAGE, STRINGS, PERF, parseChangelog, signedPercent, changelogMeta, escapeHtml: escape, timelineHtml } =
   sandbox.FlClashSite;
 
 const template = readFileSync(join(out, 'index.html'), 'utf8');
@@ -55,11 +55,12 @@ function structuredData(t, page) {
 
 function render(page) {
   const t = STRINGS[page.lang];
-  const text = (key) => escape(t[key]);
+  const text = (key) => escape(t[key].replaceAll('|', ''));
+  const breakable = (key) => escape(t[key]).replaceAll('|', '<wbr>');
   const up = '../'.repeat(page.path.split('/').length - 1);
   let html = template;
 
-  html = replaceOnce(html, /<html lang="[^"]*">/, `<html lang="${page.locale}" data-page-lang="${page.lang}">`);
+  html = replaceOnce(html, /<html lang="[^"]*"/, `<html lang="${page.locale}" data-page-lang="${page.lang}"`);
   html = replaceOnce(html, /<title>[^<]*<\/title>/, `<title>${text('pageTitle')}</title>`);
   html = replaceOnce(html, /(<meta name="description" content=")[^"]*/, `$1${text('pageDescription')}`);
   html = replaceOnce(html, /(<meta property="og:description" content=")[^"]*/, `$1${text('heroLede')}`);
@@ -79,13 +80,21 @@ function render(page) {
 
   html = html.replace(
     /(<(\w+)\b[^>]*\bdata-i18n="(\w+)"[^>]*>)[^<]*(<\/\2>)/g,
-    (_, open, _tag, key, close) => `${open}${text(key)}${close}`,
+    (_, open, _tag, key, close) => `${open}${breakable(key)}${close}`,
   );
   html = html.replace(/(\balt=")[^"]*("[^>]*data-i18n-alt="(\w+)")/g, (_, a, b, key) => `${a}${text(key)}${b}`);
   html = html.replace(
     /(\bplaceholder=")[^"]*("[^>]*data-i18n-placeholder="(\w+)")/g,
     (_, a, b, key) => `${a}${text(key)}${b}`,
   );
+
+  for (const metric of ['memory', 'cpu', 'throughput']) {
+    html = replaceOnce(
+      html,
+      new RegExp(`(<div class="perf-row" data-metric="${metric}">.*?<p class="perf-fig">)(</p>)`),
+      (_, open, close) => open + signedPercent(PERF.all[metric]) + close,
+    );
+  }
 
   // With the count in the page, the GitHub link has its final width from the first paint instead of growing when
   // release.json arrives.
@@ -104,7 +113,7 @@ function render(page) {
     const releases = timelineHtml(
       versions.slice(0, FIRST_PAGE).map((version) => ({ version, groups: version.groups })),
       { lang: page.lang, latestTag: versions[0].tag },
-    ).html;
+    );
     html = replaceOnce(
       html,
       /(<div class="timeline" id="timeline">)(<\/div>)/,
