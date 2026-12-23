@@ -2,66 +2,66 @@
   'use strict';
 
   const root = document.documentElement;
-  const $ = (selector) => document.querySelector(selector);
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const wide = matchMedia('(min-width: 960px)');
-  const { start: START_MORPH, enter: ENTER_MORPH, cycle: CYCLE_MORPHS } = globalThis.FlClashShapes;
-  // The app's theme colours the page steps through; graphite is left out, as a grey start button reads as disabled.
-  const ACCENTS = ['vermilion', 'blue', 'purple', 'pink', 'orange', 'yellow', 'green'];
+  const $ = (selector, scope = document) => scope.querySelector(selector);
+  const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
+  const { PERF, signedPercent, translate, fillText } = globalThis.FlClashSite;
+  const { create: createDash } = globalThis.FlClashDash;
+  const { shapePath } = globalThis.FlClashForms;
+  const { create: createEngine, laneAcross, laneAround } = globalThis.FlClashCore;
+  const stillQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+  const live = root.classList.contains('js') && !stillQuery.matches;
+  root.classList.toggle('live', live);
+
+  const TAU = Math.PI * 2;
+  const unit = (value) => Math.min(Math.max(value, 0), 1);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (value) => {
+    const t = unit(value);
+    return t * t * (3 - 2 * t);
+  };
+  const span = (value, from, to) => unit((value - from) / (to - from));
+  // Flutter's easeOutBack, the curve the app's start button morphs on.
+  const easeOutBack = (t) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
+  const easeOut = (t) => 1 - (1 - t) ** 4;
+
+  function setText(node, key) {
+    node.dataset.i18n = key;
+    fillText(node, translate(root.lang.startsWith('zh') ? 'zh' : 'en', key));
+  }
+
+  function showView(list, at) {
+    [...list.children].forEach((view, i) => {
+      if (view.classList.contains('on') === (i === at)) return;
+      view.classList.toggle('on', i === at);
+      $('button', view).setAttribute('aria-pressed', String(i === at));
+    });
+  }
+
+  function wireViews(list, onPick) {
+    list.addEventListener('click', (event) => {
+      const view = event.target.closest('.view');
+      if (view) onPick([...list.children].indexOf(view));
+    });
+  }
+
+  // ---- Glyphs ----------------------------------------------------------------------------------------------------
+
+  function write(path, d) {
+    if (path.getAttribute('d') !== d) path.setAttribute('d', d);
+  }
+
+  function drawForm(svg, from, to = from, t = 0) {
+    write(svg.firstElementChild, shapePath(from, to, t));
+  }
+
   // AppGlyphs.playPause in lib/ui/icons/app_glyphs.dart, on its 24-unit grid: the play corners, and each half of
   // play beside the pause bar it folds into.
-  const PLAY = [
-    [8.3, 5.6],
-    [18.8, 12],
-    [8.3, 18.4],
-  ];
+  const PLAY = [[8.3, 5.6], [18.8, 12], [8.3, 18.4]];
   const PLAY_HALVES = [
-    [
-      [[8.3, 5.6], [18.8, 12], [18.8, 12], [8.3, 12]],
-      [[5.9, 6.9], [18.1, 6.9], [18.1, 9.1], [5.9, 9.1]],
-    ],
-    [
-      [[8.3, 12], [18.8, 12], [18.8, 12], [8.3, 18.4]],
-      [[5.9, 14.9], [18.1, 14.9], [18.1, 17.1], [5.9, 17.1]],
-    ],
+    [[[8.3, 5.6], [18.8, 12], [18.8, 12], [8.3, 12]], [[5.9, 6.9], [18.1, 6.9], [18.1, 9.1], [5.9, 9.1]]],
+    [[[8.3, 12], [18.8, 12], [18.8, 12], [8.3, 18.4]], [[5.9, 14.9], [18.1, 14.9], [18.1, 17.1], [5.9, 17.1]]],
   ];
-  const MORPH_MS = 450;
-  // The hero keeps the start button's two shapes for its first stretch of scroll; after that every STEP_VH of scroll
-  // morphs the emblem into the next shape and the page into the next colour.
-  const HERO_VH = 0.08;
-  const STEP_VH = 0.5;
-  // Wide screens: the scroll by which the emblem has docked, which style.css's .flow margin places the downloads for.
-  const DOCKED_VH = 0.45;
-
-  // Shape k is the circle, the cookie, then the cycle; pos runs between them, and glyph.to is whether it is running.
-  const shape = { pos: 0, origin: 0, to: 0, target: 0, t: 1 };
-  const glyph = { value: 0, from: 0, to: 0, t: 1 };
-  let scene = null;
-  let tickFrame = 0;
-  let tickLast = 0;
-
-  function setAccent(accent) {
-    if (accent === (root.dataset.accent || ACCENTS[0])) return;
-    if (accent === ACCENTS[0]) delete root.dataset.accent;
-    else root.dataset.accent = accent;
-  }
-
-  function morphPath(morph, progress, size = 1) {
-    const digits = size === 1 ? 4 : 2;
-    const at = (cubic, j) => ((cubic[j] + (cubic[j + 8] - cubic[j]) * progress) * size).toFixed(digits);
-    let d = `M${at(morph[0], 0)} ${at(morph[0], 1)}`;
-    for (const cubic of morph) {
-      d += `C${at(cubic, 2)} ${at(cubic, 3)} ${at(cubic, 4)} ${at(cubic, 5)} ${at(cubic, 6)} ${at(cubic, 7)}`;
-    }
-    return `${d}Z`;
-  }
-
-  // The morph out of shape k, which leads to shape k + 1.
-  function morphOf(index) {
-    if (index === 0) return START_MORPH;
-    if (index === 1) return ENTER_MORPH;
-    return CYCLE_MORPHS[(index - 2) % CYCLE_MORPHS.length];
-  }
 
   function roundedPolygon(points, radius) {
     let d = '';
@@ -76,12 +76,10 @@
         const half = Math.acos(Math.min(1, Math.max(-1, cos))) / 2;
         cut = Math.min(radius / Math.tan(half), before / 2, after / 2);
       }
-      const ax = x + ((px - x) / (before || 1)) * cut;
-      const ay = y + ((py - y) / (before || 1)) * cut;
-      const bx = x + ((nx - x) / (after || 1)) * cut;
-      const by = y + ((ny - y) / (after || 1)) * cut;
       const at = (...values) => values.map((value) => value.toFixed(2)).join(' ');
-      d += `${i ? 'L' : 'M'}${at(ax, ay)}Q${at(x, y, bx, by)}`;
+      d +=
+        `${i ? 'L' : 'M'}${at(x + ((px - x) / (before || 1)) * cut, y + ((py - y) / (before || 1)) * cut)}` +
+        `Q${at(x, y, x + ((nx - x) / (after || 1)) * cut, y + ((ny - y) / (after || 1)) * cut)}`;
     });
     return `${d}Z`;
   }
@@ -94,231 +92,1148 @@
     const turned = ([x, y]) => [12 + (x - 12) * cos - (y - 12) * sin, 12 + (x - 12) * sin + (y - 12) * cos];
     if (fold === 0) return roundedPolygon(PLAY.map(turned), 1.2);
     return PLAY_HALVES.map(([half, bar]) =>
-      roundedPolygon(
-        half.map(([x, y], i) => turned([x + (bar[i][0] - x) * fold, y + (bar[i][1] - y) * fold])),
-        1.2,
-      ),
+      roundedPolygon(half.map(([x, y], i) => turned([lerp(x, bar[i][0], fold), lerp(y, bar[i][1], fold)])), 1.2),
     ).join('');
   }
 
-  // Flutter's easeOutBack and easeInCubic, the curves the app's start button morphs on.
-  function easeOutBack(t) {
-    return 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
+  // ---- Page metrics and the frame loop ---------------------------------------------------------------------------
+
+  // `scroll` is where the page is, `y` follows it. It is kept from the scroll event, as reading scrollY after a write
+  // lays the page out once more. `h` is the height of a pin, which a phone's toolbar does not change, and `view` what the
+  // toolbar leaves of it. `pace` is how far `y` stays behind, in ms.
+  const page = { w: 0, h: 0, view: 0, scroll: 0, y: 0, wide: true, time: 0, step: 0, pace: 70 };
+  const scenes = [];
+  const tweens = new Set();
+  let frame = 0;
+  let lastTime = 0;
+
+  function topOf(node) {
+    return node.getBoundingClientRect().top + scrollY;
   }
 
-  function easeInCubic(t) {
-    return t * t * t;
+  const screenNow = () => (live ? $('.pin').offsetHeight : innerHeight);
+
+  function measure() {
+    page.w = root.clientWidth;
+    page.h = screenNow();
+    page.view = innerHeight;
+    page.wide = page.w >= 900;
+    for (const scene of scenes) {
+      scene.top = topOf(scene.el);
+      scene.height = scene.el.offsetHeight;
+    }
+    // A scene reads its places and returns what it writes, so that no write comes between two reads.
+    const writes = scenes.map((scene) => scene.measure?.());
+    for (const write of writes) write?.();
+    draw(true);
   }
 
-  function unit(value) {
-    return Math.min(Math.max(value, 0), 1);
+  function play(scene) {
+    const travel = scene.height - page.h;
+    scene.update(live && travel > 0 ? unit((page.y - scene.top) / travel) : scene.still ?? 0, page.y - scene.top);
   }
 
-  function smooth(value) {
-    const t = unit(value);
-    return t * t * (3 - 2 * t);
+  // The screen is at `scroll` while `y` is still on its way, so what lies between the two is in view as well.
+  function near(top, height) {
+    const { y, scroll, h } = page;
+    return top < Math.max(y, scroll) + h * 1.2 && top + height > Math.min(y, scroll) - h * 0.2;
   }
 
-  // One step toward the target, or straight into it after a jump of several shapes, such as an anchor link.
-  function nextShape(from, target) {
-    const gap = target - from;
-    return Math.abs(gap) > 3 ? target : from + Math.sign(gap);
+  function draw(all) {
+    for (const scene of scenes) if (all || near(scene.top, scene.height)) play(scene);
+    chrome();
   }
 
-  function tick(now) {
-    const step = (now - tickLast) / MORPH_MS;
-    tickLast = now;
-    if (shape.t < 1) {
-      shape.t = Math.min(1, shape.t + step);
-      // Stopping eases in as the app's button does; every other morph springs past its shape and settles.
-      const eased = shape.to === 0 ? 1 - easeInCubic(1 - shape.t) : easeOutBack(shape.t);
-      shape.pos = shape.origin + (shape.to - shape.origin) * eased;
-      if (shape.t === 1 && shape.to !== shape.target) {
-        shape.origin = shape.to;
-        shape.to = nextShape(shape.to, shape.target);
-        shape.t = 0;
+  // A scene that moves by itself keeps the loop going while it is on screen.
+  function running() {
+    return scenes.filter((scene) => live && scene.moves && scene.top < page.y + page.h && scene.top + scene.height > page.y);
+  }
+
+  function paceHere() {
+    const line = page.y + page.h * 0.5;
+    const own = scenes.findLast((scene) => scene.top <= line);
+    const pace = own?.pace ?? 70;
+    if (typeof pace === 'number') return pace;
+    const p = unit((page.y - own.top) / Math.max(own.height - page.h, 1));
+    const next = pace.findIndex(([at]) => at >= p);
+    if (next < 1) return pace.at(next)[1];
+    const [[a, from], [b, to]] = [pace[next - 1], pace[next]];
+    return lerp(from, to, (p - a) / (b - a));
+  }
+
+  function tick(time) {
+    // What moves by itself needs no more than 60 frames a second, whatever the screen can do.
+    if (lastTime && time - lastTime < 14 && page.y === page.scroll && !tweens.size) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    const step = Math.min(time - (lastTime || time - 16), 64);
+    const first = !lastTime;
+    lastTime = time;
+    page.step = step;
+    page.time += step;
+    const from = page.y;
+    const gap = page.scroll - page.y;
+    page.pace += (paceHere() - page.pace) * (1 - Math.exp(-step / 160));
+    page.y = live && Math.abs(gap) > 0.4 && Math.abs(gap) < page.h * 3 ? page.y + gap * (1 - Math.exp(-step / page.pace)) : page.scroll;
+    for (const tween of tweens) tween(time);
+    if (first || tweens.size || page.y !== from) draw(false);
+    else running().forEach(play);
+    page.step = 0;
+    if (tweens.size || page.y !== page.scroll || running().length) frame = requestAnimationFrame(tick);
+    else frame = lastTime = 0;
+  }
+
+  function wake() {
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+
+  function tween(duration, onStep) {
+    let begun = 0;
+    const run = (time) => {
+      begun ||= time;
+      const t = unit((time - begun) / duration);
+      onStep(t);
+      if (t === 1) tweens.delete(run);
+    };
+    if (!live) {
+      onStep(1);
+      return () => {};
+    }
+    tweens.add(run);
+    wake();
+    return () => tweens.delete(run);
+  }
+
+  function scene(el, spec) {
+    if (el) scenes.push({ el, top: 0, height: 0, ...spec });
+  }
+
+  // `stops` stand more than a screen apart, as closer ones would also hold a slow scroll.
+  const halts = [];
+
+  function buildStops() {
+    if (!live) return;
+    const host = document.createElement('div');
+    host.className = 'stops';
+    host.setAttribute('aria-hidden', 'true');
+    for (const own of scenes) {
+      for (const p of own.stops ?? []) halts.push({ own, p, node: host.appendChild(document.createElement('i')) });
+    }
+    document.body.append(host);
+  }
+
+  function placeStops() {
+    for (const { own, p, node } of halts) {
+      const top = `${Math.round(own.top + p * Math.max(own.height - page.h, 0) + page.h / 2)}px`;
+      if (node.style.top !== top) node.style.top = top;
+    }
+  }
+
+  function seek(el, p) {
+    const own = scenes.find((entry) => entry.el === el);
+    scrollTo({ top: own.top + p * (own.height - page.h), behavior: 'smooth' });
+  }
+
+  // ---- Theme -----------------------------------------------------------------------------------------------------
+
+  const ACCENTS = ['vermilion', 'blue', 'purple', 'pink', 'orange', 'yellow', 'green', 'graphite'];
+  const SWATCH_FORMS = ['cookie9', 'clover', 'sunny', 'flower', 'cookie6', 'softBurst', 'clover8', 'cookie12'];
+  const theme = { picked: null, style: 'vivid', mode: 'system', auto: 'purple' };
+
+  function isDark() {
+    return theme.mode === 'system' ? darkQuery.matches : theme.mode === 'dark';
+  }
+
+  // A section wears one color from the start, and only the bar, the rail and the theme section change theirs on the
+  // way: a color that changes around a section restyles all of it, in the middle of a scroll.
+  function wear(node, accent) {
+    if (node.dataset.accent !== accent) node.dataset.accent = accent;
+    if (node.dataset.style !== theme.style) node.dataset.style = theme.style;
+  }
+
+  function paintTheme() {
+    for (const { el, step } of zones) wear(el, theme.picked ?? step ?? theme.auto);
+    const here = accentHere();
+    wear(bar, here);
+    wear(rail, here);
+    if (theme.picked) wear(root, theme.picked);
+    const shown = theme.picked ?? theme.auto;
+    if (theme.shown === shown) return;
+    theme.shown = shown;
+    for (const swatch of $$('.swatch')) swatch.setAttribute('aria-checked', String(swatch.dataset.accent === shown));
+  }
+
+  // Only what is on screen eases to a new theme. The scroll keeps it marked, as the system changes its mode before any
+  // script hears of it. The theme section changes color as it scrolls, so its parts have transitions of their own.
+  function easeOnScreen() {
+    const { y, h } = page;
+    for (const { el, step, top, height } of zones) el.classList.toggle('eases', step !== null && top < y + h && top + height > y);
+  }
+
+  function repaint() {
+    paintTheme();
+    core.engine.refresh();
+    if (!live) paintStill();
+  }
+
+  function accentHere() {
+    if (theme.picked) return theme.picked;
+    const own = zones.findLast(({ top }) => top <= page.y + page.h * 0.5) ?? zones[0];
+    return own.step ?? theme.auto;
+  }
+
+  function checkRadio(group, value) {
+    for (const button of group.children) {
+      const on = button.dataset.value === value;
+      button.setAttribute('aria-checked', String(on));
+      button.tabIndex = on ? 0 : -1;
+    }
+  }
+
+  function wireRadio(group, onPick) {
+    group.addEventListener('click', (event) => {
+      const button = event.target.closest('[role="radio"]');
+      if (button) onPick(button.dataset.value ?? button.dataset.accent);
+    });
+    group.addEventListener('keydown', (event) => {
+      const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+      if (!by) return;
+      event.preventDefault();
+      const all = $$('[role="radio"]', group);
+      const next = all[(all.indexOf(document.activeElement) + by + all.length) % all.length];
+      next.focus();
+      next.click();
+    });
+  }
+
+  // ---- Hero: the start button opens into the core -----------------------------------------------------------------
+
+  const hero = {
+    button: $('#start'),
+    glyph: $('#start-glyph'),
+    portal: $('#portal'),
+    halo: $('#halo'),
+    copy: $('#hero-copy'),
+    hint: $('#scroll-hint'),
+    chip: $('#run-chip'),
+    letters: $$('#word span'),
+    forms: $$('.hero .form[data-form]'),
+    running: 0,
+    on: false,
+    touched: false,
+  };
+  // The core slides over the hero's last screen, so the button has opened by the time it comes in.
+  const HERO_PACE = 1.26;
+  let heroAt = 0;
+
+  function setRunning(on) {
+    if (hero.on === on) return;
+    hero.on = on;
+    root.classList.toggle('running', on);
+    hero.button.setAttribute('aria-pressed', String(on));
+    hero.button.dataset.i18nLabel = on ? 'stopLabel' : 'startLabel';
+    hero.button.setAttribute('aria-label', translate(root.lang.startsWith('zh') ? 'zh' : 'en', hero.button.dataset.i18nLabel));
+    setText($('span', hero.chip), on ? 'running' : 'stopped');
+    hero.stop?.();
+    const from = hero.running;
+    hero.stop = tween(520, (t) => {
+      hero.running = lerp(from, on ? 1 : 0, easeOutBack(t));
+      drawHero(heroAt);
+    });
+  }
+
+  function drawHero(p) {
+    heroAt = p;
+    const { w, h } = page;
+    const box = hero.box;
+    if (!box) return;
+    const open = live ? smooth(span(p, 0.06, 0.8)) : 0;
+    const cover = (Math.hypot(w, h) / 0.86) * 1.04;
+    const size = box.size * (cover / box.size) ** open;
+    const cx = lerp(box.x, w / 2, open);
+    const cy = lerp(box.y, h / 2, open);
+    const turn = p * 1.7 + hero.running * 0.35;
+    const full = open > 0.995;
+    if (live) {
+      hero.portal.style.clipPath = full
+        ? 'none'
+        : `path("${shapePath('circle', 'cookie9', hero.running, { cx, cy, size, turn })}")`;
+    }
+    hero.glyph.setAttribute('d', playPausePath(hero.running));
+    hero.button.style.transform = `scale(${lerp(1, 2.4, open).toFixed(3)})`;
+    hero.button.style.opacity = 1 - span(open, 0.02, 0.26);
+    hero.button.style.visibility = open > 0.3 ? 'hidden' : '';
+    const haloSize = lerp(1, 1.12, unit(hero.running)) * (1 + open * 2.6);
+    hero.halo.style.transform = `translate(-50%,-50%) scale(${haloSize.toFixed(3)}) rotate(${(-p * 80 + hero.running * 30).toFixed(1)}deg)`;
+    hero.halo.style.opacity = 1 - span(open, 0.3, 0.6);
+    if (!live) return;
+    const away = span(p, 0, 0.5);
+    hero.copy.style.transform = `translateY(${(-away * h * 0.34).toFixed(1)}px)`;
+    hero.copy.style.opacity = 1 - span(p, 0.1, 0.3);
+    hero.copy.style.visibility = p > 0.32 ? 'hidden' : '';
+    hero.hint.style.opacity = hero.chip.style.opacity = 1 - span(p, 0.01, 0.1);
+    hero.hint.style.visibility = p > 0.12 ? 'hidden' : '';
+    hero.letters.forEach((letter, i) => {
+      letter.style.transform = `translateY(${(-p * h * (0.24 + i * 0.075)).toFixed(1)}px)`;
+    });
+    hero.forms.forEach((form, i) => {
+      const depth = [0.5, 0.85, 1.35][i];
+      const sway = [1, -1, 1][i];
+      drawForm(form, form.dataset.form, form.dataset.to, smooth(p * 1.4));
+      form.style.transform = `translateY(${(-p * h * depth).toFixed(1)}px) rotate(${(p * 120 * sway).toFixed(1)}deg)`;
+    });
+  }
+
+  scene($('.hero'), {
+    still: 0,
+    pace: 110,
+    measure() {
+      const { offsetLeft: x, offsetTop: y, offsetWidth: size } = hero.button;
+      hero.box = { x: x + size / 2, y: y + size / 2, size };
+      return () => {
+        hero.halo.style.left = `${hero.box.x}px`;
+        hero.halo.style.top = `${hero.box.y}px`;
+        if (live) return;
+        hero.button.style.setProperty('--fill', 'var(--primary)');
+        hero.button.style.clipPath = `path("${shapePath('circle', 'cookie9', 1, { cx: size / 2, cy: size / 2, size })}")`;
+      };
+    },
+    update(p) {
+      const own = p * HERO_PACE;
+      if (own > 0.03 && !hero.on && !hero.touched) setRunning(true);
+      drawHero(own);
+    },
+  });
+  drawForm(hero.halo, 'cookie12');
+  for (const form of hero.forms) drawForm(form, form.dataset.form);
+  hero.button.addEventListener('click', () => {
+    hero.touched = true;
+    setRunning(!hero.on);
+  });
+
+  // ---- Core: into the word, through the rules, to the figures ----------------------------------------------------
+
+  const RULES = [
+    ['RULE-SET', 'youtube', 'uiStreaming', 0],
+    ['IP-CIDR', '149.154.160.0/20', 'uiAuto', 2],
+    ['PROCESS-NAME', 'git', 'uiProxy', 1],
+    ['DOMAIN-SUFFIX', 'lan', 'flowDirect', 3],
+    ['RULE-SET', 'ads', 'flowReject', 4],
+  ];
+  const REJECT = 4;
+  const CORE_FORMS = ['cookie9', 'clover8', 'softBurst', 'clover', 'cookie6', 'cookie12'];
+
+  const METRICS = ['memory', 'cpu', 'throughput'];
+  const METRIC_FORMS = ['clover8', 'cookie9', 'sunny'];
+  const METRIC_STOPS = [0.745, 0.85, 0.97];
+
+  const core = {
+    el: $('#core'),
+    pin: $('#core-pin'),
+    intro: $('#core-intro'),
+    flow: $('#core-flow'),
+    perf: $('#core-perf'),
+    kind: $('#flow-kind'),
+    rule: $('#flow-rule'),
+    from: $$('#flow-src li'),
+    to: $$('#flow-dst li'),
+    rows: $$('.perf-row'),
+    metrics: $$('#perf-metrics button'),
+    engine: createEngine($('#engine')),
+    shown: { ...PERF.all },
+    set: 'all',
+    active: -1,
+    p: -1,
+    lean: [0, 0],
+    aim: [0, 0],
+  };
+  core.rule.innerHTML = '<code></code><b></b>';
+
+  function writeFigures() {
+    for (const row of core.rows) {
+      const { metric } = row.dataset;
+      const figure = $('.perf-fig', row);
+      const skipped = PERF[core.set][metric] === null;
+      row.classList.toggle('skipped', skipped);
+      if (skipped) {
+        if (figure.dataset.i18n !== 'perfLinkBound') setText(figure, 'perfLinkBound');
+      } else {
+        delete figure.dataset.i18n;
+        figure.textContent = signedPercent(core.shown[metric]);
       }
     }
-    if (glyph.t < 1) {
-      glyph.t = Math.min(1, glyph.t + step);
-      glyph.value = glyph.from + (glyph.to - glyph.from) * easeOutBack(glyph.t);
+  }
+
+  function showPerf(set) {
+    if (set === core.set) return;
+    core.set = set;
+    for (const button of $('#perf-seg').children) {
+      const on = button.dataset.value === set;
+      button.setAttribute('aria-selected', String(on));
+      button.tabIndex = on ? 0 : -1;
     }
-    drawEmblem();
-    tickFrame = shape.t < 1 || glyph.t < 1 ? requestAnimationFrame(tick) : 0;
+    setText($('#perf-scope'), PERF[set].scope);
+    const from = { ...core.shown };
+    core.stop?.();
+    core.stop = tween(700, (t) => {
+      for (const metric of METRICS) core.shown[metric] = lerp(from[metric], PERF[set][metric] ?? 0, easeOut(t));
+      writeFigures();
+      if (!live) paintStill();
+    });
   }
 
-  function animate() {
-    if (tickFrame) return;
-    tickLast = performance.now();
-    tickFrame = requestAnimationFrame(tick);
+  $('#perf-seg').addEventListener('click', (event) => {
+    const button = event.target.closest('[role="tab"]');
+    if (button) showPerf(button.dataset.value);
+  });
+  $('#perf-seg').addEventListener('keydown', (event) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const tabs = [...event.currentTarget.children];
+    const next = tabs[(tabs.indexOf(document.activeElement) + by + tabs.length) % tabs.length];
+    next.focus();
+    showPerf(next.dataset.value);
+  });
+  $('#perf-metrics').addEventListener('click', (event) => {
+    const at = METRICS.indexOf(event.target.closest('[data-metric]')?.dataset.metric);
+    if (at >= 0) seek(core.el, METRIC_STOPS[at]);
+  });
+  if (matchMedia('(hover: hover)').matches) {
+    core.pin.addEventListener('pointermove', (event) => {
+      core.aim = [event.clientX / page.w - 0.5, event.clientY / page.h - 0.5];
+    });
   }
 
-  function aimShape(target) {
-    if (target === shape.target) return;
-    shape.target = target;
-    setAccent(ACCENTS[target <= 1 ? 0 : (target - 1) % ACCENTS.length]);
-    if (reducedMotion.matches) {
-      shape.pos = shape.origin = shape.to = target;
-      shape.t = 1;
-      drawEmblem();
-      return;
-    }
-    const heading = Math.sign(shape.to - shape.pos);
-    if (shape.t < 1 && heading !== 0 && heading === Math.sign(target - shape.pos)) return;
-    shape.origin = shape.pos;
-    shape.to = nextShape(target > shape.pos ? Math.floor(shape.pos) : Math.ceil(shape.pos), target);
-    shape.t = 0;
-    animate();
+  function show(node, seen, shift = 0) {
+    node.style.opacity = seen.toFixed(3);
+    node.style.visibility = seen > 0.01 ? 'visible' : 'hidden';
+    node.style.transform = shift ? `translateY(${shift.toFixed(1)}px)` : '';
   }
 
-  // The glyph eases from where it is, so a quick second tap overshoots past play, as in the app.
-  function setRunning(on) {
-    glyph.from = glyph.value;
-    glyph.to = on ? 1 : 0;
-    glyph.t = 0;
-    if (Math.max(0, scrollY) < scene.vh * HERO_VH) aimShape(glyph.to);
-    if (!reducedMotion.matches) {
-      animate();
-      return;
-    }
-    glyph.value = glyph.to;
-    glyph.t = 1;
-    drawEmblem();
+  function placeRule(active, own) {
+    core.from.forEach((node, i) => node.classList.toggle('on', i === active));
+    core.to.forEach((node, i) => node.classList.toggle('on', i === RULES[active][3] && own > 0.56));
+    core.rule.classList.toggle('on', own > 0.3);
+    core.kind.classList.toggle('on', own > 0.3);
+    if (core.active === active) return;
+    core.active = active;
+    const [kind, value, exit] = RULES[active];
+    core.kind.textContent = kind;
+    core.rule.firstChild.textContent = `${kind},${value},`;
+    setText(core.rule.lastChild, exit);
   }
 
-  function pageTop(node) {
-    let top = 0;
-    for (; node; node = node.offsetParent) top += node.offsetTop;
-    return top;
-  }
-
-  function pageLeft(node) {
-    let left = 0;
-    for (; node; node = node.offsetParent) left += node.offsetLeft;
-    return left;
-  }
-
-  // The emblem's box is where it docks; the spot in the hero is where it starts. Wide, the dock's view sticks to the
-  // top of the viewport, so the emblem holds still there while it grows and crosses to the left.
-  function measure() {
-    const emblem = $('#emblem');
-    const spot = $('#spot');
-    const size = emblem.offsetWidth;
-    const docks = wide.matches;
-    const dockTop = docks ? 0 : pageTop($('#dock'));
-    scene = {
-      vh: innerHeight,
-      wide: docks,
-      dx: pageLeft(spot) + spot.offsetWidth / 2 - (emblem.offsetLeft + size / 2),
-      dy: pageTop(spot) + spot.offsetHeight / 2 - (dockTop + emblem.offsetTop + size / 2),
-      scale: spot.offsetWidth / size,
-      changelog: pageTop($('#changelog')),
-      lastScroll: Math.max(0, scrollY),
-      part: -1,
-      docking: 0,
-      spin: 0,
-      shapeKey: null,
-      glyphKey: null,
+  function engineAt(spot, extra) {
+    return {
+      time: page.time / 1000,
+      step: page.step,
+      at: 0,
+      drift: 0,
+      side: 0,
+      lean: core.lean,
+      room: Infinity,
+      reference: 0,
+      fine: page.wide ? 1 : 0.62,
+      beat: 1,
+      grow: [1, 1],
+      lanes: core.lanes,
+      lit: [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]],
+      core: ['cookie9', 'cookie9', 0],
+      form: ['clover8', 'clover8', 0],
+      share: 1,
+      ...spot,
+      ...extra,
     };
-    emblem.classList.add('ready');
   }
 
-  function drawEmblem() {
-    const lower = Math.max(0, Math.floor(shape.pos));
-    const shapeKey = shape.pos.toFixed(4);
-    if (shapeKey !== scene.shapeKey) {
-      scene.shapeKey = shapeKey;
-      $('#emblem-path').setAttribute('d', morphPath(morphOf(lower), shape.pos - lower));
-    }
-    // Each morph turns the shape a ninth of a turn, as the app's start button does, on top of the scroll's own spin.
-    const turn = scene.spin + 40 * shape.pos;
-    $('.emblem-shape').style.transform = `rotate(${turn.toFixed(2)}deg)`;
-    const glyphKey = glyph.value.toFixed(4);
-    if (glyphKey !== scene.glyphKey) {
-      scene.glyphKey = glyphKey;
-      $('#emblem-glyph').setAttribute('d', playPausePath(glyph.value));
-    }
-    $('.emblem-glyph').style.opacity = String(1 - unit(scene.docking * 2.5));
+  // Without the scroll the same canvas lies under the whole section and holds one drawing of each part.
+  function paintStill() {
+    core.engine.begin();
+    core.engine.engine(engineAt(core.hub));
+    core.spots.forEach((spot, i) => {
+      const form = [METRIC_FORMS[i], METRIC_FORMS[i], 0];
+      core.engine.engine(engineAt(spot, { side: 1, form, share: 1 + core.shown[METRICS[i]] / 100 }));
+    });
   }
 
-  function moveEmblem(scroll) {
-    const { vh } = scene;
-    const still = reducedMotion.matches;
-    const travel = (scroll - vh * 0.1) / (vh * (DOCKED_VH - 0.1));
-    const docking = scene.wide && (still ? (travel >= 0.8 ? 1 : 0) : smooth(travel));
-    const grow = scene.wide ? (still ? docking : smooth(scroll / (vh * 0.25))) : still ? 0 : unit(scroll / (vh * 0.6));
-    scene.docking = docking;
-    scene.spin = still ? 0 : (scroll / vh) * 30;
-    const scale = scene.wide ? scene.scale + (1 - scene.scale) * grow : scene.scale * (1 + 0.15 * grow);
-    const emblem = $('#emblem');
-    const x = (scene.dx * (1 - docking)).toFixed(1);
-    const y = (scene.dy * (1 - docking)).toFixed(1);
-    emblem.style.transform = `translate(${x}px, ${y}px) scale(${scale.toFixed(4)})`;
-    emblem.classList.toggle('live', docking < 0.5);
+  scene(core.el, {
+    moves: true,
+    stops: [0, 0.319, 0.529, METRIC_STOPS[0], METRIC_STOPS[2]],
+    pace: [[0, 120], [0.2, 120], [0.3, 70], [1, 70]],
+    measure() {
+      core.flow.style.transform = core.perf.style.transform = '';
+      const base = core.pin.getBoundingClientRect();
+      const boxOf = (node) => {
+        const r = node.getBoundingClientRect();
+        return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, w: r.width, h: r.height };
+      };
+      const hub = boxOf($('#flow-core'));
+      core.hub = { x: hub.x, y: hub.y, u: hub.w / 1.1 };
+      core.lanes = RULES.map(([, , , exit], i) => {
+        const from = boxOf(core.from[i]);
+        const to = boxOf(core.to[exit]);
+        const stopped = exit === REJECT;
+        const start = [from.x + from.w / 2 + (page.wide ? 9 : 6), from.y];
+        const end = [to.x - to.w / 2 - (page.wide ? 9 : 6), to.y];
+        const lane = { stopped };
+        const aside = (row) => hub.w * (Math.abs(row - 2) === 2 ? 0.1 : 0.3);
+        lane.into =
+          page.wide || i === 2
+            ? laneAcross(start, [hub.x - hub.w * 0.24, hub.y + (i - 2) * hub.h * 0.15], page.wide ? 9 : 5)
+            : laneAround(start, [hub.x - aside(i), hub.y], 5);
+        lane.out =
+          page.wide || exit === 2
+            ? laneAcross([hub.x + hub.w * 0.24, hub.y + (exit - 2) * hub.h * 0.15], end, page.wide ? 9 : 5, stopped ? 0.52 : 1)
+            : laneAround(end, [hub.x + aside(exit), hub.y], 5, { back: true, share: stopped ? 0.6 : 1 });
+        return lane;
+      });
+      const stage = boxOf($('#perf-stage'));
+      core.stage = { x: stage.x, y: stage.y, reference: Math.min(stage.w, stage.h) * 0.94 };
+      core.spots = $$('.perf-spot').map((node) => {
+        const spot = boxOf(node);
+        return { x: spot.x, y: spot.y, u: 0, reference: spot.w };
+      });
+      const { clientWidth, clientHeight } = core.pin;
+      return () => {
+        core.engine.resize(clientWidth, clientHeight);
+        core.p = -1;
+        writeFigures();
+        if (live) return;
+        placeRule(0, 1);
+        paintStill();
+      };
+    },
+    update(p, past) {
+      if (!live) return;
+      const { engine, hub, stage } = core;
+      const enter = unit((past + page.h) / page.h);
+      core.lean = core.lean.map((value, i) => lerp(value, core.aim[i], 1 - Math.exp(-page.step / 220)));
+      const zoom = span(p, 0.045, 0.2);
+      const at = span(p, 0.27, 0.62) * RULES.length;
+      const active = Math.min(Math.floor(at), RULES.length - 1);
+      const own = at - active;
+      const metric = smooth(span(p, 0.775, 0.825)) + smooth(span(p, 0.88, 0.93));
 
-    // style.css keys the docked titles, the emblem's number and the downloads' reveal off data-part.
-    let part = 0;
-    if (scene.wide && docking > 0.9) part = scroll + vh * 0.55 >= scene.changelog ? 2 : 1;
-    if (part !== scene.part) {
-      scene.part = part;
-      root.dataset.part = String(part);
+      if (core.p !== p) {
+        core.p = p;
+        show(core.intro, 1 - span(p, 0.03, 0.075), -zoom * page.h * 0.5);
+        const flowOn = smooth(span(p, 0.2, 0.255));
+        show(core.flow, flowOn * (1 - smooth(span(p, 0.625, 0.66))), (1 - flowOn) * 70);
+        const perfOn = smooth(span(p, 0.665, 0.71));
+        show(core.perf, perfOn, (1 - perfOn) * 70);
+        placeRule(active, own);
+        core.rows.forEach((row, i) => {
+          row.style.transform = `translateY(${((i - metric) * 108).toFixed(2)}%)`;
+          row.style.opacity = unit(1.6 - Math.abs(i - metric) * 2).toFixed(3);
+        });
+        core.metrics.forEach((button, i) => button.setAttribute('aria-pressed', String(i === Math.round(metric))));
+      }
+
+      engine.begin();
+      const eye = zoom < 1 ? engine.word({ zoom, enter, hub }) : { ...hub, room: Infinity };
+      const pos = active + smooth(span(own, 0.24, 0.5));
+      const k = Math.min(Math.floor(pos), CORE_FORMS.length - 2);
+      const side = smooth(span(p, 0.63, 0.71));
+      const m = Math.min(Math.floor(metric), METRICS.length - 2);
+      const values = METRICS.map((name) => core.shown[name]);
+      const lit = [
+        RULES.map((_, i) => (i === active ? smooth(span(own, 0, 0.12)) * (1 - smooth(span(own, 0.92, 1))) : 0)),
+        RULES.map((_, i) => (i === active ? smooth(span(own, 0.44, 0.58)) * (1 - smooth(span(own, 0.92, 1))) : 0)),
+      ];
+      engine.engine(
+        engineAt(null, {
+          x: lerp(eye.x, stage.x, side),
+          y: lerp(eye.y, stage.y, side),
+          u: hub.u,
+          reference: stage.reference,
+          at: p * 4,
+          drift: smooth(span(p, 0.3, 0.62)),
+          side,
+          room: eye.room,
+          beat: 1 + Math.sin(unit((own - 0.26) / 0.3) * Math.PI) * 0.09,
+          grow: [smooth(span(p, 0.2, 0.27)), smooth(span(p, 0.235, 0.3))],
+          lit,
+          core: [CORE_FORMS[k], CORE_FORMS[k + 1], pos - k],
+          form: [METRIC_FORMS[m], METRIC_FORMS[m + 1], metric - m],
+          share: 1 + lerp(values[m], values[m + 1], metric - m) / 100,
+        }),
+      );
+    },
+  });
+
+  for (const row of $$('.proto-row')) {
+    // A row is wider than the page, so it repeats once to stay full while it drifts.
+    for (const item of [...row.children]) {
+      const copy = item.cloneNode(true);
+      copy.setAttribute('aria-hidden', 'true');
+      row.append(copy);
     }
+  }
+  scene($('#proto'), {
+    update(_, past) {
+      if (!live) return;
+      for (const row of $$('.proto-row')) {
+        const drift = Number(row.dataset.drift);
+        const x = (past + page.h) * 0.34;
+        row.style.transform = `translateX(${(drift < 0 ? -x : x - page.w * 0.9).toFixed(1)}px)`;
+      }
+    },
+  });
 
-    const hero = vh * HERO_VH;
-    aimShape(scroll < hero ? glyph.to : 2 + Math.floor((scroll - hero) / (vh * STEP_VH)));
-    drawEmblem();
+  // ---- Platforms: one dashboard, from a phone to a desktop -------------------------------------------------------
+
+  function buildDash(host) {
+    const dash = createDash(host);
+    for (const svg of $$('svg[data-form]', dash.root)) drawForm(svg, svg.dataset.form);
+    return dash;
   }
 
-  // Scroll-driven CSS animations stutter in Android WebView at 120 Hz, so the emblem and the hero copy follow the
-  // scroll position from script instead.
-  function followScroll() {
-    const scroll = Math.max(0, scrollY);
-    const { vh } = scene;
-    const delta = scroll - scene.lastScroll;
-    scene.lastScroll = scroll;
-    const bar = $('#bar');
-    if (scroll < vh * 0.1 || delta < -6) bar.classList.remove('away');
-    else if (delta > 6) bar.classList.add('away');
+  const plat = { stage: $('#device'), views: $('#plat-views'), dash: buildDash($('#device')) };
 
-    moveEmblem(scroll);
-    const copy = $('#hero-copy');
-    if (reducedMotion.matches) {
-      copy.style.visibility = scene.docking === 1 ? 'hidden' : '';
-      return;
-    }
-    const fade = unit((scroll - vh * 0.06) / (vh * 0.26));
-    copy.style.opacity = fade > 0 ? String(1 - fade) : '';
-    copy.style.transform = fade > 0 ? `translateY(${(-scroll * 0.2).toFixed(1)}px)` : '';
-    copy.style.visibility = fade === 1 ? 'hidden' : '';
-    $('#scroll-hint').style.opacity = String(Math.max(0, 1 - scroll / (vh * 0.15)));
+  function placeDash(dash, at, fit) {
+    const { w, h } = dash.layout(at);
+    const scale = Math.min(fit.w / (w + 20), fit.h / (h + 18));
+    dash.root.style.transform = `translate(-50%,-50%) scale(${scale.toFixed(4)})`;
   }
+
+  scene($('#platforms'), {
+    still: 1,
+    stops: [0, 0.9],
+    pace: 45,
+    measure() {
+      plat.fit = { w: plat.stage.clientWidth, h: plat.stage.clientHeight };
+      return () => plat.dash.measure();
+    },
+    update(p) {
+      const at = span(p, 0.06, 0.86);
+      placeDash(plat.dash, at, plat.fit);
+      showView(plat.views, at < 0.5 ? 0 : 1);
+    },
+  });
+  wireViews(plat.views, (i) => {
+    if (live) return seek($('#platforms'), i);
+    placeDash(plat.dash, i, plat.fit);
+    showView(plat.views, i);
+  });
+
+  // ---- Interface: the levels of one card, then the curve of its corner -------------------------------------------
+
+  // The tones .agents/surfaces.md gives the page, card and block levels, light then dark.
+  const LEVEL_TONES = [[94, 6], [98, 15], [94, 21]];
+  const ui = { stage: $('#ui-stage'), steps: $$('#ui-steps article'), levels: $$('#levels li') };
+  ui.stage.innerHTML =
+    '<svg class="form ui-form" viewBox="0 0 1000 1000"><path/></svg>' +
+    '<div class="stack"><div class="lv lv-page"><div class="print"><i></i></div></div><div class="lv lv-card"><div class="print"><i></i><i></i><i></i></div></div>' +
+    '<div class="lv lv-block"><i></i><i></i><i></i></div>' +
+    '<div class="lv lv-mark"><svg class="lv-go" viewBox="0 0 1000 1000"><path/></svg><svg class="lv-pause" viewBox="0 0 24 24"><path d="M9 6.900v10.200M15 6.900v10.200"/></svg><i class="lv-pick" data-i18n="uiRule"></i><i class="sw on"></i><i class="sw"></i></div>' +
+    '<div class="lv lv-text"><b data-i18n="uiStatus"></b><strong>203.0.113.42</strong><span class="s2" data-i18n="uiGlobal"></span><span class="s3" data-i18n="uiDirect"></span><em class="t1" data-i18n="uiSystemProxy"></em><em class="t2" data-i18n="uiTun"></em></div></div>' +
+    '<svg class="comb"><path class="comb-fill"/><path class="comb-hair"/><path class="comb-top"/><path class="comb-edge"/></svg>' +
+    '<p class="comb-key"><span data-i18n="cornerPlain"></span><span data-i18n="cornerSuper"></span></p>';
+  drawForm($('.lv-go', ui.stage), 'cookie9');
+  const stack = $('.stack', ui.stage);
+  const planes = $$('.lv', ui.stage);
+  const prints = $$('.print', ui.stage);
+  const uiForm = $('.ui-form', ui.stage);
+  // Where each level comes to stand, with everything drawn on them kept on the topmost one.
+  const LEVEL_RISE = [-128, 0, 128, 129, 130];
+  const comb = $('.comb', ui.stage);
+  const combKeys = $$('.comb-key span', ui.stage);
+
+  // The corner of a rounded square as |x|^n + |y|^n = 1: n = 2 over one radius is the arc, and stretching it over
+  // 1.53 radii with n = 3.26 keeps the middle of the bend where the arc has it, as Apple's continuous corner does.
+  function drawComb(morph, shown) {
+    const size = ui.size;
+    if (!size) return;
+    const radius = size * 0.5;
+    const reach = radius * lerp(1, 1.53, morph);
+    const power = lerp(2, 3.26, morph);
+    const inset = size * 0.24;
+    const end = size * 1.3;
+    const line = [[end, inset]];
+    const FINE = 400;
+    for (let i = 0; i <= FINE; i++) {
+      const angle = (i / FINE) * (Math.PI / 2);
+      line.push([inset + reach * (1 - Math.sin(angle) ** (2 / power)), inset + reach * (1 - Math.cos(angle) ** (2 / power))]);
+    }
+    line.push([inset, end]);
+    // Resampled evenly along the edge, so the hairs stand at equal distances and their height alone reads as curvature.
+    const lengths = [0];
+    for (let i = 1; i < line.length; i++) lengths.push(lengths[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    const total = lengths[lengths.length - 1];
+    const HAIRS = 150;
+    const step = total / HAIRS;
+    const even = [];
+    for (let i = 0, j = 0; i <= HAIRS; i++) {
+      while (j < line.length - 2 && lengths[j + 1] < i * step) j++;
+      const t = (i * step - lengths[j]) / (lengths[j + 1] - lengths[j] || 1);
+      even.push([lerp(line[j][0], line[j + 1][0], t), lerp(line[j][1], line[j + 1][1], t)]);
+    }
+    const near = (i) => even[Math.min(Math.max(i, 0), HAIRS)];
+    const bends = even.map(([x, y], i) => {
+      const [ax, ay] = near(i - 2);
+      const [bx, by] = near(i + 2);
+      if (i < 2 || i > HAIRS - 2) return 0;
+      const bend = Math.abs(Math.atan2(y - ay, x - ax) - Math.atan2(by - y, bx - x));
+      return Math.min(bend, TAU - bend) / (2 * step);
+    });
+    const scale = size * size * 0.085 * shown;
+    let edge = '';
+    let hair = '';
+    let top = '';
+    even.forEach(([x, y], i) => {
+      const [ax, ay] = near(i - 1);
+      const [bx, by] = near(i + 1);
+      const long = Math.hypot(bx - ax, by - ay) || 1;
+      const tip = `${(x + ((by - ay) / long) * -bends[i] * scale).toFixed(1)} ${(y + (-(bx - ax) / long) * -bends[i] * scale).toFixed(1)}`;
+      edge += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+      top += `${i ? 'L' : 'M'}${tip}`;
+      if (bends[i] * scale > 1) hair += `M${x.toFixed(1)} ${y.toFixed(1)}L${tip}`;
+    });
+    const [fill, hairPath, topPath, edgePath] = comb.children;
+    fill.setAttribute('d', `${edge}H${end}Z`);
+    hairPath.setAttribute('d', hair);
+    topPath.setAttribute('d', top);
+    edgePath.setAttribute('d', edge);
+  }
+
+  function labelLevels() {
+    const dark = isDark();
+    ui.levels.forEach((node, i) => (node.lastElementChild.textContent = LEVEL_TONES[i][dark ? 1 : 0]));
+  }
+
+  // The canvas reads its colors as it draws, and only the scroll makes it draw again.
+  function followTheme() {
+    labelLevels();
+    repaint();
+  }
+
+  scene($('#interface'), {
+    still: 0.42,
+    stops: [0, 0.42, 0.96],
+    pace: [[0, 90], [0.55, 90], [0.7, 60], [1, 60]],
+    measure() {
+      ui.size = Math.min(ui.stage.clientWidth, ui.stage.clientHeight);
+      return () => {
+        comb.setAttribute('viewBox', `0 0 ${ui.size} ${ui.size}`);
+        stack.style.setProperty('--k', (ui.size / 560).toFixed(3));
+      };
+    },
+    update(p, past) {
+      const stepAt = p < 0.32 ? 0 : p < 0.64 ? 1 : 2;
+      if (live) {
+        const stops = [0.32, 0.64];
+        ui.steps.forEach((step, i) => {
+          const come = i === 0 ? 1 : smooth(span(p, stops[i - 1], stops[i - 1] + 0.07));
+          const go = i === 2 ? 0 : smooth(span(p, stops[i] - 0.05, stops[i] + 0.01));
+          step.style.opacity = come * (1 - go);
+          step.style.transform = `translateY(${((1 - come) * 70 - go * 70).toFixed(1)}px)`;
+          step.style.visibility = come * (1 - go) < 0.02 ? 'hidden' : '';
+        });
+      }
+      const joined = 1 - smooth(span(p, 0.6, 0.7));
+      const tilt = smooth(span(p, 0.03, 0.38)) * joined;
+      const apart = smooth(span(p, 0.23, 0.4)) * joined;
+      const level = live && stepAt === 1 ? Math.min(Math.floor(span(p, 0.38, 0.6) * 3), 2) : -1;
+      stack.style.transform = `scale(calc(var(--k) * ${lerp(0.94, 0.8, tilt).toFixed(3)})) translate(${(tilt * 6).toFixed(1)}px,${(apart * -8).toFixed(1)}px) rotateX(${(tilt * 56).toFixed(2)}deg) rotateZ(${(tilt * -42).toFixed(2)}deg)`;
+      stack.style.opacity = 1 - smooth(span(p, 0.66, 0.73));
+      planes.forEach((plane, i) => {
+        plane.style.transform = `translateZ(${(LEVEL_RISE[i] * apart).toFixed(1)}px)`;
+        plane.classList.toggle('lit', i === level);
+      });
+      ui.levels.forEach((node, i) => node.classList.toggle('on', i === level));
+      for (const print of prints) print.style.opacity = apart;
+      const bloom = (live ? smooth(span(past + page.h * 0.7, 0, page.h * 0.7)) : 1) * (1 - smooth(span(p, 0.6, 0.72)));
+      drawForm(uiForm, 'cookie12', 'flower', smooth(span(p, 0.05, 0.42)) * 0.55);
+      uiForm.style.transform = `translate(-50%,-50%) scale(${lerp(0.55, 1, bloom).toFixed(3)}) rotate(${(p * 110).toFixed(1)}deg)`;
+      uiForm.style.opacity = unit(bloom * 1.6).toFixed(3);
+      const comb0 = smooth(span(p, 0.68, 0.76));
+      comb.style.opacity = comb0;
+      if (comb0 > 0 || !live) {
+        const morph = smooth(span(p, 0.8, 0.94));
+        drawComb(morph, smooth(span(p, 0.7, 0.8)));
+        combKeys[0].classList.toggle('on', morph < 0.5);
+        combKeys[1].classList.toggle('on', morph >= 0.5);
+      }
+      combKeys[0].parentNode.style.opacity = comb0;
+    },
+  });
+
+  // ---- Theme: a color grows out of its swatch until it fills the screen --------------------------------------------
+
+  const swatches = $('#swatches');
+  swatches.innerHTML = ACCENTS.map(
+    (accent, i) =>
+      `<button class="swatch" type="button" role="radio" data-accent="${accent}" data-style="vivid" aria-checked="false">` +
+      `<svg viewBox="0 0 1000 1000" aria-hidden="true"><path/></svg><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.500 12.500 3.700 3.700 7.300-8"/></svg>` +
+      `<span data-i18n="color${accent[0].toUpperCase()}${accent.slice(1)}"></span></button>`,
+  ).join('');
+  const swatchNodes = [...swatches.children];
+  swatchNodes.forEach((node, i) => drawForm(node.firstChild, SWATCH_FORMS[i]));
+  // The colors the scroll goes through, from the one of the section before to the one of the section after.
+  const COLOR_WALK = ['purple', 'blue', 'green', 'orange'];
+  const skins = $('#skins');
+  skins.innerHTML = [...COLOR_WALK, null]
+    .map((accent) => `<div class="${accent ? 'skin' : 'skin-front'}" data-accent="${accent ?? COLOR_WALK[0]}" data-style="${theme.style}"></div>`)
+    .join('');
+  const front = skins.lastChild;
+  const layers = [...skins.children].slice(0, -1);
+  const preview = { stage: $('#theme-stage'), dashes: layers.map(buildDash), origins: {}, busy: false, at: COLOR_WALK[0] };
+
+  function skinOf(accent, other) {
+    const own = layers.find((layer) => layer !== other && layer.dataset.accent === accent) ?? layers.find((layer) => layer !== other);
+    wear(own, accent);
+    return own;
+  }
+
+  function paintSkins(from, to, t) {
+    const moving = from !== to && t > 0 && t < 1;
+    preview.at = t < 0.5 ? from : to;
+    const under = skinOf(t < 1 ? from : to);
+    const over = moving ? skinOf(to, under) : null;
+    for (const layer of layers) {
+      layer.style.opacity = layer === under || layer === over ? 1 : 0;
+      layer.style.zIndex = layer === over ? 2 : 0;
+      if (layer !== over) layer.style.clipPath = '';
+    }
+    front.style.visibility = moving ? 'visible' : 'hidden';
+    if (!moving) return;
+    wear(front, to);
+    const { x, y, size } = preview.origins[to];
+    const full = 2.1 * Math.hypot(Math.max(x, page.w - x), Math.max(y, page.h - y));
+    const form = SWATCH_FORMS[ACCENTS.indexOf(to)];
+    const k = smooth(t);
+    const grown = (rim) =>
+      `path("${shapePath(form, 'circle', smooth(k * 1.6 - 0.6), { cx: x, cy: y, size: size * (full / size) ** k + rim, turn: t * 1.4 })}")`;
+    front.style.clipPath = grown(64 * Math.sin(Math.PI * Math.sqrt(t)));
+    over.style.clipPath = grown(0);
+  }
+
+  scene($('#theme'), {
+    stops: [0, 0.97],
+    pace: 50,
+    measure() {
+      const base = skins.getBoundingClientRect();
+      const box = preview.stage.getBoundingClientRect();
+      for (const node of swatchNodes) {
+        const own = node.firstChild.getBoundingClientRect();
+        preview.origins[node.dataset.accent] = {
+          x: own.left - base.left + own.width / 2,
+          y: own.top - base.top + own.height / 2,
+          size: node.firstChild.clientWidth,
+        };
+      }
+      return () => {
+        for (const dash of preview.dashes) {
+          const { w, h } = dash.layout(1);
+          const scale = Math.min(box.width / (w + 4), box.height / (h + 4));
+          dash.root.style.left = `${(box.left - base.left + box.width / 2).toFixed(1)}px`;
+          dash.root.style.top = `${(box.top - base.top + box.height / 2).toFixed(1)}px`;
+          dash.root.style.transform = `translate(-50%,-50%) scale(${scale.toFixed(4)})`;
+        }
+      };
+    },
+    update(p) {
+      if (live) {
+        swatchNodes.forEach((node, i) => {
+          node.firstChild.style.transform = `rotate(${(p * 120 * (i % 2 ? -1 : 1)).toFixed(1)}deg)`;
+        });
+      }
+      if (preview.busy) return;
+      if (theme.picked) return paintSkins(theme.picked, theme.picked, 0);
+      const at = span(p, 0.03, 0.97) * (COLOR_WALK.length - 1);
+      const step = Math.min(Math.floor(at), COLOR_WALK.length - 2);
+      paintSkins(COLOR_WALK[step], COLOR_WALK[step + 1], span(at - step, 0.08, 0.92));
+      theme.auto = preview.at;
+    },
+  });
+
+  function pickAccent(accent) {
+    const from = preview.at;
+    theme.picked = accent;
+    repaint();
+    preview.stop?.();
+    preview.busy = from !== accent;
+    if (!preview.busy) return paintSkins(accent, accent, 0);
+    preview.stop = tween(900, (t) => {
+      paintSkins(from, accent, t);
+      if (t === 1) preview.busy = false;
+    });
+  }
+
+  wireRadio(swatches, pickAccent);
+  wireRadio($('#style-seg'), (style) => {
+    theme.style = style;
+    theme.picked ||= preview.at;
+    for (const node of skins.children) node.dataset.style = style;
+    checkRadio($('#style-seg'), style);
+    followTheme();
+  });
+  wireRadio($('#mode-seg'), (mode) => {
+    theme.mode = mode;
+    if (mode === 'system') delete root.dataset.theme;
+    else root.dataset.theme = mode;
+    checkRadio($('#mode-seg'), mode);
+    followTheme();
+  });
+  checkRadio($('#style-seg'), 'vivid');
+  checkRadio($('#mode-seg'), 'system');
+  darkQuery.addEventListener('change', followTheme);
+  labelLevels();
+
+  // ---- Features: the app's deck of cards ---------------------------------------------------------------------------
+
+  // The poses of live_status_deck.dart in lib/views/dashboard/widgets, for a card 320 wide: from the card that has
+  // left the front to the one fading in behind the rest, as x, y, z, tilt, turn and opacity.
+  const DECK_POSES = [
+    [0, 110, 80, -14, 0, 0],
+    [0, 0, 0, 0, 0, 1],
+    [-10, -44, -70, 14, 8, 1],
+    [10, -92, -140, 24, -8, 0.85],
+    [0, -120, -220, 32, 0, 0],
+  ];
+  const DECK_WIDTH = 320;
+  // The part of the section's scroll that turns the cards.
+  const DECK_SPAN = [0.03, 0.97];
+  const deck = { cards: $$('.deck-card'), views: $('#feat-views'), scale: 1, at: 0 };
+  for (const svg of $$('#deck svg[data-form]')) drawForm(svg, svg.dataset.form);
+
+  function deckPose(depth) {
+    const t = Math.min(Math.max(depth, -1), 3) + 1;
+    const i = Math.min(Math.floor(t), DECK_POSES.length - 2);
+    return DECK_POSES[i].map((value, k) => lerp(value, DECK_POSES[i + 1][k], t - i));
+  }
+
+  // The deck goes round: a card that passes the front leaves forward, then drops in again behind the last one.
+  function deckSlot(offset) {
+    const count = deck.cards.length;
+    let depth = ((offset % count) + count) % count;
+    let seen = 1;
+    if (depth > count - 1) {
+      const passed = count - depth;
+      depth = passed <= 0.5 ? -passed * 2 : count - (passed * 2 - 1);
+      if (passed > 0.5) seen = passed * 2 - 1;
+    }
+    const pose = deckPose(depth);
+    pose[5] *= seen;
+    return { depth, pose };
+  }
+
+  function placeDeck(at) {
+    deck.at = at;
+    deck.cards.forEach((card, i) => {
+      const { depth, pose } = deckSlot(i - at);
+      const [x, y, z, tilt, turn, opacity] = pose;
+      const k = deck.scale;
+      card.style.opacity = opacity.toFixed(3);
+      card.style.visibility = opacity > 0.004 ? 'visible' : 'hidden';
+      card.style.zIndex = Math.round(50 - depth * 10);
+      card.style.setProperty('--deep', unit(depth / 2).toFixed(3));
+      card.style.transform =
+        `translate(-50%,-50%) perspective(${(1000 * k).toFixed(0)}px) translate3d(${(x * k).toFixed(1)}px,${(y * k).toFixed(1)}px,${(z * k).toFixed(1)}px) ` +
+        `rotateX(${tilt.toFixed(2)}deg) rotateY(${turn.toFixed(2)}deg)`;
+    });
+    showView(deck.views, Math.round(at) % deck.cards.length);
+  }
+
+  scene($('#features'), {
+    stops: [0, 0.5, DECK_SPAN[1]],
+    pace: 45,
+    measure() {
+      deck.scale = deck.cards[0].offsetWidth / DECK_WIDTH;
+      const net = $('#v-net');
+      const w = net.clientWidth;
+      const h = net.clientHeight;
+      return () => {
+        $('.v-net-wires', net).setAttribute('viewBox', `0 0 ${w} ${h}`);
+        $('.v-net-wires path', net).setAttribute(
+          'd',
+          `M${w * 0.5} ${h * 0.2}L${w * 0.2} ${h * 0.62}M${w * 0.5} ${h * 0.2}L${w * 0.8} ${h * 0.62}M${w * 0.2} ${h * 0.62}H${w * 0.8}`,
+        );
+        if (!live) placeDeck(deck.at);
+      };
+    },
+    update(p) {
+      if (!live) return;
+      const at = span(p, ...DECK_SPAN) * (deck.cards.length - 1);
+      const from = Math.floor(at);
+      placeDeck(from + smooth(span(at - from, 0.2, 0.8)));
+    },
+  });
+  wireViews(deck.views, (i) => {
+    if (live) seek($('#features'), lerp(...DECK_SPAN, i / (deck.cards.length - 1)));
+    else placeDeck(i);
+  });
+
+  // ---- Download, edges and footer --------------------------------------------------------------------------------
+
+  const getForm = $('.form-get');
+  drawForm(getForm, 'cookie9');
+  scene($('#download'), {
+    stops: [0],
+    update(_, past) {
+      if (!live) return;
+      const seen = unit((past + page.h) / (page.h * 1.8));
+      drawForm(getForm, getForm.dataset.form, getForm.dataset.to, smooth(seen));
+      getForm.style.transform = `translateY(${((1 - seen) * page.h * 0.3).toFixed(1)}px) rotate(${(seen * 140).toFixed(1)}deg)`;
+    },
+  });
+
+  const EDGE = { height: 44, period: 132, swing: 15 };
+  const edges = $$('[data-edge]').map((svg) => ({ svg, path: svg.firstElementChild, up: svg.classList.contains('edge-top') }));
+
+  function drawEdge(edge) {
+    if (!near(edge.top, 0)) return;
+    const { w, y } = page;
+    const half = EDGE.period / 2;
+    const phase = live ? (y * 0.35 * (edge.up ? -1 : 1)) % EDGE.period : 0;
+    const mid = EDGE.height / 2;
+    let x = -EDGE.period + (phase - (phase < 0 ? 0 : EDGE.period));
+    let sign = 1;
+    let d = `M${x.toFixed(1)} ${edge.up ? EDGE.height : 0}V${mid}`;
+    for (; x < w + half; x += half, sign = -sign) {
+      d += `Q${(x + half / 2).toFixed(1)} ${mid + EDGE.swing * sign * 1.4} ${(x + half).toFixed(1)} ${mid}`;
+    }
+    write(edge.path, `${d}V${edge.up ? EDGE.height : 0}Z`);
+    edge.svg.setAttribute('viewBox', `0 0 ${w} ${EDGE.height}`);
+  }
+
+  const footWord = $('#foot-word');
+  footWord.innerHTML = [...'FlClash'].map((letter) => `<span>${letter}</span>`).join('');
+  scene($('#foot'), {
+    update() {
+      if (!live) return;
+      const seen = unit((page.y + page.h - scenes[scenes.length - 1].top) / scenes[scenes.length - 1].height);
+      [...footWord.children].forEach((letter, i) => {
+        letter.style.transform = `translateY(${((1 - smooth(span(seen, i * 0.05, 0.7 + i * 0.05))) * 70).toFixed(1)}%)`;
+      });
+    },
+  });
+
+  // ---- Bar and rail ----------------------------------------------------------------------------------------------
+
+  const bar = $('#bar');
+  const rail = $('#rail');
+  const [railAhead, railPast, needle] = $('#rail-ticks').children;
+  const stops = $$('a[data-part]', rail).map((link) => ({ link, el: $(link.hash), top: 0 }));
+  const grounds = [['#core', 'field'], ['#platforms', 'tint'], ['#theme', 'tint'], ['#download', 'field']].map(([id, name]) => ({ name, el: $(id) }));
+  let worn = 'vermilion';
+  const zones = $$('main > section, #foot').map((el) => {
+    worn = el.dataset.accentStep ?? worn;
+    return { el, step: el.id === 'theme' ? null : worn, top: 0, height: 0 };
+  });
+  for (const el of [bar, rail, ...zones.map((zone) => zone.el)]) el.classList.add('zone');
+  const TICKS = 6;
+  const RAIL = 44;
+  let barFrom = 0;
+  let footTop = Infinity;
+
+  const railGap = () => Math.min(Math.max(page.w * 0.11, 88), 156);
+
+  // Where the page is along the stops. The axis rests on a stop for as long as its section fills the screen, so the
+  // needle stands on the tick of the name it picks, and moves on while the next section comes in.
+  function railPlace(y) {
+    const { h } = page;
+    const last = stops.length - 1;
+    const early = h * 0.1;
+    let i = last;
+    while (i > 0 && y < stops[i].top - early) i--;
+    const next = i < last ? stops[i + 1].top : footTop;
+    const leave = Math.max(next - h, stops[i].top + 1);
+    return { at: i < last ? i + smooth(span(y, leave, next - early)) : i, read: i + span(y, stops[i].top, leave) };
+  }
+
+  function groundAt(y) {
+    const under = grounds.find(({ el }) => {
+      const own = scenes.find((entry) => entry.el === el);
+      return y >= own.top && y < own.top + own.height;
+    });
+    return under?.name ?? 'page';
+  }
+
+  function drawRail() {
+    const { w, y } = page;
+    const { at, read } = railPlace(y);
+    const gap = railGap();
+    const from = w / 2 - at * gap;
+    const paths = ['', ''];
+    for (let i = 0; i <= (stops.length - 1) * TICKS; i++) {
+      const own = i / TICKS;
+      const long = (i % TICKS ? 5 : 11) + 5 * Math.exp(-(((own - at) / 0.42) ** 2));
+      paths[own <= read + 0.01 ? 1 : 0] += `M${(from + own * gap).toFixed(1)} 0v${long.toFixed(1)}`;
+    }
+    write(railAhead, paths[0]);
+    write(railPast, paths[1]);
+    write(needle, `M${(w / 2).toFixed(1)} 0v17`);
+    const ground = groundAt(y + page.view - RAIL / 2);
+    if (rail.dataset.ground !== ground) rail.dataset.ground = ground;
+    const now = Math.round(at);
+    stops.forEach(({ link }, i) => {
+      link.style.transform = `translateX(${(from + (i - 0.5) * gap).toFixed(1)}px)`;
+      link.classList.toggle('near', Math.abs(i - now) <= 1);
+      if (i === now) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    });
+  }
+
+  function chrome() {
+    for (const edge of edges) drawEdge(edge);
+    paintTheme();
+    easeOnScreen();
+    const y = page.scroll;
+    if (y < 80) bar.classList.remove('away');
+    else if (y > barFrom + 6) bar.classList.add('away');
+    else if (y < barFrom - 6) bar.classList.remove('away');
+    barFrom = y;
+    const shown = page.y > stops[0].top - page.h * 0.35 && page.y + page.view < footTop + RAIL;
+    rail.classList.toggle('shown', shown);
+    if (shown) drawRail();
+  }
+
+  scenes.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+
+  buildStops();
 
   function relayout() {
+    size = sizeNow();
+    for (const edge of edges) edge.top = topOf(edge.svg);
+    for (const stop of stops) stop.top = topOf(stop.el);
+    footTop = topOf($('#foot'));
+    for (const zone of zones) {
+      zone.top = topOf(zone.el);
+      zone.height = zone.el.offsetHeight;
+    }
+    rail.style.setProperty('--gap', `${railGap()}px`);
     measure();
-    followScroll();
+    placeStops();
   }
 
-  function start() {
-    root.style.setProperty('--circle', `path('${morphPath(START_MORPH, 0, 40)}')`);
-    root.style.setProperty('--cookie', `path('${morphPath(START_MORPH, 1, 40)}')`);
-    relayout();
-    addEventListener('scroll', followScroll, { passive: true });
-    new ResizeObserver(relayout).observe(document.body);
-    let resizeFrame = 0;
-    addEventListener('resize', () => {
-      cancelAnimationFrame(resizeFrame);
-      resizeFrame = requestAnimationFrame(relayout);
-    });
-    reducedMotion.addEventListener('change', () => {
-      $('#hero-copy').removeAttribute('style');
-      $('#scroll-hint').style.removeProperty('opacity');
-      relayout();
-    });
-    document.fonts.ready.then(relayout);
-    $('#emblem').addEventListener('click', () => setRunning(!glyph.to));
-    if (reducedMotion.matches) setRunning(true);
-    else setTimeout(() => glyph.to || setRunning(true), 900);
-  }
-
-  start();
+  const sizeNow = () => `${root.clientWidth}x${document.body.offsetHeight}x${screenNow()}`;
+  let size = '';
+  new ResizeObserver(() => {
+    if (sizeNow() !== size) relayout();
+  }).observe(document.body);
+  addEventListener('resize', () => {
+    page.view = innerHeight;
+    if (sizeNow() !== size) relayout();
+    else chrome();
+  });
+  addEventListener(
+    'scroll',
+    () => {
+      page.scroll = scrollY;
+      wake();
+    },
+    { passive: true },
+  );
+  document.fonts?.ready.then(relayout);
+  page.y = page.scroll = scrollY;
+  relayout();
+  if (scrollY < innerHeight * 0.2) {
+    setTimeout(() => {
+      if (!hero.touched) setRunning(true);
+    }, 900);
+  } else setRunning(true);
+  root.classList.add('ready');
 })();
