@@ -188,41 +188,49 @@ tool/build_site.sh && python3 -m http.server -d build/site
 ```
 
 The page's look is deliberate: flat colour, no glow, glass or soft shadow, and the app icon only in the nav and the
-favicon, both drawn from the bare logo glyph (`glyph.svg`) without the app icon's plate; only the apple-touch icon
-keeps the plate. The one blur is the backdrop of the floating bar, which hides as the page scrolls down and comes back
-on the way up. The rail appears once the hero has passed: an axis of ticks along the bottom edge, in the colour of the
-section under it, that names only the section in view and its neighbours. It rests while a section fills the screen, so
-the needle stands on the tick of the name it picks, and the ticks behind it fill in with the reading; anything a pinned
-section keeps at its bottom has to clear the rail's 44 px. Shapes are Material 3 Expressive ones, corners superellipses
-where the browser has `corner-shape`. Google Sans Flex and Google Sans Code are self-hosted in `site/assets/fonts/`
-under the OFL, subset to Latin; Chinese uses the system font. A `|` in a string of `site/assets/shared.js` marks where
-a Chinese heading may break.
+favicon, both drawn from the bare logo glyph (`glyph.svg`) without the app icon's plate; only the apple-touch icon keeps
+the plate. The one blur is the backdrop of the floating bar, which a phone draws as a plain fill; the bar hides as the
+page scrolls down and comes back on the way up. The rail appears once the hero has passed: an axis of ticks along the
+bottom edge, in the colour of the section under it, that names only the section in view and its neighbours. It rests
+while a section fills the screen, so the needle stands on the tick of the name it picks, and the ticks behind it fill in
+with the reading; anything a pinned section keeps at its bottom has to clear the rail's 44 px. Shapes are Material 3
+Expressive ones, corners superellipses where the browser has `corner-shape`. Google Sans Flex and Google Sans Code are
+self-hosted in `site/assets/fonts/` under the OFL, subset to Latin; Chinese uses the system font. A `|` in a string of
+`site/assets/shared.js` marks where a Chinese heading may break.
 
 Each section is a scene in `site/assets/scene.js`: a tall block whose `.pin` sticks while `update(p)` draws progress
 `p`. It runs from script, as CSS scroll timelines stuttered in Android WebView. The `live` class is on the root only
-when scripts run and motion is allowed; every rule outside `.live` has to lay the page out without either. The hero's
-start button is the dashboard's, a circle with play that morphs into the nine-sided cookie with pause, and opens into
-the core section, whose field it already has the colour of. `site/assets/dash.js` draws the dashboard in the platform
-and theme sections, one set of cards interpolated from the app's mobile view to its desktop view; the platform section
-is that one change over a screen of scroll. The platform, theme and feature sections share one layout, `.split`: the
-text on the page, its stage beside it, or below it on a phone. In the theme section a color grows out of its swatch, in
-the swatch's shape, until it fills the screen: two `.skin` layers hold the dashboard in the old theme and the new, and
-the upper one is clipped. The feature cards are the app's status deck, with the poses of `live_status_deck.dart`;
-update them together. `site/assets/core.js` draws the core section on one canvas: the word Concord, from the font's
-outlines so it stays sharp as the view goes through its second o onto the core inside it, then the lanes of the rules,
-then Concord's figures against the reference as areas of one shape. The figures are `PERF` in `shared.js`, copied from
+when scripts run and motion is allowed; every rule outside `.live` has to lay the page out without either. A scene's
+`stops` are where a flick comes to rest: native scroll snapping, so what a finger lets go of runs to the next stop at
+most, and a slow scroll, a wheel or a key is left alone. Keep them more than a screen apart, at a `p` where the scene
+has settled. A scene's `pace` is how far, in ms, what is drawn trails the scroll: more feels heavier. It is one number
+or a list of `[p, ms]`, and the page eases from one scene's to the next. The hero's start button is the dashboard's, a
+circle with play that morphs into the nine-sided cookie with pause, and opens into the core section, whose field it
+already has the colour of. `site/assets/dash.js` draws the dashboard in the platform and theme sections, one set of
+cards interpolated from the app's mobile view to its desktop view, in the app's logical pixels with the glyphs of
+`app_glyphs.dart`; update it with the dashboard's cards. The platform section is that one change over a screen of
+scroll: the content is laid out for either end only and moved and scaled in between, since a layout on every frame drops
+frames on a phone. The platform, theme and feature sections share one layout, `.split`: the text on the page, its stage
+beside it, or below it on a phone. In the theme section a color grows out of its swatch, in the swatch's shape, until it
+fills the screen: a `.skin` layer holds the dashboard in each colour the scroll passes, and the upper of the two on show
+is clipped. The feature cards are the app's status deck, with the poses of `live_status_deck.dart`; update them
+together. `site/assets/core.js` draws the core section on one canvas: the word Concord, from the font's outlines so it
+stays sharp as the view goes through its second o onto the core inside it, then the lanes of the rules, then Concord's
+figures against the reference as areas of one shape. The figures are `PERF` in `shared.js`, copied from
 `concord/README.md`; update them together. The page keeps no other copy: `render_site.mjs` writes the first ones into
 it.
 
 Colours are the app's, not tuned for the page. `site/assets/palette.css` is generated: the roles of the app's
 `seededColorScheme` for every `defaultPrimaryColors` seed in every style, light and dark, used as `.agents/surfaces.md`
-uses them. `data-accent` and `data-style` on the root select one; a section names its accent in `data-accent-step`, and
-a colour the reader picks in the theme section stays for the rest of the visit. The tokens are registered `@property`
-colours, so a change eases. The levels taken apart in the interface section keep them too: the app's steps are small,
-so the sheets stand on a `primary-container` form, leave a flat print where they rest on the level below, and the one
-the text names wears a primary ring. Wider tones, thick slabs and names on the sheets were tried there and looked
-worse. `test/tool/site_palette_test.dart` fails when the file drifts from the app, and `flutter test --update-goldens
-test/tool/site_palette_test.dart` rewrites it.
+uses them. `data-accent` and `data-style` select one on each `.zone`: a section, the bar or the rail. A section wears
+the accent of its `data-accent-step`, or the one before it when it names none, from the start, because changing it on
+the way restyles the whole section in the middle of a scroll. Only the theme section changes with the scroll, and its
+parts have transitions of their own; a colour the reader picks in the theme section goes to all of them for the rest of
+the visit. The tokens are registered `@property` colours, so that change eases. The levels taken apart in the interface
+section keep them too: the app's steps are small, so the sheets stand on a `primary-container` form, leave a flat print
+where they rest on the level below, and the one the text names wears a primary ring. Wider tones, thick slabs and names
+on the sheets were tried there and looked worse. `test/tool/site_palette_test.dart` fails when the file drifts from the
+app, and `flutter test --update-goldens test/tool/site_palette_test.dart` rewrites it.
 
 `site/assets/shapes.js` holds the outlines of the `MaterialShapes` the page uses as cubics, which
 `site/assets/forms.js` turns into paths and morphs; `test/tool/site_shapes_test.dart` builds them, with Compose's

@@ -47,8 +47,12 @@
 
   // ---- Glyphs ----------------------------------------------------------------------------------------------------
 
+  function write(path, d) {
+    if (path.getAttribute('d') !== d) path.setAttribute('d', d);
+  }
+
   function drawForm(svg, from, to = from, t = 0) {
-    svg.firstElementChild.setAttribute('d', shapePath(from, to, t));
+    write(svg.firstElementChild, shapePath(from, to, t));
   }
 
   // AppGlyphs.playPause in lib/ui/icons/app_glyphs.dart, on its 24-unit grid: the play corners, and each half of
@@ -95,8 +99,9 @@
   // ---- Page metrics and the frame loop ---------------------------------------------------------------------------
 
   // `scroll` is where the page is, `y` follows it. It is kept from the scroll event, as reading scrollY after a write
-  // lays the page out once more.
-  const page = { w: 0, h: 0, scroll: 0, y: 0, wide: true, time: 0, step: 0 };
+  // lays the page out once more. `h` is the height of a pin, which a phone's toolbar does not change, and `view` what the
+  // toolbar leaves of it. `pace` is how far `y` stays behind, in ms.
+  const page = { w: 0, h: 0, view: 0, scroll: 0, y: 0, wide: true, time: 0, step: 0, pace: 70 };
   const scenes = [];
   const tweens = new Set();
   let frame = 0;
@@ -106,9 +111,12 @@
     return node.getBoundingClientRect().top + scrollY;
   }
 
+  const screenNow = () => (live ? $('.pin').offsetHeight : innerHeight);
+
   function measure() {
     page.w = root.clientWidth;
-    page.h = innerHeight;
+    page.h = screenNow();
+    page.view = innerHeight;
     page.wide = page.w >= 900;
     for (const scene of scenes) {
       scene.top = topOf(scene.el);
@@ -125,11 +133,14 @@
     scene.update(live && travel > 0 ? unit((page.y - scene.top) / travel) : scene.still ?? 0, page.y - scene.top);
   }
 
+  // The screen is at `scroll` while `y` is still on its way, so what lies between the two is in view as well.
+  function near(top, height) {
+    const { y, scroll, h } = page;
+    return top < Math.max(y, scroll) + h * 1.2 && top + height > Math.min(y, scroll) - h * 0.2;
+  }
+
   function draw(all) {
-    for (const scene of scenes) {
-      const near = scene.top < page.y + page.h * 1.6 && scene.top + scene.height > page.y - page.h * 0.6;
-      if (near || all) play(scene);
-    }
+    for (const scene of scenes) if (all || near(scene.top, scene.height)) play(scene);
     chrome();
   }
 
@@ -138,7 +149,24 @@
     return scenes.filter((scene) => live && scene.moves && scene.top < page.y + page.h && scene.top + scene.height > page.y);
   }
 
+  function paceHere() {
+    const line = page.y + page.h * 0.5;
+    const own = scenes.findLast((scene) => scene.top <= line);
+    const pace = own?.pace ?? 70;
+    if (typeof pace === 'number') return pace;
+    const p = unit((page.y - own.top) / Math.max(own.height - page.h, 1));
+    const next = pace.findIndex(([at]) => at >= p);
+    if (next < 1) return pace.at(next)[1];
+    const [[a, from], [b, to]] = [pace[next - 1], pace[next]];
+    return lerp(from, to, (p - a) / (b - a));
+  }
+
   function tick(time) {
+    // What moves by itself needs no more than 60 frames a second, whatever the screen can do.
+    if (lastTime && time - lastTime < 14 && page.y === page.scroll && !tweens.size) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     const step = Math.min(time - (lastTime || time - 16), 64);
     const first = !lastTime;
     lastTime = time;
@@ -146,7 +174,8 @@
     page.time += step;
     const from = page.y;
     const gap = page.scroll - page.y;
-    page.y = live && Math.abs(gap) > 0.4 && Math.abs(gap) < page.h * 3 ? page.y + gap * (1 - Math.exp(-step / 70)) : page.scroll;
+    page.pace += (paceHere() - page.pace) * (1 - Math.exp(-step / 160));
+    page.y = live && Math.abs(gap) > 0.4 && Math.abs(gap) < page.h * 3 ? page.y + gap * (1 - Math.exp(-step / page.pace)) : page.scroll;
     for (const tween of tweens) tween(time);
     if (first || tweens.size || page.y !== from) draw(false);
     else running().forEach(play);
@@ -180,6 +209,27 @@
     if (el) scenes.push({ el, top: 0, height: 0, ...spec });
   }
 
+  // `stops` stand more than a screen apart, as closer ones would also hold a slow scroll.
+  const halts = [];
+
+  function buildStops() {
+    if (!live) return;
+    const host = document.createElement('div');
+    host.className = 'stops';
+    host.setAttribute('aria-hidden', 'true');
+    for (const own of scenes) {
+      for (const p of own.stops ?? []) halts.push({ own, p, node: host.appendChild(document.createElement('i')) });
+    }
+    document.body.append(host);
+  }
+
+  function placeStops() {
+    for (const { own, p, node } of halts) {
+      const top = `${Math.round(own.top + p * Math.max(own.height - page.h, 0) + page.h / 2)}px`;
+      if (node.style.top !== top) node.style.top = top;
+    }
+  }
+
   function seek(el, p) {
     const own = scenes.find((entry) => entry.el === el);
     scrollTo({ top: own.top + p * (own.height - page.h), behavior: 'smooth' });
@@ -195,31 +245,42 @@
     return theme.mode === 'system' ? darkQuery.matches : theme.mode === 'dark';
   }
 
-  // The root takes a new theme at once and only the parts on screen ease to it: easing it at the root restyles the
-  // whole page on every frame. The scroll keeps them marked, so a theme eases in no matter what changed it.
-  function easeOnScreen() {
-    const { y, h } = page;
-    for (const { el, top, height } of zones) el.classList.toggle('eases', top < y + h * 1.1 && top + height > y - h * 0.1);
+  // A section wears one color from the start, and only the bar, the rail and the theme section change theirs on the
+  // way: a color that changes around a section restyles all of it, in the middle of a scroll.
+  function wear(node, accent) {
+    if (node.dataset.accent !== accent) node.dataset.accent = accent;
+    if (node.dataset.style !== theme.style) node.dataset.style = theme.style;
   }
 
-  function paintTheme(accent) {
-    if (root.dataset.accent !== accent) {
-      root.dataset.accent = accent;
-      for (const swatch of $$('.swatch')) swatch.setAttribute('aria-checked', String(swatch.dataset.accent === accent));
-      if (!live) paintStill();
-    }
+  function paintTheme() {
+    for (const { el, step } of zones) wear(el, theme.picked ?? step ?? theme.auto);
+    const here = accentHere();
+    wear(bar, here);
+    wear(rail, here);
+    if (theme.picked) wear(root, theme.picked);
+    const shown = theme.picked ?? theme.auto;
+    if (theme.shown === shown) return;
+    theme.shown = shown;
+    for (const swatch of $$('.swatch')) swatch.setAttribute('aria-checked', String(swatch.dataset.accent === shown));
+  }
+
+  // Only what is on screen eases to a new theme. The scroll keeps it marked, as the system changes its mode before any
+  // script hears of it. The theme section changes color as it scrolls, so its parts have transitions of their own.
+  function easeOnScreen() {
+    const { y, h } = page;
+    for (const { el, step, top, height } of zones) el.classList.toggle('eases', step !== null && top < y + h && top + height > y);
+  }
+
+  function repaint() {
+    paintTheme();
+    core.engine.refresh();
+    if (!live) paintStill();
   }
 
   function accentHere() {
     if (theme.picked) return theme.picked;
-    const line = page.y + page.h * 0.5;
-    let accent = 'vermilion';
-    for (const { el, top } of scenes) {
-      if (top > line) continue;
-      if (el.dataset.accentStep) accent = el.dataset.accentStep;
-      else if (el.id === 'theme') accent = theme.auto;
-    }
-    return accent;
+    const own = zones.findLast(({ top }) => top <= page.y + page.h * 0.5) ?? zones[0];
+    return own.step ?? theme.auto;
   }
 
   function checkRadio(group, value) {
@@ -326,6 +387,7 @@
 
   scene($('.hero'), {
     still: 0,
+    pace: 110,
     measure() {
       const { offsetLeft: x, offsetTop: y, offsetWidth: size } = hero.button;
       hero.box = { x: x + size / 2, y: y + size / 2, size };
@@ -498,6 +560,8 @@
 
   scene(core.el, {
     moves: true,
+    stops: [0, 0.319, 0.529, METRIC_STOPS[0], METRIC_STOPS[2]],
+    pace: [[0, 120], [0.2, 120], [0.3, 70], [1, 70]],
     measure() {
       core.flow.style.transform = core.perf.style.transform = '';
       const base = core.pin.getBoundingClientRect();
@@ -636,8 +700,11 @@
 
   scene($('#platforms'), {
     still: 1,
+    stops: [0, 0.9],
+    pace: 45,
     measure() {
       plat.fit = { w: plat.stage.clientWidth, h: plat.stage.clientHeight };
+      return () => plat.dash.measure();
     },
     update(p) {
       const at = span(p, 0.06, 0.86);
@@ -739,11 +806,13 @@
   // The canvas reads its colors as it draws, and only the scroll makes it draw again.
   function followTheme() {
     labelLevels();
-    if (!live) paintStill();
+    repaint();
   }
 
   scene($('#interface'), {
     still: 0.42,
+    stops: [0, 0.42, 0.96],
+    pace: [[0, 90], [0.55, 90], [0.7, 60], [1, 60]],
     measure() {
       ui.size = Math.min(ui.stage.clientWidth, ui.stage.clientHeight);
       return () => {
@@ -805,19 +874,32 @@
   // The colors the scroll goes through, from the one of the section before to the one of the section after.
   const COLOR_WALK = ['purple', 'blue', 'green', 'orange'];
   const skins = $('#skins');
-  skins.innerHTML = ['skin', 'skin-front', 'skin'].map((name) => `<div class="${name}" data-style="${theme.style}"></div>`).join('');
-  const [under, front, over] = skins.children;
-  const preview = { stage: $('#theme-stage'), dashes: [under, over].map(buildDash), origins: {}, busy: false, at: COLOR_WALK[0] };
+  skins.innerHTML = [...COLOR_WALK, null]
+    .map((accent) => `<div class="${accent ? 'skin' : 'skin-front'}" data-accent="${accent ?? COLOR_WALK[0]}" data-style="${theme.style}"></div>`)
+    .join('');
+  const front = skins.lastChild;
+  const layers = [...skins.children].slice(0, -1);
+  const preview = { stage: $('#theme-stage'), dashes: layers.map(buildDash), origins: {}, busy: false, at: COLOR_WALK[0] };
+
+  function skinOf(accent, other) {
+    const own = layers.find((layer) => layer !== other && layer.dataset.accent === accent) ?? layers.find((layer) => layer !== other);
+    wear(own, accent);
+    return own;
+  }
 
   function paintSkins(from, to, t) {
     const moving = from !== to && t > 0 && t < 1;
     preview.at = t < 0.5 ? from : to;
-    const wear = (node, accent) => node.dataset.accent !== accent && (node.dataset.accent = accent);
-    wear(under, t < 1 ? from : to);
-    wear(over, to);
-    wear(front, to);
-    front.style.visibility = over.style.visibility = moving ? 'visible' : 'hidden';
+    const under = skinOf(t < 1 ? from : to);
+    const over = moving ? skinOf(to, under) : null;
+    for (const layer of layers) {
+      layer.style.opacity = layer === under || layer === over ? 1 : 0;
+      layer.style.zIndex = layer === over ? 2 : 0;
+      if (layer !== over) layer.style.clipPath = '';
+    }
+    front.style.visibility = moving ? 'visible' : 'hidden';
     if (!moving) return;
+    wear(front, to);
     const { x, y, size } = preview.origins[to];
     const full = 2.1 * Math.hypot(Math.max(x, page.w - x), Math.max(y, page.h - y));
     const form = SWATCH_FORMS[ACCENTS.indexOf(to)];
@@ -829,6 +911,8 @@
   }
 
   scene($('#theme'), {
+    stops: [0, 0.97],
+    pace: 50,
     measure() {
       const base = skins.getBoundingClientRect();
       const box = preview.stage.getBoundingClientRect();
@@ -868,7 +952,7 @@
   function pickAccent(accent) {
     const from = preview.at;
     theme.picked = accent;
-    paintTheme(accent);
+    repaint();
     preview.stop?.();
     preview.busy = from !== accent;
     if (!preview.busy) return paintSkins(accent, accent, 0);
@@ -881,8 +965,7 @@
   wireRadio(swatches, pickAccent);
   wireRadio($('#style-seg'), (style) => {
     theme.style = style;
-    theme.picked ||= root.dataset.accent;
-    root.dataset.style = style;
+    theme.picked ||= preview.at;
     for (const node of skins.children) node.dataset.style = style;
     checkRadio($('#style-seg'), style);
     followTheme();
@@ -955,6 +1038,8 @@
   }
 
   scene($('#features'), {
+    stops: [0, 0.5, DECK_SPAN[1]],
+    pace: 45,
     measure() {
       deck.scale = deck.cards[0].offsetWidth / DECK_WIDTH;
       const net = $('#v-net');
@@ -986,6 +1071,7 @@
   const getForm = $('.form-get');
   drawForm(getForm, 'cookie9');
   scene($('#download'), {
+    stops: [0],
     update(_, past) {
       if (!live) return;
       const seen = unit((past + page.h) / (page.h * 1.8));
@@ -998,8 +1084,8 @@
   const edges = $$('[data-edge]').map((svg) => ({ svg, path: svg.firstElementChild, up: svg.classList.contains('edge-top') }));
 
   function drawEdge(edge) {
-    const { w, y, h } = page;
-    if (edge.top > y + h * 1.2 || edge.top < y - h * 0.2) return;
+    if (!near(edge.top, 0)) return;
+    const { w, y } = page;
     const half = EDGE.period / 2;
     const phase = live ? (y * 0.35 * (edge.up ? -1 : 1)) % EDGE.period : 0;
     const mid = EDGE.height / 2;
@@ -1009,7 +1095,7 @@
     for (; x < w + half; x += half, sign = -sign) {
       d += `Q${(x + half / 2).toFixed(1)} ${mid + EDGE.swing * sign * 1.4} ${(x + half).toFixed(1)} ${mid}`;
     }
-    edge.path.setAttribute('d', `${d}V${edge.up ? EDGE.height : 0}Z`);
+    write(edge.path, `${d}V${edge.up ? EDGE.height : 0}Z`);
     edge.svg.setAttribute('viewBox', `0 0 ${w} ${EDGE.height}`);
   }
 
@@ -1032,7 +1118,12 @@
   const [railAhead, railPast, needle] = $('#rail-ticks').children;
   const stops = $$('a[data-part]', rail).map((link) => ({ link, el: $(link.hash), top: 0 }));
   const grounds = [['#core', 'field'], ['#platforms', 'tint'], ['#theme', 'tint'], ['#download', 'field']].map(([id, name]) => ({ name, el: $(id) }));
-  const zones = $$('main > section, #foot').map((el) => ({ el, top: 0, height: 0 }));
+  let worn = 'vermilion';
+  const zones = $$('main > section, #foot').map((el) => {
+    worn = el.dataset.accentStep ?? worn;
+    return { el, step: el.id === 'theme' ? null : worn, top: 0, height: 0 };
+  });
+  for (const el of [bar, rail, ...zones.map((zone) => zone.el)]) el.classList.add('zone');
   const TICKS = 6;
   const RAIL = 44;
   let barFrom = 0;
@@ -1062,7 +1153,7 @@
   }
 
   function drawRail() {
-    const { w, h, y } = page;
+    const { w, y } = page;
     const { at, read } = railPlace(y);
     const gap = railGap();
     const from = w / 2 - at * gap;
@@ -1072,10 +1163,10 @@
       const long = (i % TICKS ? 5 : 11) + 5 * Math.exp(-(((own - at) / 0.42) ** 2));
       paths[own <= read + 0.01 ? 1 : 0] += `M${(from + own * gap).toFixed(1)} 0v${long.toFixed(1)}`;
     }
-    railAhead.setAttribute('d', paths[0]);
-    railPast.setAttribute('d', paths[1]);
-    needle.setAttribute('d', `M${(w / 2).toFixed(1)} 0v17`);
-    const ground = groundAt(y + h - RAIL / 2);
+    write(railAhead, paths[0]);
+    write(railPast, paths[1]);
+    write(needle, `M${(w / 2).toFixed(1)} 0v17`);
+    const ground = groundAt(y + page.view - RAIL / 2);
     if (rail.dataset.ground !== ground) rail.dataset.ground = ground;
     const now = Math.round(at);
     stops.forEach(({ link }, i) => {
@@ -1088,18 +1179,21 @@
 
   function chrome() {
     for (const edge of edges) drawEdge(edge);
+    paintTheme();
     easeOnScreen();
-    paintTheme(accentHere());
     const y = page.scroll;
     if (y < 80) bar.classList.remove('away');
     else if (y > barFrom + 6) bar.classList.add('away');
     else if (y < barFrom - 6) bar.classList.remove('away');
     barFrom = y;
-    rail.classList.toggle('shown', page.y > stops[0].top - page.h * 0.35 && page.y + page.h < footTop + RAIL);
-    drawRail();
+    const shown = page.y > stops[0].top - page.h * 0.35 && page.y + page.view < footTop + RAIL;
+    rail.classList.toggle('shown', shown);
+    if (shown) drawRail();
   }
 
   scenes.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+
+  buildStops();
 
   function relayout() {
     size = sizeNow();
@@ -1112,14 +1206,19 @@
     }
     rail.style.setProperty('--gap', `${railGap()}px`);
     measure();
+    placeStops();
   }
 
-  const sizeNow = () => `${root.clientWidth}x${document.body.offsetHeight}x${innerHeight}`;
+  const sizeNow = () => `${root.clientWidth}x${document.body.offsetHeight}x${screenNow()}`;
   let size = '';
   new ResizeObserver(() => {
     if (sizeNow() !== size) relayout();
   }).observe(document.body);
-  addEventListener('resize', relayout);
+  addEventListener('resize', () => {
+    page.view = innerHeight;
+    if (sizeNow() !== size) relayout();
+    else chrome();
+  });
   addEventListener(
     'scroll',
     () => {

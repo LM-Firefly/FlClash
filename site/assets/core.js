@@ -91,6 +91,8 @@
     let dpr = 1;
     let field = '';
     let paper = '';
+    let stale = true;
+    let settled = 0;
 
     function resize(width, height) {
       const next = Math.min(devicePixelRatio || 1, 2);
@@ -100,9 +102,20 @@
       canvas.height = Math.round(h * dpr);
     }
 
+    // Reading a color brings the styles up to date, so the canvas asks for its own only while they may change.
+    function refresh() {
+      settled = performance.now() + 900;
+      stale = true;
+    }
+
     function begin() {
-      field = ink.getPropertyValue('--primary');
-      paper = ink.getPropertyValue('--on-primary');
+      // A window can move to another screen without an event that says so.
+      resize(w, h);
+      if (stale) {
+        stale = performance.now() < settled;
+        field = ink.getPropertyValue('--primary');
+        paper = ink.getPropertyValue('--on-primary');
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       ctx.globalAlpha = 1;
@@ -219,7 +232,7 @@
       }
     }
 
-    return { resize, begin, word, engine };
+    return { resize, refresh, begin, word, engine };
   }
 
   globalThis.FlClashCore = { create, laneAcross, laneAround };
