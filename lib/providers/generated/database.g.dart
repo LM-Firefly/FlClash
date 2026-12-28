@@ -571,7 +571,7 @@ final class ProxyGroupsProvider
   }
 }
 
-String _$proxyGroupsHash() => r'06c102cc212c13fce70b2e19d51250b230e9e54e';
+String _$proxyGroupsHash() => r'128d5f13fbbafe29b6722225136f1bdc4129430e';
 
 final class ProxyGroupsFamily extends $Family
     with
