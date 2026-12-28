@@ -53,7 +53,8 @@ file-lines test/providers/app_test.dart 682
 file-lines test/providers/backup_action_test.dart 989
 file-lines test/providers/clash_providers_action_test.dart 909
 file-lines test/providers/custom_import_test.dart 1889
-file-lines test/providers/custom_state_test.dart 1752
+file-lines test/providers/custom_proxy_form_test.dart 620
+file-lines test/providers/custom_state_test.dart 1155
 file-lines test/providers/database_test.dart 1245
 file-lines test/providers/mitm_modules_action_test.dart 1155
 file-lines test/providers/proxies_action_test.dart 1299

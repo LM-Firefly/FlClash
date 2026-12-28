@@ -921,6 +921,10 @@ enum ProxyField {
   udpRelayMode(['udp-relay-mode'], ProxyFieldKind.choice),
   cwnd.extra(['cwnd'], ProxyFieldKind.number),
   bbrProfile.extra(['bbr-profile'], ProxyFieldKind.choice),
+  healthCheck.extra(['health-check'], ProxyFieldKind.toggle),
+  maxConnections.extra(['max-connections'], ProxyFieldKind.number),
+  minStreams.extra(['min-streams'], ProxyFieldKind.number),
+  maxStreams.extra(['max-streams'], ProxyFieldKind.number),
   udpOverStream.extra(['udp-over-stream'], ProxyFieldKind.toggle),
   udpOverStreamVersion.extra([
     'udp-over-stream-version',

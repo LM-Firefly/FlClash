@@ -366,6 +366,7 @@ const _certPinningTypes = {
   'hysteria2',
   'tuic',
   'gost-relay',
+  'trusttunnel',
 };
 
 const _echTypes = {
@@ -377,6 +378,7 @@ const _echTypes = {
   'hysteria2',
   'tuic',
   'naive',
+  'trusttunnel',
 };
 
 const _tlsCoverTypes = {'vmess', 'vless', 'trojan', 'anytls'};
@@ -858,7 +860,7 @@ extension CustomProxyExt on CustomProxy {
   };
 
   bool? _offersQuicKey(ProxyField field) => switch (field) {
-    ProxyField.quic ||
+    ProxyField.quic => type == 'naive' || type == 'trusttunnel',
     ProxyField.streamReceiveWindow ||
     ProxyField.insecureConcurrency => type == 'naive',
     ProxyField.quicCongestionControl || ProxyField.quicSessionReceiveWindow =>
@@ -877,6 +879,7 @@ extension CustomProxyExt on CustomProxy {
       'tuic',
       'shadowquic',
       'masque',
+      'trusttunnel',
     }.contains(type),
     ProxyField.udpOverStream ||
     ProxyField.maxOpenStreams ||
@@ -939,8 +942,11 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.smuxMaxStreams ||
     ProxyField.smuxPadding ||
     ProxyField.smuxOnlyTcp ||
-    ProxyField.smuxStatistic ||
     ProxyField.smuxBrutal => _usesSmux,
+    ProxyField.healthCheck ||
+    ProxyField.maxConnections ||
+    ProxyField.minStreams ||
+    ProxyField.maxStreams => type == 'trusttunnel',
     ProxyField.smuxBrutalUp || ProxyField.smuxBrutalDown =>
       _usesSmux && valueOf(ProxyField.smuxBrutal) == true,
     ProxyField.tfo || ProxyField.mptcp => !const {
