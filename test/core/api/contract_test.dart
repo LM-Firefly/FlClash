@@ -8,14 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'schema_core.dart';
 
-/// Methods of the schema this app never calls: the Kotlin service owns the
-/// first three, the next four serve the views of a dashboard on the external
-/// controller, the app follows `proxy.watch` rather than ask for
-/// `proxy.groups`, a config is checked by `config.validate` and then by
-/// applying it, rule sets load from their source, so none is compiled, and an exit node
-/// changes with the apply that carries it.
+/// Methods of the schema this app never calls: `profile.inspect` belongs to
+/// the Kotlin service, the next four serve the views of a dashboard on the
+/// external controller, the app follows `proxy.watch` rather than ask for
+/// `proxy.groups`, rule sets load from their source, so none is compiled, and
+/// an exit node changes with the apply that carries it.
 const _notCalledByDart = {
-  'config.validate',
   'profile.inspect',
   'core.setPressure',
   'tun.start',
@@ -124,6 +122,7 @@ final Map<String, _Call> _calls = {
   ),
   'config.general': (api) => api.general(),
   'config.decrypt': (api) => api.decryptConfig('/p.yaml', 'key'),
+  'config.validate': (api) => api.validateConfig('/p.yaml'),
   'proxy.watch': (api) async =>
       (await api.watchProxies().first.timeout(const Duration(seconds: 2))
               as ProxiesReset)
