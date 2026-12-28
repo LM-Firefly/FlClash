@@ -12,15 +12,15 @@ sealed class ApplyProfile {
   (String, JsonMap) get source;
 }
 
-/// The profile [recipe] makes; one that makes nothing loadable leaves the
-/// built-in default, reported as rejected with why.
-final class ComposeProfile extends ApplyProfile {
-  final Recipe recipe;
+final class WholeProfile extends ApplyProfile {
+  final String path;
+  final String
+  sha256; // lowercase hex of the file's bytes, as the Core checks it
 
-  const ComposeProfile(this.recipe);
+  const WholeProfile({required this.path, required this.sha256});
 
   @override
-  (String, JsonMap) get source => ('compose', {'compose': recipe.toJson()});
+  (String, JsonMap) get source => ('whole', {'path': path, 'sha256': sha256});
 }
 
 /// The built-in default, for a profile the app could not build.
@@ -31,6 +31,33 @@ final class FallbackProfile extends ApplyProfile {
 
   @override
   (String, JsonMap) get source => ('fallback', {'reason': reason});
+}
+
+final class ComposedProfile {
+  final String document;
+  final String digest;
+  final int inboundsDropped;
+  final List<ComposedOutbound> proxies;
+  final List<ComposedOutbound> proxyGroups;
+  final int rules;
+  final List<String> matchRules;
+
+  const ComposedProfile({
+    required this.document,
+    required this.digest,
+    required this.inboundsDropped,
+    this.proxies = const [],
+    this.proxyGroups = const [],
+    this.rules = 0,
+    this.matchRules = const [],
+  });
+}
+
+final class ComposedOutbound {
+  final String name;
+  final String kind; // the outbound's `type`
+
+  const ComposedOutbound({required this.name, required this.kind});
 }
 
 /// The options `config.apply` and `config.patch` carry to the Core.
@@ -262,15 +289,10 @@ abstract interface class CoreApi {
 
   Future<GeneralStateDto> general();
 
-  Future<TextOutput> decryptConfig(
-    String profilePath,
-    String key, {
-    String? outputFile,
-  });
+  /// Concord-compose behind the native library, on this interface so one seam mocks every call.
+  Future<ComposedProfile> composeProfile(Recipe recipe);
 
-  Future<ProfilePreview> previewProfile(Recipe recipe, {bool document = false});
-
-  Future<void> clearEffect(int profileId);
+  Future<List<CoreIssue>> validateConfig(String path);
 
   Stream<ProxyUpdate> watchProxies();
 
@@ -288,8 +310,6 @@ abstract interface class CoreApi {
   Future<Map<int, String>> validateProxies(List<JsonMap> proxies);
 
   Future<Map<int, String>> validateFilters(List<String> filters);
-
-  Future<List<JsonMap>> convertSubscription(String profilePath);
 
   Future<List<String>> encodeLinks(List<JsonMap> proxies);
 

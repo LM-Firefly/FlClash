@@ -480,96 +480,28 @@ class TextOutput {
 }
 
 @immutable
-class OutboundRef {
-  final String name;
-  final String type;
-
-  const OutboundRef({required this.name, required this.type});
-
-  factory OutboundRef.fromJson(JsonMap json) =>
-      OutboundRef(name: json['name'] as String, type: json['type'] as String);
-}
-
-/// Each entry is a JSON Pointer into the profile the recipe made.
-@immutable
-class ComposeReport {
-  final int inbounds;
-  final List<String> removed;
-  final List<String> hostEffects;
-  final List<String> unresolved;
-
-  const ComposeReport({
-    this.inbounds = 0,
-    this.removed = const [],
-    this.hostEffects = const [],
-    this.unresolved = const [],
-  });
-
-  factory ComposeReport.fromJson(JsonMap json) => ComposeReport(
-    inbounds: json['inbounds'] as int? ?? 0,
-    removed: _strings(json['removed']),
-    hostEffects: _strings(json['hostEffects']),
-    unresolved: _strings(json['unresolved']),
-  );
-}
-
-@immutable
 class ConfigApplyResult {
   final List<WarningInfo> warnings;
-  final ComposeReport? compose;
 
-  final String? digest;
+  const ConfigApplyResult({this.warnings = const []});
 
-  const ConfigApplyResult({
-    this.warnings = const [],
-    this.compose,
-    this.digest,
-  });
-
-  factory ConfigApplyResult.fromJson(JsonMap json) => ConfigApplyResult(
-    warnings: warningsOf(json),
-    compose: switch (_optionalMap(json['compose'])) {
-      final report? => ComposeReport.fromJson(report),
-      null => null,
-    },
-    digest: json['digest'] as String?,
-  );
+  factory ConfigApplyResult.fromJson(JsonMap json) =>
+      ConfigApplyResult(warnings: warningsOf(json));
 }
 
+/// One place `config.validate` found wrong with a profile file.
 @immutable
-class ProfilePreview {
-  final List<OutboundRef> proxies;
-  final List<OutboundRef> proxyGroups;
-  final int rules;
-  final List<String> matchRules;
-  final ComposeReport report;
+class CoreIssue {
+  final String message;
+  final String? path;
+  final int? line;
 
-  /// As [ConfigApplyResult.digest] for the same recipe.
-  final String? digest;
+  const CoreIssue({required this.message, this.path, this.line});
 
-  final String? document;
-
-  const ProfilePreview({
-    this.proxies = const [],
-    this.proxyGroups = const [],
-    this.rules = 0,
-    this.matchRules = const [],
-    this.report = const ComposeReport(),
-    this.digest,
-    this.document,
-  });
-
-  factory ProfilePreview.fromJson(JsonMap json) => ProfilePreview(
-    proxies: _list(json['proxies'], OutboundRef.fromJson),
-    proxyGroups: _list(json['proxyGroups'], OutboundRef.fromJson),
-    rules: json['rules'] as int? ?? 0,
-    matchRules: _strings(json['matchRules']),
-    report: switch (_optionalMap(json['report'])) {
-      final report? => ComposeReport.fromJson(report),
-      null => const ComposeReport(),
-    },
-    digest: json['digest'] as String?,
-    document: json['document'] as String?,
+  factory CoreIssue.fromJson(JsonMap json) => CoreIssue(
+    message: json['message'] as String,
+    path: json['path'] as String?,
+    line: json['line'] as int?,
   );
 }
 

@@ -8,7 +8,6 @@ import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart';
 import 'package:riverpod/riverpod.dart';
 
@@ -29,10 +28,20 @@ class _RecordingSystemAction extends SystemAction {
 class _RecordingUsageAction extends UsageAction {
   static final events = <String>[];
 
+  /// The providers root between handleClear's directory deletes and clearAppData.
+  static List<String>? providersBeforeAppData;
+
   @override
-  Future<void> close() {
+  Future<void> close() async {
     events.add('close');
-    return super.close();
+    final root = Directory(await appPath.getProvidersRootPath());
+    providersBeforeAppData = root.existsSync()
+        ? [
+            for (final entity in root.listSync(followLinks: false))
+              basename(entity.path),
+          ]
+        : [];
+    await super.close();
   }
 }
 
@@ -52,7 +61,6 @@ void main() {
   late CoreMocks mocks;
 
   setUpAll(() async {
-    registerFallbackValue(0);
     home = Directory.systemTemp.createTempSync('flclash-store-');
     await useAppPaths(home);
   });
@@ -65,10 +73,10 @@ void main() {
     await mockPreferences();
     await preferences.setVersion(7);
     mocks = coreMocks();
-    when(() => mocks.api.clearEffect(any())).thenAnswer((_) async {});
     useTestDatabase();
     _RecordingSystemAction.exits.clear();
     _RecordingUsageAction.events.clear();
+    _RecordingUsageAction.providersBeforeAppData = null;
     debouncer.cancel(FunctionTag.savePreferences);
 
     final profilesDir = Directory(await appPath.profilesPath);
@@ -99,33 +107,39 @@ void main() {
 
   group('StoreAction.handleClear', () {
     test('clears the core effect of every profile still in state', () async {
+      final first = await providerDirFor(1);
+      final second = await providerDirFor(2);
       final container = buildContainer(profiles: [profile(1), profile(2)]);
 
       await container.read(storeActionProvider.notifier).handleClear();
 
-      final cleared = verify(
-        () => mocks.api.clearEffect(captureAny()),
-      ).captured;
-      expect(cleared.toSet(), {1, 2});
+      expect(
+        _RecordingUsageAction.providersBeforeAppData,
+        isEmpty,
+        reason:
+            'handleClear deletes each profile\'s providers directory '
+            'itself now that `profile.clearEffect` is gone.',
+      );
+      expect(first.existsSync(), isFalse);
+      expect(second.existsSync(), isFalse);
     });
 
     test('also clears profiles that only survive on disk', () async {
+      final known = await providerDirFor(1);
       await providerDirFor(41);
       await providerDirFor(42);
       final container = buildContainer(profiles: [profile(1)]);
 
       await container.read(storeActionProvider.notifier).handleClear();
 
-      final cleared = verify(
-        () => mocks.api.clearEffect(captureAny()),
-      ).captured;
       expect(
-        cleared.toSet(),
-        {1, 41, 42},
+        _RecordingUsageAction.providersBeforeAppData,
+        isEmpty,
         reason:
             'a provider directory left behind by a profile the database no '
             'longer knows about still holds downloaded rule data.',
       );
+      expect(known.existsSync(), isFalse);
     });
 
     test('ignores provider entries that are not a profile id', () async {
@@ -138,7 +152,13 @@ void main() {
 
       await container.read(storeActionProvider.notifier).handleClear();
 
-      verifyNever(() => mocks.api.clearEffect(any()));
+      expect(
+        _RecordingUsageAction.providersBeforeAppData?.toSet(),
+        {'stray.txt', 'not-a-number', '0'},
+        reason:
+            'only a directory named for a live profile id is cleared as '
+            'such; the rest go with the profiles directory afterwards.',
+      );
     });
 
     test('empties the preferences it was asked to clear', () async {

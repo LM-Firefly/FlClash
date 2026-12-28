@@ -4,6 +4,8 @@ import 'src/rust/frb_generated.dart';
 
 export 'src/rust/api/app_icon.dart';
 export 'src/rust/api/charset.dart';
+export 'src/rust/api/compose.dart';
+export 'src/rust/api/crypt.dart';
 export 'src/rust/api/device.dart';
 export 'src/rust/api/fonts.dart';
 export 'src/rust/api/hotkey.dart';

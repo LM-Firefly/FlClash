@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:native/native.dart' show RustLib, RustLibApi;
 
 final class DecodedProxiesReset extends ProxiesReset {
   @override
@@ -47,10 +49,23 @@ class MockCoreApi extends Mock implements CoreApi {}
 
 extension FileCheck on CoreApi {
   /// What `CoreController` asks the Core before it imports a file.
-  Future<ProfilePreview> checkFile() => previewProfile(any(), document: true);
+  Future<List<CoreIssue>> checkFile() => validateConfig(any());
 }
 
 class MockCoreBackend extends Mock implements CoreBackend {}
+
+class MockRustLibApi extends Mock implements RustLibApi {}
+
+/// The bridge a test isolate never loads: a decode fails, so a file the Core
+/// refuses stays refused instead of reaching the library.
+void failNativeDecode() {
+  final bridge = MockRustLibApi();
+  when(
+    () => bridge.crateApiCryptDecodeSubscription(path: any(named: 'path')),
+  ).thenThrow(Exception('not a subscription'));
+  RustLib.initMock(api: bridge);
+  addTearDown(RustLib.dispose);
+}
 
 typedef CoreMocks = ({
   MockCoreBackend backend,
@@ -68,11 +83,16 @@ CoreMocks coreMocks() {
   when(() => backend.bindsSessions).thenReturn(false);
   when(() => backend.crashes).thenAnswer((_) => const Stream<String>.empty());
   registerFallbackValue(const Recipe(source: ''));
-  // Every build asks the Core what its recipe makes; a test that cares
+  // Every build asks the host to compose its recipe; a test that cares
   // answers for itself.
-  when(
-    () => api.previewProfile(any(), document: any(named: 'document')),
-  ).thenAnswer((_) async => const ProfilePreview(digest: 'd'));
+  when(() => api.composeProfile(any())).thenAnswer(
+    (_) async => const ComposedProfile(
+      document: 'rules: []\n',
+      digest: 'd',
+      inboundsDropped: 0,
+    ),
+  );
+  when(() => api.validateConfig(any())).thenAnswer((_) async => const []);
   return (
     backend: backend,
     api: api,

@@ -19,6 +19,7 @@ reports through `concord -t`, not this table.
 | `dns.direct-nameserver-follow-policy` | DNS override | android, macos, windows, linux | T0 | `false` |
 | `dns.enable` | DNS override | android, macos, windows, linux | T0 | `false` |
 | `dns.enhanced-mode` | DNS override | android, macos, windows, linux | T0 | `"redir-host"` |
+| `dns.fake-ip-disable-mapping` | DNS override | android, macos, windows, linux | T0 | `false` |
 | `dns.fake-ip-filter` | DNS override | android, macos, windows, linux | T0 | `["dns.msftncsi.com","www.msftncsi.com","www.msftconnecttest.com"]` |
 | `dns.fake-ip-filter-mode` | DNS override | android, macos, windows, linux | T0 | `"blacklist"` |
 | `dns.fake-ip-range` | DNS override | android, macos, windows, linux | T0 | `"198.18.0.1/16"` |

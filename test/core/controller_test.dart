@@ -42,23 +42,19 @@ const _missingGroup = 'proxies: []\nrules:\n  - MATCH,Proxies\n';
 /// text that is no config. Returns what each call saw.
 List<({String path, String text})> _stubConfigChecks(MockCoreApi api) {
   final checked = <({String path, String text})>[];
-  String read(Invocation call) {
-    final path = (call.positionalArguments.single as Recipe).source;
+  when(() => api.checkFile()).thenAnswer((call) async {
+    final path = call.positionalArguments.single as String;
     final text = File(path).readAsStringSync();
     checked.add((path: path, text: text));
-    return text;
-  }
-
-  when(() => api.checkFile()).thenAnswer((call) async {
-    if (read(call) == _shareLinks) {
-      throw const CoreMethodException(code: 'rejected', message: _unreadable);
+    if (text == _shareLinks) {
+      return [const CoreIssue(message: _unreadable)];
     }
-    return const ProfilePreview();
+    return const [];
   });
   return checked;
 }
 
-const _profile = ComposeProfile(Recipe(source: '/p.yaml'));
+const _profile = WholeProfile(path: '/p.yaml', sha256: 'd');
 
 void main() {
   late CoreMocks mocks;
@@ -67,7 +63,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const ConfigPatch());
-    registerFallbackValue(const ComposeProfile(Recipe(source: '/')));
+    registerFallbackValue(const WholeProfile(path: '/', sha256: ''));
     registerFallbackValue(const Recipe(source: '/'));
     registerFallbackValue(const CoreOptionsArg(testUrl: ''));
     registerFallbackValue(<JsonMap>[]);
@@ -205,14 +201,19 @@ void main() {
         File(
           path,
         ).writeAsStringSync('-----BEGIN AGE ENCRYPTED FILE-----\nYWdl\n');
-        when(
-          () => api.decryptConfig(path, 'AGE-SECRET-KEY-1A'),
-        ).thenAnswer((_) async => const TextOutput(text: 'proxies: []'));
+        final asked = <(String, String)>[];
 
         expect(
-          await controller.validateProfile(path, 'AGE-SECRET-KEY-1A'),
+          await controller.validateProfile(path, 'AGE-SECRET-KEY-1A', (
+            file,
+            key,
+          ) async {
+            asked.add((file, key));
+            return 'proxies: []';
+          }),
           isNull,
         );
+        expect(asked, [(path, 'AGE-SECRET-KEY-1A')]);
         expect(File(path).readAsStringSync(), 'proxies: []');
       });
 
@@ -225,7 +226,6 @@ void main() {
           controller.validateProfile(path),
           throwsA(isA<AgeSecretKeyRequiredException>()),
         );
-        verifyNever(() => api.decryptConfig(any(), any()));
       });
 
       test('leaves a plain config as it is', () async {
@@ -235,35 +235,34 @@ void main() {
           await controller.validateProfile(path, 'AGE-SECRET-KEY-1A'),
           isNull,
         );
-        verifyNever(() => api.decryptConfig(any(), any()));
-        verifyNever(() => api.convertSubscription(any()));
         expect(File(path).readAsStringSync(), 'proxies: []');
       });
 
       test('takes a subscription whose rules name a group only its script '
           'adds', () async {
         File(path).writeAsStringSync(_missingGroup);
-        when(
-          () => api.convertSubscription(path),
-        ).thenAnswer((_) async => const []);
 
         expect(await controller.validateProfile(path), isNull);
         expect(File(path).readAsStringSync(), _missingGroup);
       });
 
       group('a config the Core cannot read', () {
-        setUp(() {
-          File(path).writeAsStringSync(_shareLinks);
-          when(() => api.convertSubscription(path)).thenAnswer(
-            (_) async => [
-              {'name': 'a', 'type': 'ss'},
-            ],
-          );
-        });
+        setUp(() => File(path).writeAsStringSync(_shareLinks));
+
+        Future<String?> validateWith(
+          Future<List<JsonMap>> Function(String) decode,
+        ) => controller.validateProfile(path, '', null, decode);
 
         test('is rewritten from the share links it holds, and the rewrite is '
             'what is checked again', () async {
-          expect(await controller.validateProfile(path), isNull);
+          expect(
+            await validateWith(
+              (_) async => const [
+                {'name': 'a', 'type': 'ss'},
+              ],
+            ),
+            isNull,
+          );
 
           final text = File(path).readAsStringSync();
           expect(text, contains('proxies'));
@@ -272,20 +271,17 @@ void main() {
         });
 
         test('keeps its first issue when it holds no proxies', () async {
-          when(
-            () => api.convertSubscription(path),
-          ).thenAnswer((_) async => const []);
-
-          expect(await controller.validateProfile(path), _unreadable);
+          expect(await validateWith((_) async => const []), _unreadable);
           expect(File(path).readAsStringSync(), _shareLinks);
         });
 
         test('keeps its first issue when conversion fails', () async {
-          when(() => api.convertSubscription(path)).thenThrow(
-            const CoreMethodException(code: 'rejected', message: 'no'),
+          expect(
+            await validateWith((_) async {
+              throw const CoreMethodException(code: 'rejected', message: 'no');
+            }),
+            _unreadable,
           );
-
-          expect(await controller.validateProfile(path), _unreadable);
           expect(File(path).readAsStringSync(), _shareLinks);
         });
       });
@@ -341,16 +337,11 @@ void main() {
         ).thenAnswer((_) async => const ConfigApplyResult());
       }
 
-      test('applies the recipe with the selection', () async {
+      test('applies the profile with the selection', () async {
         stubApply();
-        const recipe = Recipe(
-          source: '/p.yaml',
-          patch: [
-            PatchEntry.replace(['mode'], 'global'),
-          ],
-        );
+        const profile = WholeProfile(path: '/composed.yaml', sha256: 'abc');
         await controller.setupConfig(
-          profile: const ComposeProfile(recipe),
+          profile: profile,
           selection: const {'G': 'P'},
           options: _options,
           host: _host,
@@ -361,11 +352,9 @@ void main() {
           () => api.applyConfig(
             profile: any(
               named: 'profile',
-              that: isA<ComposeProfile>().having(
-                (profile) => profile.recipe,
-                'recipe',
-                recipe,
-              ),
+              that: isA<WholeProfile>()
+                  .having((profile) => profile.path, 'path', '/composed.yaml')
+                  .having((profile) => profile.sha256, 'sha256', 'abc'),
             ),
             selection: {'G': 'P'},
             host: _host,
@@ -696,15 +685,19 @@ void main() {
 
     Future<String> profilePath(int id) => appPath.getProfilePath('$id');
 
-    test('previewProfile asks the Core what a recipe makes', () async {
+    test('composeProfile asks the Core what a recipe makes', () async {
       final recipe = Recipe(source: await profilePath(7));
-      when(
-        () => api.previewProfile(recipe, document: true),
-      ).thenAnswer((_) async => const ProfilePreview(document: 'mode: rule'));
+      when(() => api.composeProfile(recipe)).thenAnswer(
+        (_) async => const ComposedProfile(
+          document: 'mode: rule',
+          digest: 'd',
+          inboundsDropped: 0,
+        ),
+      );
 
-      final preview = await controller.previewProfile(recipe, document: true);
+      final composed = await controller.composeProfile(recipe);
 
-      expect(preview.document, 'mode: rule');
+      expect(composed.document, 'mode: rule');
     });
   });
 

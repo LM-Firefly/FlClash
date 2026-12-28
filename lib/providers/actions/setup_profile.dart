@@ -11,9 +11,15 @@ import 'package:fl_clash/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-/// A recipe and what the Core read it to make; [digest] is null when the
-/// preview was refused, which the apply then reports.
-typedef BuiltProfile = ({Recipe recipe, String? digest, ConfigCounts counts});
+/// A recipe and what the host composed from it: [path] the whole file, [digest] its SHA-256.
+typedef BuiltProfile = ({
+  Recipe recipe,
+  String document,
+  String path,
+  String digest,
+  int inboundsDropped,
+  ConfigCounts counts,
+});
 
 class SetupProfileBuilder {
   SetupProfileBuilder(this._readRef, this._core);
@@ -29,20 +35,30 @@ class SetupProfileBuilder {
     required ConfigInputs inputs,
   }) async {
     final recipe = await recipeOf(setupState: setupState, inputs: inputs);
-    final ProfilePreview preview;
-    try {
-      preview = await _core().previewProfile(recipe);
-    } on CoreMethodException catch (error) {
-      if (error.kind != 'rejected') rethrow;
-      return (recipe: recipe, digest: null, counts: noConfigCounts);
-    }
+    final composed = await _core().composeProfile(recipe);
+    final path = await appPath.getProfileComposedPath(
+      setupState.profileId?.toString() ?? emptySourceName,
+    );
+    final write = _sourceWrite.then((_) async {
+      final file = File(path);
+      if (await file.exists() &&
+          await file.readAsString() == composed.document) {
+        return;
+      }
+      await file.writeAsStringAtomically(composed.document);
+    });
+    _sourceWrite = write.then((_) {}, onError: (_) {});
+    await write;
     return (
       recipe: recipe,
-      digest: preview.digest,
+      document: composed.document,
+      path: path,
+      digest: composed.digest,
+      inboundsDropped: composed.inboundsDropped,
       counts: (
-        groups: preview.proxyGroups.length,
-        proxies: preview.proxies.length,
-        rules: preview.rules,
+        groups: composed.proxyGroups.length,
+        proxies: composed.proxies.length,
+        rules: composed.rules,
       ),
     );
   }
