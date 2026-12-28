@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/core/api/core_api.dart';
 import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/core/api/rpc_core_api.dart';
@@ -12,12 +11,11 @@ import 'schema_core.dart';
 /// Methods of the schema this app never calls: the Kotlin service owns the
 /// first three, the next four serve the views of a dashboard on the external
 /// controller, the app follows `proxy.watch` rather than ask for
-/// `proxy.groups`, a config is checked by `profile.preview` and then by
+/// `proxy.groups`, a config is checked by `config.validate` and then by
 /// applying it, rule sets load from their source, so none is compiled, and an exit node
 /// changes with the apply that carries it.
 const _notCalledByDart = {
   'config.validate',
-  'config.compose',
   'profile.inspect',
   'core.setPressure',
   'tun.start',
@@ -71,10 +69,10 @@ final Map<String, _Call> _calls = {
       api.pingPeer('100.64.0.1', timeout: const Duration(seconds: 5)),
   'engine.stop': (api) => api.stopEngine(),
   'config.apply': (api) => api.applyConfig(
-    profile: ComposeProfile(
-      const Recipe(source: '/profile.yaml', inbounds: false).withPatch([
-        const PatchEntry.prepend(['rules'], ['MATCH,DIRECT']),
-      ], hostEffects: false),
+    profile: const WholeProfile(
+      path: '/profiles/composed/1.yaml',
+      sha256:
+          '0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0',
     ),
     selection: const {'g': 'p'},
     options: const CoreOptionsArg(
@@ -126,14 +124,6 @@ final Map<String, _Call> _calls = {
   ),
   'config.general': (api) => api.general(),
   'config.decrypt': (api) => api.decryptConfig('/p.yaml', 'key'),
-  'profile.preview': (api) async {
-    await api.previewProfile(const Recipe(source: '/p.yaml'));
-    return api.previewProfile(
-      const Recipe(source: '/p.yaml', script: '/s.js'),
-      document: true,
-    );
-  },
-  'profile.clearEffect': (api) => api.clearEffect(1),
   'proxy.watch': (api) async =>
       (await api.watchProxies().first.timeout(const Duration(seconds: 2))
               as ProxiesReset)

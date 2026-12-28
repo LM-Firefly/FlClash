@@ -36,6 +36,17 @@ pub struct ComposeProfileOutput {
     pub document: String,
     /// The inbounds the source asked for and was not given.
     pub inbounds_dropped: u32,
+    /// The outbounds and rules a host shows of the made config without loading it.
+    pub proxies: Vec<ComposedOutbound>,
+    pub proxy_groups: Vec<ComposedOutbound>,
+    pub rules: u32,
+    pub match_rules: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ComposedOutbound {
+    pub name: String,
+    pub kind: String,
 }
 
 struct HomeHost {
@@ -99,9 +110,28 @@ pub fn compose_profile(
     let recipe = Recipe::from_value(value).map_err(|err| input_error(err.to_string()))?;
     let host = HomeHost { home, build_id };
     let made: Made = compose(&host, &recipe)?;
+    let projection = concord_compose::project(&made.document, &[]);
     Ok(ComposeProfileOutput {
         document: made.document.to_text(),
         inbounds_dropped: u32::try_from(made.inbounds).unwrap_or(u32::MAX),
+        proxies: projection
+            .proxies
+            .into_iter()
+            .map(|item| ComposedOutbound {
+                name: item.name,
+                kind: item.kind,
+            })
+            .collect(),
+        proxy_groups: projection
+            .proxy_groups
+            .into_iter()
+            .map(|item| ComposedOutbound {
+                name: item.name,
+                kind: item.kind,
+            })
+            .collect(),
+        rules: u32::try_from(projection.rules).unwrap_or(u32::MAX),
+        match_rules: projection.match_rules,
     })
 }
 
@@ -143,6 +173,12 @@ mod tests {
         let matched = out.document.find("MATCH,DIRECT").unwrap();
         assert!(ip < matched, "prepend runs first: {}", out.document);
         assert_eq!(out.inbounds_dropped, 0);
+        assert_eq!(out.rules, 2);
+        assert_eq!(out.match_rules, vec!["MATCH,DIRECT"]);
+        assert_eq!(out.proxies.len(), 1);
+        assert_eq!(out.proxies[0].name, "a");
+        assert_eq!(out.proxies[0].kind, "direct");
+        assert!(out.proxy_groups.is_empty());
     }
 
     #[test]

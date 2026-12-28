@@ -519,17 +519,25 @@ class ProfilesAction extends _$ProfilesAction {
     for (final path in [
       await appPath.getProfilePath('$profileId'),
       await appPath.getProfileSourcePath('$profileId'),
+      await appPath.getProfileComposedPath('$profileId'),
     ]) {
       final file = File(path);
       if (await file.exists()) {
         await file.safeDelete(recursive: true);
       }
     }
+    // What a Core that ran composed left under its home, which the host owns
+    // now that `profile.clearEffect` is gone.
+    final providers = Directory(
+      join(await appPath.getProvidersRootPath(), '$profileId'),
+    );
     try {
-      await _core.api.clearEffect(profileId);
+      if (await providers.exists()) {
+        await providers.delete(recursive: true);
+      }
     } catch (error) {
       commonPrint.log(
-        'clearEffect($profileId) failed: $error',
+        'providers of profile $profileId failed to clear: $error',
         logLevel: coreFailureLogLevel(error),
       );
     }

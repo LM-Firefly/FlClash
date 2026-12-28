@@ -8,7 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `input_error`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `HomeHost`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `build`, `clone`, `clone`, `console`, `fmt`, `fmt`, `from`, `keep`, `kept`, `read`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `build`, `clone`, `clone`, `clone`, `console`, `fmt`, `fmt`, `fmt`, `from`, `keep`, `kept`, `read`
 
 /// Makes the whole profile a recipe names: source, optional script and patch,
 /// composed exactly as the Core did before it stopped composing.
@@ -55,13 +55,30 @@ class ComposeProfileOutput {
   /// The inbounds the source asked for and was not given.
   final int inboundsDropped;
 
+  /// What a host shows of the made config without loading it, as the old
+  /// `profile.preview` answered: the outbounds it names and its rules.
+  final List<ComposedOutbound> proxies;
+  final List<ComposedOutbound> proxyGroups;
+  final int rules;
+  final List<String> matchRules;
+
   const ComposeProfileOutput({
     required this.document,
     required this.inboundsDropped,
+    required this.proxies,
+    required this.proxyGroups,
+    required this.rules,
+    required this.matchRules,
   });
 
   @override
-  int get hashCode => document.hashCode ^ inboundsDropped.hashCode;
+  int get hashCode =>
+      document.hashCode ^
+      inboundsDropped.hashCode ^
+      proxies.hashCode ^
+      proxyGroups.hashCode ^
+      rules.hashCode ^
+      matchRules.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -69,5 +86,27 @@ class ComposeProfileOutput {
       other is ComposeProfileOutput &&
           runtimeType == other.runtimeType &&
           document == other.document &&
-          inboundsDropped == other.inboundsDropped;
+          inboundsDropped == other.inboundsDropped &&
+          proxies == other.proxies &&
+          proxyGroups == other.proxyGroups &&
+          rules == other.rules &&
+          matchRules == other.matchRules;
+}
+
+class ComposedOutbound {
+  final String name;
+  final String kind;
+
+  const ComposedOutbound({required this.name, required this.kind});
+
+  @override
+  int get hashCode => name.hashCode ^ kind.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ComposedOutbound &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          kind == other.kind;
 }

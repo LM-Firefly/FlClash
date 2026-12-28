@@ -3282,11 +3282,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ComposeProfileOutput dco_decode_compose_profile_output(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return ComposeProfileOutput(
       document: dco_decode_String(arr[0]),
       inboundsDropped: dco_decode_u_32(arr[1]),
+      proxies: dco_decode_list_composed_outbound(arr[2]),
+      proxyGroups: dco_decode_list_composed_outbound(arr[3]),
+      rules: dco_decode_u_32(arr[4]),
+      matchRules: dco_decode_list_String(arr[5]),
+    );
+  }
+
+  @protected
+  ComposedOutbound dco_decode_composed_outbound(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ComposedOutbound(
+      name: dco_decode_String(arr[0]),
+      kind: dco_decode_String(arr[1]),
     );
   }
 
@@ -3390,6 +3406,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<String> dco_decode_list_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
+  List<ComposedOutbound> dco_decode_list_composed_outbound(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_composed_outbound).toList();
   }
 
   @protected
@@ -3956,10 +3978,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_document = sse_decode_String(deserializer);
     var var_inboundsDropped = sse_decode_u_32(deserializer);
+    var var_proxies = sse_decode_list_composed_outbound(deserializer);
+    var var_proxyGroups = sse_decode_list_composed_outbound(deserializer);
+    var var_rules = sse_decode_u_32(deserializer);
+    var var_matchRules = sse_decode_list_String(deserializer);
     return ComposeProfileOutput(
       document: var_document,
       inboundsDropped: var_inboundsDropped,
+      proxies: var_proxies,
+      proxyGroups: var_proxyGroups,
+      rules: var_rules,
+      matchRules: var_matchRules,
     );
+  }
+
+  @protected
+  ComposedOutbound sse_decode_composed_outbound(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_kind = sse_decode_String(deserializer);
+    return ComposedOutbound(name: var_name, kind: var_kind);
   }
 
   @protected
@@ -4062,6 +4100,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <String>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ComposedOutbound> sse_decode_list_composed_outbound(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ComposedOutbound>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_composed_outbound(deserializer));
     }
     return ans_;
   }
@@ -4813,6 +4865,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.document, serializer);
     sse_encode_u_32(self.inboundsDropped, serializer);
+    sse_encode_list_composed_outbound(self.proxies, serializer);
+    sse_encode_list_composed_outbound(self.proxyGroups, serializer);
+    sse_encode_u_32(self.rules, serializer);
+    sse_encode_list_String(self.matchRules, serializer);
+  }
+
+  @protected
+  void sse_encode_composed_outbound(
+    ComposedOutbound self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.kind, serializer);
   }
 
   @protected
@@ -4904,6 +4970,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_composed_outbound(
+    List<ComposedOutbound> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_composed_outbound(item, serializer);
     }
   }
 

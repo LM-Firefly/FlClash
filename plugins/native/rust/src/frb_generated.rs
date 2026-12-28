@@ -3521,9 +3521,31 @@ impl SseDecode for crate::api::compose::ComposeProfileOutput {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_document = <String>::sse_decode(deserializer);
         let mut var_inboundsDropped = <u32>::sse_decode(deserializer);
+        let mut var_proxies =
+            <Vec<crate::api::compose::ComposedOutbound>>::sse_decode(deserializer);
+        let mut var_proxyGroups =
+            <Vec<crate::api::compose::ComposedOutbound>>::sse_decode(deserializer);
+        let mut var_rules = <u32>::sse_decode(deserializer);
+        let mut var_matchRules = <Vec<String>>::sse_decode(deserializer);
         return crate::api::compose::ComposeProfileOutput {
             document: var_document,
             inbounds_dropped: var_inboundsDropped,
+            proxies: var_proxies,
+            proxy_groups: var_proxyGroups,
+            rules: var_rules,
+            match_rules: var_matchRules,
+        };
+    }
+}
+
+impl SseDecode for crate::api::compose::ComposedOutbound {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_kind = <String>::sse_decode(deserializer);
+        return crate::api::compose::ComposedOutbound {
+            name: var_name,
+            kind: var_kind,
         };
     }
 }
@@ -3664,6 +3686,20 @@ impl SseDecode for Vec<String> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<String>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::compose::ComposedOutbound> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::compose::ComposedOutbound>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -4466,6 +4502,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::compose::ComposeProfileOutput
         [
             self.document.into_into_dart().into_dart(),
             self.inbounds_dropped.into_into_dart().into_dart(),
+            self.proxies.into_into_dart().into_dart(),
+            self.proxy_groups.into_into_dart().into_dart(),
+            self.rules.into_into_dart().into_dart(),
+            self.match_rules.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4478,6 +4518,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::compose::ComposeProfileOutput
     for crate::api::compose::ComposeProfileOutput
 {
     fn into_into_dart(self) -> crate::api::compose::ComposeProfileOutput {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::compose::ComposedOutbound {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.kind.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::compose::ComposedOutbound
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::compose::ComposedOutbound>
+    for crate::api::compose::ComposedOutbound
+{
+    fn into_into_dart(self) -> crate::api::compose::ComposedOutbound {
         self
     }
 }
@@ -5194,6 +5255,18 @@ impl SseEncode for crate::api::compose::ComposeProfileOutput {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.document, serializer);
         <u32>::sse_encode(self.inbounds_dropped, serializer);
+        <Vec<crate::api::compose::ComposedOutbound>>::sse_encode(self.proxies, serializer);
+        <Vec<crate::api::compose::ComposedOutbound>>::sse_encode(self.proxy_groups, serializer);
+        <u32>::sse_encode(self.rules, serializer);
+        <Vec<String>>::sse_encode(self.match_rules, serializer);
+    }
+}
+
+impl SseEncode for crate::api::compose::ComposedOutbound {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.kind, serializer);
     }
 }
 
@@ -5318,6 +5391,16 @@ impl SseEncode for Vec<String> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <String>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::compose::ComposedOutbound> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::compose::ComposedOutbound>::sse_encode(item, serializer);
         }
     }
 }

@@ -3557,11 +3557,11 @@ final sourcePreviewProvider = SourcePreviewFamily._();
 final class SourcePreviewProvider
     extends
         $FunctionalProvider<
-          AsyncValue<ProfilePreview?>,
-          ProfilePreview?,
-          FutureOr<ProfilePreview?>
+          AsyncValue<ComposedProfile?>,
+          ComposedProfile?,
+          FutureOr<ComposedProfile?>
         >
-    with $FutureModifier<ProfilePreview?>, $FutureProvider<ProfilePreview?> {
+    with $FutureModifier<ComposedProfile?>, $FutureProvider<ComposedProfile?> {
   /// Null for a custom profile, whose groups are the app's own; the patch adds no
   /// outbound, so the source recipe alone names them.
   SourcePreviewProvider._({
@@ -3587,12 +3587,12 @@ final class SourcePreviewProvider
 
   @$internal
   @override
-  $FutureProviderElement<ProfilePreview?> $createElement(
+  $FutureProviderElement<ComposedProfile?> $createElement(
     $ProviderPointer pointer,
   ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<ProfilePreview?> create(Ref ref) {
+  FutureOr<ComposedProfile?> create(Ref ref) {
     final argument = this.argument as int;
     return sourcePreview(ref, argument);
   }
@@ -3608,13 +3608,13 @@ final class SourcePreviewProvider
   }
 }
 
-String _$sourcePreviewHash() => r'870071396b88e424e5015ec06b30a78daa77aa4f';
+String _$sourcePreviewHash() => r'bdf73232e2e280f5ecbbb19b834034e28f165f4a';
 
 /// Null for a custom profile, whose groups are the app's own; the patch adds no
 /// outbound, so the source recipe alone names them.
 
 final class SourcePreviewFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<ProfilePreview?>, int> {
+    with $FunctionalFamilyOverride<FutureOr<ComposedProfile?>, int> {
   SourcePreviewFamily._()
     : super(
         retry: _noRetry,
@@ -3689,7 +3689,7 @@ final class ClashConfigProvider
   }
 }
 
-String _$clashConfigHash() => r'30bc900201c5f8d2b79b289ed9c809aa447d20e5';
+String _$clashConfigHash() => r'1aad09ebb6e3e5317fc1cccbd5744fb84b0801bb';
 
 final class ClashConfigFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<ClashConfig>, int> {
@@ -3764,7 +3764,7 @@ final class TailnetTargetsProvider
   }
 }
 
-String _$tailnetTargetsHash() => r'ef2942e7df2dee559ab9388c3e523f16b00d64e4';
+String _$tailnetTargetsHash() => r'21a6c25335e4718511420771de2bcbcf1c9d3feb';
 
 final class TailnetTargetsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<TailnetProxies>, int> {
@@ -3834,7 +3834,7 @@ final class ProfileMatchTargetProvider
 }
 
 String _$profileMatchTargetHash() =>
-    r'8f0cbdec64bbebea99b8ec20202356f06f2de553';
+    r'4de011b03efab63d0590344db8e0b2021f016b0c';
 
 final class ProfileMatchTargetFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<String?>, int> {

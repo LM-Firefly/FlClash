@@ -6,7 +6,6 @@ import 'package:code_forge/code_forge.dart';
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/common/path.dart';
-import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/nested_form_sheet.dart';
 import 'package:fl_clash/features/form/quick_edit.dart';
@@ -2001,7 +2000,7 @@ void main() {
         when(() => mocks.api.checkFile()).thenAnswer((_) async {
           calls++;
           await pending.future;
-          return const ProfilePreview();
+          return const [];
         });
         await stageFile(tester, mocks);
         final l = currentAppLocalizations;
@@ -2037,7 +2036,7 @@ void main() {
         when(() => mocks.api.checkFile()).thenAnswer((_) async {
           calls++;
           await pending.future;
-          return const ProfilePreview();
+          return const [];
         });
         await stageFile(tester, mocks);
         await tester.binding.handlePopRoute();
@@ -2065,7 +2064,7 @@ void main() {
         var calls = 0;
         when(() => mocks.api.checkFile()).thenAnswer((_) async {
           if (++calls == 1) throw const FormatException('invalid');
-          return const ProfilePreview();
+          return const [];
         });
         await stageFile(tester, mocks);
         final save = find.byTooltip(currentAppLocalizations.save);
