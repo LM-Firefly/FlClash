@@ -111,8 +111,17 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
   /// a saved profile before it applies, so whether it applies is the apply's.
   Future<String?> validateConfig(String path) async {
     try {
-      await api.previewProfile(Recipe(source: path), document: true);
-      return null;
+      final issues = await api.validateConfig(path);
+      if (issues.isEmpty) {
+        return null;
+      }
+      return [
+        for (final issue in issues)
+          if (issue.line == null)
+            issue.message
+          else
+            'line ${issue.line}: ${issue.message}',
+      ].join('\n');
     } on CoreMethodException catch (error) {
       if (error.kind != 'rejected') rethrow;
       return error.message;
@@ -213,10 +222,9 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
   Future<int> updateConfig(ConfigPatch patch, {int? generation}) =>
       api.patchConfig(patch, generation: generation);
 
-  Future<ProfilePreview> previewProfile(
-    Recipe recipe, {
-    bool document = false,
-  }) => api.previewProfile(recipe, document: document);
+  /// The host composes the profile itself; see [CoreApi.composeProfile].
+  Future<ComposedProfile> composeProfile(Recipe recipe) =>
+      api.composeProfile(recipe);
 }
 
 final coreController = CoreController();

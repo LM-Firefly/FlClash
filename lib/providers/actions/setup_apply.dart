@@ -229,7 +229,10 @@ class SetupConfigApplier {
       }
     }
     final source = switch (build) {
-      _Built(:final profile) => ComposeProfile(profile.recipe),
+      _Built(:final profile) => WholeProfile(
+        path: profile.path,
+        sha256: profile.digest,
+      ),
       _Unbuilt(:final failure) => FallbackProfile(failure),
     };
     final sync = _ref.read(coreStateSyncProvider);
@@ -271,13 +274,10 @@ class SetupConfigApplier {
   }
 
   /// The group the tailnet dials through; the Core refuses a profile that
-  /// lacks it.
-  String? _tailnetDialerOf(
-    SetupState state,
-    ConfigInputs inputs,
-    ComposeReport? report,
-  ) {
-    if (!inputs.tailscale.enable || report == null) {
+  /// lacks it. The patch that names it ran with the compose that made [state]'s
+  /// profile, so a built profile has it.
+  String? _tailnetDialerOf(SetupState state, ConfigInputs inputs) {
+    if (!inputs.tailscale.enable) {
       return null;
     }
     return state.overrides.tailscaleDialerProxy;
@@ -365,7 +365,7 @@ class SetupConfigApplier {
           options: key.options,
         ),
         built,
-        _tailnetDialerOf(state, inputs, result.compose),
+        _tailnetDialerOf(state, inputs),
       ),
     _ => applied,
   };
@@ -459,7 +459,10 @@ class SetupConfigApplier {
         }
         // Kept first: what runs after the apply may fail and end the closure.
         handoffFailure = pushed.preloadFailure;
-        _reportIgnoredInbounds(profile?.id, pushed.result.compose?.inbounds);
+        _reportIgnoredInbounds(
+          profile?.id,
+          build is _Built ? build.profile.inboundsDropped : null,
+        );
         await _recordApplied(
           _pushedOf(onceApplied, build, inputs, pushed.result),
           onUpdated: onUpdated,

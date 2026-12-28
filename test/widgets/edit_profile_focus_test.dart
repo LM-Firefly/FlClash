@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:code_forge/code_forge.dart' show CodeForgeControllerEditing;
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
@@ -191,9 +190,7 @@ void main() {
       tester,
     ) async {
       final mocks = coreMocks();
-      when(
-        () => mocks.api.checkFile(),
-      ).thenAnswer((_) async => const ProfilePreview());
+      when(() => mocks.api.checkFile()).thenAnswer((_) async => const []);
       await pumpEditProfile(
         tester,
         profile: profile,
@@ -294,9 +291,7 @@ void main() {
       addTearDown(() => FilePickerPlatform.instance = picker);
       FilePickerPlatform.instance = _Picker();
       final mocks = coreMocks();
-      when(
-        () => mocks.api.checkFile(),
-      ).thenAnswer((_) async => const ProfilePreview());
+      when(() => mocks.api.checkFile()).thenAnswer((_) async => const []);
       // Made where the real clock runs, or completing them waits on a pump.
       late final Completer<void> arrived;
       late final Completer<void> release;

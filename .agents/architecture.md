@@ -169,8 +169,8 @@ or a remote party reaching the privileged Core's control or filesystem APIs is a
 
 A process running as the same account is not stopped. It can ask the Helper to start the Core
 against a socket or pipe it owns, or run a setuid Core against a port it listens on, and so become the host that drives
-a privileged Core: `core.init` chooses the home directory every path check anchors on, and `profile.preview` and the
-source and script of a recipe read any path.
+a privileged Core: `core.init` chooses the home directory every path check anchors on, and the `whole` file of a
+`config.apply` and the profile `config.validate` reads are confined to it.
 The Core connects to whatever address it is given and cannot tell that host from FlClash. An account check cannot
 distinguish it from a same-account process that can already read FlClash's memory and files. This remains a user-to-root
 or user-to-SYSTEM privilege escalation, not a complete security fix. An open external
@@ -537,15 +537,15 @@ loads. A Core with no config lists nothing, which leaves the groups already show
 Keep arguments, results and event data as structured JSON values rather than pre-encoded JSON strings; plain domain
 strings, such as country codes or provider contents, remain strings.
 
-A profile file's proxies, groups and rules cross the bridge only inside the whole `document` a preview asks for. The app
-sends a recipe (`ComposeProfile`) and the Core reads the source, runs its script, lays the patch over it, resolves the
-outbound references, writes `config.yaml` for the Android service and the controller's reload, and parses it.
-`profile.preview` makes the same profile without applying it and returns the names and types of its outbounds, its MATCH
-rules, its rule count and the digest an apply of it would return; `SetupAction.getProfile` previews the recipe it
-builds, the extend page and the tailnet targets preview the source recipe alone, script included, and the preview page
-and the check of an imported file ask for the whole `document`, which the Core refuses as `rejected` when the profile
-does not load. An apply is left out only by `canSkipApply` in `lib/state.dart`: the same digest, the same recipe and the
-same settings beside them as the config the Core runs. A result above the message limit is `payload_too_large`.
+A profile file's proxies, groups and rules reach the app from its own composition. `CoreApi.composeProfile` runs
+concord-compose behind the native library over a recipe and answers with a `ComposedProfile`: the whole `document`
+as YAML, the SHA-256 of that text, and the names and types of its outbounds, its MATCH rules and its rule count.
+`SetupAction.getProfileWithId` composes the recipe it builds; the extend page and the tailnet targets compose the
+source recipe alone, script included; the check of an imported file asks `config.validate`. An apply writes the
+document under the profiles directory and sends it as the `whole` source of `config.apply`, which the Core refuses
+when the profile does not load, as `rejected`. An apply is left out only by `canSkipApply` in `lib/state.dart`: the
+same digest, the same recipe and the same settings beside them as the config the Core runs. A result above the
+message limit is `payload_too_large`.
 
 Event delivery is intentionally non-blocking. Each stream declares one policy (`latest`, `drop_oldest` or `resync`),
 the consumer grants credit, and a batch closes at `maxBatchMs` or `maxBatchBytes`:
@@ -1602,7 +1602,7 @@ a custom profile's rules are all the rules it has. `DisabledRules` lets a profil
 and dialers exist only on custom profiles. Every one of these rows cascades with its profile. Rule and proxy-group
 ordering use fractional indexing.
 
-A custom profile has no file and no extension: `SetupAction.getProfile` builds its config from an empty map plus its
+A custom profile has no file and no extension: `SetupAction.getProfileWithId` builds its config from an empty map plus its
 groups and rules, and `clashConfigProvider` answers an empty `ClashConfig` for it. Its groups name app-level custom
 proxies directly, and the config declares only the ones some group names; they take nodes from every file or url
 profile too, each a file proxy provider under its label. A custom profile is never a provider itself. App-level

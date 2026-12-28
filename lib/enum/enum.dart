@@ -260,6 +260,7 @@ enum DnsOverrideKey with OverrideKey {
   fakeIpFilter('fake-ip-filter'),
   fakeIpFilterMode('fake-ip-filter-mode'),
   fakeIpTtl('fake-ip-ttl'),
+  fakeIpDisableMapping('fake-ip-disable-mapping'),
   defaultNameserver('default-nameserver'),
   nameserverPolicy('nameserver-policy'),
   nameserver('nameserver'),
@@ -920,6 +921,10 @@ enum ProxyField {
   udpRelayMode(['udp-relay-mode'], ProxyFieldKind.choice),
   cwnd.extra(['cwnd'], ProxyFieldKind.number),
   bbrProfile.extra(['bbr-profile'], ProxyFieldKind.choice),
+  healthCheck.extra(['health-check'], ProxyFieldKind.toggle),
+  maxConnections.extra(['max-connections'], ProxyFieldKind.number),
+  minStreams.extra(['min-streams'], ProxyFieldKind.number),
+  maxStreams.extra(['max-streams'], ProxyFieldKind.number),
   udpOverStream.extra(['udp-over-stream'], ProxyFieldKind.toggle),
   udpOverStreamVersion.extra([
     'udp-over-stream-version',
