@@ -33,7 +33,7 @@ final class MitmCaProvider
   MitmCa create() => MitmCa();
 }
 
-String _$mitmCaHash() => r'b9eb891bad648d39542a4fbb520ebabad8a02267';
+String _$mitmCaHash() => r'c623c11864199b8d0a67fc584f293d1dab986d50';
 
 abstract class _$MitmCa extends $AsyncNotifier<MitmCertificate?> {
   FutureOr<MitmCertificate?> build();
@@ -375,7 +375,7 @@ final class MitmBodyProvider
   }
 }
 
-String _$mitmBodyHash() => r'e64fd6edd90479902b345749f20febe1d47cd54a';
+String _$mitmBodyHash() => r'3245c03f83f27a03474166a844fae97048cc423c';
 
 final class MitmBodyFamily extends $Family
     with

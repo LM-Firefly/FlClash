@@ -32,6 +32,7 @@ extension on DnsOverrideKey {
     DnsOverrideKey.fakeIpFilter => l.fakeipFilter,
     DnsOverrideKey.fakeIpFilterMode => l.fakeipFilterMode,
     DnsOverrideKey.fakeIpTtl => l.fakeipTtl,
+    DnsOverrideKey.fakeIpDisableMapping => 'Fake IP Disable Mapping',
     DnsOverrideKey.defaultNameserver => 'Default Nameserver',
     DnsOverrideKey.nameserverPolicy => 'Nameserver Policy',
     DnsOverrideKey.nameserver => 'Nameserver',
@@ -74,7 +75,8 @@ extension on DnsOverrideKey {
     DnsOverrideKey.fakeIpRange6 ||
     DnsOverrideKey.fakeIpFilter ||
     DnsOverrideKey.fakeIpFilterMode ||
-    DnsOverrideKey.fakeIpTtl => 'Fake-IP',
+    DnsOverrideKey.fakeIpTtl ||
+    DnsOverrideKey.fakeIpDisableMapping => 'Fake-IP',
     DnsOverrideKey.defaultNameserver ||
     DnsOverrideKey.nameserverPolicy ||
     DnsOverrideKey.nameserver ||
@@ -263,33 +265,12 @@ class _DnsOverrideSpec extends OverrideSpec<DnsOverrideKey, Dns> {
       (dns, value) => dns.copyWith(enhancedMode: value),
       labelOf: _enhancedModeValue,
     ),
-    DnsOverrideKey.fakeIpRange => TextOverrideField(
-      (dns) => dns.fakeIpRange,
-      (dns, value) => dns.copyWith(fakeIpRange: value),
-      maxLength: TextInputLimits.cidr,
-      validator: validateCidr,
-    ),
-    DnsOverrideKey.fakeIpRange6 => TextOverrideField(
-      (dns) => dns.fakeIpRange6,
-      (dns, value) => dns.copyWith(fakeIpRange6: value),
-      maxLength: TextInputLimits.cidr,
-      validator: validateCidr,
-    ),
-    DnsOverrideKey.fakeIpFilter => ListOverrideField(
-      (dns) => dns.fakeIpFilter,
-      (dns, value) => dns.copyWith(fakeIpFilter: value),
-      itemMaxLength: TextInputLimits.domain,
-      description: (l) => l.fakeipFilterDesc,
-    ),
-    DnsOverrideKey.fakeIpFilterMode => OptionsOverrideField(
-      FakeIpFilterMode.values,
-      (dns) => dns.fakeIpFilterMode,
-      (dns, value) => dns.copyWith(fakeIpFilterMode: value),
-    ),
-    DnsOverrideKey.fakeIpTtl => NumberOverrideField(
-      (dns) => dns.fakeIpTtl,
-      (dns, value) => dns.copyWith(fakeIpTtl: value),
-    ),
+    DnsOverrideKey.fakeIpRange ||
+    DnsOverrideKey.fakeIpRange6 ||
+    DnsOverrideKey.fakeIpFilter ||
+    DnsOverrideKey.fakeIpFilterMode ||
+    DnsOverrideKey.fakeIpTtl ||
+    DnsOverrideKey.fakeIpDisableMapping => _fakeIpField(key),
     DnsOverrideKey.defaultNameserver => ListOverrideField(
       (dns) => dns.defaultNameserver,
       (dns, value) => dns.copyWith(defaultNameserver: value),
@@ -366,6 +347,41 @@ class _DnsOverrideSpec extends OverrideSpec<DnsOverrideKey, Dns> {
       itemMaxLength: TextInputLimits.domain,
       description: (l) => l.fallbackFilterDomainDesc,
     ),
+  };
+
+  OverrideField<Dns> _fakeIpField(DnsOverrideKey key) => switch (key) {
+    DnsOverrideKey.fakeIpRange => TextOverrideField(
+      (dns) => dns.fakeIpRange,
+      (dns, value) => dns.copyWith(fakeIpRange: value),
+      maxLength: TextInputLimits.cidr,
+      validator: validateCidr,
+    ),
+    DnsOverrideKey.fakeIpRange6 => TextOverrideField(
+      (dns) => dns.fakeIpRange6,
+      (dns, value) => dns.copyWith(fakeIpRange6: value),
+      maxLength: TextInputLimits.cidr,
+      validator: validateCidr,
+    ),
+    DnsOverrideKey.fakeIpFilter => ListOverrideField(
+      (dns) => dns.fakeIpFilter,
+      (dns, value) => dns.copyWith(fakeIpFilter: value),
+      itemMaxLength: TextInputLimits.domain,
+      description: (l) => l.fakeipFilterDesc,
+    ),
+    DnsOverrideKey.fakeIpFilterMode => OptionsOverrideField(
+      FakeIpFilterMode.values,
+      (dns) => dns.fakeIpFilterMode,
+      (dns, value) => dns.copyWith(fakeIpFilterMode: value),
+    ),
+    DnsOverrideKey.fakeIpTtl => NumberOverrideField(
+      (dns) => dns.fakeIpTtl,
+      (dns, value) => dns.copyWith(fakeIpTtl: value),
+    ),
+    DnsOverrideKey.fakeIpDisableMapping => ToggleOverrideField(
+      (dns) => dns.fakeIpDisableMapping,
+      (dns, value) => dns.copyWith(fakeIpDisableMapping: value),
+    ),
+    _ => throw StateError('not a fake-ip key: $key'),
   };
 }
 

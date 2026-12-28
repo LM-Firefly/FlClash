@@ -304,6 +304,9 @@ compose:
       path: "/dns/fake-ip-ttl"
       value: 1
     - op: "replace"
+      path: "/dns/fake-ip-disable-mapping"
+      value: false
+    - op: "replace"
       path: "/dns/default-nameserver"
       value:
         - "9.9.9.9"

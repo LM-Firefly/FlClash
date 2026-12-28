@@ -151,9 +151,6 @@ _Harness _harness() {
   ).thenAnswer((_) => feeds.engine.stream);
   when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
   when(() => mocks.api.providers()).thenAnswer((_) async => const []);
-  when(
-    () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-  ).thenAnswer((_) async => const ProfilePreview());
   return (mocks: mocks, feeds: feeds);
 }
 
@@ -309,7 +306,7 @@ void main() {
 
   setUpAll(() async {
     registerFallbackValue(const CoreOptionsArg(testUrl: ''));
-    registerFallbackValue(const ComposeProfile(Recipe(source: '/')));
+    registerFallbackValue(const WholeProfile(path: '/', sha256: ''));
     registerFallbackValue(const Recipe(source: '/'));
     registerFallbackValue(const ConfigPatch());
     registerFallbackValue(LogLevel.info);
@@ -2434,18 +2431,16 @@ void main() {
           ],
         ],
       );
-      when(
-        () => api.checkFile(),
-      ).thenAnswer((_) async => const ProfilePreview());
-      when(
-        () => api.previewProfile(any(), document: any(named: 'document')),
-      ).thenAnswer(
-        (_) async => const ProfilePreview(
-          proxies: [
-            OutboundRef(name: name, type: 'vless'),
-            OutboundRef(name: 'B', type: 'trojan'),
-          ],
+      when(() => api.checkFile()).thenAnswer((_) async => const []);
+      when(() => api.composeProfile(any())).thenAnswer(
+        (_) async => const ComposedProfile(
+          document: 'rules: []\n',
           digest: 'imported',
+          inboundsDropped: 0,
+          proxies: [
+            ComposedOutbound(name: name, kind: 'vless'),
+            ComposedOutbound(name: 'B', kind: 'trojan'),
+          ],
         ),
       );
       var setupCalls = 0;
@@ -2905,10 +2900,7 @@ void main() {
         final firstHarness = _harness();
         _endProxyWatch(firstHarness);
         when(
-          () => firstHarness.mocks.api.previewProfile(
-            any(),
-            document: any(named: 'document'),
-          ),
+          () => firstHarness.mocks.api.composeProfile(any()),
         ).thenThrow(Exception('script threw'));
         when(
           () => _applied(firstHarness.mocks.api),
@@ -3022,12 +3014,13 @@ void main() {
           isEmpty,
         );
 
-        when(
-          () => secondHarness.mocks.api.previewProfile(
-            any(),
-            document: any(named: 'document'),
+        when(() => secondHarness.mocks.api.composeProfile(any())).thenAnswer(
+          (_) async => const ComposedProfile(
+            document: 'rules: []\n',
+            digest: 'fixed',
+            inboundsDropped: 0,
           ),
-        ).thenAnswer((_) async => const ProfilePreview(digest: 'fixed'));
+        );
         when(
           () => _applied(secondHarness.mocks.api),
         ).thenAnswer((_) async => const ConfigApplyResult());
