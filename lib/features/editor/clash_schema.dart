@@ -1411,6 +1411,7 @@ const _dns = YamlSchema.map({
   'fake-ip-filter': _strList,
   'fake-ip-filter-mode': YamlSchema.scalar(concordDnsFakeIpFilterMode),
   'fake-ip-ttl': _str,
+  'fake-ip-disable-mapping': _bool,
   'default-nameserver': _nameserver,
   'nameserver': _nameserver,
   'fallback': _nameserver,

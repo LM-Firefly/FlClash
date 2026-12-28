@@ -260,6 +260,7 @@ enum DnsOverrideKey with OverrideKey {
   fakeIpFilter('fake-ip-filter'),
   fakeIpFilterMode('fake-ip-filter-mode'),
   fakeIpTtl('fake-ip-ttl'),
+  fakeIpDisableMapping('fake-ip-disable-mapping'),
   defaultNameserver('default-nameserver'),
   nameserverPolicy('nameserver-policy'),
   nameserver('nameserver'),

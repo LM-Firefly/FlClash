@@ -1559,6 +1559,9 @@ abstract class Dns with _$Dns {
     @JsonKey(name: 'fake-ip-filter-mode')
     FakeIpFilterMode fakeIpFilterMode,
     @Default(1) @JsonKey(name: 'fake-ip-ttl') int fakeIpTtl,
+    @Default(false)
+    @JsonKey(name: 'fake-ip-disable-mapping')
+    bool fakeIpDisableMapping,
     @Default({})
     @JsonKey(name: 'nameserver-policy')
     Map<String, String> nameserverPolicy,
