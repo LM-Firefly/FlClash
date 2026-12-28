@@ -5,6 +5,7 @@
 
 import 'api/app_icon.dart';
 import 'api/charset.dart';
+import 'api/compose.dart';
 import 'api/device.dart';
 import 'api/editor.dart';
 import 'api/fonts.dart';
@@ -145,6 +146,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WindowBrightness dco_decode_box_autoadd_window_brightness(dynamic raw);
+
+  @protected
+  ComposeProfileError dco_decode_compose_profile_error(dynamic raw);
+
+  @protected
+  ComposeProfileOutput dco_decode_compose_profile_output(dynamic raw);
 
   @protected
   EditorOpenError dco_decode_editor_open_error(dynamic raw);
@@ -415,6 +422,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WindowBrightness sse_decode_box_autoadd_window_brightness(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ComposeProfileError sse_decode_compose_profile_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ComposeProfileOutput sse_decode_compose_profile_output(
     SseDeserializer deserializer,
   );
 
@@ -731,6 +748,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_window_brightness(
     WindowBrightness self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_compose_profile_error(
+    ComposeProfileError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_compose_profile_output(
+    ComposeProfileOutput self,
     SseSerializer serializer,
   );
 

@@ -2,7 +2,9 @@ use futures_util::{Stream, StreamExt};
 
 /// A dropped bus ends a signal, and the app must not stay out of sight until it restarts.
 pub(super) async fn follow(readings: impl Stream<Item = bool>, mut set: impl FnMut(bool)) {
-    let mut readings = std::pin::pin!(readings);
+    // pin_mut! rather than pin!: rustc's pin! expands to `super let`, which the
+    // flutter_rust_bridge parser rejects when it regenerates the bindings.
+    futures_util::pin_mut!(readings);
     while let Some(unseen) = readings.next().await {
         set(unseen);
     }

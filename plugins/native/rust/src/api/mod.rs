@@ -1,5 +1,6 @@
 pub mod app_icon;
 pub mod charset;
+pub mod compose;
 pub mod device;
 pub mod editor;
 pub mod fonts;

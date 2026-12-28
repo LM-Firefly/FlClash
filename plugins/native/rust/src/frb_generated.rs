@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1397446827;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -428561239;
 
 // Section: executor
 
@@ -1248,6 +1248,46 @@ fn wire__crate__api__wifi__check_wifi_ssid_permission_impl(
                     })()
                     .await,
                 )
+            }
+        },
+    )
+}
+fn wire__crate__api__compose__compose_profile_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "compose_profile",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_recipe_json = <String>::sse_decode(&mut deserializer);
+            let api_home = <String>::sse_decode(&mut deserializer);
+            let api_build_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::compose::ComposeProfileError>((move || {
+                    let output_ok = crate::api::compose::compose_profile(
+                        api_recipe_json,
+                        api_home,
+                        api_build_id,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })(
+                ))
             }
         },
     )
@@ -3462,6 +3502,32 @@ impl SseDecode for bool {
     }
 }
 
+impl SseDecode for crate::api::compose::ComposeProfileError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_stage = <String>::sse_decode(deserializer);
+        let mut var_message = <String>::sse_decode(deserializer);
+        let mut var_path = <Option<String>>::sse_decode(deserializer);
+        return crate::api::compose::ComposeProfileError {
+            stage: var_stage,
+            message: var_message,
+            path: var_path,
+        };
+    }
+}
+
+impl SseDecode for crate::api::compose::ComposeProfileOutput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_document = <String>::sse_decode(deserializer);
+        let mut var_inboundsDropped = <u32>::sse_decode(deserializer);
+        return crate::api::compose::ComposeProfileOutput {
+            document: var_document,
+            inbounds_dropped: var_inboundsDropped,
+        };
+    }
+}
+
 impl SseDecode for crate::api::editor::EditorOpenError {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4150,132 +4216,133 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        27 => wire__crate__api__wifi__current_wifi_ssid_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__editor__folds_compute_all_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__hotkey__hot_key_events_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__init__init_app_impl(port, ptr, rust_vec_len, data_len),
-        34 => {
+        27 => wire__crate__api__compose__compose_profile_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__wifi__current_wifi_ssid_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__editor__folds_compute_all_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__hotkey__hot_key_events_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__init__init_app_impl(port, ptr, rust_vec_len, data_len),
+        35 => {
             wire__crate__api__launch__is_autostart_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        35 => wire__crate__api__link__link_stream_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__network__network_changes_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__device__os_major_version_impl(port, ptr, rust_vec_len, data_len),
-        39 => {
+        36 => wire__crate__api__link__link_stream_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__network__network_changes_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__device__os_major_version_impl(port, ptr, rust_vec_len, data_len),
+        40 => {
             wire__crate__api__proxy__plan_start_system_proxy_impl(port, ptr, rust_vec_len, data_len)
         }
-        40 => {
+        41 => {
             wire__crate__api__proxy__plan_stop_system_proxy_impl(port, ptr, rust_vec_len, data_len)
         }
-        44 => wire__crate__api__launch__register_url_scheme_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__wifi__request_wifi_ssid_permission_impl(
+        45 => wire__crate__api__launch__register_url_scheme_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__wifi__request_wifi_ssid_permission_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => wire__crate__api__launch__set_autostart_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__proxy__start_system_proxy_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__proxy__stop_system_proxy_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__fonts__system_font_families_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__charset__transcode_charset_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__tray__tray_signals_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__window__window_close_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__window__window_ensure_initialized_impl(
+        47 => wire__crate__api__launch__set_autostart_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__proxy__start_system_proxy_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__proxy__stop_system_proxy_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__fonts__system_font_families_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__charset__transcode_charset_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__tray__tray_signals_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__window__window_close_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__window__window_ensure_initialized_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        57 => wire__crate__api__window__window_focus_impl(port, ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__window__window_get_bounds_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__window__window_get_cursor_position_impl(
+        58 => wire__crate__api__window__window_focus_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__window__window_get_bounds_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__window__window_get_cursor_position_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        60 => wire__crate__api__window__window_get_displays_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__window__window_hide_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__window__window_is_always_on_top_impl(
+        61 => wire__crate__api__window__window_get_displays_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__window__window_hide_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__window__window_is_always_on_top_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        63 => wire__crate__api__window__window_is_effect_supported_impl(
+        64 => wire__crate__api__window__window_is_effect_supported_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        64 => {
+        65 => {
             wire__crate__api__window__window_is_full_screen_impl(port, ptr, rust_vec_len, data_len)
         }
-        65 => wire__crate__api__window__window_is_maximized_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__window__window_is_minimized_impl(port, ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__window__window_is_position_supported_impl(
+        66 => wire__crate__api__window__window_is_maximized_impl(port, ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__window__window_is_minimized_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__window__window_is_position_supported_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        68 => wire__crate__api__window__window_is_visible_impl(port, ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__window__window_maximize_impl(port, ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__window__window_minimize_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__window__window_set_always_on_top_impl(
+        69 => wire__crate__api__window__window_is_visible_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__window__window_maximize_impl(port, ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__window__window_minimize_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__window__window_set_always_on_top_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        72 => wire__crate__api__window__window_set_bounds_impl(port, ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__window__window_set_caption_buttons_width_impl(
+        73 => wire__crate__api__window__window_set_bounds_impl(port, ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__window__window_set_caption_buttons_width_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        74 => wire__crate__api__window__window_set_effect_impl(port, ptr, rust_vec_len, data_len),
-        75 => {
+        75 => wire__crate__api__window__window_set_effect_impl(port, ptr, rust_vec_len, data_len),
+        76 => {
             wire__crate__api__window__window_set_full_screen_impl(port, ptr, rust_vec_len, data_len)
         }
-        76 => wire__crate__api__window__window_set_minimum_size_impl(
+        77 => wire__crate__api__window__window_set_minimum_size_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        77 => wire__crate__api__window__window_set_prevent_close_impl(
+        78 => wire__crate__api__window__window_set_prevent_close_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        78 => wire__crate__api__window__window_set_rounded_corners_impl(
+        79 => wire__crate__api__window__window_set_rounded_corners_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        79 => wire__crate__api__window__window_set_skip_taskbar_impl(
+        80 => wire__crate__api__window__window_set_skip_taskbar_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        80 => wire__crate__api__window__window_set_title_bar_style_impl(
+        81 => wire__crate__api__window__window_set_title_bar_style_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        81 => wire__crate__api__window__window_show_impl(port, ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__window__window_signals_impl(port, ptr, rust_vec_len, data_len),
-        83 => {
+        82 => wire__crate__api__window__window_show_impl(port, ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__window__window_signals_impl(port, ptr, rust_vec_len, data_len),
+        84 => {
             wire__crate__api__window__window_start_dragging_impl(port, ptr, rust_vec_len, data_len)
         }
-        84 => wire__crate__api__window__window_unmaximize_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__editor__words_extract_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__window__window_unmaximize_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__editor__words_extract_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4308,18 +4375,18 @@ fn pde_ffi_dispatcher_sync_impl(
         19 => wire__crate__api__editor__RopeBridge_slice_impl(ptr, rust_vec_len, data_len),
         20 => wire__crate__api__editor__RopeBridge_snapshot_impl(ptr, rust_vec_len, data_len),
         23 => wire__crate__api__editor__RopeUpload_new_impl(ptr, rust_vec_len, data_len),
-        29 => {
+        30 => {
             wire__crate__api__editor__folds_find_matching_bracket_impl(ptr, rust_vec_len, data_len)
         }
-        30 => wire__crate__api__editor__guides_compute_viewport_impl(ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__tray__hide_tray_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__tray__open_tray_menu_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__launch__program_files_dir_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__launch__read_local_machine_dword_impl(ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__launch__read_local_machine_string_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__hotkey__set_hot_keys_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__tray__set_tray_title_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__tray__show_tray_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__editor__guides_compute_viewport_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__tray__hide_tray_impl(ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__tray__open_tray_menu_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__launch__program_files_dir_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__launch__read_local_machine_dword_impl(ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__launch__read_local_machine_string_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__hotkey__set_hot_keys_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__tray__set_tray_title_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__tray__show_tray_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4371,6 +4438,49 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<RopeUpload>> for RopeUpload {
     }
 }
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::compose::ComposeProfileError {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.stage.into_into_dart().into_dart(),
+            self.message.into_into_dart().into_dart(),
+            self.path.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::compose::ComposeProfileError
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::compose::ComposeProfileError>
+    for crate::api::compose::ComposeProfileError
+{
+    fn into_into_dart(self) -> crate::api::compose::ComposeProfileError {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::compose::ComposeProfileOutput {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.document.into_into_dart().into_dart(),
+            self.inbounds_dropped.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::compose::ComposeProfileOutput
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::compose::ComposeProfileOutput>
+    for crate::api::compose::ComposeProfileOutput
+{
+    fn into_into_dart(self) -> crate::api::compose::ComposeProfileOutput {
+        self
+    }
+}
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::editor::EditorOpenError {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
@@ -5067,6 +5177,23 @@ impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u8(self as _).unwrap();
+    }
+}
+
+impl SseEncode for crate::api::compose::ComposeProfileError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.stage, serializer);
+        <String>::sse_encode(self.message, serializer);
+        <Option<String>>::sse_encode(self.path, serializer);
+    }
+}
+
+impl SseEncode for crate::api::compose::ComposeProfileOutput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.document, serializer);
+        <u32>::sse_encode(self.inbounds_dropped, serializer);
     }
 }
 
