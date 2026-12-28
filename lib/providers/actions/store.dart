@@ -2,8 +2,6 @@ part of '../action.dart';
 
 @Riverpod(keepAlive: true)
 class StoreAction extends _$StoreAction {
-  CoreController get _core => ref.read(coreHandlerProvider);
-
   @override
   void build() {}
 
@@ -52,13 +50,20 @@ class StoreAction extends _$StoreAction {
         }
       }
     }
+    // What a Core that ran composed left under its home, which the host owns
+    // now that `profile.clearEffect` is gone.
     await Future.wait(
       profileIds.map((profileId) async {
+        final providers = Directory(
+          join(await appPath.getProvidersRootPath(), '$profileId'),
+        );
         try {
-          await _core.api.clearEffect(profileId);
+          if (await providers.exists()) {
+            await providers.delete(recursive: true);
+          }
         } catch (error) {
           commonPrint.log(
-            'clearEffect($profileId) failed: $error',
+            'providers of profile $profileId failed to clear: $error',
             logLevel: LogLevel.warning,
           );
         }

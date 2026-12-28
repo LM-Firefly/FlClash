@@ -7,7 +7,6 @@ import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/path.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/database/database.dart' as db;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
@@ -20,6 +19,7 @@ import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:path/path.dart' show join;
 import 'package:riverpod/riverpod.dart';
 
 import '../helpers/app_paths.dart';
@@ -37,7 +37,6 @@ void main() {
       await useAppPaths(root);
       final only = Profile.normal(label: 'Only');
       final mocks = coreMocks();
-      when(() => mocks.api.clearEffect(only.id)).thenAnswer((_) async {});
       final setup = _RecordingSetup();
       final container = ProviderContainer(
         overrides: [
@@ -57,15 +56,14 @@ void main() {
       expect(setup.running, isEmpty);
     });
 
-    test('deleting a profile removes its file and the source written for '
-        'it', () async {
+    test('deleting a profile removes its file, the source written for '
+        'it, and its providers directory', () async {
       final root = Directory.systemTemp.createTempSync('profiles_action');
       addTearDown(() => root.deleteSync(recursive: true));
       await useAppPaths(root);
       final custom = Profile.normal(label: 'Custom');
       final kept = Profile.normal(label: 'Kept');
       final mocks = coreMocks();
-      when(() => mocks.api.clearEffect(any())).thenAnswer((_) async {});
       Future<File> write(String path) async => File(path)
         ..createSync(recursive: true)
         ..writeAsStringSync('proxies: []');
@@ -76,6 +74,12 @@ void main() {
       final keptSource = await write(
         await appPath.getProfileSourcePath('${kept.id}'),
       );
+      Future<Directory> providersDir(int id) async =>
+          Directory(join(await appPath.getProvidersRootPath(), '$id'));
+      final providers = (await providersDir(custom.id))
+        ..createSync(recursive: true);
+      final keptProviders = (await providersDir(kept.id))
+        ..createSync(recursive: true);
       final container = ProviderContainer(
         overrides: [
           currentProfileIdProvider.overrideWithBuild((_, _) => kept.id),
@@ -92,7 +96,9 @@ void main() {
 
       expect(file.existsSync(), isFalse);
       expect(source.existsSync(), isFalse);
+      expect(providers.existsSync(), isFalse);
       expect(keptSource.existsSync(), isTrue);
+      expect(keptProviders.existsSync(), isTrue);
     });
 
     test('keeps edited profile data when remote update fails', () async {
@@ -177,119 +183,6 @@ void main() {
         await action.updateProfiles();
 
         expect(container.read(profilesProvider), profiles);
-      },
-    );
-  });
-
-  group('ScriptsAction', () {
-    setUp(() async {
-      final root = await Directory.systemTemp.createTemp('scripts_action');
-      addTearDown(() => root.delete(recursive: true));
-      await useAppPaths(root);
-      useTestDatabase();
-    });
-
-    ProviderContainer scriptsContainer(
-      Profile profile,
-      _ApplyRecordingSetupAction setupAction,
-    ) {
-      final container = ProviderContainer(
-        overrides: [
-          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-          profilesProvider.overrideWith(() => TestProfiles([profile])),
-          setupActionProvider.overrideWith(() => setupAction),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.listen(scriptsProvider, (_, _) {});
-      return container;
-    }
-
-    Script script(int id, {String? url}) => Script(
-      id: id,
-      label: 'Script $id',
-      lastUpdateTime: DateTime(2026),
-      url: url,
-    );
-
-    test(
-      'saving re-applies only a current profile running that script',
-      () async {
-        final profile = Profile.normal().copyWith(scriptId: 1);
-        final setupAction = _ApplyRecordingSetupAction();
-        final container = scriptsContainer(profile, setupAction);
-        final action = container.read(scriptsActionProvider.notifier);
-
-        await db.database.scriptsDao.setAll([script(2), script(1)]);
-        await action.save('Second', 'two', id: 2);
-        expect(setupAction.applyCount, 0);
-
-        await action.save('First', 'one', id: 1);
-        expect(setupAction.applyCount, 1);
-        expect(
-          (await db.database.scriptsDao.query().get()).map(
-            (item) => item.label,
-          ),
-          ['First', 'Second'],
-        );
-
-        container
-            .read(profilesProvider.notifier)
-            .put(profile.copyWith(scriptId: null));
-        await action.save('First', 'one', id: 1);
-        expect(setupAction.applyCount, 1);
-      },
-    );
-
-    test(
-      'deleteScript takes the script off every profile running it',
-      () async {
-        final current = Profile.normal(label: 'current').copyWith(scriptId: 1);
-        final other = Profile.normal(label: 'other').copyWith(scriptId: 1);
-        final unrelated = Profile.normal(
-          label: 'unrelated',
-        ).copyWith(scriptId: 2);
-        final setupAction = _ApplyRecordingSetupAction();
-        final container = scriptsContainer(current, setupAction);
-        container.read(profilesProvider.notifier).put(other);
-        container.read(profilesProvider.notifier).put(unrelated);
-        final action = container.read(scriptsActionProvider.notifier);
-        await db.database.scriptsDao.setAll([script(1), script(2)]);
-        final appliesBefore = setupAction.applyCount;
-
-        await action.deleteScript(1);
-
-        expect(await db.database.scriptsDao.ids().get(), [2]);
-        expect(
-          {
-            for (final profile in container.read(profilesProvider))
-              profile.label: profile.scriptId,
-          },
-          {'current': null, 'other': null, 'unrelated': 2},
-        );
-        expect(setupAction.applyCount, appliesBefore + 1);
-
-        await action.deleteScript(2);
-        expect(setupAction.applyCount, appliesBefore + 1);
-      },
-    );
-
-    test(
-      'updateScript releases the updating key when the download fails',
-      () async {
-        final profile = Profile.normal().copyWith(scriptId: 1);
-        final setupAction = _ApplyRecordingSetupAction();
-        final container = scriptsContainer(profile, setupAction);
-        final remote = script(1, url: 'bad-url');
-
-        await expectLater(
-          container.read(scriptsActionProvider.notifier).updateScript(remote),
-          throwsA(anything),
-        );
-
-        expect(container.read(isUpdatingProvider(remote.updatingKey)), isFalse);
-        expect(await db.database.scriptsDao.ids().get(), isEmpty);
-        expect(setupAction.applyCount, 0);
       },
     );
   });
@@ -1250,15 +1143,6 @@ class _TestCoreAction extends CoreAction {
   Future<CoreLifecycleResult> restartLifecycle() {
     lifecycleRestartCount++;
     return restartCompleter?.future ?? Future.value(restartResult);
-  }
-}
-
-class _ApplyRecordingSetupAction extends SetupAction {
-  int applyCount = 0;
-
-  @override
-  void applyProfileDebounce({bool silence = false, bool force = false}) {
-    applyCount++;
   }
 }
 

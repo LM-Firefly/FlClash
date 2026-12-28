@@ -436,8 +436,8 @@ Core's fat LTO link runs again whatever is cached.
   `BRANCH_CACHE` is on; `desktop` adds a per-platform `key` to get an entry of its own.
 - setup-gradle writes only on the default branch unless told otherwise, so `android` lets `pre` write as well. Its
   entries are keyed by job, which is one more reason the release build gains nothing from caching.
-- setup-go caches the Go build and module caches by default; its shared step passes `cache: BRANCH_CACHE`, so a
-  release builds the Tailscale library from an empty cache.
+- setup-go caches the Go build and module caches by default; its shared step passes `cache: BRANCH_CACHE`. Nothing
+  builds with Go since Tailscale moved inside the Core, so the step and its cache are inertia.
 
 ## Worktree Tooling
 

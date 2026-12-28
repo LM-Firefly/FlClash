@@ -5,6 +5,8 @@
 
 import 'api/app_icon.dart';
 import 'api/charset.dart';
+import 'api/compose.dart';
+import 'api/crypt.dart';
 import 'api/device.dart';
 import 'api/editor.dart';
 import 'api/fonts.dart';
@@ -147,6 +149,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WindowBrightness dco_decode_box_autoadd_window_brightness(dynamic raw);
 
   @protected
+  ComposeProfileError dco_decode_compose_profile_error(dynamic raw);
+
+  @protected
+  ComposeProfileOutput dco_decode_compose_profile_output(dynamic raw);
+
+  @protected
+  ComposedOutbound dco_decode_composed_outbound(dynamic raw);
+
+  @protected
+  CryptError dco_decode_crypt_error(dynamic raw);
+
+  @protected
   EditorOpenError dco_decode_editor_open_error(dynamic raw);
 
   @protected
@@ -178,6 +192,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<ComposedOutbound> dco_decode_list_composed_outbound(dynamic raw);
 
   @protected
   List<GuideBlock> dco_decode_list_guide_block(dynamic raw);
@@ -419,6 +436,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ComposeProfileError sse_decode_compose_profile_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ComposeProfileOutput sse_decode_compose_profile_output(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ComposedOutbound sse_decode_composed_outbound(SseDeserializer deserializer);
+
+  @protected
+  CryptError sse_decode_crypt_error(SseDeserializer deserializer);
+
+  @protected
   EditorOpenError sse_decode_editor_open_error(SseDeserializer deserializer);
 
   @protected
@@ -452,6 +485,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<ComposedOutbound> sse_decode_list_composed_outbound(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<GuideBlock> sse_decode_list_guide_block(SseDeserializer deserializer);
@@ -735,6 +773,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_compose_profile_error(
+    ComposeProfileError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_compose_profile_output(
+    ComposeProfileOutput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_composed_outbound(
+    ComposedOutbound self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_crypt_error(CryptError self, SseSerializer serializer);
+
+  @protected
   void sse_encode_editor_open_error(
     EditorOpenError self,
     SseSerializer serializer,
@@ -775,6 +834,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_composed_outbound(
+    List<ComposedOutbound> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_guide_block(

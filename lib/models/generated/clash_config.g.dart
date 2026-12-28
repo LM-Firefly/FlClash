@@ -294,6 +294,10 @@ const _$ProxyFieldEnumMap = {
   ProxyField.udpRelayMode: 'udpRelayMode',
   ProxyField.cwnd: 'cwnd',
   ProxyField.bbrProfile: 'bbrProfile',
+  ProxyField.healthCheck: 'healthCheck',
+  ProxyField.maxConnections: 'maxConnections',
+  ProxyField.minStreams: 'minStreams',
+  ProxyField.maxStreams: 'maxStreams',
   ProxyField.udpOverStream: 'udpOverStream',
   ProxyField.udpOverStreamVersion: 'udpOverStreamVersion',
   ProxyField.fastOpen: 'fastOpen',
@@ -534,6 +538,7 @@ _Dns _$DnsFromJson(Map<String, dynamic> json) => _Dns(
       ) ??
       FakeIpFilterMode.blacklist,
   fakeIpTtl: (json['fake-ip-ttl'] as num?)?.toInt() ?? 1,
+  fakeIpDisableMapping: json['fake-ip-disable-mapping'] as bool? ?? false,
   nameserverPolicy:
       (json['nameserver-policy'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, e as String),
@@ -591,6 +596,7 @@ Map<String, dynamic> _$DnsToJson(_Dns instance) => <String, dynamic>{
   'fake-ip-filter': instance.fakeIpFilter,
   'fake-ip-filter-mode': _$FakeIpFilterModeEnumMap[instance.fakeIpFilterMode]!,
   'fake-ip-ttl': instance.fakeIpTtl,
+  'fake-ip-disable-mapping': instance.fakeIpDisableMapping,
   'nameserver-policy': instance.nameserverPolicy,
   'nameserver': instance.nameserver,
   'fallback': instance.fallback,
@@ -790,6 +796,7 @@ const _$DnsOverrideKeyEnumMap = {
   DnsOverrideKey.fakeIpFilter: 'fake-ip-filter',
   DnsOverrideKey.fakeIpFilterMode: 'fake-ip-filter-mode',
   DnsOverrideKey.fakeIpTtl: 'fake-ip-ttl',
+  DnsOverrideKey.fakeIpDisableMapping: 'fake-ip-disable-mapping',
   DnsOverrideKey.defaultNameserver: 'default-nameserver',
   DnsOverrideKey.nameserverPolicy: 'nameserver-policy',
   DnsOverrideKey.nameserver: 'nameserver',

@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/constant.dart';
+import 'package:fl_clash/common/exception.dart';
+import 'package:fl_clash/common/path.dart';
 import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/state.dart';
+import 'package:native/native.dart' as native;
 
 import 'core_api.dart';
 import 'core_client.dart';
@@ -20,6 +26,22 @@ JsonMap _output(String? file) => file == null
 JsonMap _object(Object? value) => value as JsonMap;
 
 const _tailnet = {'network': 'tailscale'};
+
+/// The stage as the Core worded it in a compose error, so a refusal reads the
+/// same whether the host or the Core composed.
+String _composeFailure(native.ComposeProfileError error) {
+  final stage = switch (error.stage) {
+    'source' => 'the source',
+    'script' => 'the script',
+    'patch' => 'the patch',
+    'load' => 'the profile made',
+    _ => 'the recipe',
+  };
+  final path = error.path;
+  return path == null || path.isEmpty
+      ? '$stage: ${error.message}'
+      : '$stage: ${error.message} ($path)';
+}
 
 /// [CoreApi] over a JSON-RPC session.
 final class RpcCoreApi implements CoreApi {
@@ -190,33 +212,45 @@ final class RpcCoreApi implements CoreApi {
       _call('config.general', (r) => GeneralStateDto.fromJson(_object(r)));
 
   @override
-  Future<TextOutput> decryptConfig(
-    String profilePath,
-    String key, {
-    String? outputFile,
-  }) => _call(
-    'config.decrypt',
-    (r) => TextOutput.fromJson(_object(r)),
-    params: {
-      'profile': _profile(profilePath),
-      'key': key,
-      ..._output(outputFile),
-    },
-  );
+  Future<ComposedProfile> composeProfile(Recipe recipe) async {
+    final native.ComposeProfileOutput out;
+    try {
+      out = await native.composeProfile(
+        recipeJson: jsonEncode(recipe.toJson()),
+        home: await appPath.homeDirPath,
+        buildId:
+            '${globalState.packageInfo.version}+'
+            '${globalState.packageInfo.buildNumber}',
+      );
+    } on native.ComposeProfileError catch (error) {
+      throw MessageException(_composeFailure(error));
+    }
+    return ComposedProfile(
+      document: out.document,
+      digest: sha256.convert(utf8.encode(out.document)).toString(),
+      inboundsDropped: out.inboundsDropped,
+      proxies: [
+        for (final item in out.proxies)
+          ComposedOutbound(name: item.name, kind: item.kind),
+      ],
+      proxyGroups: [
+        for (final item in out.proxyGroups)
+          ComposedOutbound(name: item.name, kind: item.kind),
+      ],
+      rules: out.rules,
+      matchRules: out.matchRules,
+    );
+  }
 
   @override
-  Future<ProfilePreview> previewProfile(
-    Recipe recipe, {
-    bool document = false,
-  }) => _call(
-    'profile.preview',
-    (r) => ProfilePreview.fromJson(_object(r)),
-    params: {'compose': recipe.toJson(), if (document) 'document': true},
+  Future<List<CoreIssue>> validateConfig(String path) => _call(
+    'config.validate',
+    (r) => [
+      for (final issue in _object(r)['issues'] as List)
+        CoreIssue.fromJson(_object(issue)),
+    ],
+    params: {'profile': _profile(path)},
   );
-
-  @override
-  Future<void> clearEffect(int profileId) =>
-      _command('profile.clearEffect', params: {'profileId': profileId});
 
   @override
   Stream<ProxyUpdate> watchProxies() {
@@ -277,13 +311,6 @@ final class RpcCoreApi implements CoreApi {
     'validate.filters',
     (r) => indexedIssuesOf(_object(r)),
     params: {'filters': filters},
-  );
-
-  @override
-  Future<List<JsonMap>> convertSubscription(String profilePath) => _call(
-    'convert.subscription',
-    (r) => [for (final item in _object(r)['proxies'] as List) _object(item)],
-    params: {'profile': _profile(profilePath)},
   );
 
   @override

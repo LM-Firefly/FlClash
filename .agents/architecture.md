@@ -169,8 +169,8 @@ or a remote party reaching the privileged Core's control or filesystem APIs is a
 
 A process running as the same account is not stopped. It can ask the Helper to start the Core
 against a socket or pipe it owns, or run a setuid Core against a port it listens on, and so become the host that drives
-a privileged Core: `core.init` chooses the home directory every path check anchors on, and `profile.preview` and the
-source and script of a recipe read any path.
+a privileged Core: `core.init` chooses the home directory every path check anchors on, and the `whole` file of a
+`config.apply` and the profile `config.validate` reads are confined to it.
 The Core connects to whatever address it is given and cannot tell that host from FlClash. An account check cannot
 distinguish it from a same-account process that can already read FlClash's memory and files. This remains a user-to-root
 or user-to-SYSTEM privilege escalation, not a complete security fix. An open external
@@ -537,15 +537,15 @@ loads. A Core with no config lists nothing, which leaves the groups already show
 Keep arguments, results and event data as structured JSON values rather than pre-encoded JSON strings; plain domain
 strings, such as country codes or provider contents, remain strings.
 
-A profile file's proxies, groups and rules cross the bridge only inside the whole `document` a preview asks for. The app
-sends a recipe (`ComposeProfile`) and the Core reads the source, runs its script, lays the patch over it, resolves the
-outbound references, writes `config.yaml` for the Android service and the controller's reload, and parses it.
-`profile.preview` makes the same profile without applying it and returns the names and types of its outbounds, its MATCH
-rules, its rule count and the digest an apply of it would return; `SetupAction.getProfile` previews the recipe it
-builds, the extend page and the tailnet targets preview the source recipe alone, script included, and the preview page
-and the check of an imported file ask for the whole `document`, which the Core refuses as `rejected` when the profile
-does not load. An apply is left out only by `canSkipApply` in `lib/state.dart`: the same digest, the same recipe and the
-same settings beside them as the config the Core runs. A result above the message limit is `payload_too_large`.
+A profile file's proxies, groups and rules reach the app from its own composition. `CoreApi.composeProfile` runs
+concord-compose behind the native library over a recipe and answers with a `ComposedProfile`: the whole `document`
+as YAML, the SHA-256 of that text, and the names and types of its outbounds, its MATCH rules and its rule count.
+`SetupAction.getProfileWithId` composes the recipe it builds; the extend page and the tailnet targets compose the
+source recipe alone, script included; the check of an imported file asks `config.validate`. An apply writes the
+document under the profiles directory and sends it as the `whole` source of `config.apply`, which the Core refuses
+when the profile does not load, as `rejected`. An apply is left out only by `canSkipApply` in `lib/state.dart`: the
+same digest, the same recipe and the same settings beside them as the config the Core runs. A result above the
+message limit is `payload_too_large`.
 
 Event delivery is intentionally non-blocking. Each stream declares one policy (`latest`, `drop_oldest` or `resync`),
 the consumer grants credit, and a batch closes at `maxBatchMs` or `maxBatchBytes`:
@@ -648,8 +648,8 @@ force or is being asked again. The mechanism has three parts.
   provider that updated, a rule set that loaded new content, a GeoIP or GeoSite update, and a mode switch. The groups
   move the version themselves, a health check's pick included, so nothing is polled. `proxy.select` answers `changed`,
   so the connection reset only runs when the pick moved. `route.watch` returns the current counters and, while the
-  host holds the watch, every later advance arrives as a `routeChanged` event; both carry `running`, whether the
-  listeners were up as of the last reset. It is read only as the epoch moves, so the host never pairs it with an
+  host holds the watch, every later advance arrives as a further answer on the watch; each carries `running`, whether
+  the listeners were up as of the last reset. It is read only as the epoch moves, so the host never pairs it with an
   epoch from before a start or a stop finished. Every probe answer carries the counters it started under. Outbound
   IP lookups are cancelled
   by the first lookup under a newer epoch, which frees their probe slots; lookups under one epoch are left alone,
@@ -1602,7 +1602,7 @@ a custom profile's rules are all the rules it has. `DisabledRules` lets a profil
 and dialers exist only on custom profiles. Every one of these rows cascades with its profile. Rule and proxy-group
 ordering use fractional indexing.
 
-A custom profile has no file and no extension: `SetupAction.getProfile` builds its config from an empty map plus its
+A custom profile has no file and no extension: `SetupAction.getProfileWithId` builds its config from an empty map plus its
 groups and rules, and `clashConfigProvider` answers an empty `ClashConfig` for it. Its groups name app-level custom
 proxies directly, and the config declares only the ones some group names; they take nodes from every file or url
 profile too, each a file proxy provider under its label. A custom profile is never a provider itself. App-level
@@ -1611,7 +1611,7 @@ profile too, each a file proxy provider under its label. A custom profile is nev
 A custom profile names groups, local proxies, provider profiles and rule sets by name, mihomo's own strings included
 (a DNS server's `#proxy`, a `rule-set:` policy key, the sniffer's lists). `lib/models/references.dart` reads and
 renames every such place, and renames, delete prompts, provider injection and the profile checks all go through it;
-`test/models/references_test.dart` fails when `config.go` reads a name somewhere it does not. A rename is detected
+`test/models/references_test.dart` fails when the core reads a name somewhere it does not. A rename is detected
 where the row is written, so every path carries it. A local proxy may not share a name with any custom profile's
 group, as both live in mihomo's one namespace; where older data has both, the name means the group in that profile
 and a proxy rename leaves it alone. `Profiles` writes rows one at a time from the state as it then stands, so a rename
@@ -1744,7 +1744,7 @@ What the hook protocol forces:
   stripped `PATH` hides.
 - `SDKROOT` does not arrive either, and inside Xcode's build phases `clang` on `PATH` is the toolchain's own, which
   finds no system header without it. The hook gives the `cargo` that runs dist `SDKROOT` from `xcrun`, and dist hands
-  it on to the Core's and the Tailscale library's compiles. A `flutter test` whose `PATH` picks `/usr/bin/clang`, which supplies an SDK itself, can fill the cache and
+  it on to the Core's compiles. A `flutter test` whose `PATH` picks `/usr/bin/clang`, which supplies an SDK itself, can fill the cache and
   hide a missing one, so only a cold build proves it.
 - The hook does not know the build mode: the protocol carries none and `linkingEnabled` only says whether link hooks
   run, so nothing in the hook branches on debug versus release. It cannot tell `flutter test` from a build either; the
@@ -1773,29 +1773,23 @@ output, and fails naming the directory to delete when they do not. Old sets stay
 `libclash/<target>/` (`.agents/commands.md`). The file names are fixed: `FlClashCore` (`coreFileName` in
 `lib/common/release_asset.dart`) and `FlClashHelperService` (`appHelperService`), which `artifact_set.dart` repeats;
 `test/core/desktop/helper_service_key_test.dart` checks them, the layout root, `current` and `manifest.json` against
-the fields CMake, Xcode and the installer actually use. Every
-desktop platform also gets Concord's Tailscale library (`libconcord_tsnet.dylib`, `libconcord_tsnet.so`,
-`concord_tsnet.dll`). dist builds it through the Core's build script, the Core compiles in its SHA-256 and loads it only
-when the bytes match, and `dist.json` names both files, their hashes and every file and directory the build read;
-packaging checks the bundled Core still names the bundled library's hash:
+the fields CMake, Xcode and the installer actually use. The set's payload is the Core alone (Tailscale runs inside it),
+and `dist.json` names that file, its hash, and every file and directory the build read:
 
 - Android: nothing. The hook returns without building, because the `:core` Gradle module runs dist for every ABI in
-  one `cargoCore` task, builds `libcore_jni.so` against it, and copies exactly the three named files of this run's ABIs
-  into its cleared output, failing on a missing one, so an ABI left out of a later build leaves nothing behind. The library is unpinned there: the APK
-  signature and the app-private library directory protect it.
-- macOS: a standalone `FlClashCore` and the library, both in `Contents/MacOS`, from the set `libclash/macos/current`
-  names; its `manifest.json` lists the two and stays out of the bundle. dist signs the
-  library ad hoc before the Core hashes it, and `Copy Core` copies it without re-signing, so the bytes the Core pins are the ones it loads
-  when TUN mode makes it setuid root. `Release.xcconfig` pins release and profile `ARCHS` to the host because
+  one `cargoCore` task, builds `libcore_jni.so` against it, and copies exactly the named files of this run's ABIs
+  into its cleared output, failing on a missing one, so an ABI left out of a later build leaves nothing behind.
+- macOS: a standalone `FlClashCore` in `Contents/MacOS`, from the set `libclash/macos/current`
+  names; its `manifest.json` lists it and stays out of the bundle. `Release.xcconfig` pins release and profile `ARCHS` to the host because
   flutter_tools otherwise builds a universal binary and every artifact ships one slice. The packager overrides it with
   `FLUTTER_XCODE_ARCHS`, which reaches xcodebuild's command line and so the Swift packages too, and one Mac builds either
   package. It also sets `FLUTTER_MACOS_ARM64_ONLY=false`, because flutter_tools puts its own `ARCHS=arm64` after that one
   when the feature is on; a global `flutter config` outranks the variable, so the packager reads the slice back from the
-  app and the Core. The hook builds the Core and library for whichever slice Flutter asks for, into the same
+  app and the Core. The hook builds the Core for whichever slice Flutter asks for, into the same
   `libclash/macos/`. The `Stage Core` phase copies the set after the hook may have published a new one and fails when none
   is published or a file lacks a slice for `ARCHS`, so a skipped hook cannot stage a stale Core silently.
-- Linux and Windows: `FlClashCore`, the library, the Rust `FlClashHelperService`, and a `manifest.json` holding
-  `coreSha256` and listing all four, in one set under `libclash/<Flutter target platform>/` (`libclash/windows-arm64/`), which CMake reads as
+- Linux and Windows: `FlClashCore`, the Rust `FlClashHelperService`, and a `manifest.json` holding
+  `coreSha256` and listing the three, in one set under `libclash/<Flutter target platform>/` (`libclash/windows-arm64/`), which CMake reads as
   `libclash/${FLUTTER_TARGET_PLATFORM}`, so building one architecture never rewrites another's artifacts and a skipped
   hook still finds its own; the Core builds before the Helper because the Helper embeds its hash, and the set is
   published only after both. The Windows bundle places `manifest.json` beside the executable. A Helper running from a Debug build keeps its exe open and the install
@@ -1804,8 +1798,7 @@ packaging checks the bundled Core still names the bundled library's hash:
   configuration is known, and a Release install never stops a registered service. The step matches the process by
   executable path rather than image name, so a Helper registered from an installed release keeps running.
 
-The Core and the library have no cache of setup's own: Cargo decides what is stale, and the Core's build script reruns
-Go when any file Go reads changes, a local `replace` target included. The hook runs dist on every call, under the
+The Core has no cache of setup's own: Cargo decides what is stale. The hook runs dist on every call, under the
 target's lock in `.dart_tool/setup_build_cache/v1/`:
 
 - dist publishes into `.dart_tool/setup_build_cache/dist/<target>/`. The set's name hashes each file's SHA-256 and
@@ -1878,7 +1871,7 @@ load when the frames are FFI, and Dart opens the library only after `init`.
 `android/core/build.gradle.kts` registers `cargoCore`, which per ABI runs Concord's `xtask dist` for the Android triple
 into the task's temporary directory, then builds `android/core/jni` against the Core dist published there
 (`CONCORD_LIB_DIR`) in the same target directory. It then clears `build/cargo/jniLibs` and copies, by name, each ABI's
-Core and Tailscale library as `dist.json` names them (`libconcord.so`, `libconcord_tsnet.so`) and its
+Core as `dist.json` names it (`libconcord.so`) and its
 `libcore_jni.so`; a source missing by then fails the task, and an ABI this run did not build leaves nothing behind.
 The directory reaches every variant through `variant.sources.jniLibs.addGeneratedSourceDirectory`. The glue pins its own toolchain and lockfile; only `open.rs`, which says what `openSession` answers from what Concord
 answered at load (0 only for a core known not to have started), builds on the host, where `cargo test --lib` runs it; the Kotlin
@@ -2213,9 +2206,7 @@ A setuid Core is a root process for whoever gives it an address to dial (`argv[1
 execute it: macOS runs `chown root:admin` and `chmod 4750` (and refuses an account outside the `admin` group, which
 could not run the result), and a Linux host without systemd hands it to the primary group of the user that
 `PKEXEC_UID` or `SUDO_UID` names. `CorePrivilege.isPrivilegedStatOutput` reads a Core that others can execute as unauthorized, so one that an earlier
-version marked `+sx` is re-authorized on the next TUN enable. Such a Core also loads Concord's Tailscale library
-from beside it, a file the installing user can replace, so it loads the library only when the bytes match the SHA-256
-it was built with, and from a copy staged in its effective user's own temporary directory, not the caller's `TMPDIR`.
+version marked `+sx` is re-authorized on the next TUN enable.
 
 In every Flutter build mode `/start` opens the fixed Core executable beside the Helper without write/delete sharing,
 validates it against the SHA256 embedded only in the Helper, and keeps that handle open through process creation.

@@ -337,32 +337,34 @@ Future<ConfigApplyResult> _applied(MockCoreApi api) => api.applyConfig(
   generation: any(named: 'generation'),
 );
 
-ProfilePreview _previewed({
-  String? digest = 'd',
+ComposedProfile _previewed({
+  String digest = 'd',
   List<String> matchRules = const [],
   int proxies = 0,
   int proxyGroups = 0,
   int rules = 0,
-}) => ProfilePreview(
+  int inboundsDropped = 0,
+}) => ComposedProfile(
+  document: 'rules: []\n',
+  digest: digest,
+  inboundsDropped: inboundsDropped,
   proxies: [
-    for (var i = 0; i < proxies; i++) OutboundRef(name: 'p$i', type: 'ss'),
+    for (var i = 0; i < proxies; i++) ComposedOutbound(name: 'p$i', kind: 'ss'),
   ],
   proxyGroups: [
     for (var i = 0; i < proxyGroups; i++)
-      OutboundRef(name: 'g$i', type: 'select'),
+      ComposedOutbound(name: 'g$i', kind: 'select'),
   ],
   matchRules: matchRules,
   rules: rules,
-  digest: digest,
 );
 
-/// What the patch an apply carried writes over the top-level [key], null where
-/// it deletes the key or leaves it alone.
-Object? _patchedOf(Invocation call, String key) =>
-    (call.namedArguments[#profile] as ComposeProfile).recipe.patch
-        .where((entry) => pointerOf(entry.path) == '/$key')
-        .lastOrNull
-        ?.value;
+/// What the patch the composed recipe carried writes over the top-level
+/// [key], null where it deletes the key or leaves it alone.
+Object? _patchedOf(Recipe recipe, String key) => recipe.patch
+    .where((entry) => pointerOf(entry.path) == '/$key')
+    .lastOrNull
+    ?.value;
 
 Map<String, dynamic> _sourceOf(Recipe recipe) =>
     json.decode(json.encode(loadYaml(File(recipe.source).readAsStringSync())))
@@ -396,15 +398,11 @@ Future<Recipe> _previewedRecipe(
   await preview
       .read(setupActionProvider.notifier)
       .getProfileWithId(setupState.profileId ?? 0);
-  return verify(
-        () => api.previewProfile(captureAny(), document: true),
-      ).captured.last
-      as Recipe;
+  return verify(() => api.composeProfile(captureAny())).captured.last as Recipe;
 }
 
-void _stubPreview(MockCoreApi api) => when(
-  () => api.previewProfile(any(), document: any(named: 'document')),
-).thenAnswer((_) async => _previewed());
+void _stubPreview(MockCoreApi api) =>
+    when(() => api.composeProfile(any())).thenAnswer((_) async => _previewed());
 
 ProxyGroupsDto _listing(String group) => ProxyGroupsDto(
   order: [group, 'GLOBAL'],
@@ -528,7 +526,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const CoreOptionsArg(testUrl: ''));
     registerFallbackValue(const ConfigPatch());
-    registerFallbackValue(const ComposeProfile(Recipe(source: '/')));
+    registerFallbackValue(const WholeProfile(path: '/', sha256: ''));
     registerFallbackValue(const Recipe(source: '/'));
     registerFallbackValue(
       const HostSettings(
@@ -3198,7 +3196,7 @@ void main() {
       tearDown(() async {
         if (!build.isCompleted) build.complete(nullProfileSetupState);
         if (!apply.isCompleted) {
-          apply.complete(const ConfigApplyResult(digest: 'd'));
+          apply.complete(const ConfigApplyResult());
         }
         await setup.setRunning(false);
         scoped.dispose();
@@ -3332,7 +3330,7 @@ void main() {
           await clicked;
           if (applyingCore != null) {
             build.complete(nullProfileSetupState);
-            apply.complete(const ConfigApplyResult(digest: 'd'));
+            apply.complete(const ConfigApplyResult());
             expect(await applyingCore, isTrue);
           }
           expect(names(), [
@@ -3371,7 +3369,7 @@ void main() {
             await changeTarget(revert ? x : y);
             held = null;
             receipt!.complete(0);
-            apply.complete(const ConfigApplyResult(digest: 'd'));
+            apply.complete(const ConfigApplyResult());
             expect(await preparing, isTrue);
             expect(names(), ['claim', 'start', 'resume', 'start']);
             verifyNever(() => api.resetTraffic());
@@ -3399,7 +3397,7 @@ void main() {
               frames.connect();
             }
             build.complete(nullProfileSetupState);
-            apply.complete(const ConfigApplyResult(digest: 'd'));
+            apply.complete(const ConfigApplyResult());
             expect(await applyingCore, isTrue);
             if (change == 'none') {
               expect(names(), ['claim', 'start', 'restart']);
@@ -3493,7 +3491,7 @@ void main() {
         final result = setup.restartCore();
         await building.future;
         build.complete(nullProfileSetupState);
-        apply.complete(const ConfigApplyResult(digest: 'd'));
+        apply.complete(const ConfigApplyResult());
         expect(await result, isTrue);
         expect(scoped.read(androidServiceViewProvider).last!.run, old.run);
         expect(scoped.read(runTimeProvider), since);
@@ -3523,7 +3521,7 @@ void main() {
           final result = setup.restartCore();
           await building.future;
           build.complete(nullProfileSetupState);
-          apply.complete(const ConfigApplyResult(digest: 'd'));
+          apply.complete(const ConfigApplyResult());
           expect(await result, isTrue);
           expect(names(), ['claim', 'start', 'restart', 'resume', 'start']);
           expect(expected(messages[3]), number(messages[0]));
@@ -3563,7 +3561,7 @@ void main() {
         ));
         expect(names(), ['claim', 'start']);
         build.complete(nullProfileSetupState);
-        apply.complete(const ConfigApplyResult(digest: 'd'));
+        apply.complete(const ConfigApplyResult());
         expect(await result, isTrue);
         expect(names(), ['claim', 'start', 'restart']);
         expect(expected(messages.last), number(messages[0]));
@@ -3588,7 +3586,7 @@ void main() {
             await pumpEventQueue();
             expect(names(), ['claim', 'stop', 'claim', 'start']);
             expect(number(messages.last), number(messages[2]));
-            apply.complete(const ConfigApplyResult(digest: 'd'));
+            apply.complete(const ConfigApplyResult());
             expect(await result, isTrue);
           },
         );
@@ -3617,7 +3615,7 @@ void main() {
             await pumpEventQueue();
             expect(names(), ['claim', 'stop', 'take', 'start']);
             expect(number(messages.last), number(messages[2]));
-            apply.complete(const ConfigApplyResult(digest: 'd'));
+            apply.complete(const ConfigApplyResult());
             expect(await result, isTrue);
           },
         );
@@ -3640,7 +3638,7 @@ void main() {
           );
           launch.complete();
           build.complete(nullProfileSetupState);
-          apply.complete(const ConfigApplyResult(digest: 'd'));
+          apply.complete(const ConfigApplyResult());
           await setup.restartCore();
           expect(names(), ['claim']);
         },
@@ -3777,7 +3775,7 @@ void main() {
         final beforeReply = names();
         receipt!.complete(1000);
         build.complete(nullProfileSetupState);
-        apply.complete(const ConfigApplyResult(digest: 'd'));
+        apply.complete(const ConfigApplyResult());
         expect(await taking, isTrue);
         await result;
         expect(beforeReply, ['restore', 'take', 'start']);
@@ -3798,7 +3796,7 @@ void main() {
         receipt!.complete(1000);
         await building.future;
         build.complete(nullProfileSetupState);
-        apply.complete(const ConfigApplyResult(digest: 'd'));
+        apply.complete(const ConfigApplyResult());
         await result;
         expect(names(), ['restore', 'pause']);
         expect(expected(messages.last), number(messages.first));
@@ -3812,7 +3810,7 @@ void main() {
         receipt!.complete(1);
         await building.future;
         build.complete(nullProfileSetupState);
-        apply.complete(const ConfigApplyResult(digest: 'd'));
+        apply.complete(const ConfigApplyResult());
         await Future.wait<void>([original, next.then((_) {})]);
         expect(names(), ['restore', 'claim', 'start']);
         expect(number(messages.last), number(messages[1]));
@@ -3854,7 +3852,7 @@ void main() {
             await Future.any([applying.future, result]);
             await pumpEventQueue();
             final early = scoped.read(initProvider);
-            apply.complete(const ConfigApplyResult(digest: 'd'));
+            apply.complete(const ConfigApplyResult());
             await result;
             if (next != null) expect(await next, isTrue);
             expect(early, isFalse);
@@ -3919,7 +3917,7 @@ void main() {
               isTrue,
             );
             build.complete(nullProfileSetupState);
-            apply.complete(const ConfigApplyResult(digest: 'd'));
+            apply.complete(const ConfigApplyResult());
             await result;
             expect(names(), ['restore']);
             expect(scoped.read(isStartProvider), isFalse);
@@ -3947,7 +3945,7 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 650));
           expect(names(), ['restore', 'pause', 'resume', 'start']);
           expect(number(messages.last), number(messages[2]));
-          apply.complete(const ConfigApplyResult(digest: 'd'));
+          apply.complete(const ConfigApplyResult());
           await result;
         },
       );
@@ -3964,7 +3962,7 @@ void main() {
         await applying.future;
         await pumpEventQueue();
         expect(names(), ['claim', 'pause', 'resume', 'start']);
-        apply.complete(const ConfigApplyResult(digest: 'd'));
+        apply.complete(const ConfigApplyResult());
         expect(await result, isTrue);
       });
 
@@ -4043,8 +4041,7 @@ void main() {
       CoreMocks mocksReading() {
         final mocks = coreMocks();
         when(
-          () =>
-              mocks.api.previewProfile(any(), document: any(named: 'document')),
+          () => mocks.api.composeProfile(any()),
         ).thenAnswer((_) async => _previewed());
         return mocks;
       }
@@ -4110,11 +4107,12 @@ void main() {
         addTearDown(() => mockPreferences());
         var trusted = false;
         final mocks = mocksReading();
-        when(() => _applied(mocks.api)).thenAnswer(
-          (_) async => ConfigApplyResult(
-            compose: ComposeReport(inbounds: trusted ? 0 : 5),
-          ),
-        );
+        when(
+          () => mocks.api.composeProfile(any()),
+        ).thenAnswer((_) async => _previewed(inboundsDropped: trusted ? 0 : 5));
+        when(
+          () => _applied(mocks.api),
+        ).thenAnswer((_) async => const ConfigApplyResult());
         when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
         final scoped = ProviderContainer(
           overrides: [
@@ -4155,7 +4153,7 @@ void main() {
         when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
         when(
           () => _applied(mocks.api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         final scoped = ProviderContainer(
           overrides: [
             profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -4184,7 +4182,7 @@ void main() {
       when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
       when(
         () => _applied(mocks.api),
-      ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+      ).thenAnswer((_) async => const ConfigApplyResult());
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -4229,10 +4227,8 @@ void main() {
       final mocks = coreMocks();
       when(
         () => _applied(mocks.api),
-      ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
-      when(
-        () => mocks.api.checkFile(),
-      ).thenAnswer((_) async => const ProfilePreview());
+      ).thenAnswer((_) async => const ConfigApplyResult());
+      when(() => mocks.api.checkFile()).thenAnswer((_) async => const []);
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -4281,11 +4277,8 @@ void main() {
         final mocks = coreMocks();
         when(
           () => _applied(mocks.api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
-        when(
-          () => mocks.api.checkFile(),
-        ).thenAnswer((_) async => const ProfilePreview());
-        when(() => mocks.api.clearEffect(any())).thenAnswer((_) async {});
+        ).thenAnswer((_) async => const ConfigApplyResult());
+        when(() => mocks.api.checkFile()).thenAnswer((_) async => const []);
         final scoped = ProviderContainer(
           overrides: [
             profilesProvider.overrideWith(() => TestProfiles([other, profile])),
@@ -4340,7 +4333,7 @@ void main() {
         final mocks = coreMocks();
         when(
           () => _applied(mocks.api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         final scoped = ProviderContainer(
           overrides: [
             profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -4369,7 +4362,7 @@ void main() {
         final mocks = coreMocks();
         when(
           () => _applied(mocks.api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
         when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
         final scoped = ProviderContainer(
@@ -4422,7 +4415,7 @@ void main() {
       final mocks = coreMocks();
       when(
         () => _applied(mocks.api),
-      ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+      ).thenAnswer((_) async => const ConfigApplyResult());
       when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
       when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
       final scoped = ProviderContainer(
@@ -4492,7 +4485,7 @@ void main() {
             },
           });
         }
-        return const ConfigApplyResult(digest: 'd');
+        return const ConfigApplyResult();
       });
       when(
         () => mocks.api.lastWarnings(),
@@ -4561,7 +4554,7 @@ void main() {
             },
           });
         }
-        return const ConfigApplyResult(digest: 'd');
+        return const ConfigApplyResult();
       });
       when(
         () => mocks.api.lastWarnings(),
@@ -4628,7 +4621,7 @@ void main() {
               },
             });
           }
-          return const ConfigApplyResult(digest: 'd');
+          return const ConfigApplyResult();
         });
         when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
         final scoped = ProviderContainer(
@@ -4667,11 +4660,11 @@ void main() {
       final mocks = coreMocks();
       when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
       when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
+        () => mocks.api.composeProfile(any()),
       ).thenThrow(Exception('broken yaml'));
       when(
         () => _applied(mocks.api),
-      ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+      ).thenAnswer((_) async => const ConfigApplyResult());
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -4706,12 +4699,11 @@ void main() {
         final mocks = coreMocks();
         when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
         when(
-          () =>
-              mocks.api.previewProfile(any(), document: any(named: 'document')),
+          () => mocks.api.composeProfile(any()),
         ).thenThrow(Exception('broken yaml'));
         when(
           () => _applied(mocks.api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         final scoped = ProviderContainer(
           overrides: [
             profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -4741,7 +4733,7 @@ void main() {
       final mocks = coreMocks();
       when(
         () => _applied(mocks.api),
-      ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+      ).thenAnswer((_) async => const ConfigApplyResult());
       when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
       when(() => mocks.api.lastWarnings()).thenAnswer(
         (_) async => const [
@@ -4782,7 +4774,7 @@ void main() {
       final mocks = coreMocks();
       when(
         () => _applied(mocks.api),
-      ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+      ).thenAnswer((_) async => const ConfigApplyResult());
       when(() => mocks.api.lastWarnings()).thenAnswer(
         (_) async => const [
           WarningInfo(level: 'warning', path: 'proxies[1]', message: 'x'),
@@ -4814,7 +4806,7 @@ void main() {
         final mocks = coreMocks();
         when(
           () => _applied(mocks.api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         when(() => mocks.api.lastWarnings()).thenThrow(
           const CoreMethodException(code: 'core_unavailable', message: 'gone'),
         );
@@ -4847,13 +4839,12 @@ void main() {
         final profile = Profile.normal(label: 'p');
         final mocks = coreMocks();
         when(
-          () =>
-              mocks.api.previewProfile(any(), document: any(named: 'document')),
+          () => mocks.api.composeProfile(any()),
         ).thenThrow(Exception('broken yaml'));
         ApplyProfile? pushed;
         when(() => _applied(mocks.api)).thenAnswer((call) async {
           pushed = call.namedArguments[#profile] as ApplyProfile;
-          return const ConfigApplyResult(digest: 'd');
+          return const ConfigApplyResult();
         });
         final scoped = ProviderContainer(
           overrides: [
@@ -4901,16 +4892,14 @@ void main() {
       () async {
         final profile = Profile.normal(label: 'p');
         final mocks = coreMocks();
-        when(
-          () =>
-              mocks.api.previewProfile(any(), document: any(named: 'document')),
-        ).thenAnswer((_) async => _previewed());
         Recipe? pushed;
-        when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-          pushed =
-              (invocation.namedArguments[#profile] as ComposeProfile).recipe;
-          return const ConfigApplyResult(digest: 'd');
+        when(() => mocks.api.composeProfile(any())).thenAnswer((call) async {
+          pushed = call.positionalArguments.single as Recipe;
+          return _previewed();
         });
+        when(
+          () => _applied(mocks.api),
+        ).thenAnswer((_) async => const ConfigApplyResult());
         final scoped = ProviderContainer(
           overrides: [
             profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -4946,14 +4935,14 @@ void main() {
     test('custom exits go mapped, or to resolve by default', () async {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
-      when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      ).thenAnswer((_) async => _previewed());
       Recipe? pushed;
-      when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-        pushed = (invocation.namedArguments[#profile] as ComposeProfile).recipe;
-        return const ConfigApplyResult(digest: 'd');
+      when(() => mocks.api.composeProfile(any())).thenAnswer((call) async {
+        pushed = call.positionalArguments.single as Recipe;
+        return _previewed();
       });
+      when(
+        () => _applied(mocks.api),
+      ).thenAnswer((_) async => const ConfigApplyResult());
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -5008,11 +4997,11 @@ void main() {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
       when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
+        () => mocks.api.composeProfile(any()),
       ).thenAnswer((_) async => _previewed());
       when(
         () => _applied(mocks.api),
-      ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+      ).thenAnswer((_) async => const ConfigApplyResult());
       var setupState = nullProfileSetupState.copyWith(profileId: profile.id);
       final scoped = ProviderContainer(
         overrides: [
@@ -5034,21 +5023,15 @@ void main() {
       }
 
       await setupAction.applyProfile(force: true);
-      verify(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      ).called(1);
+      verify(() => mocks.api.composeProfile(any())).called(1);
 
       await leaveEditor();
-      verifyNever(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      );
+      verifyNever(() => mocks.api.composeProfile(any()));
 
       setupState = setupState.copyWith(exitTargets: {'MATCH': 'DIRECT'});
       scoped.invalidate(setupStateProvider);
       await leaveEditor();
-      verify(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      ).called(1);
+      verify(() => mocks.api.composeProfile(any())).called(1);
       // Queued behind the rebuild: one that outlasts the pump would compare
       // against the md5 tearDown resets and push into a disposed container.
       await setupAction.applyProfile();
@@ -5059,11 +5042,11 @@ void main() {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
       when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
+        () => mocks.api.composeProfile(any()),
       ).thenAnswer((_) async => _previewed());
       when(() => _applied(mocks.api)).thenAnswer((_) async {
         await Future<void>.delayed(const Duration(seconds: 1));
-        return const ConfigApplyResult(digest: 'd');
+        return const ConfigApplyResult();
       });
       final scoped = ProviderContainer(
         overrides: [
@@ -5086,13 +5069,9 @@ void main() {
 
       setupAction.applyProfileDebounce(silence: true, force: true);
       await Future<void>.delayed(const Duration(milliseconds: 800));
-      verifyNever(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      );
+      verifyNever(() => mocks.api.composeProfile(any()));
       await Future<void>.delayed(const Duration(seconds: 1));
-      verify(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      ).called(1);
+      verify(() => mocks.api.composeProfile(any())).called(1);
       // Queued behind the forced push, so the container outlives it.
       await setupAction.applyProfile();
     });
@@ -5102,11 +5081,11 @@ void main() {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
       when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
+        () => mocks.api.composeProfile(any()),
       ).thenAnswer((_) async => _previewed());
       when(() => _applied(mocks.api)).thenAnswer((_) async {
         await Future<void>.delayed(const Duration(seconds: 1));
-        return const ConfigApplyResult(digest: 'd');
+        return const ConfigApplyResult();
       });
       final scoped = ProviderContainer(
         overrides: [
@@ -5127,9 +5106,7 @@ void main() {
 
       setupAction.applyProfileDebounce(silence: true, force: true);
       await Future<void>.delayed(const Duration(milliseconds: 650));
-      verify(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      ).called(1);
+      verify(() => mocks.api.composeProfile(any())).called(1);
       await setupAction.applyProfile();
     });
 
@@ -5137,11 +5114,11 @@ void main() {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
       when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
+        () => mocks.api.composeProfile(any()),
       ).thenAnswer((_) async => _previewed());
       when(
         () => _applied(mocks.api),
-      ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+      ).thenAnswer((_) async => const ConfigApplyResult());
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -5188,7 +5165,7 @@ void main() {
       final worker = ProxyWorker();
       addTearDown(worker.close);
       when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
+        () => mocks.api.composeProfile(any()),
       ).thenAnswer((_) async => _previewed());
       when(() => mocks.api.providers()).thenAnswer((_) async => []);
       when(() => _applied(mocks.api)).thenAnswer((_) async {
@@ -5206,7 +5183,7 @@ void main() {
           });
         }
         coreProxies = profileProxies;
-        return const ConfigApplyResult(digest: 'd');
+        return const ConfigApplyResult();
       });
       final scoped = ProviderContainer(
         overrides: [
@@ -5264,7 +5241,7 @@ void main() {
       final mocks = coreMocks();
       var failing = false;
       when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
+        () => mocks.api.composeProfile(any()),
       ).thenAnswer((_) async => _previewed());
       when(() => _applied(mocks.api)).thenAnswer((_) async {
         if (failing) {
@@ -5273,7 +5250,7 @@ void main() {
             message: 'gone',
           );
         }
-        return const ConfigApplyResult(digest: 'd');
+        return const ConfigApplyResult();
       });
       final scoped = ProviderContainer(
         overrides: [
@@ -5380,10 +5357,14 @@ void main() {
         }
       }
 
-      List<OutboundRef> refsOf(Object? items) => [
+      List<ComposedOutbound> refsOf(Object? items) => [
         for (final item in (items as List?) ?? const [])
-          OutboundRef(name: item['name'], type: item['type']),
+          ComposedOutbound(name: item['name'], kind: item['type']),
       ];
+
+      /// The config the last compose made; the push that follows it is the
+      /// Core running that composed file.
+      Map<String, Object?>? composing;
 
       Future<void> start({
         ProfileType type = ProfileType.file,
@@ -5405,6 +5386,7 @@ void main() {
         }
         source = raw;
         pushes = [];
+        composing = null;
         core = coreMocks();
         when(() => core.api.lastWarnings()).thenAnswer((_) async => const []);
         when(() => core.api.providers()).thenAnswer((_) async => const []);
@@ -5412,28 +5394,26 @@ void main() {
         when(() => core.api.watchTailnet()).thenAnswer(
           (_) => Stream.value(const MeshStatus(state: MeshState.needsLogin)),
         );
-        when(
-          () =>
-              core.api.previewProfile(any(), document: any(named: 'document')),
-        ).thenAnswer((call) async {
+        when(() => core.api.composeProfile(any())).thenAnswer((call) async {
           final config = await compose(
             call.positionalArguments.single as Recipe,
           );
-          return ProfilePreview(
+          composing = config;
+          return ComposedProfile(
+            document: json.encode(config),
+            digest: json.encode(config).toMd5(),
+            inboundsDropped: 0,
             proxies: refsOf(config['proxies']),
             proxyGroups: refsOf(config['proxy-groups']),
-            digest: json.encode(config).toMd5(),
           );
         });
         when(() => _applied(core.api)).thenAnswer((call) async {
-          final recipe =
-              (call.namedArguments[#profile] as ComposeProfile).recipe;
-          final config = await compose(recipe);
-          pushes.add(config);
-          return ConfigApplyResult(
-            digest: json.encode(config).toMd5(),
-            compose: const ComposeReport(),
-          );
+          if (call.namedArguments[#profile] case WholeProfile()) {
+            final config = composing!;
+            pushes.add(config);
+            return const ConfigApplyResult();
+          }
+          return const ConfigApplyResult();
         });
         scoped = ProviderContainer(
           overrides: [
@@ -5608,22 +5588,23 @@ void main() {
         refusal = null;
         gated = false;
         mocks = coreMocks();
-        when(
-          () =>
-              mocks.api.previewProfile(any(), document: any(named: 'document')),
-        ).thenAnswer((_) async => _previewed());
+        Recipe? composed;
+        when(() => mocks.api.composeProfile(any())).thenAnswer((call) async {
+          composed = call.positionalArguments.single as Recipe;
+          return _previewed();
+        });
         when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
         when(() => mocks.api.providers()).thenAnswer((_) async => const []);
         when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
         when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-          final mesh = _patchedOf(invocation, 'mesh') as Map?;
+          final mesh = _patchedOf(composed!, 'mesh') as Map?;
           if (gated) {
             sent.complete();
             await reply.future;
           }
           if (refusal case final refusal?) throw refusal;
           pushed.add(mesh?['tailscale']?['exit-node']);
-          return const ConfigApplyResult(digest: 'd');
+          return const ConfigApplyResult();
         });
         when(() => mocks.api.watchTailnet()).thenAnswer(
           (_) =>
@@ -5724,7 +5705,7 @@ void main() {
           when(() => _applied(mocks.api)).thenAnswer((_) async {
             applying.complete();
             await release.future;
-            return const ConfigApplyResult(digest: 'd');
+            return const ConfigApplyResult();
           });
           final apply = action.applyProfile(force: true);
           await applying.future;
@@ -6088,13 +6069,15 @@ void main() {
         'show', () async {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
-      when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      ).thenAnswer((_) async => _previewed());
+      Recipe? composed;
+      when(() => mocks.api.composeProfile(any())).thenAnswer((call) async {
+        composed = call.positionalArguments.single as Recipe;
+        return _previewed();
+      });
       Map<Object?, Object?>? mesh;
       when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-        mesh = _patchedOf(invocation, 'mesh') as Map?;
-        return const ConfigApplyResult(digest: 'd');
+        mesh = _patchedOf(composed!, 'mesh') as Map?;
+        return const ConfigApplyResult();
       });
       final scoped = ProviderContainer(
         overrides: [
@@ -6124,16 +6107,17 @@ void main() {
       () async {
         final profile = Profile.normal(label: 'p');
         final mocks = coreMocks();
-        when(
-          () =>
-              mocks.api.previewProfile(any(), document: any(named: 'document')),
-        ).thenAnswer((_) async => _previewed());
+        Recipe? composed;
+        when(() => mocks.api.composeProfile(any())).thenAnswer((call) async {
+          composed = call.positionalArguments.single as Recipe;
+          return _previewed();
+        });
         final sent = <Object?>[];
         when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-          final mitm = _patchedOf(invocation, 'mitm') as Map;
+          final mitm = _patchedOf(composed!, 'mitm') as Map;
           final modules = mitm['modules'] as List?;
           sent.add([for (final module in modules ?? []) module['text']]);
-          return const ConfigApplyResult(digest: 'd');
+          return const ConfigApplyResult();
         });
         when(() => mocks.api.providers()).thenAnswer((_) async => const []);
         when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
@@ -6182,12 +6166,12 @@ void main() {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
       when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
+        () => mocks.api.composeProfile(any()),
       ).thenAnswer((_) async => _previewed());
       final sent = <Object?>[];
       when(() => _applied(mocks.api)).thenAnswer((invocation) async {
         sent.add(invocation.namedArguments[#tailscaleInbound]);
-        return const ConfigApplyResult(digest: 'd');
+        return const ConfigApplyResult();
       });
       final scoped = ProviderContainer(
         overrides: [
@@ -6261,8 +6245,7 @@ void main() {
         pushes = 0;
         when(() => mocks.backend.session).thenAnswer((_) => session);
         when(
-          () =>
-              mocks.api.previewProfile(any(), document: any(named: 'document')),
+          () => mocks.api.composeProfile(any()),
         ).thenAnswer((_) async => _previewed());
         when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
         when(() => mocks.api.patchConfig(any())).thenAnswer((_) async => 1);
@@ -6280,7 +6263,7 @@ void main() {
               },
             });
           }
-          return const ConfigApplyResult(digest: 'd');
+          return const ConfigApplyResult();
         });
         scoped = ProviderContainer(
           overrides: [
@@ -6354,23 +6337,23 @@ void main() {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
       var digest = 'first';
-      when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      ).thenAnswer(
-        (_) async => _previewed(
+      Recipe? composed;
+      when(() => mocks.api.composeProfile(any())).thenAnswer((call) async {
+        composed = call.positionalArguments.single as Recipe;
+        return _previewed(
           digest: digest,
           matchRules: const ['MATCH,DIRECT', 'MATCH,Proxy'],
           proxies: 3,
           proxyGroups: 2,
           rules: 5,
-        ),
-      );
-      final pushed = <Recipe>[];
-      when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-        pushed.add(
-          (invocation.namedArguments[#profile] as ComposeProfile).recipe,
         );
-        return ConfigApplyResult(digest: digest);
+      });
+      final pushed = <Recipe>[];
+      ApplyProfile? applied;
+      when(() => _applied(mocks.api)).thenAnswer((invocation) async {
+        applied = invocation.namedArguments[#profile] as ApplyProfile;
+        pushed.add(composed!);
+        return const ConfigApplyResult();
       });
       final configFile = File(join(await appPath.homeDirPath, 'config.yaml'));
       await configFile.writeAsString('previous');
@@ -6400,6 +6383,16 @@ void main() {
 
       final recipe = pushed.single;
       expect(recipe.source, await appPath.getProfilePath('${profile.id}'));
+      expect(
+        applied,
+        isA<WholeProfile>()
+            .having(
+              (profile) => profile.path,
+              'path',
+              await appPath.getProfileComposedPath('${profile.id}'),
+            )
+            .having((profile) => profile.sha256, 'sha256', 'first'),
+      );
       expect(
         recipe.patch
             .singleWhere((entry) => entry.op == PatchOp.prepend)
@@ -6535,15 +6528,13 @@ void main() {
         final atApply = <bool>[];
         late ProviderContainer scoped;
         bool loading() => scoped.read(loadingProvider(LoadingTag.proxies));
-        when(
-          () => api.previewProfile(any(), document: any(named: 'document')),
-        ).thenAnswer((_) async {
+        when(() => api.composeProfile(any())).thenAnswer((_) async {
           atInspect.add(loading());
           return _previewed();
         });
         when(() => _applied(api)).thenAnswer((_) async {
           atApply.add(loading());
-          return const ConfigApplyResult(digest: 'd');
+          return const ConfigApplyResult();
         });
         when(() => api.providers()).thenAnswer((_) async => const []);
         scoped = ProviderContainer(
@@ -6636,12 +6627,13 @@ void main() {
     test('the preview shows the config the Core makes', () async {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
-      when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      ).thenAnswer((call) async {
-        final document = call.namedArguments[#document] as bool;
-        return ProfilePreview(document: document ? 'proxies: []\n' : null);
-      });
+      when(() => mocks.api.composeProfile(any())).thenAnswer(
+        (_) async => const ComposedProfile(
+          document: 'proxies: []\n',
+          digest: 'd',
+          inboundsDropped: 0,
+        ),
+      );
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -6667,13 +6659,13 @@ void main() {
       () async {
         final profile = Profile.normal(label: 'p');
         final mocks = coreMocks();
-        when(
-          () =>
-              mocks.api.previewProfile(any(), document: any(named: 'document')),
-        ).thenAnswer(
-          (_) async => const ProfilePreview(
-            proxies: [OutboundRef(name: 'a', type: 'ss')],
-            proxyGroups: [OutboundRef(name: 'g', type: 'select')],
+        when(() => mocks.api.composeProfile(any())).thenAnswer(
+          (_) async => const ComposedProfile(
+            document: 'rules: []\n',
+            digest: 'd',
+            inboundsDropped: 0,
+            proxies: [ComposedOutbound(name: 'a', kind: 'ss')],
+            proxyGroups: [ComposedOutbound(name: 'g', kind: 'select')],
           ),
         );
         final scoped = ProviderContainer(
@@ -6741,12 +6733,11 @@ void main() {
         final profile = Profile.normal(label: 'p');
         final mocks = coreMocks();
         when(
-          () =>
-              mocks.api.previewProfile(any(), document: any(named: 'document')),
+          () => mocks.api.composeProfile(any()),
         ).thenAnswer((_) async => _previewed());
         when(
           () => _applied(mocks.api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         when(() => mocks.api.startEngine()).thenAnswer((_) async {});
         when(() => mocks.api.stopEngine()).thenAnswer((_) async {});
         when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
@@ -6788,17 +6779,19 @@ void main() {
         'the next start', () async {
       final profile = Profile.normal(label: 'p');
       final mocks = coreMocks();
-      when(
-        () => mocks.api.previewProfile(any(), document: any(named: 'document')),
-      ).thenAnswer((_) async => _previewed());
+      Recipe? composed;
+      when(() => mocks.api.composeProfile(any())).thenAnswer((call) async {
+        composed = call.positionalArguments.single as Recipe;
+        return _previewed();
+      });
       final meshes = <Object?>[];
       final reapplied = Completer<void>();
       when(() => _applied(mocks.api)).thenAnswer((invocation) async {
-        meshes.add(_patchedOf(invocation, 'mesh'));
+        meshes.add(_patchedOf(composed!, 'mesh'));
         if (meshes.length == 2) {
           reapplied.complete();
         }
-        return const ConfigApplyResult(digest: 'd');
+        return const ConfigApplyResult();
       });
       when(() => mocks.api.startEngine()).thenAnswer((_) async {});
       when(() => mocks.api.stopEngine()).thenAnswer((_) async {});
@@ -6862,7 +6855,7 @@ void main() {
         });
         when(
           () => _applied(mocks.api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
         when(() => mocks.api.providers()).thenAnswer((_) async => const []);
         final setup = _ObservedReapply();
@@ -7313,7 +7306,7 @@ rules:
         when(() => mocks.api.resetTraffic()).thenAnswer((_) async {});
         when(
           () => _applied(mocks.api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         final scoped = ProviderContainer(
           overrides: [
             currentProfileProvider.overrideWithValue(null),
@@ -7466,7 +7459,7 @@ rules:
         final scoped = scopedWith(setupAction, coreAction: coreAction);
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
         await pumpEventQueue();
@@ -7488,7 +7481,7 @@ rules:
         scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         final restartsAtTake = <int>[];
         when(() => api.takeUsage()).thenAnswer((_) async {
           restartsAtTake.add(coreAction.lifecycleRestarts);
@@ -7512,7 +7505,7 @@ rules:
         var applies = 0;
         when(() => _applied(api)).thenAnswer((_) {
           if (++applies > 1) {
-            return Future.value(const ConfigApplyResult(digest: 'd'));
+            return Future.value(const ConfigApplyResult());
           }
           firstApplyStarted.complete();
           return firstApply.future;
@@ -7523,7 +7516,7 @@ rules:
         setTun(scoped, enable: true);
         final patch = setupAction.updateConfig();
         await pumpEventQueue();
-        firstApply.complete(const ConfigApplyResult(digest: 'd'));
+        firstApply.complete(const ConfigApplyResult());
         await Future.wait([restart, patch]).timeout(const Duration(seconds: 5));
         await pumpEventQueue();
 
@@ -7550,7 +7543,7 @@ rules:
           var applies = 0;
           when(() => _applied(api)).thenAnswer((_) {
             if (++applies > 1) {
-              return Future.value(const ConfigApplyResult(digest: 'd'));
+              return Future.value(const ConfigApplyResult());
             }
             firstApplyStarted.complete();
             return firstApply.future;
@@ -7575,7 +7568,7 @@ rules:
             setupAction.serviceStart = null;
             return session = _session(revision);
           };
-          firstApply.complete(const ConfigApplyResult(digest: 'd'));
+          firstApply.complete(const ConfigApplyResult());
           expect(
             await Future.wait([
               restart,
@@ -7696,7 +7689,7 @@ rules:
         final scoped = scopedWith(setupAction, coreAction: coreAction);
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         session = _session(1);
         revision = 1;
         setTun(scoped, enable: true);
@@ -7837,7 +7830,7 @@ rules:
         );
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
         await pumpEventQueue();
@@ -7973,7 +7966,7 @@ rules:
             : session = _session(revision);
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         setupAction.resumeOnRestart();
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
@@ -8009,7 +8002,7 @@ rules:
         session = _session(1);
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         expect(await setupAction.setRunning(true, initialize: true), isTrue);
         coreAction.onRestart = () => session = _session(2);
         when(() => _applied(api)).thenThrow(StateError('rejected'));
@@ -8029,7 +8022,7 @@ rules:
         session = _session(1);
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         when(() => api.resetTraffic()).thenAnswer((_) async {});
         expect(await setupAction.setRunning(true, initialize: true), isTrue);
         coreAction.onRestart = () => session = _session(2);
@@ -8066,7 +8059,7 @@ rules:
         when(() => _applied(api)).thenAnswer((_) async {
           if (!applying.isCompleted) applying.complete();
           await applied.future;
-          return const ConfigApplyResult(digest: 'd');
+          return const ConfigApplyResult();
         });
         setup.resumeOnRestart();
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
@@ -8113,7 +8106,7 @@ rules:
         session = _session(1);
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         when(() => api.resetTraffic()).thenAnswer((_) async {});
         expect(await setupAction.setRunning(true, initialize: true), isTrue);
         coreAction.onRestart = () => session = _session(2);
@@ -8147,7 +8140,7 @@ rules:
           session = _session(1);
           when(
             () => _applied(api),
-          ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+          ).thenAnswer((_) async => const ConfigApplyResult());
           when(() => api.resetTraffic()).thenAnswer((_) async {});
           scoped.read(initProvider.notifier).value = true;
           // A start reads these before sending, and has to be sent while the
@@ -8226,7 +8219,7 @@ rules:
         coreAction.onRestart = () => session = _session(revision);
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
 
         final action = scoped.read(coreActionProvider.notifier);
         final restart = action.restartCore();
@@ -8256,7 +8249,7 @@ rules:
         when(() => backend.bindsSessions).thenReturn(true);
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
 
         await setupAction.updateConfig();
         verifyNever(
@@ -8337,7 +8330,7 @@ rules:
         final sent = <String>[];
         when(() => _applied(api)).thenAnswer((_) async {
           sent.add('apply');
-          return const ConfigApplyResult(digest: 'd');
+          return const ConfigApplyResult();
         });
         when(
           () => api.patchConfig(any(), generation: any(named: 'generation')),
@@ -8375,12 +8368,12 @@ rules:
         api = mocks.api;
         watches = [];
         when(
-          () => api.previewProfile(any(), document: any(named: 'document')),
+          () => api.composeProfile(any()),
         ).thenAnswer((_) async => _previewed());
         when(() => api.providers()).thenAnswer((_) async => []);
         when(
           () => _applied(api),
-        ).thenAnswer((_) async => const ConfigApplyResult(digest: 'd'));
+        ).thenAnswer((_) async => const ConfigApplyResult());
         registerFallbackValue(const ConfigPatch());
         when(
           () => api.patchConfig(any(), generation: any(named: 'generation')),
@@ -8531,14 +8524,14 @@ rules:
         when(() => _applied(api)).thenAnswer(
           (_) => ++pushes == 1
               ? held.future
-              : Future.value(const ConfigApplyResult(digest: 'd')),
+              : Future.value(const ConfigApplyResult()),
         );
         final starting = setup.initStatus();
         await until(() => pushes == 1);
 
         scoped.read(currentProfileIdProvider.notifier).value = second.id;
         final switching = setup.fullSetup();
-        held.complete(const ConfigApplyResult(digest: 'd'));
+        held.complete(const ConfigApplyResult());
 
         await starting.timeout(const Duration(seconds: 5));
         await expectApplied(switching);

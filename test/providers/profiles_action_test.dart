@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
@@ -40,9 +39,7 @@ void main() {
 
   setUp(() {
     mocks = coreMocks();
-    when(
-      () => mocks.api.checkFile(),
-    ).thenAnswer((_) async => const ProfilePreview());
+    when(() => mocks.api.checkFile()).thenAnswer((_) async => const []);
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),

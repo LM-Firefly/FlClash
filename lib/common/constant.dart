@@ -129,6 +129,10 @@ const profilesDirectoryName = 'profiles';
 /// has no file of its own, named by the profile's id or [emptySourceName].
 const profileSourcesDirectoryName = 'sources';
 const emptySourceName = 'empty';
+
+/// Under [profilesDirectoryName]: the whole profile the host composed for an
+/// apply, named by the profile's id or [emptySourceName].
+const profileComposedDirectoryName = 'composed';
 const coreTempDirectoryName = 'temp';
 const providersDirectoryName = 'providers';
 const proxiesProviderDirectoryName = 'proxies';
