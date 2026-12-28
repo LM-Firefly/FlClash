@@ -25,7 +25,7 @@ Profile? profile(Ref ref, int? profileId) {
 /// Null for a custom profile, whose groups are the app's own; the patch adds no
 /// outbound, so the source recipe alone names them.
 @Riverpod(retry: _noRetry)
-Future<ProfilePreview?> sourcePreview(Ref ref, int profileId) async {
+Future<ComposedProfile?> sourcePreview(Ref ref, int profileId) async {
   final (type, scriptId, trust, _) = ref.watch(
     profileProvider(profileId).select(
       (p) => (p?.type, p?.scriptId, p?.trustInbounds, p?.lastUpdateDate),
@@ -43,7 +43,7 @@ Future<ProfilePreview?> sourcePreview(Ref ref, int profileId) async {
   }
   return ref
       .read(coreHandlerProvider)
-      .previewProfile(
+      .composeProfile(
         await sourceRecipeOf(
           profileId: profileId,
           type: type,
@@ -53,25 +53,25 @@ Future<ProfilePreview?> sourcePreview(Ref ref, int profileId) async {
       );
 }
 
-Map<String, Object?> _outboundsOf(ProfilePreview preview) => {
+Map<String, Object?> _outboundsOf(ComposedProfile composed) => {
   'proxies': [
-    for (final item in preview.proxies) {'name': item.name, 'type': item.type},
+    for (final item in composed.proxies) {'name': item.name, 'type': item.kind},
   ],
   'proxy-groups': [
-    for (final item in preview.proxyGroups)
-      {'name': item.name, 'type': item.type},
+    for (final item in composed.proxyGroups)
+      {'name': item.name, 'type': item.kind},
   ],
 };
 
 @Riverpod(retry: _noRetry)
 Future<ClashConfig> clashConfig(Ref ref, int profileId) async {
-  final preview = await ref.watch(sourcePreviewProvider(profileId).future);
-  if (preview == null) {
+  final composed = await ref.watch(sourcePreviewProvider(profileId).future);
+  if (composed == null) {
     return const ClashConfig();
   }
   return clashConfigTask({
-    ..._outboundsOf(preview),
-    'rules': preview.matchRules,
+    ..._outboundsOf(composed),
+    'rules': composed.matchRules,
   });
 }
 
@@ -92,14 +92,14 @@ Future<TailnetProxies> tailnetTargets(Ref ref, int id) async {
       ],
     });
   }
-  final preview = await ref.watch(sourcePreviewProvider(id).future);
-  return tailnetProxiesOf(preview == null ? const {} : _outboundsOf(preview));
+  final composed = await ref.watch(sourcePreviewProvider(id).future);
+  return tailnetProxiesOf(composed == null ? const {} : _outboundsOf(composed));
 }
 
 @Riverpod(retry: _noRetry)
 Future<String?> profileMatchTarget(Ref ref, int profileId) async {
-  final preview = await ref.watch(sourcePreviewProvider(profileId).future);
-  return preview == null ? null : lastMatchTarget(preview.matchRules);
+  final composed = await ref.watch(sourcePreviewProvider(profileId).future);
+  return composed == null ? null : lastMatchTarget(composed.matchRules);
 }
 
 /// What the user set over the profile: a custom profile's own settings over

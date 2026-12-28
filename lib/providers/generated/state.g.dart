@@ -622,7 +622,7 @@ final class TrayStateProvider
   }
 }
 
-String _$trayStateHash() => r'df00612cdb614968d81d027b39cef66f4b2817dc';
+String _$trayStateHash() => r'20f265554f7c80f4e17b164c2d016454ab0fcc69';
 
 @ProviderFor(trayDelays)
 final trayDelaysProvider = TrayDelaysProvider._();
@@ -1439,7 +1439,7 @@ final class CustomProfileDataProvider
   }
 }
 
-String _$customProfileDataHash() => r'ccc21f0e5b2e77cbed407f52600a42750b31ce4d';
+String _$customProfileDataHash() => r'17bc4d0c9fab118ac0612a46a33fb64ad1e1faa2';
 
 /// Null until every source loads, so no check reads a loading one as empty.
 
@@ -3545,28 +3545,25 @@ final class ProfileFamily extends $Family
   String toString() => r'profileProvider';
 }
 
-/// What a subscription or file profile's own source and script make, read
-/// by the Core: the app's patch comes after and adds no outbound. Null for a
-/// custom profile, whose groups are the app's own.
+/// Null for a custom profile, whose groups are the app's own; the patch adds no
+/// outbound, so the source recipe alone names them.
 
 @ProviderFor(sourcePreview)
 final sourcePreviewProvider = SourcePreviewFamily._();
 
-/// What a subscription or file profile's own source and script make, read
-/// by the Core: the app's patch comes after and adds no outbound. Null for a
-/// custom profile, whose groups are the app's own.
+/// Null for a custom profile, whose groups are the app's own; the patch adds no
+/// outbound, so the source recipe alone names them.
 
 final class SourcePreviewProvider
     extends
         $FunctionalProvider<
-          AsyncValue<ProfilePreview?>,
-          ProfilePreview?,
-          FutureOr<ProfilePreview?>
+          AsyncValue<ComposedProfile?>,
+          ComposedProfile?,
+          FutureOr<ComposedProfile?>
         >
-    with $FutureModifier<ProfilePreview?>, $FutureProvider<ProfilePreview?> {
-  /// What a subscription or file profile's own source and script make, read
-  /// by the Core: the app's patch comes after and adds no outbound. Null for a
-  /// custom profile, whose groups are the app's own.
+    with $FutureModifier<ComposedProfile?>, $FutureProvider<ComposedProfile?> {
+  /// Null for a custom profile, whose groups are the app's own; the patch adds no
+  /// outbound, so the source recipe alone names them.
   SourcePreviewProvider._({
     required SourcePreviewFamily super.from,
     required int super.argument,
@@ -3590,12 +3587,12 @@ final class SourcePreviewProvider
 
   @$internal
   @override
-  $FutureProviderElement<ProfilePreview?> $createElement(
+  $FutureProviderElement<ComposedProfile?> $createElement(
     $ProviderPointer pointer,
   ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<ProfilePreview?> create(Ref ref) {
+  FutureOr<ComposedProfile?> create(Ref ref) {
     final argument = this.argument as int;
     return sourcePreview(ref, argument);
   }
@@ -3611,14 +3608,13 @@ final class SourcePreviewProvider
   }
 }
 
-String _$sourcePreviewHash() => r'870071396b88e424e5015ec06b30a78daa77aa4f';
+String _$sourcePreviewHash() => r'bdf73232e2e280f5ecbbb19b834034e28f165f4a';
 
-/// What a subscription or file profile's own source and script make, read
-/// by the Core: the app's patch comes after and adds no outbound. Null for a
-/// custom profile, whose groups are the app's own.
+/// Null for a custom profile, whose groups are the app's own; the patch adds no
+/// outbound, so the source recipe alone names them.
 
 final class SourcePreviewFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<ProfilePreview?>, int> {
+    with $FunctionalFamilyOverride<FutureOr<ComposedProfile?>, int> {
   SourcePreviewFamily._()
     : super(
         retry: _noRetry,
@@ -3628,9 +3624,8 @@ final class SourcePreviewFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// What a subscription or file profile's own source and script make, read
-  /// by the Core: the app's patch comes after and adds no outbound. Null for a
-  /// custom profile, whose groups are the app's own.
+  /// Null for a custom profile, whose groups are the app's own; the patch adds no
+  /// outbound, so the source recipe alone names them.
 
   SourcePreviewProvider call(int profileId) =>
       SourcePreviewProvider._(argument: profileId, from: this);
@@ -3694,7 +3689,7 @@ final class ClashConfigProvider
   }
 }
 
-String _$clashConfigHash() => r'30bc900201c5f8d2b79b289ed9c809aa447d20e5';
+String _$clashConfigHash() => r'1aad09ebb6e3e5317fc1cccbd5744fb84b0801bb';
 
 final class ClashConfigFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<ClashConfig>, int> {
@@ -3769,7 +3764,7 @@ final class TailnetTargetsProvider
   }
 }
 
-String _$tailnetTargetsHash() => r'ef2942e7df2dee559ab9388c3e523f16b00d64e4';
+String _$tailnetTargetsHash() => r'21a6c25335e4718511420771de2bcbcf1c9d3feb';
 
 final class TailnetTargetsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<TailnetProxies>, int> {
@@ -3839,7 +3834,7 @@ final class ProfileMatchTargetProvider
 }
 
 String _$profileMatchTargetHash() =>
-    r'8f0cbdec64bbebea99b8ec20202356f06f2de553';
+    r'4de011b03efab63d0590344db8e0b2021f016b0c';
 
 final class ProfileMatchTargetFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<String?>, int> {

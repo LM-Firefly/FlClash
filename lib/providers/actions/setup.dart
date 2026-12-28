@@ -704,17 +704,15 @@ class SetupAction extends _$SetupAction
     }
   }
 
-  /// The whole config the profile's recipe makes, as the Core would run it.
+  /// The whole config the profile's recipe makes, as the host composes it.
   Future<String> getProfileWithId(int profileId) async {
     try {
       final recipe = await _profileBuilder.recipeOf(
         setupState: await ref.read(setupStateProvider(profileId).future),
         inputs: ref.read(configInputsProvider),
       );
-      final preview = await _core.previewProfile(recipe, document: true);
-      return preview.document ?? '';
-    } on CoreMethodException catch (e) {
-      dialogs.showBanner(e.rejection, level: BannerLevel.error);
+      final composed = await _core.composeProfile(recipe);
+      return composed.document;
     } catch (e) {
       dialogs.showBanner(e.toString(), level: BannerLevel.error);
     }

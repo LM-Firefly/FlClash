@@ -102,7 +102,6 @@ void main() {
       final good = {
         'schema': 1,
         'core': {'file': 'c', 'sha256': 's'},
-        'tsnet': {'file': 'l', 'sha256': 's'},
         'inputs': {'files': <String>[], 'directories': <String>[]},
       };
       expect(DistManifest.read(write(good)).core.file, 'c');
