@@ -34,7 +34,7 @@ file-lines test/database/migration_test.dart 725
 file-lines test/database/migration_v1_to_v2_test.dart 1242
 file-lines test/features/connection_rows_test.dart 895
 file-lines test/features/custom_profile_views_test.dart 2094
-file-lines test/features/custom_quick_edit_test.dart 1333
+file-lines test/features/custom_quick_edit_test.dart 1335
 file-lines test/features/list_editor_page_test.dart 702
 file-lines test/features/profile_views_test.dart 1060
 file-lines test/manager/core_manager_test.dart 3090

@@ -790,6 +790,8 @@ void main() {
 
     Future<void> addOption(WidgetTester tester, String title) async {
       await tapFormRow(tester, currentAppLocalizations.addSettingEntry);
+      // The sheet's push runs a frame late with its ticker muted; give it the frame and the arrival hold.
+      await tester.pump(const Duration(milliseconds: 100));
       final sheet = find.byWidgetPredicate(
         (widget) => widget is SelectionSheet,
       );
