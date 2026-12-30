@@ -26,14 +26,12 @@ is tagged on it. A stable release commits on `main`.
 
 ## Build Dependencies
 
-Builds need Flutter and `cargo` with the toolchain pinned in `concord/rust-toolchain.toml`. Desktop and Android
-builds also build Concord's Tailscale library, through `xtask dist` and the Core's build script, which needs exactly
-the Go release named on the `toolchain` line of `concord/crates/tsnet/go/go.mod`, found on PATH, and cgo's C compiler
-for the target:
+Builds need Flutter and `cargo` with the toolchain pinned in `concord/rust-toolchain.toml`. The Core's Rust
+dependencies compile C and assembly for the target, so a C compiler must be on PATH:
 `clang` on macOS, `cc` on Linux, MinGW `gcc` on Windows x64, and llvm-mingw's `aarch64-w64-mingw32-clang` on
 Windows arm64, which must come after LLVM's `bin` on PATH or bindgen picks up its headers. Android uses the NDK's
-clang. Build hooks see only the environment Flutter's hooks runner passes through, so neither the Go binary nor the
-compiler can be named by a variable.
+clang. Build hooks see only the environment Flutter's hooks runner passes through, so the compiler cannot be named
+by a variable.
 
 The `rust-version` field in `services/helper/Cargo.toml` requires Rust 1.100 or later for Helper builds on all platforms.
 The Windows Helper uses `ChildExt::main_thread_handle`, which became stable in Rust 1.100.

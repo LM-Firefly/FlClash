@@ -5,8 +5,6 @@ import 'package:fl_clash/common/release_asset.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
-import '../../../tool/src/package/tsnet_pin.dart';
-
 YamlMap _yaml(String path) =>
     loadYaml(File(path).readAsStringSync()) as YamlMap;
 
@@ -117,7 +115,7 @@ void main() {
           output[1]!,
       ];
 
-      expect(copied, [coreFileName, tsnetLibraries[ReleaseOs.macos]]);
+      expect(copied, [coreFileName]);
       expect(staged, copied);
       expect(
         stage,

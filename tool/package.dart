@@ -14,7 +14,6 @@ import 'src/package/manifest.dart';
 import 'src/package/release_contract.dart';
 import 'src/package/steps.dart';
 import 'src/package/tools.dart';
-import 'src/package/tsnet_pin.dart';
 import 'src/package/version.dart';
 import 'src/package/windows.dart';
 
@@ -211,7 +210,6 @@ List<Step> planBuild(
     );
   }
   if (context.os == ReleaseOs.macos) steps.add(verifyMacosSlice(context));
-  if (verifyTsnetPin(context) case final task?) steps.add(task);
   return steps;
 }
 
