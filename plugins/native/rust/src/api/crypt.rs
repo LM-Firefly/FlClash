@@ -1,8 +1,8 @@
 use std::fs;
 
-use concord_config::ConfigError;
 use concord_config::crypt::decrypt_config;
 use concord_config::share_link::decode_subscription_bytes;
+use concord_config::ConfigError;
 use flutter_rust_bridge::frb;
 
 #[derive(Debug, Clone)]
@@ -67,16 +67,16 @@ mod tests {
         let armored = age::encrypt_and_armor(&identity.to_public(), b"proxies: []\n").unwrap();
         let encrypted = file_in(&dir, "age.yaml", &armored);
 
-        let plain = decrypt_profile(
-            encrypted,
-            identity.to_string().expose_secret().to_string(),
-        )
-        .unwrap();
+        let plain =
+            decrypt_profile(encrypted, identity.to_string().expose_secret().to_string()).unwrap();
 
         assert_eq!(plain, "proxies: []\n");
 
         let plain_path = file_in(&dir, "plain.yaml", "mode: rule\n");
-        assert_eq!(decrypt_profile(plain_path, String::new()).unwrap(), "mode: rule\n");
+        assert_eq!(
+            decrypt_profile(plain_path, String::new()).unwrap(),
+            "mode: rule\n"
+        );
     }
 
     #[test]
@@ -87,11 +87,8 @@ mod tests {
         let armored = age::encrypt_and_armor(&identity.to_public(), b"proxies: []\n").unwrap();
         let encrypted = file_in(&dir, "age.yaml", &armored);
 
-        let err = decrypt_profile(
-            encrypted,
-            other.to_string().expose_secret().to_string(),
-        )
-        .unwrap_err();
+        let err =
+            decrypt_profile(encrypted, other.to_string().expose_secret().to_string()).unwrap_err();
 
         assert!(!err.message.is_empty());
     }
