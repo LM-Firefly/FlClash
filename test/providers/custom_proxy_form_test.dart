@@ -22,7 +22,7 @@ Map<String, ({Set<String> top, Set<String> nested})> _parserFunctions() {
     r'object|mark|has|raw)\(\s*'
     r'|\b(?:headers|seconds|reuse_settings|tls_opts|tls_without_reality|'
     r'uot_version|placement)'
-    r'\((?:&mut )?(\w+),\s*'
+    r'\(\s*(?:&mut\s+)?(\w+),\s*'
     r'|\bport_or_ports\(f, port, '
     r'|\bnon_negative\('
     r'|\blet\s+\w+\s*=\s*'
@@ -204,6 +204,7 @@ void main() {
       'ws_opts',
       'xhttp_opts',
     ];
+    const congestion = ['congestion_controller', 'bbr_profile'];
     const parsers = {
       'ss': ['parse_ss'],
       'ssr': ['parse_ssr'],
@@ -217,24 +218,15 @@ void main() {
       'snell': ['parse_snell'],
       'hysteria': ['parse_hysteria', ...tls],
       'hysteria2': ['parse_hysteria2', ...tls, 'bbr_profile'],
-      'tuic': ['parse_tuic', ...tls, 'congestion_controller', 'bbr_profile'],
+      'tuic': ['parse_tuic', ...tls, ...congestion],
       'wireguard': ['parse_wireguard'],
-      'shadowquic': [
-        'parse_shadowquic',
-        'congestion_controller',
-        'bbr_profile',
-      ],
+      'shadowquic': ['parse_shadowquic', ...congestion],
       'gost-relay': ['gost_relay_opts', 'certificates'],
       'ssh': ['parse_ssh'],
       'mieru': ['parse_mieru'],
       'easytier': ['easytier'],
-      'masque': ['masque', 'congestion_controller', 'bbr_profile'],
-      'trusttunnel': [
-        'trusttunnel',
-        ...tls,
-        'congestion_controller',
-        'bbr_profile',
-      ],
+      'masque': ['cloudflare', 'ip_stack', ...congestion],
+      'trusttunnel': ['trusttunnel', ...tls, ...congestion],
       'openvpn': ['openvpn'],
       'rematch': ['rematch'],
       'direct': <String>[],
@@ -253,6 +245,7 @@ void main() {
       'jls-opts': ['jls_auth'],
       'ss-opts': ['parse_trojan'],
       'realm-opts': ['parse_hysteria2', 'hysteria2_realm'],
+      'ip-stack': ['ip_stack'],
       'smux': ['smux_opts'],
       'brutal-opts': ['smux_opts'],
     };
