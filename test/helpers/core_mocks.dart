@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:native/native.dart' show RustLib, RustLibApi;
 
 final class DecodedProxiesReset extends ProxiesReset {
   @override
@@ -51,6 +53,19 @@ extension FileCheck on CoreApi {
 }
 
 class MockCoreBackend extends Mock implements CoreBackend {}
+
+class MockRustLibApi extends Mock implements RustLibApi {}
+
+/// The bridge a test isolate never loads: a decode fails, so a file the Core
+/// refuses stays refused instead of reaching the library.
+void failNativeDecode() {
+  final bridge = MockRustLibApi();
+  when(
+    () => bridge.crateApiCryptDecodeSubscription(path: any(named: 'path')),
+  ).thenThrow(Exception('not a subscription'));
+  RustLib.initMock(api: bridge);
+  addTearDown(RustLib.dispose);
+}
 
 typedef CoreMocks = ({
   MockCoreBackend backend,

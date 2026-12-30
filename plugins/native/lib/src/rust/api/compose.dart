@@ -55,8 +55,7 @@ class ComposeProfileOutput {
   /// The inbounds the source asked for and was not given.
   final int inboundsDropped;
 
-  /// What a host shows of the made config without loading it, as the old
-  /// `profile.preview` answered: the outbounds it names and its rules.
+  /// The outbounds and rules a host shows of the made config without loading it.
   final List<ComposedOutbound> proxies;
   final List<ComposedOutbound> proxyGroups;
   final int rules;

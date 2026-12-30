@@ -289,12 +289,6 @@ abstract interface class CoreApi {
 
   Future<GeneralStateDto> general();
 
-  Future<TextOutput> decryptConfig(
-    String profilePath,
-    String key, {
-    String? outputFile,
-  });
-
   /// Concord-compose behind the native library, on this interface so one seam mocks every call.
   Future<ComposedProfile> composeProfile(Recipe recipe);
 
@@ -316,8 +310,6 @@ abstract interface class CoreApi {
   Future<Map<int, String>> validateProxies(List<JsonMap> proxies);
 
   Future<Map<int, String>> validateFilters(List<String> filters);
-
-  Future<List<JsonMap>> convertSubscription(String profilePath);
 
   Future<List<String>> encodeLinks(List<JsonMap> proxies);
 

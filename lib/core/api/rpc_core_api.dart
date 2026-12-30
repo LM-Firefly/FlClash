@@ -212,21 +212,6 @@ final class RpcCoreApi implements CoreApi {
       _call('config.general', (r) => GeneralStateDto.fromJson(_object(r)));
 
   @override
-  Future<TextOutput> decryptConfig(
-    String profilePath,
-    String key, {
-    String? outputFile,
-  }) => _call(
-    'config.decrypt',
-    (r) => TextOutput.fromJson(_object(r)),
-    params: {
-      'profile': _profile(profilePath),
-      'key': key,
-      ..._output(outputFile),
-    },
-  );
-
-  @override
   Future<ComposedProfile> composeProfile(Recipe recipe) async {
     final native.ComposeProfileOutput out;
     try {
@@ -326,13 +311,6 @@ final class RpcCoreApi implements CoreApi {
     'validate.filters',
     (r) => indexedIssuesOf(_object(r)),
     params: {'filters': filters},
-  );
-
-  @override
-  Future<List<JsonMap>> convertSubscription(String profilePath) => _call(
-    'convert.subscription',
-    (r) => [for (final item in _object(r)['proxies'] as List) _object(item)],
-    params: {'profile': _profile(profilePath)},
   );
 
   @override

@@ -353,12 +353,11 @@ class SetupConfigApplier {
     AppliedConfig applied,
     _Build build,
     ConfigInputs inputs,
-    ConfigApplyResult result,
   ) => switch ((applied, build)) {
     (AppliedRunning(:final built, :final key), _Built(:final state)) =>
       AppliedRunning(
         (
-          digest: result.digest,
+          digest: key.digest,
           recipe: key.recipe,
           tailscaleInbound: key.tailscaleInbound,
           host: key.host,
@@ -464,7 +463,7 @@ class SetupConfigApplier {
           build is _Built ? build.profile.inboundsDropped : null,
         );
         await _recordApplied(
-          _pushedOf(onceApplied, build, inputs, pushed.result),
+          _pushedOf(onceApplied, build, inputs),
           onUpdated: onUpdated,
         );
       },

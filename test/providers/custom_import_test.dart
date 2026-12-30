@@ -1498,7 +1498,7 @@ proxy-groups:
           }
           return const [];
         });
-        when(() => core.api.convertSubscription(any())).thenThrow(Exception());
+        failNativeDecode();
         logs = [];
         final previous = debugPrint;
         addTearDown(() => debugPrint = previous);

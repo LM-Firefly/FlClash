@@ -201,14 +201,19 @@ void main() {
         File(
           path,
         ).writeAsStringSync('-----BEGIN AGE ENCRYPTED FILE-----\nYWdl\n');
-        when(
-          () => api.decryptConfig(path, 'AGE-SECRET-KEY-1A'),
-        ).thenAnswer((_) async => const TextOutput(text: 'proxies: []'));
+        final asked = <(String, String)>[];
 
         expect(
-          await controller.validateProfile(path, 'AGE-SECRET-KEY-1A'),
+          await controller.validateProfile(path, 'AGE-SECRET-KEY-1A', (
+            file,
+            key,
+          ) async {
+            asked.add((file, key));
+            return 'proxies: []';
+          }),
           isNull,
         );
+        expect(asked, [(path, 'AGE-SECRET-KEY-1A')]);
         expect(File(path).readAsStringSync(), 'proxies: []');
       });
 
@@ -221,7 +226,6 @@ void main() {
           controller.validateProfile(path),
           throwsA(isA<AgeSecretKeyRequiredException>()),
         );
-        verifyNever(() => api.decryptConfig(any(), any()));
       });
 
       test('leaves a plain config as it is', () async {
@@ -231,35 +235,34 @@ void main() {
           await controller.validateProfile(path, 'AGE-SECRET-KEY-1A'),
           isNull,
         );
-        verifyNever(() => api.decryptConfig(any(), any()));
-        verifyNever(() => api.convertSubscription(any()));
         expect(File(path).readAsStringSync(), 'proxies: []');
       });
 
       test('takes a subscription whose rules name a group only its script '
           'adds', () async {
         File(path).writeAsStringSync(_missingGroup);
-        when(
-          () => api.convertSubscription(path),
-        ).thenAnswer((_) async => const []);
 
         expect(await controller.validateProfile(path), isNull);
         expect(File(path).readAsStringSync(), _missingGroup);
       });
 
       group('a config the Core cannot read', () {
-        setUp(() {
-          File(path).writeAsStringSync(_shareLinks);
-          when(() => api.convertSubscription(path)).thenAnswer(
-            (_) async => [
-              {'name': 'a', 'type': 'ss'},
-            ],
-          );
-        });
+        setUp(() => File(path).writeAsStringSync(_shareLinks));
+
+        Future<String?> validateWith(
+          Future<List<JsonMap>> Function(String) decode,
+        ) => controller.validateProfile(path, '', null, decode);
 
         test('is rewritten from the share links it holds, and the rewrite is '
             'what is checked again', () async {
-          expect(await controller.validateProfile(path), isNull);
+          expect(
+            await validateWith(
+              (_) async => const [
+                {'name': 'a', 'type': 'ss'},
+              ],
+            ),
+            isNull,
+          );
 
           final text = File(path).readAsStringSync();
           expect(text, contains('proxies'));
@@ -268,20 +271,17 @@ void main() {
         });
 
         test('keeps its first issue when it holds no proxies', () async {
-          when(
-            () => api.convertSubscription(path),
-          ).thenAnswer((_) async => const []);
-
-          expect(await controller.validateProfile(path), _unreadable);
+          expect(await validateWith((_) async => const []), _unreadable);
           expect(File(path).readAsStringSync(), _shareLinks);
         });
 
         test('keeps its first issue when conversion fails', () async {
-          when(() => api.convertSubscription(path)).thenThrow(
-            const CoreMethodException(code: 'rejected', message: 'no'),
+          expect(
+            await validateWith((_) async {
+              throw const CoreMethodException(code: 'rejected', message: 'no');
+            }),
+            _unreadable,
           );
-
-          expect(await controller.validateProfile(path), _unreadable);
           expect(File(path).readAsStringSync(), _shareLinks);
         });
       });

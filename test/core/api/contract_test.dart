@@ -8,24 +8,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'schema_core.dart';
 
-/// Methods of the schema this app never calls: `profile.inspect` belongs to
-/// the Kotlin service, the next four serve the views of a dashboard on the
-/// external controller, the app follows `proxy.watch` rather than ask for
-/// `proxy.groups`, rule sets load from their source, so none is compiled, and
-/// an exit node changes with the apply that carries it.
+/// Methods of the schema this app never calls: the first four serve the views
+/// of a dashboard on the external controller, the app follows `proxy.watch`
+/// rather than ask for `proxy.groups`, and no product surface was asked for
+/// `network.closeIdle` or `rule.match`.
 const _notCalledByDart = {
-  'profile.inspect',
   'core.setPressure',
   'tun.start',
   'tun.stop',
   'dns.flushFakeIp',
   'dns.query',
-  'delay.run',
-  'provider.healthCheck',
   'proxy.states',
   'proxy.groups',
-  'ruleSet.compile',
-  'mesh.setExitNode',
+  'network.closeIdle',
+  'rule.match',
 };
 
 /// Listed by a Core older than its removal and by none after it.
@@ -121,7 +117,6 @@ final Map<String, _Call> _calls = {
     ),
   ),
   'config.general': (api) => api.general(),
-  'config.decrypt': (api) => api.decryptConfig('/p.yaml', 'key'),
   'config.validate': (api) => api.validateConfig('/p.yaml'),
   'proxy.watch': (api) async =>
       (await api.watchProxies().first.timeout(const Duration(seconds: 2))
@@ -134,7 +129,6 @@ final Map<String, _Call> _calls = {
     {'name': 'a'},
   ]),
   'validate.filters': (api) => api.validateFilters(['x']),
-  'convert.subscription': (api) => api.convertSubscription('/p.yaml'),
   'convert.encodeLinks': (api) => api.encodeLinks([
     {'name': 'a'},
   ]),

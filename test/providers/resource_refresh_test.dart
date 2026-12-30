@@ -465,7 +465,7 @@ void main() {
           }
           return const [];
         });
-        when(() => mocks.api.convertSubscription(any())).thenThrow(Exception());
+        failNativeDecode();
         final edited = remote.copyWith(autoUpdate: false);
         await during(batch(), () async {
           final saving = action.saveContent(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
@@ -9,6 +10,7 @@ import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
+import 'package:native/native.dart' as native;
 import 'package:path/path.dart';
 
 /// The lifecycle of the Core and its [api], with the few operations that
@@ -81,22 +83,24 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
   Future<String?> validateProfile(
     String path, [
     String ageSecretKey = '',
+    Future<String> Function(String path, String key)? decrypt,
+    Future<List<JsonMap>> Function(String path)? decodeSubscription,
   ]) async {
     final file = File(path);
     if (await file.isAgeEncrypted) {
       if (ageSecretKey.isEmpty) {
         throw const AgeSecretKeyRequiredException();
       }
-      final plain = await api.decryptConfig(path, ageSecretKey);
-      await file.safeWriteAsString(plain.text ?? '');
+      final plain = await (decrypt ?? _decryptProfileFile)(path, ageSecretKey);
+      await file.safeWriteAsString(plain);
     }
     final issue = await validateConfig(path);
     if (issue == null) {
       return null;
     }
-    final List<Map<String, dynamic>> proxies;
+    final List<JsonMap> proxies;
     try {
-      proxies = await api.convertSubscription(path);
+      proxies = await (decodeSubscription ?? _decodeSubscriptionFile)(path);
     } on Exception {
       return issue;
     }
@@ -228,3 +232,12 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
 }
 
 final coreController = CoreController();
+
+Future<String> _decryptProfileFile(String path, String key) =>
+    native.decryptProfile(path: path, secretKey: key);
+
+Future<List<JsonMap>> _decodeSubscriptionFile(String path) async {
+  final proxies =
+      jsonDecode(await native.decodeSubscription(path: path)) as List;
+  return [for (final proxy in proxies) proxy as JsonMap];
+}

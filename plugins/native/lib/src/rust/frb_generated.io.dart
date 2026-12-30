@@ -6,6 +6,7 @@
 import 'api/app_icon.dart';
 import 'api/charset.dart';
 import 'api/compose.dart';
+import 'api/crypt.dart';
 import 'api/device.dart';
 import 'api/editor.dart';
 import 'api/fonts.dart';
@@ -155,6 +156,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ComposedOutbound dco_decode_composed_outbound(dynamic raw);
+
+  @protected
+  CryptError dco_decode_crypt_error(dynamic raw);
 
   @protected
   EditorOpenError dco_decode_editor_open_error(dynamic raw);
@@ -443,6 +447,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ComposedOutbound sse_decode_composed_outbound(SseDeserializer deserializer);
+
+  @protected
+  CryptError sse_decode_crypt_error(SseDeserializer deserializer);
 
   @protected
   EditorOpenError sse_decode_editor_open_error(SseDeserializer deserializer);
@@ -782,6 +789,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ComposedOutbound self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_crypt_error(CryptError self, SseSerializer serializer);
 
   @protected
   void sse_encode_editor_open_error(

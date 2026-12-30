@@ -483,14 +483,10 @@ class TextOutput {
 class ConfigApplyResult {
   final List<WarningInfo> warnings;
 
-  final String? digest;
+  const ConfigApplyResult({this.warnings = const []});
 
-  const ConfigApplyResult({this.warnings = const [], this.digest});
-
-  factory ConfigApplyResult.fromJson(JsonMap json) => ConfigApplyResult(
-    warnings: warningsOf(json),
-    digest: json['digest'] as String?,
-  );
+  factory ConfigApplyResult.fromJson(JsonMap json) =>
+      ConfigApplyResult(warnings: warningsOf(json));
 }
 
 /// One place `config.validate` found wrong with a profile file.
