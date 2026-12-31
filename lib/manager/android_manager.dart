@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/launch.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/plugins/app.dart';
-import 'package:fl_clash/plugins/service.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/window_requests.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:system/system.dart';
 
 class AndroidManager extends ConsumerStatefulWidget {
   final Widget child;
@@ -18,8 +19,9 @@ class AndroidManager extends ConsumerStatefulWidget {
   ConsumerState<AndroidManager> createState() => _AndroidContainerState();
 }
 
-class _AndroidContainerState extends ConsumerState<AndroidManager>
-    with ServiceListener {
+class _AndroidContainerState extends ConsumerState<AndroidManager> {
+  late final StreamSubscription<void> _appChanges;
+
   @override
   void initState() {
     super.initState();
@@ -27,62 +29,29 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
       prev,
       next,
     ) {
-      app?.updateExcludeFromRecents(next);
+      device?.hideFromRecents(next);
     }, fireImmediately: true);
-    ref.listenManual(appSettingProvider.select((state) => state.autoLaunch), (
-      prev,
-      next,
-    ) {
-      if (prev != next) {
-        unawaited(autoLaunch?.updateStatus(next));
-      }
-    });
     ref.listenManual(loadedLocaleProvider, (prev, next) {
       if (prev != null && prev != next && !developerBuild) {
-        app?.initShortcuts();
+        setShortcuts();
       }
-    });
-    ref.listenManual(sharedStateProvider, (prev, next) {
-      if (prev != next) {
-        debouncer.call(FunctionTag.saveSharedFile, () async {
-          await preferences.saveShareState(ref.read(sharedStateProvider));
-        }, duration: const Duration(seconds: 1));
-        service?.syncState(next);
+      if (next != null) {
+        host.client.showLanguage(next).onError<Object>((error, _) {
+          commonPrint.log(
+            'The service keeps its language: ${compactError(error)}',
+            logLevel: LogLevel.warning,
+          );
+        });
       }
-    });
-    ref.listenManual(
-      appSettingProvider.select((state) => state.trafficStatistics),
-      (_, next) => _setUsageRecording(next),
-      fireImmediately: true,
-    );
-    ref.read(setupActionProvider.notifier).observeService();
-    service?.addListener(this);
-    app?.onPackagesChanged = _reloadPackages;
-  }
-
-  /// What a close kept is stored once the service has answered it.
-  void _setUsageRecording(bool on) {
-    service?.setUsageRecording(on).then(
-      (_) {
-        if (mounted) {
-          ref.read(usageActionProvider.notifier).collect();
-        }
-      },
-      onError: (Object error) => commonPrint.log(
-        'usage recording not switched: ${compactError(error)}',
-        logLevel: LogLevel.warning,
-      ),
-    );
+    }, fireImmediately: true);
+    _appChanges = installedAppsChanges().listen((_) => _reloadPackages());
   }
 
   /// A reload reads every installed app's label, and a round of store updates
   /// reports each app on its own.
   void _reloadPackages() {
-    if (ref.read(packagesProvider).isEmpty) {
-      return;
-    }
     debouncer.call(FunctionTag.reloadPackages, () async {
-      if (mounted) {
+      if (mounted && ref.read(packagesProvider).isNotEmpty) {
         await ref.read(systemActionProvider.notifier).getPackages();
       }
     }, duration: const Duration(seconds: 2));
@@ -91,38 +60,8 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
   @override
   void dispose() {
     debouncer.cancel(FunctionTag.reloadPackages);
-    if (app?.onPackagesChanged == _reloadPackages) {
-      app?.onPackagesChanged = null;
-    }
-    service?.removeListener(this);
+    unawaited(_appChanges.cancel());
     super.dispose();
-  }
-
-  /// An app that is away stores what has piled up when it is back.
-  @override
-  void onUsageKept() {
-    if (ref.read(appVisibleProvider)) {
-      unawaited(ref.read(usageActionProvider.notifier).storeKept());
-    }
-    super.onUsageKept();
-  }
-
-  @override
-  Future<bool> onServiceStart() async {
-    final taken = await ref
-        .read(setupActionProvider.notifier)
-        .takeServiceStart();
-    if (taken) unawaited(app?.tip(currentAppLocalizations.startVpn));
-    return taken;
-  }
-
-  @override
-  void onServiceStopped(int revision, [int? control]) {
-    unawaited(
-      ref
-          .read(setupActionProvider.notifier)
-          .resetTrafficOnServiceStop(revision, control),
-    );
   }
 
   @override

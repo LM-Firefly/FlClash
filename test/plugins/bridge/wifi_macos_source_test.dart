@@ -13,11 +13,11 @@ void main() {
   late String source;
 
   setUpAll(() {
-    source = File('plugins/native/rust/src/wifi/macos.rs').readAsStringSync();
+    source = File('services/host/src/desktop/wifi/macos.rs').readAsStringSync();
   });
 
   test('macOS reads the SSID off the main thread', () {
-    final ssid = _body(source, 'pub async fn ssid()', '\n}\n');
+    final ssid = _body(source, 'pub async fn ssid(', '\n}\n');
     expect(
       ssid,
       contains('tokio::task::spawn_blocking'),
@@ -26,8 +26,15 @@ void main() {
     expect(ssid, isNot(contains('on_main(')));
   });
 
+  test('macOS reads the SSID of the interface it is given', () {
+    final ssid = _body(source, 'pub async fn ssid(', '\n}\n');
+    expect(ssid, startsWith('pub async fn ssid(interface: Option<String>)'));
+    expect(ssid, contains('interface.map(|name| NSString::from_str(&name))'));
+    expect(ssid, contains('client.interfaceWithName(name.as_deref())'));
+  });
+
   test('macOS skips CoreWLAN without the location permission on macOS 14+', () {
-    final ssid = _body(source, 'pub async fn ssid()', 'spawn_blocking');
+    final ssid = _body(source, 'pub async fn ssid(', 'spawn_blocking');
     expect(
       ssid,
       contains(
