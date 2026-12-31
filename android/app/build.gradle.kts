@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -22,6 +23,10 @@ val hasReleaseSigning = releaseStoreFile.exists() &&
     releaseKeyAlias != null &&
     releaseKeyPassword != null
 
+// As `developerBuild` in `lib/common/constant.dart`, which a start without the app cannot ask.
+val isDeveloperBuild = providers.gradleProperty("dart-defines").orNull.orEmpty().split(",")
+    .any { String(Base64.getDecoder().decode(it)) == "DEVELOPER=true" }
+
 android {
     namespace = "com.follow.clash"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -38,6 +43,11 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("boolean", "DEVELOPER", "$isDeveloperBuild")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
@@ -101,11 +111,9 @@ dependencies {
     implementation(project(":service"))
     implementation(project(":common"))
     implementation(project(":core"))
+    implementation(project(":system"))
     implementation(libs.core.splashscreen)
     implementation(libs.gson)
-    implementation(libs.smali.dexlib2) {
-        exclude(group = "com.google.guava", module = "guava")
-    }
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

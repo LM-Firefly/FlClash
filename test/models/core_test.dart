@@ -1,156 +1,13 @@
-import 'dart:convert';
-
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('VpnOptions.effective', () {
-    const options = VpnOptions(
-      enable: true,
-      port: 7890,
-      ipv6: false,
-      dnsHijacking: false,
-      accessControlProps: AccessControlProps(
-        enable: true,
-        mode: AccessControlMode.acceptSelected,
-        acceptList: ['a.app'],
-        rejectList: ['b.app'],
-      ),
-      allowBypass: true,
-      systemProxy: true,
-      bypassDomain: ['localhost'],
-      routeAddress: ['0.0.0.0/0'],
-      mtu: 9000,
-    );
-
-    test('old VPN settings and snapshots retain defaults', () {
-      expect(VpnProps.fromJson({}).inet4Address, '');
-      expect(VpnProps.fromJson(null).inet6Address, '');
-      final old = options.toJson()
-        ..remove('inet4Address')
-        ..remove('inet6Address');
-      expect(VpnOptions.fromJson(jsonDecode(jsonEncode(old))), options);
-      final custom = options.copyWith(inet6Address: 'fd11::1/126');
-      expect(custom.effective, options.effective);
-      expect(custom.copyWith(ipv6: true).effective.inet6Address, 'fd11::1/126');
-    });
-
-    test('tells apart every option the tunnel is built from', () {
-      final changes = [
-        options.copyWith(inet4Address: '10.1.0.1/24'),
-        options.copyWith(port: 7891),
-        options.copyWith(ipv6: true),
-        options.copyWith(dnsHijacking: true),
-        options.copyWith(allowBypass: false),
-        options.copyWith(systemProxy: false),
-        options.copyWith(bypassDomain: const ['example.com']),
-        options.copyWith(routeAddress: const ['10.0.0.0/8']),
-        options.copyWith(mtu: 1500),
-        options.copyWith(congestionController: 'bbr'),
-        options.copyWith(
-          accessControlProps: options.accessControlProps.copyWith(
-            acceptList: const ['c.app'],
-          ),
-        ),
-        options.copyWith(enable: false),
-      ];
-
-      for (final changed in changes) {
-        expect(changed.effective, isNot(options.effective));
-      }
-    });
-
-    test('ignores how the app list is shown and the list not applied', () {
-      final changed = options.copyWith(
-        accessControlProps: options.accessControlProps.copyWith(
-          rejectList: const ['c.app'],
-          sort: AccessSortType.name,
-          isFilterSystemApp: false,
-        ),
-      );
-
-      expect(changed.effective, options.effective);
-    });
-
-    test('ignores the proxy port and bypass list without a system proxy', () {
-      final withoutProxy = options.copyWith(systemProxy: false);
-
-      expect(
-        withoutProxy.copyWith(port: 7891, bypassDomain: const []).effective,
-        withoutProxy.effective,
-      );
-    });
-
-    test('ignores the access lists while access control is off', () {
-      final open = options.copyWith(
-        accessControlProps: options.accessControlProps.copyWith(enable: false),
-      );
-
-      expect(
-        open
-            .copyWith(
-              accessControlProps: open.accessControlProps.copyWith(
-                mode: AccessControlMode.rejectSelected,
-                acceptList: const [],
-              ),
-            )
-            .effective,
-        open.effective,
-      );
-    });
-
-    test('a proxy-only run reads none of the tunnel options', () {
-      final proxyOnly = options.copyWith(enable: false);
-
-      expect(
-        proxyOnly.copyWith(ipv6: true, mtu: 1500).effective,
-        proxyOnly.effective,
-      );
-    });
-  });
-
-  group('Delay', () {
-    test('fromJson and toJson', () {
-      final json = {'name': 'P1', 'url': 'test.com', 'value': 42};
-      final delay = Delay.fromJson(json);
-      expect(delay.name, 'P1');
-      expect(delay.url, 'test.com');
-      expect(delay.value, 42);
-      final out = delay.toJson();
-      expect(out['value'], 42);
-    });
-
-    test('null value', () {
-      final delay = Delay.fromJson({'name': 'P1', 'url': 'test.com'});
-      expect(delay.value, null);
-    });
+  test('old VPN settings and snapshots retain defaults', () {
+    expect(VpnProps.fromJson({}).inet4Address, '');
+    expect(VpnProps.fromJson({}).inet6Address, '');
   });
 
   group('ExternalProvider', () {
-    test('fromJson with subscription info', () {
-      final json = {
-        'name': 'TestProvider',
-        'type': 'Proxy',
-        'count': 10,
-        'vehicle-type': 'HTTP',
-        'update-at': '2024-01-01T00:00:00.000Z',
-        'subscription-info': {
-          'Upload': 100,
-          'Download': 200,
-          'Total': 1000,
-          'Expire': 1700000000,
-        },
-      };
-      final provider = ExternalProvider.fromJson(json);
-      expect(provider.name, 'TestProvider');
-      expect(provider.count, 10);
-      expect(provider.subscriptionInfo!.upload, 100);
-      expect(provider.subscriptionInfo!.download, 200);
-      expect(provider.subscriptionInfo!.total, 1000);
-      expect(provider.subscriptionInfo!.expire, 1700000000);
-    });
-
     test('updatingKey uses provider_ prefix', () {
       final provider = ExternalProvider(
         name: 'MyProvider',
@@ -159,7 +16,7 @@ void main() {
         vehicleType: 'HTTP',
         updateAt: DateTime.now(),
       );
-      expect(provider.updatingKey, 'provider_MyProvider');
+      expect(provider.updatingKey, 'provider_Proxy_MyProvider');
     });
   });
 

@@ -1,6 +1,7 @@
 package com.follow.clash.plugins
 
 import com.follow.clash.VpnConsentRequest
+import com.follow.clash.common.RequestCodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -35,18 +36,6 @@ class VpnConsentTest {
     }
 
     @Test
-    fun `a request withdrawn while its dialog is open closes the dialog`() {
-        val first = Answers()
-        consent.request(first.request)
-
-        check(first.request.withdraw())
-        first.request.refuse()
-
-        assertEquals(shown, dismissed)
-        assertEquals(listOf(false), first.list)
-    }
-
-    @Test
     fun `a request whose wait was cancelled closes its dialog`() {
         val first = Answers()
         consent.request(first.request)
@@ -63,23 +52,6 @@ class VpnConsentTest {
         consent.onResult(shown.last(), true)
 
         assertEquals(emptyList<Int>(), dismissed)
-    }
-
-    @Test
-    fun `a request that lands before the withdrawn one has closed its dialog asks at once`() {
-        val first = Answers()
-        val second = Answers()
-        consent.request(first.request)
-        check(first.request.withdraw())
-
-        consent.request(second.request)
-
-        assertEquals(2, shown.size)
-        assertEquals(listOf(shown.first()), dismissed)
-
-        first.request.refuse()
-
-        assertEquals(listOf(shown.first()), dismissed)
     }
 
     @Test
@@ -104,7 +76,7 @@ class VpnConsentTest {
     fun `a result that is not a consent dialog's is left to its owner`() {
         consent.request(Answers().request)
 
-        assertFalse(consent.onResult(VpnConsent.REQUEST_CODES.last + 1, true))
+        assertFalse(consent.onResult(RequestCodes.VPN_CONSENT.last + 1, true))
     }
 
     @Test

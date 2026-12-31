@@ -4,16 +4,18 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.net.VpnService as SystemVpnService
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.intent
-import com.follow.clash.core.Core
+import com.follow.clash.plugins.VpnConsentPlugin
 import com.follow.clash.service.ManagedService
-import com.follow.clash.service.NetworkObserver
 import com.follow.clash.service.ProxyService
 import com.follow.clash.service.VpnService
+import com.follow.clash.system.PermissionAnswer
+import com.follow.clash.system.SystemPlugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -22,35 +24,31 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
-object ServiceController {
-    internal val runner = ServiceRunner(
-        system = createAndroidServiceSystem(),
-        log = GlobalState::log,
-        onLost = ServiceState.machine::handleBindingLost,
-    )
-
-    suspend fun quickSetup(
-        initParams: String,
-        replay: String,
-    ): Result<Unit> = runCatching {
-        NetworkObserver.start()
-        suspendCancellableCoroutine { continuation ->
-            Core.quickSetup(initParams, replay, SystemCaStore::trusts) { error ->
-                if (error == null) continuation.resume(Unit) else continuation.resumeWithException(error)
-            }
-        }
-    }}
-
-private fun createAndroidServiceSystem(): ServiceSystem = object : ServiceSystem {
-    override suspend fun bind(mode: ServiceMode, onLost: (String) -> Unit): ServiceBinding {
-        val intent = when (mode) {
-            ServiceMode.VPN -> VpnService::class.intent
-            ServiceMode.PROXY -> ProxyService::class.intent
-        }
-        return ManagedServiceBinding(intent, onLost).also { it.bind() }
+/** The two are there while the user can be asked. */
+internal class AndroidServiceSystem(
+    private val permissions: () -> SystemPlugin?,
+    private val vpnConsent: () -> VpnConsentPlugin?,
+) : ServiceSystem {
+    override suspend fun askToStart(): PermissionAnswer? {
+        val permissions = permissions() ?: return null
+        val answer = permissions.requestNotifications()
+        if (answer != PermissionAnswer.ABANDONED) permissions.requestLocalNetwork()
+        return answer
     }
+
+    override suspend fun mayOpenVpn(quiet: Boolean): Boolean {
+        val plugin = vpnConsent()?.takeUnless { quiet }
+            ?: return SystemVpnService.prepare(GlobalState.application) == null
+        return suspendCancellableCoroutine { answer ->
+            val consent = VpnConsentRequest { granted -> if (answer.isActive) answer.resume(granted) }
+            answer.invokeOnCancellation { consent.settle(false) }
+            plugin.request(consent)
+        }
+    }
+
+    override fun binding(vpn: Boolean, onLost: (String) -> Unit): ServiceBinding =
+        ManagedServiceBinding(if (vpn) VpnService::class.intent else ProxyService::class.intent, onLost)
 
     override fun stopServices() {
         listOf(VpnService::class.intent, ProxyService::class.intent).forEach { intent ->
@@ -60,10 +58,6 @@ private fun createAndroidServiceSystem(): ServiceSystem = object : ServiceSystem
                 }
         }
     }
-
-    override fun startListener(): Result<Unit> = Core.startListener()
-
-    override fun stopListener() = Core.stopListener()
 }
 
 private class ManagedServiceBinding(
@@ -73,7 +67,7 @@ private class ManagedServiceBinding(
     private val serviceState = MutableStateFlow<Result<ManagedService>?>(null)
     private var isBound = false
 
-    suspend fun bind() {
+    override suspend fun bind(): ManagedService {
         withContext(Dispatchers.Main.immediate) {
             serviceState.value = null
             isBound = GlobalState.application.bindService(
@@ -83,13 +77,11 @@ private class ManagedServiceBinding(
             )
             check(isBound) { "bindService() failed" }
         }
+        return withTimeout(CONNECTION_TIMEOUT_MILLIS) { serviceState.filterNotNull().first().getOrThrow() }
     }
 
-    override suspend fun service(): ManagedService = withTimeout(CONNECTION_TIMEOUT_MILLIS) {
-        serviceState.filterNotNull().first().getOrThrow()
-    }
-
-    override fun connectedService(): ManagedService? = serviceState.value?.getOrNull()
+    override val connected: ManagedService?
+        get() = serviceState.value?.getOrNull()
 
     override fun unbind() {
         serviceState.value = null

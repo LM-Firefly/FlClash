@@ -40,6 +40,9 @@ object Mobile {
     }
 
     fun closeSession(session: Long) {}
+    fun openHost(given: String, receiver: FrameReceiver): Long = error("Unexpected host")
+    fun sendToHost(session: Long, frame: ByteArray): Boolean = error("Unexpected host")
+    fun closeHost(session: Long): Unit = error("Unexpected host")
     fun touch(): Unit = error("Unexpected native load")
     fun adoptFd(fd: Int): Long = error("Unexpected fd")
     fun setPlatformHost(host: PlatformHost?): Unit = error("Unexpected platform host")
