@@ -28,7 +28,7 @@
 
 - **一个应用覆盖 Android、Windows、macOS 和 Linux**，桌面端同时提供 x64 与 ARM64 版本。
 - **Concord 内核**：规则分流、代理组、延迟测试、系统代理与 TUN 模式。
-- **配置管理**：通过订阅链接或文件导入配置，内置编辑器，支持覆写脚本以及自定义规则、代理和代理组。
+- **配置管理**：通过订阅链接或文件导入配置，内置编辑器，支持覆写脚本以及自定义规则、代理和代理组。自定义配置不支持 `extended-matching` 和 `SCRIPT` 规则的 `requires-resolve`，导入带这两个参数的文件时会指出是哪条规则；直接使用配置文件不受影响。
 - **实时查看**连接、请求、DNS 查询和日志。
 - **Material You 设计，融合 Apple 式交互**：支持动态取色、浅色与深色主题，连续曲率圆角，弹出面板可在几档高度间吸附，布局随屏幕从手机到桌面自适应；界面组件来自 [prism_ui](https://github.com/chen08209/prism_ui)。
 - **备份与恢复**：通过 WebDAV 或本地文件。
@@ -43,7 +43,9 @@
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
 | Android | `arm64`（arm64-v8a）、`armv7`（armeabi-v7a）、`amd64`（x86_64）三种 APK | 绝大多数手机选 `arm64`。也可以通过下方的 F-Droid 仓库安装。 |
-| Windows 10 及以上 | 安装版（`.exe`）或便携版（`.zip`），分 x64 与 ARM64 | 骁龙等 ARM 架构笔记本选 ARM64。 |
+| iPhone 和 iPad，iOS 15 及以上 | `arm64` 的 `.ipa`，没有签名 | 要自己签名，见下方说明。 |
+| HarmonyOS 5.0.5 及以上 | `arm64` 的 `.hap`，没有签名 | 要自己签名，见下方说明。 |
+| Windows 10 及以上 | 安装版（`.exe`）或便携版（`.zip`），分 x64 与 ARM64 | 骁龙等 ARM 架构笔记本选 ARM64。便携版的数据保存在自带的 `portable` 文件夹里。 |
 | macOS 12 及以上 | Apple Silicon 与 Intel 两种 DMG | 也可以通过 Homebrew 安装。 |
 | Linux | `.deb`、`.rpm` 和 AppImage，分 x64 与 ARM64 | 托盘依赖见下方说明。 |
 
@@ -51,6 +53,17 @@
   <a href="https://chen08209.github.io/FlClash-fdroid-repo/repo?fingerprint=789D6D32668712EF7672F9E58DEEB15FBD6DCEEC5AE7A4371EA72F2AAE8A12FD"><img alt="Get it on F-Droid" src="snapshots/get-it-on-fdroid.svg" height="56"></a>
   <a href="https://github.com/concord-net/FlClash/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
 </p>
+
+**iPhone 和 iPad**
+
+`.ipa` 没有签名，不能直接安装。要付费的 Apple 开发者账号，用自己的描述文件给应用和它的两个扩展签名，描述文件要带
+Network Extensions 和 App Groups 两项权限。Apple
+[不给免费账号 Network Extensions 权限](https://developer.apple.com/support/app-capabilities/)，用免费账号签的不能连 VPN。更新也要这样重新签名再装。
+
+**HarmonyOS**
+
+`.hap` 没有签名，不能直接安装。要用自己的证书和 `com.follow.clash` 的 Profile 签名，两样都在 AppGallery Connect 申请。
+申请不到这个包名的 Profile，就[改用自己的包名打包](.agents/commands.md#harmonyos)。更新要用同一份证书和 Profile 签名。
 
 **Homebrew**
 
@@ -81,6 +94,13 @@ FlClash 要在免责声明被接受后才会启动核心。在容器等无人点
 clash://install-config?url=<经过 URL 编码的订阅链接>
 ```
 
+**通过链接安装模块。** 打开下面格式的链接，确认后即可把 MITM 模块添加到 FlClash，三种开头同样可用。Stash 的 `install-override`
+写法也能识别。
+
+```text
+flclash://install-module?url=<经过 URL 编码的模块地址>
+```
+
 **Android 自动化。** Tasker、MacroDroid 等应用可以用下面的 Action 启动 Activity，从而启动、停止或切换代理：
 
 ```text
@@ -95,10 +115,12 @@ com.follow.clash.action.TOGGLE
 adb shell am start -a com.follow.clash.action.TOGGLE
 ```
 
+**让 AI 助手使用。** 本机或其他设备上的 AI 助手可以通过 MCP 查看和操作 FlClash，iPhone 和鸿蒙版能做的少一些，见 [让 AI 助手使用 FlClash](MCP_zh_CN.md)。
+
 ## 从源码构建
 
-需要 [Flutter](https://docs.flutter.dev/get-started/install) 3.50（正式版构建使用 3.50.3）、[Go](https://go.dev/dl/) 1.27，
-以及通过 rustup 安装的 [Rust](https://rustup.rs/)。桌面端需要在对应系统上构建，Android 在任意系统上都能构建。
+需要 [Flutter](https://docs.flutter.dev/get-started/install) 3.50（正式版构建使用 3.50.3）、
+通过 rustup 安装的 [Rust](https://rustup.rs/)，以及编译内核里 C 代码用的 [CMake](https://cmake.org/download/)。桌面端需要在对应系统上构建，Android 在任意系统上都能构建。
 
 ```bash
 git clone --recursive https://github.com/concord-net/FlClash.git
@@ -107,14 +129,14 @@ flutter pub get
 dart run tool/package.dart android   # 或 windows、macos、linux
 ```
 
-安装包输出到 `dist/`。Go 内核和 Rust 库会在 Flutter 构建过程中一并编译。
+安装包输出到 `dist/`。Rust 内核和库会在 Flutter 构建过程中一并编译。
 
 | 平台 | 额外依赖 |
 | --- | --- |
-| Android | 带 NDK 的 Android SDK。加上 `--arch arm64` 可以只构建单个 ABI。 |
-| Windows | 编译内核用的 GCC（MinGW-w64），以及打包安装程序用的 [Inno Setup](https://jrsoftware.org/isinfo.php) 6。 |
+| Android | 带 NDK 的 Android SDK，以及 libclang（Xcode 或 LLVM 自带）。加上 `--arch arm64` 可以只构建单个 ABI。 |
+| Windows | Visual Studio 的 C++ 生成工具、[LLVM](https://releases.llvm.org/)，x64 另需 NASM，Arm64 另需 Ninja，以及打包安装程序用的 [Inno Setup](https://jrsoftware.org/isinfo.php) 6。 |
 | macOS | Xcode 与 Node.js。脚本会通过 npm 安装 `appdmg`。 |
-| Linux | Debian 或 Ubuntu。脚本会用 apt 安装构建所需的软件包，并下载 `appimagetool`。 |
+| Linux | Debian 或 Ubuntu，需先装好 `build-essential` 和 `libclang-dev`。脚本会用 apt 安装其余构建软件包，并下载 `appimagetool`。 |
 
 其余选项可以运行 `dart run tool/package.dart --help` 查看，例如用 `--targets` 只构建部分安装包格式，用 `--dry-run` 列出这次会生成的文件。
 
