@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::pin::pin;
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, Once};
 use std::thread;
@@ -1050,12 +1051,19 @@ async fn what_is_saved_while_an_update_of_all_waits_is_kept() {
 /// After each turn of the state that the update takes until it asks for something.
 #[tokio::test]
 async fn what_is_saved_as_an_update_of_all_starts_is_kept() {
-    for (item, id, method) in [
-        (Item::Profile(3), 3, "profiles.update"),
-        (Item::Script(2), 2, "scripts.update"),
+    for (item, id, method, body) in [
+        (Item::Profile(3), 3, "profiles.update", "config3"),
+        (Item::Script(2), 2, "scripts.update", "script2"),
     ] {
+        let (table, _) = method.split_once('.').unwrap();
+        let mut only = everything()[table].take();
+        only.as_array_mut().unwrap().retain(|row| row["id"] == id);
+        let rows = json!({table: only});
         for turns in 1.. {
-            let (app, site, asked) = seeded(|_, _| ());
+            let app = Arc::new(App::new(&rows));
+            let (core, asked) = serving(|_| ());
+            let site = Site::of(&app, Some(core));
+            let net = site.net.clone();
             fs::create_dir_all(app.home.path().join("temp")).unwrap();
             fs::write(app.home.path().join("temp/mine"), "mine").unwrap();
             let updates = Updates::new(site);
@@ -1064,10 +1072,11 @@ async fn what_is_saved_as_an_update_of_all_starts_is_kept() {
                 Item::Profile(_) => updates.update_profiles(&report).boxed(),
                 _ => updates.update_all(&report).boxed(),
             };
-            let mut is_begun = false;
+            let (mut is_begun, mut is_asking) = (false, false);
             for turn in 1..=turns {
                 let held = Hold::on(&app.state);
                 assert!(poll!(&mut updating).is_pending());
+                is_asking = poll!(pin!(net.ended())).is_pending();
                 let begun = app
                     .state
                     .run(move |state| Ok(state.downloads.is_any_for(item)));
@@ -1078,7 +1087,6 @@ async fn what_is_saved_as_an_update_of_all_starts_is_kept() {
                 is_begun = begun.await.unwrap();
                 app.rows(&PROFILES).await;
             }
-            let has_asked = !asked.lock().unwrap().is_empty();
             updating.await.unwrap();
             let kept = held(&app, item);
             assert!(
@@ -1086,7 +1094,8 @@ async fn what_is_saved_as_an_update_of_all_starts_is_kept() {
                 "{item:?} {turns}"
             );
             assert!(turns < 50, "{item:?} is never asked for");
-            if is_begun && has_asked {
+            if is_begun && is_asking {
+                assert!(asked.lock().unwrap().contains(&body.to_owned()));
                 break;
             }
         }
