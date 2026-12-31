@@ -1,0 +1,6 @@
+{
+  "name": "libflclash.so",
+  "types": "./index.d.ts",
+  "version": "1.0.0",
+  "description": "The core and the sockets between the app and its VPN extension"
+}
