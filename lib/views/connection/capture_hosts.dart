@@ -46,10 +46,16 @@ class CaptureHosts extends StatefulWidget {
     required this.filter,
     required this.recent,
     required this.top,
+    this.topHeight,
+    this.onPicked,
   });
   final HostFilter filter;
   final RecentConnections recent;
-  final SizedBox top;
+  final Widget top;
+
+  /// Null scrolls [top] and the whole table as one, with nothing pinned.
+  final double? topHeight;
+  final VoidCallback? onPicked;
 
   @override
   State<CaptureHosts> createState() => _CaptureHostsState();
@@ -80,7 +86,7 @@ class _CaptureHostsState extends State<CaptureHosts> {
     BuildContext context,
     String label,
     bool traffic,
-    double tableTop,
+    double? tableTop,
   ) {
     return ConnectedButton(
       selected: _byTraffic == traffic,
@@ -96,7 +102,7 @@ class _CaptureHostsState extends State<CaptureHosts> {
           _byTraffic = traffic;
           _hosts = widget.recent.ranked(byTraffic: traffic);
         });
-        if (_scroll.hasClients) {
+        if (tableTop != null && _scroll.hasClients) {
           final offset = _scroll.offset;
           _scroll.jumpTo(offset.clamp(0.0, tableTop));
         }
@@ -120,7 +126,7 @@ class _CaptureHostsState extends State<CaptureHosts> {
     List<TableColumn> columns,
     List<double> widths,
     double scale,
-    double tableTop,
+    double? tableTop,
   ) {
     final l = context.appLocalizations;
     return Padding(
@@ -147,7 +153,7 @@ class _CaptureHostsState extends State<CaptureHosts> {
             radius: DashboardCorner.tableHeader,
             child: TableCells(
               columns: columns,
-              widths: widths,
+              widths: AlwaysStoppedAnimation(widths),
               height: 30 * scale,
               inset: 8,
               cells: [
@@ -207,6 +213,7 @@ class _CaptureHostsState extends State<CaptureHosts> {
                       builder: (context) => _HostRow(
                         item,
                         widget.filter,
+                        widget.onPicked,
                         selected,
                         index.isOdd,
                         columns,
@@ -225,11 +232,14 @@ class _CaptureHostsState extends State<CaptureHosts> {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final scale = DashboardDensityScope.scaleOf(context);
-    final rowHeight = 38 * scale;
+    final density = DashboardDensityScope.of(context);
+    final rowHeight = (density.isDesktop ? 38 : 44) * scale;
     final colors = DashboardColors.of(context);
     return LayoutBuilder(
       builder: (context, box) {
-        final width = box.maxWidth - 2 * _inset;
+        final topHeight = widget.topHeight;
+        final margin = topHeight == null ? context.listInsets.margin : 0.0;
+        final width = box.maxWidth - 2 * (margin + _inset);
         final showTime = width / scale >= 510;
         final showExit = width / scale >= 390;
         final columns = [
@@ -242,53 +252,70 @@ class _CaptureHostsState extends State<CaptureHosts> {
         ];
         final widths = tableColumnWidths(columns, width);
         final short =
-            box.maxHeight <
-            widget.top.height! + 42 + 60 * scale + 3 * rowHeight;
+            topHeight == null ||
+            box.maxHeight < topHeight + 42 + 60 * scale + 3 * rowHeight;
         final heading = _heading(
           context,
           columns,
           widths,
           scale,
-          short ? widget.top.height! : 0,
+          short ? topHeight : 0,
         );
         final body = _body(context, columns, widths, rowHeight);
         if (short) {
-          final shape = AppShape.all(DashboardCorner.desktopCard);
-          return CustomScrollView(
-            controller: _scroll,
-            clipBehavior: Clip.hardEdge,
-            slivers: [
-              SliverToBoxAdapter(child: widget.top),
-              DecoratedSliver(
-                decoration: ShapeDecoration(
-                  shape: shape,
-                  color: colors.card,
-                  shadows: DashboardShadows.e1(context),
-                ),
-                sliver: SliverMainAxisGroup(
-                  slivers: [
+          final corner = dashboardCardRadius(density);
+          final slivers = [
+            SliverToBoxAdapter(child: widget.top),
+            DecoratedSliver(
+              decoration: ShapeDecoration(
+                shape: AppShape.all(corner),
+                color: colors.card,
+                shadows: DashboardShadows.e1(context),
+              ),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  if (topHeight == null)
+                    SliverToBoxAdapter(child: heading)
+                  else
                     PinnedHeaderSliver(
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
                           color: colors.card,
-                          shape: AppShape.top(DashboardCorner.desktopCard),
+                          shape: AppShape.top(corner),
                         ),
                         child: heading,
                       ),
                     ),
-                    SliverPadding(
-                      padding: EdgeInsets.only(
-                        bottom:
-                            12 +
-                            (_hosts.isEmpty
-                                ? 0
-                                : (3 - _hosts.length).clamp(0, 3) * rowHeight),
-                      ),
-                      sliver: body,
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                      bottom:
+                          12 +
+                          (_hosts.isEmpty
+                              ? 0
+                              : (3 - _hosts.length).clamp(0, 3) * rowHeight),
                     ),
-                  ],
-                ),
+                    sliver: body,
+                  ),
+                ],
               ),
+            ),
+          ];
+          return CustomScrollView(
+            controller: _scroll,
+            clipBehavior: Clip.hardEdge,
+            slivers: [
+              if (topHeight != null)
+                ...slivers
+              else
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    margin,
+                    context.contentTopPadding,
+                    margin,
+                    16 + context.bottomInset,
+                  ),
+                  sliver: SliverMainAxisGroup(slivers: slivers),
+                ),
             ],
           );
         }
@@ -322,6 +349,7 @@ class _HostRow extends StatelessWidget {
   const _HostRow(
     this.item,
     this.filter,
+    this.onPicked,
     this.selected,
     this.odd,
     this.columns,
@@ -330,6 +358,7 @@ class _HostRow extends StatelessWidget {
   );
   final HostTraffic item;
   final HostFilter filter;
+  final VoidCallback? onPicked;
   final bool selected;
   final bool odd;
   final List<TableColumn> columns;
@@ -347,14 +376,17 @@ class _HostRow extends StatelessWidget {
       fill: odd ? colors.tone : Colors.transparent,
       shape: AppShape.all(DashboardCorner.tableHeader),
       childFills: true,
-      onPressed: () => filter.toggle(host),
+      onPressed: () {
+        filter.toggle(host);
+        onPicked?.call();
+      },
       child: DefaultTextStyle(
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: AppTextStyle.footnote.of(context).toTabular,
         child: TableCells(
           columns: columns,
-          widths: widths,
+          widths: AlwaysStoppedAnimation(widths),
           height: rowHeight,
           inset: 8,
           cells: [

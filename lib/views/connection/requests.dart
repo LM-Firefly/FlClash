@@ -5,6 +5,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,6 +61,8 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   final _kept = <RequestsSegment, Offstage>{};
   final _scrollControllers = <RequestsSegment, ScrollController>{};
 
+  late final _hostFilter = ValueNotifier(_hostFilterOf(_segment));
+
   BuildContext? _sheet;
 
   /// Whether the detail stands beside the list rather than in a sheet.
@@ -69,7 +72,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   void initState() {
     super.initState();
     if (_segment == RequestsSegment.http &&
-        !_showsHttp(ref.read(patchClashConfigProvider))) {
+        !ref.read(patchClashConfigProvider).mitm.capturesHttp) {
       _segment = RequestsSegment.connections;
     }
     _connections = ConnectionsSegmentController(
@@ -77,8 +80,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       entry: widget.entry,
       isMounted: () => mounted,
       isShowing: () => isPageActive && _segment == RequestsSegment.connections,
-      updateWhenRouteSettled: (update) =>
-          updateWhenRouteSettled(update, key: RequestsSegment.connections),
+      updateWhenRouteSettled: updateWhenRouteSettled,
       onSelectionGone: _closeSheet,
     );
     _dns = DnsSegmentController(
@@ -86,8 +88,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       entry: widget.entry,
       isMounted: () => mounted,
       isShowing: () => isPageActive && _segment == RequestsSegment.dns,
-      updateWhenRouteSettled: (update) =>
-          updateWhenRouteSettled(update, key: RequestsSegment.dns),
+      updateWhenRouteSettled: updateWhenRouteSettled,
     );
     _http = HttpSegmentController(
       ref: ref,
@@ -95,7 +96,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       isMounted: () => mounted,
     );
     _httpVisibilitySubscription = ref.listenManual(
-      patchClashConfigProvider.select(_showsHttp),
+      patchClashConfigProvider.select((state) => state.mitm.capturesHttp),
       (_, shows) {
         if (!shows && _segment == RequestsSegment.http) {
           _setSegment(RequestsSegment.connections);
@@ -116,6 +117,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     _connections.dispose();
     _dns.dispose();
     _http.dispose();
+    _hostFilter.dispose();
     super.dispose();
   }
 
@@ -127,17 +129,34 @@ class _RequestsViewState extends ConsumerState<RequestsView>
 
   @override
   Future<void> poll(PollGuard isCurrent) async {
-    _connections.poll();
+    updateWhenRouteSettled(() {
+      if (isCurrent()) {
+        _connections.poll();
+      }
+    }, key: #poll);
     if (_segment == RequestsSegment.http) {
       await _http.poll();
     }
   }
+
+  HostFilter _hostFilterOf(RequestsSegment segment) => switch (segment) {
+    RequestsSegment.connections => HostFilter<TrackerInfo>(
+      _connections.filters,
+      ConnectionField.host,
+    ),
+    RequestsSegment.http => HostFilter<MitmExchangeSummary>(
+      _http.filters,
+      HttpField.host,
+    ),
+    RequestsSegment.dns => HostFilter<DnsQuery>(_dns.filters, DnsField.domain),
+  };
 
   void _setSegment(RequestsSegment segment) {
     if (segment == _segment) {
       return;
     }
     setState(() => _segment = segment);
+    _hostFilter.value = _hostFilterOf(segment);
     syncConnectionCounters();
     switch (segment) {
       case RequestsSegment.http:
@@ -159,9 +178,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   void _catchUpShown() {
     switch (_segment) {
       case RequestsSegment.connections:
-        _connections.catchUpIfBehind();
+        _connections.catchUp();
       case RequestsSegment.dns:
-        _dns.catchUpIfBehind();
+        _dns.live.catchUp();
       case RequestsSegment.http:
         break;
     }
@@ -251,6 +270,21 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     }
   }
 
+  Future<void> _openOverview() async {
+    await showNestedSheet<void>(
+      context,
+      builder: (context) {
+        _sheet = context;
+        return CaptureOverviewSheet(
+          http: _http,
+          filter: _hostFilter,
+          onHostPicked: () => Navigator.pop(context),
+        );
+      },
+    );
+    _sheet = null;
+  }
+
   void _dropSelectionsBut(RequestsSegment? kept) {
     if (kept != RequestsSegment.connections) {
       _connections.clearSelection();
@@ -276,42 +310,35 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     }
   }
 
-  List<PopupMenuItem> _buildMenuItems({
-    required bool hasActive,
-    required bool offersCapture,
-  }) {
+  List<PopupMenuItem> _buildMenuItems({required bool hasActive}) {
     final appLocalizations = context.appLocalizations;
-    final section = offersCapture ? const PopupMenuSection() : null;
-    return [
-      if (offersCapture)
-        ...httpCaptureMenuItems(
-          ref,
-          appLocalizations,
-          mitm: ref.watch(
-            patchClashConfigProvider.select((state) => state.mitm),
-          ),
+    return switch (_segment) {
+      RequestsSegment.connections => [
+        PopupMenuItem(
+          label: appLocalizations.closeActiveConnections,
+          danger: true,
+          onPressed: hasActive
+              ? () => _connections.closeActiveConnections(appLocalizations)
+              : null,
         ),
-      ...switch (_segment) {
-        RequestsSegment.connections => [
-          PopupMenuItem(
-            label: appLocalizations.closeActiveConnections,
-            danger: true,
-            section: section,
-            onPressed: hasActive
-                ? () => _connections.closeActiveConnections(appLocalizations)
-                : null,
-          ),
-        ],
-        RequestsSegment.http => const <PopupMenuItem>[],
-        RequestsSegment.dns => [
-          PopupMenuItem(
-            label: appLocalizations.clearDnsCache,
-            section: section,
-            onPressed: () => _dns.clearCache(appLocalizations),
-          ),
-        ],
-      },
-    ];
+      ],
+      RequestsSegment.http => const [],
+      RequestsSegment.dns => [
+        PopupMenuItem(
+          label: appLocalizations.clearDnsCache,
+          onPressed: () => _dns.clearCache(appLocalizations),
+        ),
+      ],
+    };
+  }
+
+  IconButtonData _overviewAction() {
+    return DotIconButtonData(
+      glyph: AppGlyphs.target,
+      tooltip: context.appLocalizations.captureOverview,
+      dot: watchCaptureStatus(ref).dotOf(context.colorScheme),
+      onPressed: _openOverview,
+    );
   }
 
   @override
@@ -319,10 +346,10 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     final hasActive = ref.watch(
       requestsProvider.select((log) => log.activeCount > 0),
     );
-    final showsHttp = ref.watch(patchClashConfigProvider.select(_showsHttp));
-    final offersCapture = ref.watch(
-      patchClashConfigProvider.select(_offersCapture),
+    final showsHttp = ref.watch(
+      patchClashConfigProvider.select((state) => state.mitm.capturesHttp),
     );
+    final overviewAction = _overviewAction();
     final body = Stack(
       fit: StackFit.passthrough,
       children: [
@@ -350,7 +377,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
               split: split,
               hasActive: hasActive,
               showsHttp: showsHttp,
-              offersCapture: offersCapture,
+              overviewAction: overviewAction,
             );
           },
         ),
@@ -427,7 +454,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     required bool split,
     required bool hasActive,
     required bool showsHttp,
-    required bool offersCapture,
+    required IconButtonData overviewAction,
   }) {
     final list = mobile
         ? body
@@ -448,10 +475,8 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       title: PageLabel.requests.label,
       searchState: AppBarSearchState(onSearch: _search),
       header: split ? null : header,
-      menuItems: _buildMenuItems(
-        hasActive: hasActive,
-        offersCapture: offersCapture,
-      ),
+      iconActions: [if (!split) overviewAction],
+      menuItems: _buildMenuItems(hasActive: hasActive),
       body: split
           ? RequestsSplitLayout(
               header: header,
@@ -464,23 +489,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
                 httpSelected: _http.selected,
                 detailTitle: connectionDetailTitle(context),
                 top: _headerTop,
-                overview: CaptureOverview(
-                  http: _http,
-                  filter: switch (_segment) {
-                    RequestsSegment.connections => HostFilter<TrackerInfo>(
-                      _connections.filters,
-                      ConnectionField.host,
-                    ),
-                    RequestsSegment.http => HostFilter<MitmExchangeSummary>(
-                      _http.filters,
-                      HttpField.host,
-                    ),
-                    RequestsSegment.dns => HostFilter<DnsQuery>(
-                      _dns.filters,
-                      DnsField.domain,
-                    ),
-                  },
-                ),
+                overview: CaptureOverview(http: _http, filter: _hostFilter),
                 onOpenConnection: _openConnection,
               ),
             )
@@ -545,9 +554,5 @@ class _RequestsHeader extends StatelessWidget {
     );
   }
 }
-
-bool _showsHttp(PatchClashConfig state) => httpCapturing(state);
-
-bool _offersCapture(PatchClashConfig state) => state.mitm.enable;
 
 const _headerTop = 4.0;

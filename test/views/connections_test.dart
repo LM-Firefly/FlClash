@@ -1,7 +1,7 @@
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
@@ -9,6 +9,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/connection/requests.dart';
 import 'package:fl_clash/widgets/record.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -298,6 +299,33 @@ void main() {
     await teardownView(tester);
   });
 
+  testWidgets('a decrypted connection offers its HTTP requests only while they '
+      'are recorded', (tester) async {
+    readConnections = () => [_tracker(id: 1, host: 'alpha.test', mitm: true)];
+    container.listen(patchClashConfigProvider, (_, _) {});
+    await pumpConnections(tester);
+    await pumpSettled(tester);
+
+    for (final capture in [false, true]) {
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith(
+              mitm: state.mitm.copyWith(enable: true, capture: capture),
+            ),
+          );
+      await tester.pumpAndSettle();
+      await tester.longPress(find.textContaining('alpha.test').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Copy host'), findsOneWidget);
+      expect(find.text('View HTTP'), capture ? findsOneWidget : findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+
+    await teardownView(tester);
+  });
+
   testWidgets('the menu closes every open connection once that is confirmed', (
     tester,
   ) async {
@@ -325,13 +353,15 @@ void main() {
 
   testWidgets('a poll without them closes only the connections opened over '
       'a second before it', (tester) async {
-    container.read(requestsProvider.notifier).addRequests([
-      _tracker(
-        id: 1,
-        start: DateTime.now().subtract(const Duration(seconds: 5)),
-      ),
-      _tracker(id: 2, start: DateTime.now()),
-    ]);
+    // Opened as the poll reads, or a slow first frame ages the new one too.
+    readConnections = () {
+      final now = DateTime.now();
+      container.read(requestsProvider.notifier).addRequests([
+        _tracker(id: 1, start: now.subtract(const Duration(seconds: 5))),
+        _tracker(id: 2, start: now),
+      ]);
+      return const [];
+    };
 
     await pumpConnections(tester);
 
