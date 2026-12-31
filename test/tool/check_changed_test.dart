@@ -7,19 +7,6 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 const _fakeTools = ['flutter', 'dart', 'make', 'cargo', 'node'];
-const _coreSet = 'libclash/macos/current';
-const _builds = [
-  _coreSet,
-  'concord/target/.keep',
-  'plugins/native/rust/target/.keep',
-];
-
-String _hostCoreSet() {
-  if (Platform.isMacOS) return _coreSet;
-  final machine = (Process.runSync('uname', ['-m']).stdout as String).trim();
-  final arch = machine == 'x86_64' ? 'x64' : 'arm64';
-  return 'libclash/linux-$arch/current';
-}
 
 void main() {
   late Directory repo;
@@ -61,9 +48,9 @@ void main() {
   List<String> invoked() =>
       calls.existsSync() ? calls.readAsLinesSync() : const [];
 
-  String testRun() => invoked().singleWhere(
-    (line) => line.startsWith('dart run tool/test.dart'),
-  );
+  Iterable<String> testsToRun(ProcessResult result) => (result.stdout as String)
+      .split('\n')
+      .where((line) => line.startsWith('tests to run: '));
 
   setUp(() {
     repo = Directory.systemTemp.createTempSync('flclash-check-');
@@ -73,13 +60,7 @@ void main() {
       File('tool/check_changed.sh').readAsStringSync(),
     );
     write('pubspec.yaml', 'name: fl_clash\n');
-    write(
-      '.gitignore',
-      'bin/\ncalls.log\nlibclash/\nconcord/target/\nplugins/native/rust/target/\n',
-    );
-    for (final build in _builds) {
-      write(build == _coreSet ? _hostCoreSet() : build);
-    }
+    write('.gitignore', 'bin/\ncalls.log\n');
     for (final tool in _fakeTools) {
       write(
         'bin/$tool',
@@ -105,7 +86,7 @@ void main() {
 
   tearDown(() => repo.deleteSync(recursive: true));
 
-  test('a lib change runs format, analyze, its tests and the lint suite', () {
+  test('a lib change runs format and analyze, and lists its tests', () {
     final result = check(['lib/a/b.dart']);
 
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
@@ -114,21 +95,18 @@ void main() {
       containsAll([
         'dart format --output=none --set-exit-if-changed lib/a/b.dart',
         'make --no-print-directory comment-density FILES=lib/a/b.dart',
-        'flutter analyze --no-fatal-infos',
+        'flutter analyze',
       ]),
     );
     expect(
-      testRun().split(' '),
-      containsAll([
-        'test/a/b_test.dart',
-        'test/x/uses_b_test.dart',
-        'test/lint',
-      ]),
+      testsToRun(result).single,
+      'tests to run: dart run tool/test.dart '
+      'test/a/b_test.dart test/x/uses_b_test.dart test/lint',
     );
-    expect(testRun(), isNot(contains('test/y/other_test.dart')));
+    expect(invoked().where((line) => line.contains('test')), isEmpty);
   });
 
-  test('a helper change runs only the tests that import that file', () {
+  test('a helper change lists only the tests that import that file', () {
     write('test/helpers/h.dart');
     write('test/v/v_test.dart', "import '../helpers/h.dart';\n");
     write('test/w/w_test.dart', "import '../other/h.dart';\n");
@@ -137,9 +115,9 @@ void main() {
     final result = check(['test/helpers/h.dart']);
 
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
-    expect(testRun(), contains('test/v/v_test.dart'));
-    expect(testRun(), isNot(contains('test/w/w_test.dart')));
-    expect(testRun(), isNot(contains('test/lint')));
+    expect(testsToRun(result), [
+      'tests to run: dart run tool/test.dart test/v/v_test.dart',
+    ]);
   });
 
   test('without paths it takes staged, unstaged and untracked changes', () {
@@ -157,10 +135,34 @@ void main() {
       containsAll([
         'make --no-print-directory hooks-test',
         'make --no-print-directory changelog-verify',
-        'flutter analyze --no-fatal-infos',
+        'flutter analyze',
       ]),
     );
-    expect(testRun(), contains('test/a/b_test.dart'));
+    expect(testsToRun(result).single, contains('test/a/b_test.dart'));
+  });
+
+  test('a plugin change is analyzed, and its own tests are listed', () {
+    for (final package in ['plugins/prism', 'plugins/setup/setup_hooks']) {
+      write('$package/pubspec.yaml', 'name: package\n');
+      write('$package/lib/a.dart');
+      write('$package/test/a_test.dart');
+    }
+
+    final result = check([
+      'plugins/prism/lib/a.dart',
+      'plugins/setup/setup_hooks/lib/a.dart',
+    ]);
+
+    expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+    expect(invoked(), containsAll(['flutter analyze', 'dart analyze']));
+    expect(
+      testsToRun(result),
+      unorderedEquals([
+        'tests to run: (cd plugins/prism && flutter test)',
+        'tests to run: (cd plugins/setup/setup_hooks && dart test)',
+      ]),
+    );
+    expect(invoked().where((line) => line.contains('test')), isEmpty);
   });
 
   test('a deleted generated file fails the run', () {
@@ -179,7 +181,7 @@ void main() {
   test('Rust and Concord changes are listed, never built', () {
     final result = check([
       'concord',
-      'plugins/native/rust/src/lib.rs',
+      'plugins/bridge/rust/src/lib.rs',
       'services/helper/src/main.rs',
       'android/core/jni/src/lib.rs',
     ]);
@@ -193,6 +195,33 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  test('a shared file lists the tests that read it and the crates that build '
+      'it in', () {
+    write('services/host/tests/wire/run.json');
+    write(
+      'test/host/run_test.dart',
+      "final file = File('services/host/tests/wire/\$name.json');\n",
+    );
+    write(
+      'test/helpers/samples.dart',
+      "final root = join('services', 'host', 'tests', '\$name.json');\n",
+    );
+    write('test/db/state_test.dart', "import '../helpers/samples.dart';\n");
+    write('arb/intl_en.arb', '{}\n');
+    write('services/host/build.rs', 'const ARB: &str = "../../arb";\n');
+    git(['add', '.']);
+
+    final sample = check(['services/host/tests/wire/run.json']);
+    final text = check(['arb/intl_en.arb']);
+
+    expect(
+      testsToRun(sample).single,
+      'tests to run: dart run tool/test.dart '
+      'test/db/state_test.dart test/host/run_test.dart',
+    );
+    expect(text.stdout, contains('needs cargo: make rust-check'));
   });
 
   test('platform and CI changes are listed as not run', () {
@@ -217,66 +246,10 @@ void main() {
 
     expect(result.exitCode, 1);
     final lines = (result.stdout as String).trimRight().split('\n');
-    final header = lines.indexOf(
-      '---- FAIL analyze: flutter analyze --no-fatal-infos',
-    );
+    final header = lines.indexOf('---- FAIL analyze: flutter analyze');
     expect(header, isNonNegative, reason: '${result.stdout}');
     expect(lines[header + 1], contains('broken on purpose'));
-    expect(lines.last, 'check_changed: 1 of 5 check(s) failed: analyze');
-  });
-
-  test('a tree without a Core build lists its tests as not run', () {
-    Directory(p.join(repo.path, 'libclash')).deleteSync(recursive: true);
-
-    final result = check(['lib/a/b.dart']);
-
-    expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
-    expect(result.stdout, contains('not run: tests test/a/b_test.dart'));
-    expect(result.stdout, contains('no build of the Concord Core'));
-    expect(invoked(), contains('flutter analyze --no-fatal-infos'));
-    expect(
-      invoked().where((line) => line.startsWith('dart run tool/test.dart')),
-      isEmpty,
-    );
-  });
-
-  test('a tree without the native build lists its tests as not run', () {
-    Directory(
-      p.join(repo.path, 'plugins/native/rust/target'),
-    ).deleteSync(recursive: true);
-
-    final result = check(['lib/a/b.dart']);
-
-    expect(result.stdout, contains('no build of the native library'));
-    expect(result.stdout, isNot(contains('Concord Core')));
-    expect(
-      invoked().where((line) => line.startsWith('dart run tool/test.dart')),
-      isEmpty,
-    );
-  });
-
-  test('with the build hooks off the tests run without any build', () {
-    for (final dir in ['libclash', 'concord', 'plugins']) {
-      Directory(p.join(repo.path, dir)).deleteSync(recursive: true);
-    }
-    write(
-      'pubspec.yaml',
-      'name: fl_clash\n'
-          'dev_dependencies:\n'
-          '  setup:\n'
-          '    path: plugins/setup\n'
-          'hooks:\n'
-          '  user_defines:\n'
-          '    setup:\n'
-          '      build_assets: false\n'
-          '    native:\n'
-          '      build_assets: false\n',
-    );
-
-    final result = check(['lib/a/b.dart']);
-
-    expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
-    expect(testRun(), contains('test/a/b_test.dart'));
+    expect(lines.last, 'check_changed: 1 of 4 check(s) failed: analyze');
   });
 
   test(

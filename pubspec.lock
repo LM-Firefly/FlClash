@@ -34,7 +34,7 @@ packages:
     source: hosted
     version: "2.3.0"
   archive:
-    dependency: "direct main"
+    dependency: "direct dev"
     description:
       name: archive
       sha256: "2fda90592c0afd219c5e285618a98da835cd10df38372666093d25dfe457a2d0"
@@ -65,6 +65,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
+  bridge:
+    dependency: "direct main"
+    description:
+      path: "plugins/bridge"
+      relative: true
+    source: path
+    version: "0.0.1"
   build:
     dependency: transitive
     description:
@@ -256,24 +263,8 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.8.1"
-  dio:
-    dependency: "direct main"
-    description:
-      name: dio
-      sha256: "852ec3b48cc431ac04fff978413c541502b67ffc3e26921e74e3d994694192c1"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.11.1"
-  dio_web_adapter:
-    dependency: transitive
-    description:
-      name: dio_web_adapter
-      sha256: "3a1b2cd7be71086f38504956e3ebcd2837288d231ff454bafa78021244102bfc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.2.2"
   drift:
-    dependency: "direct main"
+    dependency: "direct dev"
     description:
       name: drift
       sha256: "3eafa443c385724806a8648129583b4b140b7472f3feb6d1f321bdcf0fc853d4"
@@ -288,14 +279,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.35.3"
-  drift_flutter:
-    dependency: "direct main"
-    description:
-      name: drift_flutter
-      sha256: "91acf4bee7c3c84467cba46455aa70e5292a3b889f4582645d74f2e5a8c106f2"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.1"
   dynamic_color:
     dependency: "direct main"
     description:
@@ -420,14 +403,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_cache_manager:
-    dependency: "direct main"
-    description:
-      name: flutter_cache_manager
-      sha256: a42024cf8bbb7e1f4d2875301660f62543601a4c3b20119ea9a683e4d191d0f4
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.5.0"
   flutter_driver:
     dependency: transitive
     description: flutter
@@ -802,13 +777,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.5"
-  native:
-    dependency: "direct main"
-    description:
-      path: "plugins/native"
-      relative: true
-    source: path
-    version: "0.0.1"
   native_toolchain_c:
     dependency: transitive
     description:
@@ -975,7 +943,7 @@ packages:
       path: "plugins/prism_ui"
       relative: true
     source: path
-    version: "0.1.3"
+    version: "0.2.0"
   process:
     dependency: transitive
     description:
@@ -1056,14 +1024,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.0.10"
-  rxdart:
-    dependency: transitive
-    description:
-      name: rxdart
-      sha256: "5c3004a4a8dbb94bd4bf5412a4def4acdaa12e12f269737a5751369e12d1a962"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.28.0"
   setup:
     dependency: "direct main"
     description:
@@ -1072,7 +1032,7 @@ packages:
     source: path
     version: "0.0.1"
   setup_hooks:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       path: "plugins/setup/setup_hooks"
       relative: true
@@ -1211,54 +1171,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.10.2"
-  sqflite:
-    dependency: transitive
-    description:
-      name: sqflite
-      sha256: ed2ff27268e051bde8f0848d6ab86e0f6c01566484d3d358a46ff5e842b36216
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.6"
-  sqflite_android:
-    dependency: transitive
-    description:
-      name: sqflite_android
-      sha256: e75917dbfe721e6938fc4ff18d3e61549f17cf88a4eba189e2b270290d0c9be3
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.6"
-  sqflite_common:
-    dependency: transitive
-    description:
-      name: sqflite_common
-      sha256: "35a65713b6695fbc5f3596921c8af1dfe767942c96b6c5c80a739b16a10d47eb"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.5.17"
-  sqflite_darwin:
-    dependency: transitive
-    description:
-      name: sqflite_darwin
-      sha256: "6ef57df819b502e306d0b58ba6cb614952d294b825c003feba3c47764c20a825"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.6"
-  sqflite_platform_interface:
-    dependency: transitive
-    description:
-      name: sqflite_platform_interface
-      sha256: "7bfeb7f9e09761147e8e3a4ff3f1d8979fe46a736f03f3805f572599ade69308"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.4"
-  sqlcipher_flutter_libs:
-    dependency: transitive
-    description:
-      name: sqlcipher_flutter_libs
-      sha256: "38d62d659d2fb8739bf25a42c9a350d1fdd6c29a5a61f13a946778ec75d27929"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.7.0+eol"
   sqlite3:
     dependency: "direct dev"
     description:
@@ -1267,14 +1179,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.9.3"
-  sqlite3_flutter_libs:
-    dependency: transitive
-    description:
-      name: sqlite3_flutter_libs
-      sha256: "3ed7553eee7bb368f8950f58ba29f634e06e813c029aff6a0d60862b96de8454"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.6.0+eol"
   sqlparser:
     dependency: transitive
     description:
@@ -1331,14 +1235,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.2"
-  synchronized:
-    dependency: transitive
+  system:
+    dependency: "direct main"
     description:
-      name: synchronized
-      sha256: a77637ebe1460f3b48cac89a790d2eb634f0a8593cab0d3f340c6db174ba9b94
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.6.1+1"
+      path: "plugins/system"
+      relative: true
+    source: path
+    version: "1.0.0"
   term_glyph:
     dependency: transitive
     description:
@@ -1460,7 +1363,7 @@ packages:
     source: hosted
     version: "4.6.0"
   vector_graphics:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: vector_graphics
       sha256: "51a00c9930636deb1c03e2ea7d47145fcc86e04a8824184f60596f4c94fd125a"

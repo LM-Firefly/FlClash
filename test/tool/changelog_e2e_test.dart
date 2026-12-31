@@ -104,10 +104,10 @@ void main() {
     expect(features, ['Second feature', 'First feature']);
   });
 
-  test('ignores tags that are not release tags', () {
-    final tags = Git(workingDirectory: repo.path).versionTags();
+  test('ignores tags that are not stable release tags', () {
+    final tags = Git(workingDirectory: repo.path).stableTags();
 
-    expect(tags.map((tag) => tag.name), ['v1.1.0', 'v1.1.0-pre.1', 'v1.0.0']);
+    expect(tags.map((tag) => '$tag'), ['v1.1.0', 'v1.0.0']);
   });
 
   test('lifts breaking changes into their own group', () {
@@ -155,7 +155,7 @@ void main() {
           'branch forked before the newest release fails on an unrelated tag.',
     );
     expect(
-      scoped.versionTags().map((tag) => tag.name),
+      scoped.stableTags().map((tag) => '$tag'),
       isNot(contains('v1.1.0')),
       reason: 'tagIsReachable must agree with the tags the builder walks.',
     );
@@ -171,7 +171,7 @@ void main() {
 
     expect(scoped.tagIsReachable('v1.1.0'), isTrue);
     expect(
-      scoped.versionTags().map((tag) => tag.name),
+      scoped.stableTags().map((tag) => '$tag'),
       contains('v1.1.0'),
       reason:
           'the skip must be narrow; on the release branch verify still '

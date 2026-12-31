@@ -10,7 +10,10 @@ import 'src/icons/ico.dart';
 
 const _source = 'assets_source/images/icon/app.svg';
 const _res = 'android/app/src/main/res';
-const _macIcon = 'macos/Runner/AppIcon.icon';
+const _composerIcons = {
+  'macOS': 'macos/Runner/AppIcon.icon',
+  'iOS': 'ios/Runner/AppIcon.icon',
+};
 const _banner = '$_res/mipmap-xhdpi/ic_banner.png';
 const _wordmark = 'wordmark.png';
 const _runningGlyphs = [
@@ -45,6 +48,8 @@ const _glowFadeDp = 29.0;
 const _tvGlyphDp = 70.12;
 const _playGlyphPx = 336.0;
 const _splashDp = 288.0;
+// HarmonyOS draws the start image pixel for pixel, on phones of about this.
+const _startPxPerDp = 3.25;
 
 const _touchIconPx = 180.0;
 const _adaptiveDp = 108.0;
@@ -124,11 +129,7 @@ final class IcoProduct extends IconProduct {
 }
 
 /// Every file drawn from the app.svg [source], in the order they are written.
-/// The running gradient goes into the tray files as [read] returns them.
-List<IconProduct> iconProducts(
-  String source, {
-  String Function(String path) read = _read,
-}) {
+List<IconProduct> iconProducts(String source) {
   final icon = _AppIcon.parse(source);
   return [
     ImageProduct(
@@ -143,7 +144,8 @@ List<IconProduct> iconProducts(
         for (final size in icoSizes)
           size: icon.document(size, size, icon.bare(size.toDouble())),
       }),
-    ..._macIconProducts(icon),
+    for (final MapEntry(key: platform, value: path) in _composerIcons.entries)
+      ..._composerIconProducts(icon, platform, path),
     ImageProduct(
       'site/icon.png',
       icon.document(
@@ -195,6 +197,18 @@ List<IconProduct> iconProducts(
     for (final MapEntry(key: density, value: scale) in _densities.entries)
       ..._mipmaps(icon, density, scale),
     ImageProduct(
+      'ohos/entry/src/main/resources/base/media/start_icon.png',
+      icon.document(
+        512,
+        512,
+        icon.body(
+          _phoneGlyphDp / _adaptiveDp * _splashDp * _startPxPerDp,
+          256,
+          256,
+        ),
+      ),
+    ),
+    ImageProduct(
       'android/app/src/main/ic_launcher-playstore.png',
       icon.document(512, 512, icon.fullBleed(512, _playGlyphPx)),
     ),
@@ -208,7 +222,7 @@ List<IconProduct> iconProducts(
         '${icon.art(96, 73.5, 89.5)}',
       ),
     ),
-    ..._runningGradientProducts(icon, read),
+    ..._runningGradientProducts(icon),
   ];
 }
 
@@ -246,35 +260,29 @@ List<IconProduct> _mipmaps(_AppIcon icon, String density, double scale) {
   ];
 }
 
-/// The `#plate-fill` of [source] as it stands, over gradients in the dark colors.
-String darkPlateDocument(String source, int size) =>
-    _AppIcon.parse(source).darkPlate.plateDocument(size);
-
-/// The macOS `#art` layer of [source] with its shadow and lights in the dark colors.
-String darkArtDocument(String source, int size) {
-  final icon = _AppIcon.parse(source).darkArt;
-  return icon.document(size, size, icon.layer('art', size.toDouble()));
-}
-
-List<IconProduct> _macIconProducts(_AppIcon icon) {
+List<IconProduct> _composerIconProducts(
+  _AppIcon icon,
+  String platform,
+  String path,
+) {
   const layers = {'art': 'art', 'plate': 'plate-fill'};
   final dark = icon.darkArt;
   return [
     for (final MapEntry(key: name, value: id) in layers.entries)
       ImageProduct(
-        '$_macIcon/Assets/$name.png',
+        '$path/Assets/$name.png',
         icon.document(1024, 1024, icon.layer(id, 1024)),
       ),
     ImageProduct(
-      '$_macIcon/Assets/art_dark.png',
+      '$path/Assets/art_dark.png',
       dark.document(1024, 1024, dark.layer('art', 1024)),
     ),
     ImageProduct(
-      '$_macIcon/Assets/plate_dark.png',
+      '$path/Assets/plate_dark.png',
       icon.darkPlate.plateDocument(1024),
     ),
     TextProduct(
-      '$_macIcon/icon.json',
+      '$path/icon.json',
       '${const JsonEncoder.withIndent('  ').convert({
         'groups': [
           for (final name in layers.keys) {
@@ -294,7 +302,7 @@ List<IconProduct> _macIconProducts(_AppIcon icon) {
             },
         ],
         'supported-platforms': {
-          'squares': ['macOS'],
+          'squares': [platform],
         },
       })}\n',
     ),
@@ -303,17 +311,14 @@ List<IconProduct> _macIconProducts(_AppIcon icon) {
 
 String _read(String path) => File(path).readAsStringSync();
 
-List<IconProduct> _runningGradientProducts(
-  _AppIcon icon,
-  String Function(String path) read,
-) {
+List<IconProduct> _runningGradientProducts(_AppIcon icon) {
   final base = icon.runningGradient;
   return [
     for (final path in _runningGlyphs)
       TextProduct(
         path,
         _replaceGradients(
-          read(path),
+          _read(path),
           (element) => element.getAttribute('id') == _runningGradient,
           name: base.linear ? 'linearGradient' : 'radialGradient',
           attributes: base.svgAttributes,
@@ -324,7 +329,7 @@ List<IconProduct> _runningGradientProducts(
     TextProduct(
       _serviceIcon,
       _replaceGradients(
-        read(_serviceIcon),
+        _read(_serviceIcon),
         (element) => element.name.qualified == 'gradient',
         name: 'gradient',
         attributes: base.androidAttributes,
@@ -400,9 +405,6 @@ String _inset(String drawable, _AppIcon icon, double glyphDp, double canvasDp) {
 /// itself, becomes a stroke of twice the blur's deviation clipped to the glyph
 /// at the band's mean opacity. The splash goes without it: at 288 dp the
 /// stroke reads as a soft rim.
-String glyphVector(String source, {required bool innerLight}) =>
-    _glyphVector(_AppIcon.parse(source), innerLight: innerLight);
-
 String _glyphVector(_AppIcon icon, {required bool innerLight}) {
   final artDp = _phoneGlyphDp * icon.size / icon.glyphHeight;
   String layer(_Part part) =>
@@ -795,32 +797,6 @@ Map<String, String> _inherit(Map<String, String> style, XmlElement element) {
   };
 }
 
-/// [svg] without comments or the whitespace between elements, and with each
-/// element's attributes in name order: one drawing gives one tree whatever
-/// the formatting of its file.
-XmlElement _canonical(XmlElement svg) {
-  void visit(XmlElement element) {
-    element.children.removeWhere(
-      (node) =>
-          node is XmlComment ||
-          node is XmlProcessing ||
-          (node is XmlText && node.value.trim().isEmpty),
-    );
-    final attributes = [
-      for (final attribute in element.attributes)
-        XmlAttribute(attribute.name, attribute.value),
-    ]..sort((a, b) => a.name.qualified.compareTo(b.name.qualified));
-    element.attributes
-      ..clear()
-      ..addAll(attributes);
-    element.childElements.forEach(visit);
-  }
-
-  final copy = svg.copy();
-  visit(copy);
-  return copy;
-}
-
 // app.svg draws in its square viewBox. The generator renders its layers by id:
 // `#base` is the plate, `#plate-fill` its colors over the whole square, `#halo`
 // the glyph's glow and shadow, `#body` the glyph's own colors and `#art` all of
@@ -829,7 +805,7 @@ final class _AppIcon {
   _AppIcon._(this._svg, this.size, this._ids);
 
   factory _AppIcon.parse(String source) =>
-      _AppIcon._of(_canonical(XmlDocument.parse(source).rootElement));
+      _AppIcon._of(XmlDocument.parse(source).rootElement);
 
   factory _AppIcon._of(XmlElement svg) {
     final viewBox = [
@@ -1127,6 +1103,9 @@ final class _AppIcon {
 
   String art(double height, double centerX, double centerY) =>
       _placed('art', height, centerX, centerY);
+
+  String body(double height, double centerX, double centerY) =>
+      _placed('body', height, centerX, centerY);
 
   String bare(double size) =>
       _placed('body', size * _bareGlyphHeightShare, size / 2, size / 2);

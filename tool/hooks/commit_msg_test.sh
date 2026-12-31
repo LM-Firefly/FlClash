@@ -113,6 +113,25 @@ done
 expect_pass 'a human co-author' \
   "$subject" '' 'Co-authored-by: Jane Doe <jane.doe@example.com>'
 
+mkdir -p "$temp_dir/listed/tool/hooks" "$temp_dir/listed/concord/docs/private"
+cp "$script_dir/commit_msg.sh" "$script_dir/module_links.sh" "$script_dir"/mitm_*.txt \
+  "$temp_dir/listed/tool/hooks/"
+for ending in '' '\r'; do
+  printf "%s$ending\n" '# fake names' 'zzq_ a run' 'zzqres/ a directory' Zzqboss zzq-ledger.md \
+    >"$temp_dir/listed/concord/docs/private/public-tree-deny.txt"
+  checker="$temp_dir/listed/tool/hooks/commit_msg.sh"
+  expect_fail 'a private name in a subject' 'Line 1 of the message holds a private name' \
+    'fix(core): keep the zzq_land_2 socket'
+  for line in 'Measured in zzq_land_2.' 'See zzqres/x.' '(Zzqboss)' 'the `zzq-ledger.md` entry'; do
+    expect_fail "a private name ($line)" 'Line 3 of the message holds a private name' \
+      "$subject" '' "$line"
+  done
+  expect_pass 'names shaped like private ones' "$subject" '' \
+    'zzq_ alone, a/zzqres/x, Zzqbosses, zzqx_a and zzq-ledger.mdx stay.'
+  checker="$script_dir/commit_msg.sh"
+done
+expect_pass 'a private name without a list' "$subject" '' 'Measured in zzq_land_2.'
+
 markers=0
 while IFS= read -r marker; do
   [[ -z "$marker" || "$marker" == \#* ]] && continue
@@ -133,7 +152,7 @@ expect_pass 'a module mark only in the verbose diff' \
   "$subject" '' '# ------------------------ >8 ------------------------' "+$marker"
 
 mkdir "$temp_dir/crlf"
-cp "$checker" "$temp_dir/crlf/"
+cp "$checker" "$script_dir/module_links.sh" "$temp_dir/crlf/"
 for list in mitm_markers.txt mitm_links.txt; do
   awk '{printf "%s\r\n", $0}' "$script_dir/$list" >"$temp_dir/crlf/$list"
 done
@@ -215,6 +234,13 @@ for link in \
   'https://manual.nssurge.com/scripting/sample.js'; do
   expect_pass "a link that names no module ($link)" "$subject" '' "See $link."
 done
+
+printf 'plain\nhttps://a.test/x.js https://real.io/x.js.\n' >"$temp_dir/doc.txt"
+if links="$(bash "$script_dir/module_links.sh" "$message_file" "$temp_dir/doc.txt")" ||
+  [[ "$links" != "$temp_dir/doc.txt:2:https://real.io/x.js" ]]; then
+  echo "FAIL: module_links.sh should name the file and line, not: $links" >&2
+  failures=$((failures + 1))
+fi
 
 expect_stderr 'a user facing commit without a trailer' 'Changelog:' \
   'feat(profiles): support override scripts'

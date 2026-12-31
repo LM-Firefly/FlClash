@@ -17,8 +17,8 @@ is_checkable() {
     *) return 1 ;;
   esac
   case "$file" in
-    */build/* | */generated/* | */lib/l10n/* | */Clash.Meta/* | */.dart_tool/*) return 1 ;;
-    *.g.dart | *.freezed.dart | */frb_generated*.dart | */frb_generated.rs | */native/lib/src/rust/api/*) return 1 ;;
+    */build/* | */generated/* | */lib/l10n/* | */.dart_tool/*) return 1 ;;
+    *.g.dart | *.freezed.dart | */frb_generated*.dart | */frb_generated.rs | */bridge/lib/src/rust/api/*) return 1 ;;
     */open_container.dart) return 1 ;;
     */prism_ui/lib/hct/* | */prism_ui/lib/shapes/* | */prism_ui/lib/sliver_list/* | */qr_matrix.dart) return 1 ;;
   esac
@@ -51,7 +51,7 @@ comment_lines() {
   local body="$1"
   printf '%s\n' "$body" |
     grep -E "$(printf '\t')[[:space:]]*(//|/\*|#|\*([[:space:]]|/|$))" |
-    grep -vE 'ignore:|ignore_for_file:|coverage:ignore|Copyright|SPDX-|Licensed under|GENERATED|dart format off|yaml-language-server|[[:space:]]#!$|[[:space:]]#!/|#!?\[|#(include|define|undef|ifdef|ifndef|if|elif|else|endif|pragma|error)\b' || true
+    grep -vE 'ignore:|ignore_for_file:|coverage:ignore|Copyright|SPDX-|Licensed under|GENERATED|dart format off|yaml-language-server|[[:space:]]#!$|[[:space:]]#!/|#!?\[|#(include|define|undef|ifdef|ifndef|if|elif|else|endif|pragma|error|expect|require)\b' || true
 }
 
 changed_files() {

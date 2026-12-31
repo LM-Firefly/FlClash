@@ -1,6 +1,6 @@
 library;
 
-const changelogSchemaVersion = 2;
+import 'package:fl_clash/common/release_changelog.dart';
 
 enum ChangelogType {
   breaking('breaking', 'Breaking Changes'),

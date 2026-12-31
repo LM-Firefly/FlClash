@@ -14,6 +14,16 @@ String pubspecVersionOf(String root) {
   return (pubspec as YamlMap)['version'] as String;
 }
 
+/// `X.Y.Z+N` with `X.Y.Z` of [tag]: a prerelease is tagged without a commit
+/// that raises the pubspec's own.
+String installedVersionOf(String root, {String? tag}) {
+  final committed = pubspecVersionOf(root);
+  if (tag == null) return committed;
+  final version = ReleaseVersion.tryParse(tag)!;
+  final build = committed.split('+').last;
+  return '${version.major}.${version.minor}.${version.patch}+$build';
+}
+
 String pubspecDescriptionOf(String root) {
   final pubspec = loadYaml(
     File(p.join(root, 'pubspec.yaml')).readAsStringSync(),

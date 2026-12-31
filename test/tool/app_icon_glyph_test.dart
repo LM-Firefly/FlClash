@@ -17,7 +17,7 @@ void main() {
     return source.replaceFirst(body, next);
   }
 
-  test('an equivalent XML rewrite of app.svg changes no product', () {
+  test('an equivalent XML rewrite of app.svg changes no text product', () {
     final document = XmlDocument.parse(source);
     for (final element in document.descendantElements) {
       final attributes = [
@@ -38,66 +38,21 @@ void main() {
       contains("<line stroke-width='46.32' stroke='url(#relief1)'"),
     );
 
-    expect(
-      glyphVector(rewritten, innerLight: true),
-      glyphVector(source, innerLight: true),
-    );
-    expect(_products(rewritten), _products(source));
+    expect(_texts(rewritten), _texts(source));
   });
 
-  test('the running gradient lands in tray files of any layout', () {
-    const glyphs = [
-      'assets_source/images/icon/glyph.svg',
-      'assets_source/images/icon/status_2.svg',
-    ];
-    const service = 'android/service/src/main/res/drawable/ic_service.xml';
-    final layouts = {
-      'defs on the gradient line': (String text) =>
-          text.replaceAll(RegExp(r'<defs>\s*'), '<defs>'),
-      'minified': (String text) => text.replaceAll(RegExp(r'>\s+<'), '><'),
-    };
-    for (final MapEntry(key: layout, value: lay) in layouts.entries) {
-      String read(String path) {
-        final text = File(path).readAsStringSync();
-        if (![...glyphs, service].contains(path)) return text;
-        final stale = lay(
-          text
-              .replaceAll('x1="55.78"', 'x1="0"')
-              .replaceAll('android:startX="55.78"', 'android:startX="0"'),
-        );
-        expect(stale, isNot(contains('55.78')), reason: path);
-        return stale;
-      }
-
-      final products = {
-        for (final product in iconProducts(source, read: read))
-          if (product is TextProduct) product.path: product.text,
-      };
-      for (final path in glyphs) {
-        final document = XmlDocument.parse(products[path]!);
-        expect(document.findAllElements('defs'), hasLength(1), reason: layout);
-        final fill = document.descendantElements.singleWhere(
-          (element) => element.getAttribute('id') == 'fill',
-        );
-        expect(fill.getAttribute('x1'), '55.78', reason: '$layout $path');
-        expect(fill.findElements('stop'), hasLength(5), reason: layout);
-      }
-      final gradients = XmlDocument.parse(
-        products[service]!,
-      ).findAllElements('gradient');
-      expect(gradients, hasLength(3), reason: layout);
-      for (final gradient in gradients) {
-        expect(gradient.getAttribute('android:startX'), '55.78');
-      }
+  test('the tracked vectors and gradients are those app.svg gives', () {
+    for (final MapEntry(key: path, value: text) in _texts(source).entries) {
+      expect(File(path).readAsStringSync(), text, reason: path);
     }
   });
 
   test('the inner light strokes in the color of its element', () {
     const light = 'fill="#ffffff" mask="url(#innerlight)"';
     expect(source, contains(light));
-    final vector = glyphVector(
+    final vector = _drawable(
       source.replaceFirst(light, 'fill="#ffeecc" mask="url(#innerlight)"'),
-      innerLight: true,
+      'ic_launcher_glyph',
     );
     expect(vector, contains('android:strokeColor="#FFFFEECC"'));
   });
@@ -169,7 +124,7 @@ void main() {
 /// and then only moves the glyph to the middle.
 final class _Glyph {
   _Glyph(String svg) {
-    final vector = glyphVector(svg, innerLight: false);
+    final vector = _drawable(svg, 'ic_splash_glyph');
     _scale = double.parse(
       RegExp(r'android:scaleX="([\d.]+)"').firstMatch(vector)![1]!,
     );
@@ -202,11 +157,10 @@ extension on _Layer {
   );
 }
 
-Map<String, Object> _products(String source) => {
+Map<String, String> _texts(String source) => {
   for (final product in iconProducts(source))
-    product.path: switch (product) {
-      TextProduct(:final text) => text,
-      ImageProduct(:final svg) => svg,
-      IcoProduct(:final images) => images,
-    },
+    if (product is TextProduct) product.path: product.text,
 };
+
+String _drawable(String source, String name) =>
+    _texts(source)['android/app/src/main/res/drawable/$name.xml']!;

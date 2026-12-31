@@ -36,7 +36,7 @@ Future<void> _writeRelease(String directory) async {
       version: _version,
       channel: 'stable',
       commit: 'c' * 40,
-      pubspecVersion: '$_version+1',
+      installedVersion: '$_version+1',
       description: '',
       outputDirectory: directory,
     );
@@ -86,11 +86,13 @@ void main() {
   test('reads every link of the release notes template', () {
     final names = releaseNotesAssetNames(_read(releaseNotesTemplate), _version);
 
-    expect(names, hasLength(15));
-    expect(names.toSet(), hasLength(15));
+    expect(names, hasLength(17));
+    expect(names.toSet(), hasLength(17));
     expect(
       names,
       containsAll([
+        'FlClash-0.9.5-ios-arm64.ipa',
+        'FlClash-0.9.5-ohos-arm64.hap',
         'FlClash-0.9.5-windows-arm64-setup.exe',
         'FlClash-0.9.5-windows-arm64-portable.zip',
         'FlClash-0.9.5-linux-arm64.AppImage',
@@ -164,6 +166,24 @@ void main() {
         'in-app updater looks for $missing',
       ]);
     });
+
+    for (final name in const [
+      'FlClash-0.9.5-ios-arm64.ipa',
+      'FlClash-0.9.5-ohos-arm64.hap',
+    ]) {
+      test('lists $name and stops when it is missing', () async {
+        await _writeRelease(temp.path);
+        expect(
+          readManifest(temp.path).map((entry) => entry.name),
+          contains(name),
+        );
+        File(p.join(temp.path, name)).deleteSync();
+
+        expect(releaseContractFailures(Directory.current.path, temp.path), [
+          '$releaseNotesTemplate looks for $name, which is missing',
+        ]);
+      });
+    }
 
     test('catches a checksum file that misstates an installer', () async {
       await _writeRelease(temp.path);

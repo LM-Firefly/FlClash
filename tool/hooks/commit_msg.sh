@@ -31,64 +31,50 @@ while IFS= read -r marker; do
   fi
 done <"$script_dir/mitm_markers.txt"
 
-reserved_host='(^|\.)(test|example|invalid|localhost|local)$|(^|\.)example\.(com|net|org)$|^127(\.[0-9]+){3}$|^::1$'
-github_raw='^/[^/]+/[^/]+/raw(/|$)'
-# A script line, an install link or an escaped string goes on after the file name.
-module_file='\.(sgmodule|plugin|snippet|conf|stoverride|js)($|[],&;)\])'
-# The authority ends at `/` or at a character no host name holds.
-past_host='[],&;)/]*'
+if ! bash "$script_dir/module_links.sh" <<<"$cleaned" >/dev/null; then
+  echo "The message links a module or script. Remove the link or list an official reference in tool/hooks/mitm_links.txt." >&2
+  exit 1
+fi
 
-listed_link() {
-  local prefix
-  while read -r prefix _; do
-    prefix="${prefix%$'\r'}"
-    [[ -n "$prefix" && "$prefix" != \#* && "$1" == "$prefix"* ]] && return 0
-  done <"$script_dir/mitm_links.txt"
-  return 1
-}
+private_names="$script_dir/../../concord/docs/private/public-tree-deny.txt"
 
-module_link() {
-  local rest bracketed='' name authority host location
-  rest="$(tr '[:upper:]' '[:lower:]' <<<"${1#*://}")"
-  rest="${rest%%[?#]*}"
-  if [[ "$rest" == \[*\]* ]]; then
-    bracketed="${rest%%\]*}]"
-    rest="${rest#*\]}"
+if [[ -f "$private_names" ]]; then
+  line="$(awk '
+    !message {
+      sub(/\r$/, "")
+      sub(/#.*/, "")
+      if ($1 ~ /\/$/) paths[$1]
+      else if ($1 != "") names[$1]
+      next
+    }
+    {
+      count = split($0, words, /[^A-Za-z0-9_.-]+/)
+      for (i = 1; i <= count; i++) {
+        word = words[i]
+        gsub(/^\.+|\.+$/, "", word)
+        for (name in names) {
+          starts = name ~ /[_-]$/
+          if (starts ? word != name && index(word, name) == 1 : word == name) found = 1
+        }
+      }
+      for (path in paths) {
+        rest = " " $0
+        while ((at = index(rest, path)) > 0) {
+          if (substr(rest, at - 1, 1) !~ "[A-Za-z0-9_/]") found = 1
+          rest = " " substr(rest, at + length(path))
+        }
+      }
+      if (found) {
+        print FNR
+        exit
+      }
+    }
+  ' "$private_names" message=1 - <<<"$cleaned")"
+  if [[ -n "$line" ]]; then
+    echo "Line $line of the message holds a private name. Say what it is or measured instead." >&2
+    exit 1
   fi
-  name="${rest%%$past_host}"
-  authority="$bracketed$name"
-  location="${rest#"$name"}"
-  [[ "$location" == /* ]] || location=''
-  host="${authority##*@}"
-  # A URL written as a pattern, `a\.test`.
-  host="${host//\\/}"
-  if [[ "$host" == \[* ]]; then
-    host="${host#\[}"
-    host="${host%%\]*}"
-  else
-    host="${host%%:*}"
-  fi
-  host="${host%.}"
-  [[ "$host" == raw.githubusercontent.com ]] && return 0
-  [[ "$host" == github.com || "$host" == www.github.com ]] &&
-    [[ "$location" =~ $github_raw ]] && return 0
-  [[ "$location" =~ $module_file && ! "$host" =~ $reserved_host ]]
-}
-
-urls="$(LC_ALL=C grep -oiE 'https?://[]A-Za-z0-9._~:/?#@!$&()*+,;=%{}\[-]+' <<<"$cleaned" || true)"
-nested_url='[Hh][Tt][Tt][Pp][Ss]?://.*$'
-
-while IFS= read -r url; do
-  while [[ -n "$url" ]]; do
-    link="$url"
-    while [[ "$link" == *[].,\;:!?*\)}] ]]; do link="${link%?}"; done
-    if module_link "$link" && ! listed_link "$link"; then
-      echo "The message links a module or script. Remove the link or list an official reference in tool/hooks/mitm_links.txt." >&2
-      exit 1
-    fi
-    if [[ "${url#*://}" =~ $nested_url ]]; then url="${BASH_REMATCH[0]}"; else url=''; fi
-  done
-done <<<"$urls"
+fi
 
 if [[ "$subject" =~ ^(Merge|Revert)[[:space:]] ]]; then
   exit 0

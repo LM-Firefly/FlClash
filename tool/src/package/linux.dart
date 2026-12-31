@@ -4,6 +4,9 @@ import 'package:path/path.dart' as p;
 
 import 'context.dart';
 import 'steps.dart';
+import 'tools.dart';
+
+const linuxCliPath = 'bin/flc';
 
 String linuxBundlePath(PackageContext context) {
   final flutterArch = context.arch.name == 'arm64' ? 'arm64' : 'x64';
@@ -17,21 +20,49 @@ Command normalizePermissions(String directory) {
   return Command('chmod', ['-R', 'u=rwX,go=rX', directory]);
 }
 
-String _desktopEntry(Map<String, Object?> fields) {
+/// A list value ends with its separator, as the desktop entry format has it.
+String linuxDesktopEntry(
+  PackageContext context,
+  Map<String, dynamic> config, {
+  String? exec,
+}) {
+  final binary = context.linuxBinaryName;
+  String? listed(String key) {
+    final values = stringList(config[key]);
+    return values.isEmpty ? null : '${values.join(';')};';
+  }
+
+  final fields = {
+    'Type': 'Application',
+    'Name': config['display_name'],
+    'GenericName': config['generic_name'],
+    'Icon': binary,
+    'Exec': exec ?? '$binary %U',
+    'MimeType': listed('supported_mime_type'),
+    'Categories': listed('categories'),
+    'Keywords': listed('keywords'),
+    'StartupNotify': config['startup_notify'],
+    'StartupWMClass': context.linuxApplicationId,
+  };
   return [
     '[Desktop Entry]',
     for (final MapEntry(:key, :value) in fields.entries)
       if (value != null) '$key=$value',
+    '',
   ].join('\n');
 }
 
-String? _joined(List<String> values) {
-  return values.isEmpty ? null : '${values.join(';')};';
-}
-
-String? _plainJoined(List<String> values) {
-  return values.isEmpty ? null : values.join(';');
-}
+/// Longer than one takes to clear the proxy. One an upgrade left running has lost its file.
+String _quitHosts(String programs) =>
+    '''
+host="$programs/FlClashHost"
+'''
+    r'''
+is_host() { case "$(readlink "/proc/$1/exe")" in "$host" | "$host (deleted)") ;; *) return 1 ;; esac; }
+hosts() { for at in /proc/[0-9]*; do is_host "${at#/proc/}" && echo "${at#/proc/}"; done; }
+for pid in $(hosts); do is_host "$pid" && kill "$pid"; done
+for _ in $(seq 30); do [ -n "$(hosts)" ] || break; sleep 0.5; done
+exit 0''';
 
 Map<String, String> debFiles(
   PackageContext context,
@@ -42,7 +73,7 @@ Map<String, String> debFiles(
   final control = <String, Object?>{
     'Maintainer': '${maintainer['name']} <${maintainer['email']}>',
     'Package': config['package_name'],
-    'Version': context.pubspecVersion,
+    'Version': context.installedVersion,
     'Section': config['section'] ?? 'x11',
     'Priority': config['priority'] ?? 'optional',
     'Architecture': context.arch.name,
@@ -56,24 +87,18 @@ Map<String, String> debFiles(
         '${[for (final MapEntry(:key, :value) in control.entries)
           if (value != null && value != '') '$key: $value'].join('\n')}\n',
     'usr/share/applications/${context.linuxApplicationId}.desktop':
-        _desktopEntry({
-          'Type': 'Application',
-          'Name': config['display_name'],
-          'GenericName': config['generic_name'],
-          'Icon': binary,
-          'Exec': '$binary %U',
-          'MimeType': _joined(stringList(config['supported_mime_type'])),
-          'Categories': _joined(stringList(config['categories'])),
-          'Keywords': _joined(stringList(config['keywords'])),
-          'StartupNotify': config['startup_notify'],
-          'StartupWMClass': context.linuxApplicationId,
-        }),
+        linuxDesktopEntry(context, config),
     'DEBIAN/postinst': [
       '#!/usr/bin/env sh',
       'ln -s /opt/$binary/$binary /usr/bin/$binary',
       'chmod +x /usr/bin/$binary',
       ...stringList(config['postinstall_scripts']),
       'exit 0',
+    ].join('\n'),
+    'DEBIAN/prerm': [
+      '#!/usr/bin/env sh',
+      r'[ "${1:-}" = remove ] || exit 0',
+      _quitHosts('/opt/$binary'),
     ].join('\n'),
     'DEBIAN/postrm': [
       '#!/usr/bin/env sh',
@@ -83,6 +108,12 @@ Map<String, String> debFiles(
     ].join('\n'),
   };
 }
+
+/// Of the package itself, so dpkg takes it away and no other package's.
+Map<String, String> debLinks(PackageContext context) => {
+  'usr/bin/${p.basename(linuxCliPath)}':
+      '/opt/${context.linuxBinaryName}/$linuxCliPath',
+};
 
 TargetPlan planDeb(PackageContext context) {
   final config = context.makeConfig('deb');
@@ -104,6 +135,9 @@ TargetPlan planDeb(PackageContext context) {
           file.parent.createSync(recursive: true);
           file.writeAsStringSync(value);
         }
+        for (final MapEntry(:key, :value) in debLinks(context).entries) {
+          Link(p.join(stage, key)).createSync(value, recursive: true);
+        }
         if (icon != null) {
           for (final size in ['128x128', '256x256']) {
             final dir = p.join(stage, 'usr/share/icons/hicolor/$size/apps');
@@ -117,6 +151,7 @@ TargetPlan planDeb(PackageContext context) {
       Command('chmod', [
         '+x',
         '$stage/DEBIAN/postinst',
+        '$stage/DEBIAN/prerm',
         '$stage/DEBIAN/postrm',
       ]),
       Command('cp', [
@@ -151,12 +186,13 @@ String appImageArch(PackageContext context) {
 
 String rpmSpec(PackageContext context, Map<String, dynamic> config) {
   final binary = context.linuxBinaryName;
+  final cli = p.basename(linuxCliPath);
   final packager = config['packager'] as String?;
   final email =
       (config['packagerEmail'] ?? config['packager_email']) as String?;
   final preamble = <String, Object?>{
-    'Name': config['package_name'] ?? binary,
-    'Version': context.pubspecVersion,
+    'Name': binary,
+    'Version': context.installedVersion,
     'Release': '${context.buildNumber}%{?dist}',
     'Summary': config['summary'] ?? context.description,
     'Group': config['group'],
@@ -175,6 +211,7 @@ String rpmSpec(PackageContext context, Map<String, dynamic> config) {
       'mkdir -p %{buildroot}%{_datadir}/pixmaps',
       'cp -r $binary/* %{buildroot}%{_datadir}/%{name}',
       'ln -s %{_datadir}/%{name}/$binary %{buildroot}%{_bindir}/%{name}',
+      'ln -s %{_datadir}/%{name}/$linuxCliPath %{buildroot}%{_bindir}/$cli',
       'cp -r $binary.desktop %{buildroot}%{_datadir}/applications/${context.linuxApplicationId}.desktop',
       'cp -r $binary.png %{buildroot}%{_datadir}/pixmaps/%{name}.png',
       'cp -r $binary*.xml %{buildroot}%{_datadir}/metainfo/%{name}.appdata.xml || :',
@@ -183,12 +220,17 @@ String rpmSpec(PackageContext context, Map<String, dynamic> config) {
       'update-mime-database %{_datadir}/mime &> /dev/null || :',
       ...stringList(config['postinstall_scripts']),
     ].join('\n'),
+    '%preun': [
+      r'[ "$1" = 0 ] || exit 0',
+      _quitHosts('%{_datadir}/%{name}'),
+    ].join('\n'),
     '%postun': [
       'update-mime-database %{_datadir}/mime &> /dev/null || :',
       ...stringList(config['postuninstall_scripts']),
     ].join('\n'),
     '%files': [
       '%{_bindir}/%{name}',
+      '%{_bindir}/$cli',
       '%{_datadir}/%{name}',
       '%{_datadir}/applications/${context.linuxApplicationId}.desktop',
       '%{_datadir}/metainfo',
@@ -210,22 +252,6 @@ String rpmSpec(PackageContext context, Map<String, dynamic> config) {
     '\n',
     '%attr(0644, root, root) %{_datadir}/pixmaps/%{name}.png\n',
   ].join();
-}
-
-String rpmDesktopEntry(PackageContext context, Map<String, dynamic> config) {
-  final name = (config['package_name'] ?? context.linuxBinaryName) as String;
-  return _desktopEntry({
-    'Type': 'Application',
-    'Name': config['display_name'],
-    'GenericName': config['generic_name'],
-    'Icon': name,
-    'Exec': '$name %U',
-    'MimeType': _joined(stringList(config['supported_mime_type'])),
-    'Categories': _joined(stringList(config['categories'])),
-    'Keywords': _joined(stringList(config['keywords'])),
-    'StartupNotify': config['startup_notify'],
-    'StartupWMClass': context.linuxApplicationId,
-  });
 }
 
 TargetPlan planRpm(PackageContext context) {
@@ -262,7 +288,7 @@ TargetPlan planRpm(PackageContext context) {
         File(spec).writeAsStringSync(rpmSpec(context, config));
         File(
           p.join(build, '$binary.desktop'),
-        ).writeAsStringSync(rpmDesktopEntry(context, config));
+        ).writeAsStringSync(linuxDesktopEntry(context, config));
       }),
       Command('cp', ['-r', '${linuxBundlePath(context)}/.', buildRoot]),
       normalizePermissions(buildRoot),
@@ -277,7 +303,7 @@ TargetPlan planRpm(PackageContext context) {
               '--set-rpath',
               sanitized,
               file.path,
-            ]).run(verbose: false);
+            ]).run();
           }
         }
       }),
@@ -355,20 +381,16 @@ Set<String> bundledLibraries(String lddOutput) {
   }..removeWhere((path) => appImageSystemLibraries.contains(p.basename(path)));
 }
 
-String appImageDesktopEntry(
-  PackageContext context,
-  Map<String, dynamic> config,
-) {
-  final binary = context.linuxBinaryName;
-  return '${_desktopEntry({'Name': config['display_name'], 'GenericName': config['generic_name'] ?? 'A Flutter Application', 'Exec': 'LD_LIBRARY_PATH=usr/lib $binary %u', 'Icon': binary, 'Type': 'Application', 'StartupNotify': config['startup_notify'] == true ? 'true' : 'false', 'StartupWMClass': context.linuxApplicationId, 'MimeType': _joined(stringList(config['supported_mime_type'])), 'Categories': _plainJoined(stringList(config['categories'])), 'Keywords': _plainJoined(stringList(config['keywords']))})}\n\n';
-}
-
+/// The image's runtime puts the name it was called by into `ARGV0`.
 String appImageAppRun(String binary) {
   return '''
 #!/bin/bash
 
 cd "\$(dirname "\$0")"
 export LD_LIBRARY_PATH="\$PWD/usr/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+if [ "\${ARGV0##*/}" = ${p.basename(linuxCliPath)} ]; then
+  exec ./$linuxCliPath "\$@"
+fi
 exec ./$binary "\$@"
 ''';
 }
@@ -390,9 +412,13 @@ TargetPlan planAppImage(PackageContext context) {
       Command('cp', ['-r', linuxBundlePath(context), appDir]),
       normalizePermissions(appDir),
       Task('write the desktop entry, AppRun and icons into $appDir', () async {
-        File(
-          p.join(appDir, '$binary.desktop'),
-        ).writeAsStringSync(appImageDesktopEntry(context, config));
+        File(p.join(appDir, '$binary.desktop')).writeAsStringSync(
+          linuxDesktopEntry(
+            context,
+            config,
+            exec: 'LD_LIBRARY_PATH=usr/lib $binary %u',
+          ),
+        );
         File(
           p.join(appDir, 'AppRun'),
         ).writeAsStringSync(appImageAppRun(binary));
@@ -429,8 +455,14 @@ TargetPlan planAppImage(PackageContext context) {
         }
       }),
       Command(
-        'appimagetool',
-        ['--no-appstream', appDir, context.outputPath(name)],
+        appImageFile(context.root, 'appimagetool'),
+        [
+          '--no-appstream',
+          '--runtime-file',
+          appImageFile(context.root, 'runtime'),
+          appDir,
+          context.outputPath(name),
+        ],
         environment: {'ARCH': appImageArch(context)},
       ),
     ],

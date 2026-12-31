@@ -43,6 +43,49 @@ void main() {
     );
   });
 
+  test('iOS names the bundle and its app group after the package', () {
+    final config = _read('ios/Config/App.xcconfig');
+    expect(config, contains('APP_NAME = $appName\n'));
+    expect(config, contains('APP_BUNDLE_ID = $packageName\n'));
+    expect(
+      config,
+      contains('APP_GROUP_IDENTIFIER = group.\$(APP_BUNDLE_ID)\n'),
+    );
+  });
+
+  test('the Core is built for the oldest iOS the app runs on', () {
+    final target = RegExp(r"iosDeploymentTarget = '([\d.]+)'")
+        .firstMatch(_read('plugins/setup/setup_hooks/lib/src/ios_core.dart'))!
+        .group(1);
+    expect(
+      'IPHONEOS_DEPLOYMENT_TARGET = $target;'
+          .allMatches(_read('ios/Runner.xcodeproj/project.pbxproj'))
+          .length,
+      3,
+      reason: 'the project sets it once a build configuration',
+    );
+  });
+
+  test('the Core is built for the oldest macOS the app runs on', () {
+    final target = RegExp(r"macosDeploymentTarget = '([\d.]+)'")
+        .firstMatch(_read('plugins/setup/setup_hooks/lib/src/dist.dart'))!
+        .group(1);
+    expect(
+      'MACOSX_DEPLOYMENT_TARGET = $target;'
+          .allMatches(_read('macos/Runner.xcodeproj/project.pbxproj'))
+          .length,
+      3,
+      reason: 'the project sets it once a build configuration',
+    );
+  });
+
+  test('no signing account is in the iOS project', () {
+    expect(
+      _read('ios/Runner.xcodeproj/project.pbxproj'),
+      isNot(contains('DEVELOPMENT_TEAM')),
+    );
+  });
+
   test('Windows names the installer, folders and data directory', () {
     const productDirectory = 'clash';
     const binary = appName;

@@ -6,29 +6,17 @@ Checks that Concord takes every key FlClash sends it.
 
 usage: dart tool/check_sent_config.dart
 
-Each test/fixtures/sent_config/<os>.yaml, a recipe written by
-test/core/sent_config_golden_test.dart, goes through `concord -t`, which must
-make and load its profile with no unknown_key, unsupported_key or not_applied warning beyond the
-allowed ones below. The live patch is checked against the Core's schema by that
-test. Without cargo the check is skipped and says so.''';
+Each services/host/tests/sent_config/<os>.yaml, a config the tests of
+services/host hold the host to making, goes through `concord -t`, which must
+load it with no unknown_key, unsupported_key or not_applied warning.''';
 
-const _fixtures = 'test/fixtures/sent_config';
+const _fixtures = 'services/host/tests/sent_config';
 
 const _failing = {'unknown_key', 'unsupported_key', 'not_applied'};
-
-/// (os, code, path) a golden may still warn about, each with the reason.
-const _allowed = <(String, String, String), String>{};
 
 Future<void> main(List<String> arguments) async {
   if (arguments.contains('-h') || arguments.contains('--help')) {
     stdout.writeln(_usage);
-    return;
-  }
-  final cargo = await Process.run('cargo', [
-    '--version',
-  ]).then((result) => result.exitCode == 0, onError: (_) => false);
-  if (!cargo) {
-    stdout.writeln('skipped: cargo is not on PATH, so concord -t cannot run');
     return;
   }
   final failures = <String>[];
@@ -78,8 +66,7 @@ Future<List<String>> _checkProfile(File golden) async {
   }
   return [
     for (final Map warning in report['warnings'] as List)
-      if (_failing.contains(warning['code']) &&
-          !_allowed.containsKey((os, warning['code'], warning['path'])))
+      if (_failing.contains(warning['code']))
         '$os: ${warning['code']} ${warning['path']}: ${warning['message']}',
   ];
 }

@@ -33,7 +33,7 @@ for manifest in "${manifests[@]}"; do
   (
     cd "$package"
     flutter pub get
-    flutter analyze --no-fatal-infos
+    flutter analyze
     if has_tests .; then
       flutter test --reporter expanded
     else

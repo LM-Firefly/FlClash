@@ -6,13 +6,6 @@ environment:
   sdk: '>=3.10.0 <4.0.0'
   flutter: '>=3.50.0'
 
-hooks:
-  user_defines:
-    setup:
-      build_assets: true
-    native:
-      build_assets: true
-
 dependencies:
   flutter:
     sdk: flutter
@@ -34,32 +27,29 @@ dependencies:
   image_picker: ^1.2.4
   ffi: ^2.2.0
 
-  dio: ^5.11.1
   code_forge:
     path: plugins/code_forge
   re_highlight: ^0.0.3
-  archive: ^4.3.0
   flutter_riverpod: ^3.4.3
   riverpod_annotation: ^4.0.7
   riverpod: ^3.4.3
   flutter_svg: ^2.3.0
-  vector_graphics: ^1.3.2
   circle_flags: ^7.0.0
   path_parsing: ^1.1.0
-  flutter_cache_manager: ^3.4.5
   crypto: ^3.0.7
   yaml: ^3.1.4
-  drift: ^2.35.1
-  drift_flutter: ^0.3.1
-  native:
-    path: plugins/native
+  bridge:
+    path: plugins/bridge
   dynamic_color:
     path: plugins/dynamic_color
   prism_ui:
     path: plugins/prism_ui
   setup:
     path: plugins/setup
+  system:
+    path: plugins/system
 dev_dependencies:
+  archive: ^4.3.0
   flutter_test:
     sdk: flutter
   integration_test:
@@ -72,8 +62,11 @@ dev_dependencies:
   freezed: ^4.0.1
   riverpod_generator: ^4.0.9
 
+  drift: ^2.35.1
   drift_dev: ^2.35.1
   test: ^1.32.0
+  setup_hooks:
+    path: plugins/setup/setup_hooks
   sqlite3: ^3.7.0
   cross_file: ^0.3.5+5
   mocktail: ^1.0.5
@@ -82,7 +75,7 @@ dev_dependencies:
 flutter:
   generate: true
   shaders:
-    - shaders/flag_globe.frag
+    - shaders/flag_petals.frag
   assets:
     - assets/data/
     - assets/fonts/
@@ -90,12 +83,6 @@ flutter:
     - assets/images/avatar/
     - assets/images/services/
     - concord/assets/ca-certificates.crt
-    - path: assets/images/tray/unix/
-      platforms: [ linux, macos ]
-    - path: assets/images/tray/macos/
-      platforms: [ macos ]
-    - path: assets/images/tray/windows/
-      platforms: [ windows ]
   fonts:
     - family: JetBrainsMono
       fonts:
