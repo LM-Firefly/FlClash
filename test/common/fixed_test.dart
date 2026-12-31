@@ -29,12 +29,15 @@ void main() {
       expect(list.list, isEmpty);
     });
 
-    test('copyWith creates independent copy', () {
+    test('cleared starts an empty list no count of appends leads to', () {
       final original = FixedList(3, list: [1, 2, 3]);
-      final copy = original.copyWith();
-      copy.add(4);
+      final cleared = original.cleared();
+      expect(cleared.list, isEmpty);
       expect(original.list, [1, 2, 3]);
-      expect(copy.list, [2, 3, 4]);
+      expect(
+        cleared.revision - original.revision,
+        greaterThan(original.maxLength),
+      );
     });
 
     test('operator [] returns correct element', () {
@@ -65,7 +68,7 @@ void main() {
 
     test('append makes the wrapper unequal so listeners are notified', () {
       final first = FixedList(3, list: [1, 2]);
-      expect(first == first.copyWith(), isFalse, reason: 'distinct buffers');
+      expect(first == first.cleared(), isFalse, reason: 'distinct buffers');
       expect(first == first.append(3), isFalse, reason: 'distinct generations');
     });
 
@@ -132,6 +135,12 @@ void main() {
       final current = items.sublist(0, 4);
       final latest = items.sublist(2, 6);
       expect(retainTrimmedHead(current, latest, 5), items.sublist(0, 5));
+    });
+
+    test('hands back the current list once it is full', () {
+      final current = items.sublist(0, 4);
+      expect(retainTrimmedHead(current, items.sublist(2), 4), same(current));
+      expect(retainTrimmedHead(current, items.sublist(4), 4), same(current));
     });
   });
 }

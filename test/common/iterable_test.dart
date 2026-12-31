@@ -2,71 +2,6 @@ import 'package:fl_clash/common/iterable.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('IterableExt.separated', () {
-    test('inserts separator between elements', () {
-      final result = [1, 2, 3].separated(0).toList();
-      expect(result, [1, 0, 2, 0, 3]);
-    });
-
-    test('returns single element without separator', () {
-      final result = [1].separated(0).toList();
-      expect(result, [1]);
-    });
-
-    test('returns empty for empty iterable', () {
-      final result = <int>[].separated(0).toList();
-      expect(result, isEmpty);
-    });
-  });
-
-  group('IterableExt.chunks', () {
-    test('splits into equal chunks', () {
-      final result = [1, 2, 3, 4].chunks(2).toList();
-      expect(result, [
-        [1, 2],
-        [3, 4],
-      ]);
-    });
-
-    test('handles last incomplete chunk', () {
-      final result = [1, 2, 3, 4, 5].chunks(2).toList();
-      expect(result, [
-        [1, 2],
-        [3, 4],
-        [5],
-      ]);
-    });
-
-    test('returns single chunk for size >= length', () {
-      final result = [1, 2, 3].chunks(5).toList();
-      expect(result, [
-        [1, 2, 3],
-      ]);
-    });
-
-    test('returns empty for empty iterable', () {
-      final result = <int>[].chunks(2).toList();
-      expect(result, isEmpty);
-    });
-  });
-
-  group('IterableExt.fill', () {
-    test('pads with filler when shorter', () {
-      final result = [1, 2].fill(5, filler: (i) => 0).toList();
-      expect(result, [1, 2, 0, 0, 0]);
-    });
-
-    test('truncates when longer', () {
-      final result = [1, 2, 3, 4].fill(2, filler: (i) => 0).toList();
-      expect(result, [1, 2]);
-    });
-
-    test('provides index to filler', () {
-      final result = [].fill(3, filler: (i) => i * 10).toList();
-      expect(result, [0, 10, 20]);
-    });
-  });
-
   group('ListExt.truncate', () {
     test('removes from beginning when over max', () {
       final list = [1, 2, 3, 4, 5];
@@ -87,34 +22,40 @@ void main() {
     });
   });
 
-  group('ListExt.batch', () {
-    test('splits into batches', () {
-      final result = [1, 2, 3, 4, 5].batch(2);
-      expect(result, [
-        [1, 2],
-        [3, 4],
-        [5],
-      ]);
-    });
+  group('RowsExt', () {
+    const rows = [_Row(1), _Row(2), _Row(3)];
+    List<int> ids(List<_Row> rows) => [for (final row in rows) row.id];
 
-    test('single batch when size >= length', () {
-      final result = [1, 2].batch(5);
-      expect(result, [
-        [1, 2],
-      ]);
-    });
-  });
-
-  group('ListExt.copyAndPut', () {
-    test('replaces matching element', () {
-      final result = [1, 2, 3].copyAndPut(99, (e) => e == 2);
-      expect(result, [1, 99, 3]);
-    });
-
-    test('inserts at beginning when no match', () {
-      final result = [1, 2, 3].copyAndPut(99, (e) => e == 5);
-      expect(result, [99, 1, 2, 3]);
-    });
+    final edits = <String, (List<_Row> Function(List<_Row> rows), List<int>)>{
+      'without': ((rows) => rows.without({2}), [1, 3]),
+      'inserted first': (
+        (rows) => rows.inserted([const _Row(4)]),
+        [4, 1, 2, 3],
+      ),
+      'inserted after': (
+        (rows) => rows.inserted(const [_Row(4), _Row(5)], after: 2),
+        [1, 2, 4, 5, 3],
+      ),
+      'inserted after one that is gone': (
+        (rows) => rows.inserted([const _Row(4)], after: 9),
+        [1, 2, 3],
+      ),
+      'moved first': ((rows) => rows.moved(3), [3, 1, 2]),
+      'moved down': ((rows) => rows.moved(1, after: 3), [2, 3, 1]),
+      'moved after one that is gone': (
+        (rows) => rows.moved(1, after: 9),
+        [1, 2, 3],
+      ),
+      'moved when gone': ((rows) => rows.moved(9), [1, 2, 3]),
+      'arranged': ((rows) => rows.arranged([3, 9, 1]), [3, 1, 2]),
+    };
+    for (final MapEntry(key: name, value: (edit, expected)) in edits.entries) {
+      test('$name comes to the same when run again', () {
+        final once = edit(rows);
+        expect(ids(once), expected);
+        expect(ids(edit(once)), expected);
+      });
+    }
   });
 
   group('ListExt.copyAndReorder', () {
@@ -136,20 +77,6 @@ void main() {
 
       expect(list, ['a', 'b', 'c']);
       expect(result, ['b', 'c', 'a']);
-    });
-  });
-
-  group('ListExt.safeGet', () {
-    test('returns element at valid index', () {
-      expect([10, 20, 30].safeGet(1), 20);
-    });
-
-    test('returns defaultValue for out of bounds', () {
-      expect([10, 20].safeGet(5, defaultValue: -1), -1);
-    });
-
-    test('returns null for out of bounds without default', () {
-      expect([10, 20].safeGet(5), isNull);
     });
   });
 
@@ -190,19 +117,11 @@ void main() {
       expect(set, {1, 3});
     });
   });
+}
 
-  group('MapExt.updateCacheValue', () {
-    test('creates entry when missing', () {
-      final map = <String, int>{};
-      final result = map.updateCacheValue('a', () => 42);
-      expect(result, 42);
-      expect(map['a'], 42);
-    });
+class _Row implements HasId {
+  @override
+  final int id;
 
-    test('returns existing entry', () {
-      final map = {'a': 10};
-      final result = map.updateCacheValue('a', () => 42);
-      expect(result, 10);
-    });
-  });
+  const _Row(this.id);
 }

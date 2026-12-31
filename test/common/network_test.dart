@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/network.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeAddress implements InterfaceAddress {
@@ -36,10 +37,8 @@ InterfaceAddress _v6(String address) =>
     _FakeAddress(address, InternetAddressType.IPv6);
 
 void main() {
-  tearDown(() {
-    listNetworkInterfaces = ({bool includeLoopback = false}) =>
-        NetworkInterface.list(includeLoopback: includeLoopback);
-  });
+  final lister = listNetworkInterfaces;
+  tearDown(() => listNetworkInterfaces = lister);
 
   void listing(List<NetworkInterface> interfaces) {
     listNetworkInterfaces = ({bool includeLoopback = false}) async =>
@@ -93,6 +92,18 @@ void main() {
       },
     );
 
+    test("leaves out the app's own TUN, which Windows lists first", () async {
+      final tun = _FakeInterface('FlClash', [_v4('28.0.0.0')]);
+      listing([
+        tun,
+        _FakeInterface('Ethernet', [_v4('192.168.1.20')]),
+      ]);
+      expect(await getLocalIpAddress(tun: 'FlClash'), '192.168.1.20');
+
+      listing([tun]);
+      expect(await getLocalIpAddress(tun: 'FlClash'), '');
+    });
+
     test('prefers the IPv4 address inside the chosen interface', () async {
       listing([
         _FakeInterface('wlan0', [_v6('fe80::1'), _v4('192.168.1.20')]),
@@ -100,6 +111,31 @@ void main() {
 
       expect(await getLocalIpAddress(), '192.168.1.20');
     });
+
+    test(
+      "prefers the hotspot's side to the cellular one on an iPhone",
+      () async {
+        final cellular = _FakeInterface('pdp_ip0', [_v4('10.3.0.7')]);
+        final hotspot = _FakeInterface('bridge100', [_v4('172.20.10.1')]);
+        final wifi = _FakeInterface('en0', [_v4('192.168.1.20')]);
+        Future<String?> on(
+          TargetPlatform platform,
+          List<NetworkInterface> interfaces,
+        ) async {
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          listing(interfaces);
+          return getLocalIpAddress();
+        }
+
+        expect(
+          await on(TargetPlatform.iOS, [cellular, hotspot]),
+          '172.20.10.1',
+        );
+        expect(await on(TargetPlatform.iOS, [hotspot, wifi]), '192.168.1.20');
+        expect(await on(TargetPlatform.macOS, [cellular, hotspot]), '10.3.0.7');
+      },
+    );
 
     test('skips an interface that carries no address at all', () async {
       listing([

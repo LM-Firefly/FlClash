@@ -5,10 +5,7 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/changelog.dart';
 
 import 'print.dart';
-
-const releaseChangelogJsonMarker = '<!-- flclash:changelog:json';
-
-const _releaseChangelogJsonEndMarker = '-->';
+import 'release_changelog.dart';
 
 String changelogGroupTitle(
   AppLocalizations appLocalizations,
@@ -26,12 +23,12 @@ ChangelogVersion? parseReleaseChangelog(String? body) {
   if (body == null) {
     return null;
   }
-  final begin = body.indexOf(releaseChangelogJsonMarker);
+  final begin = body.indexOf(releaseJsonBeginMarker);
   if (begin < 0) {
     return null;
   }
-  final start = begin + releaseChangelogJsonMarker.length;
-  final end = body.indexOf(_releaseChangelogJsonEndMarker, start);
+  final start = begin + releaseJsonBeginMarker.length;
+  final end = body.indexOf(releaseJsonEndMarker, start);
   if (end < 0) {
     return null;
   }

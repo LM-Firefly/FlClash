@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import 'iterable.dart';
 
 class FixedList<T> {
@@ -51,9 +53,10 @@ class FixedList<T> {
 
   T operator [](int index) => _list[index];
 
-  FixedList<T> copyWith() {
-    return FixedList(maxLength, list: List.of(_list));
-  }
+  /// Empty, at a revision further on than appends to this list could bring it,
+  /// so a follower that counts them starts over.
+  FixedList<T> cleared() =>
+      FixedList._(maxLength, [], _revision + maxLength + 1);
 
   @override
   bool operator ==(Object other) =>
@@ -66,7 +69,8 @@ class FixedList<T> {
 }
 
 /// Restores the head that [latest] trimmed off [current] so a paused view
-/// stays anchored; the result is capped at [limit] from the tail.
+/// stays anchored; the result is capped at [limit] from the tail, and is
+/// [current] itself while that leaves it as it was.
 List<T> retainTrimmedHead<T>(
   List<T> current,
   List<T> latest,
@@ -78,11 +82,12 @@ List<T> retainTrimmedHead<T>(
   }
   final first = latest.first;
   final index = keyOf == null
-      ? current.indexWhere((item) => identical(item, first))
+      ? current.indexWhere((item) => item == first)
       : current.indexWhere((item) => keyOf(item) == keyOf(first));
   if (index == 0) {
     return latest;
   }
   final head = index > 0 ? current.sublist(0, index) : current;
-  return List.unmodifiable([...head, ...latest].take(limit));
+  final retained = List<T>.unmodifiable([...head, ...latest].take(limit));
+  return ListEquality<T>().equals(retained, current) ? current : retained;
 }

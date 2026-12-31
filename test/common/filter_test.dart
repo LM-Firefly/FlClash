@@ -4,6 +4,7 @@ import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/connection/connection.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/views/logs.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -103,18 +104,20 @@ void main() {
     });
   });
 
-  group('LogsState.list', () {
+  group('LogFeed.shown', () {
     Log log(LogLevel level, String payload) =>
-        Log(logLevel: level, payload: payload, dateTime: '2024-01-01');
+        Log(logLevel: level, payload: payload, dateTime: DateTime(2024));
+
+    LogFeed feed(List<Log> logs, [String query = '']) => LogFeed()
+      ..offer(logs)
+      ..search(query);
 
     test('returns all logs when the query is empty', () {
-      final state = LogsState(
-        logs: [
-          log(LogLevel.info, 'test message'),
-          log(LogLevel.error, 'error occurred'),
-        ],
-      );
-      expect(state.list.length, 2);
+      final state = feed([
+        log(LogLevel.info, 'test message'),
+        log(LogLevel.error, 'error occurred'),
+      ]);
+      expect(state.shown.length, 2);
     });
 
     test('filters by log level', () {
@@ -130,53 +133,43 @@ void main() {
     });
 
     test('filters by query matching payload', () {
-      final state = LogsState(
-        logs: [
-          log(LogLevel.info, 'connection established'),
-          log(LogLevel.info, 'timeout error'),
-        ],
-        query: 'timeout',
-      );
-      expect(state.list.length, 1);
-      expect(state.list[0].payload, 'timeout error');
+      final state = feed([
+        log(LogLevel.info, 'connection established'),
+        log(LogLevel.info, 'timeout error'),
+      ], 'timeout');
+      expect(state.shown.length, 1);
+      expect(state.shown[0].payload, 'timeout error');
     });
 
     test('query is case insensitive', () {
-      final state = LogsState(
-        logs: [log(LogLevel.info, 'Connection Established')],
-        query: 'connection',
-      );
-      expect(state.list.length, 1);
+      final state = feed([
+        log(LogLevel.info, 'Connection Established'),
+      ], 'connection');
+      expect(state.shown.length, 1);
     });
 
     test('query also matches log level name', () {
-      final state = LogsState(
-        logs: [log(LogLevel.info, 'test'), log(LogLevel.error, 'test')],
-        query: 'error',
-      );
-      expect(state.list.length, 1);
-      expect(state.list[0].logLevel, LogLevel.error);
+      final state = feed([
+        log(LogLevel.info, 'test'),
+        log(LogLevel.error, 'test'),
+      ], 'error');
+      expect(state.shown.length, 1);
+      expect(state.shown[0].logLevel, LogLevel.error);
     });
 
     test('empty result when no match', () {
-      final state = LogsState(
-        logs: [log(LogLevel.info, 'hello')],
-        query: 'nonexistent',
-      );
-      expect(state.list, isEmpty);
+      final state = feed([log(LogLevel.info, 'hello')], 'nonexistent');
+      expect(state.shown, isEmpty);
     });
 
     test('query terms match in any order and across fields', () {
-      final state = LogsState(
-        logs: [
-          log(LogLevel.error, 'dial tcp timeout'),
-          log(LogLevel.info, 'dial tcp ok'),
-        ],
-        query: 'TIMEOUT dial',
-      );
-      expect(state.list.single.payload, 'dial tcp timeout');
+      final state = feed([
+        log(LogLevel.error, 'dial tcp timeout'),
+        log(LogLevel.info, 'dial tcp ok'),
+      ], 'TIMEOUT dial');
+      expect(state.shown.single.payload, 'dial tcp timeout');
       expect(
-        state.copyWith(query: 'error dial').list.single.payload,
+        (state..search('error dial')).shown.single.payload,
         'dial tcp timeout',
       );
     });

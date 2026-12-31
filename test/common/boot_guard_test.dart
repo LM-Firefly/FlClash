@@ -1,6 +1,19 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/boot_guard.dart';
 import 'package:fl_clash/common/boot_record.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:system/system.dart';
+
+class _Device extends Fake implements DeviceApi {
+  _Device(this._lastExit);
+
+  final Future<LastExit?> Function() _lastExit;
+
+  @override
+  Future<LastExit?> lastExit() => _lastExit();
+}
 
 class _RecordStore {
   BootRecord? record;
@@ -185,5 +198,32 @@ void main() {
     expect(guard.decision.recovery, BootRecovery.none);
     expect(store.writes, 0);
     expect(store.record?.stage, BootStage.starting);
+  });
+
+  group('the last exit', () {
+    test('is what Android recorded', () async {
+      final exit = LastExit(reason: 10, timestamp: 1234, description: 'asked');
+      final info = await readLastExit(_Device(() async => exit));
+
+      expect(info?.reason, AppExitReason.userRequested);
+      expect(info?.timestamp, 1234);
+      expect(info?.description, 'asked');
+    });
+
+    testWidgets('is unknown where Android has none, fails or never answers', (
+      tester,
+    ) async {
+      final answers = <AppExitInfo?>[];
+      for (final answer in <Future<LastExit?> Function()>[
+        () async => null,
+        () async => throw PlatformException(code: 'unavailable'),
+        () => Completer<LastExit?>().future,
+      ]) {
+        unawaited(readLastExit(_Device(answer)).then(answers.add));
+      }
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(answers, [null, null, null]);
+    });
   });
 }

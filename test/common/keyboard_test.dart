@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:fl_clash/common/keyboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +50,24 @@ void main() {
       };
       for (final MapEntry(:key, :value) in cases.entries) {
         expect(_windows.key(key.usbHidUsage), value, reason: key.debugName);
+      }
+    });
+
+    test('reads as in the tray, which the host draws', () {
+      final samples = File(
+        'services/host/tests/shortcuts.json',
+      ).readAsStringSync();
+      for (final [modifiers as List, key as int, texts as Map]
+          in json.decode(samples) as List) {
+        final held = {
+          for (final name in modifiers)
+            KeyboardModifier.values.byName(name as String),
+        };
+        expect({
+          'macos': _mac.text(held, key),
+          'windows': _windows.text(held, key),
+          'linux': _linux.text(held, key),
+        }, texts);
       }
     });
 

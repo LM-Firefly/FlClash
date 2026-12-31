@@ -30,8 +30,6 @@ void main() {
       expect(AppExitReason.fromCode(5), AppExitReason.crashNative);
       expect(AppExitReason.fromCode(6), AppExitReason.anr);
       expect(AppExitReason.fromCode(10), AppExitReason.userRequested);
-      expect(AppExitReason.fromCode(null), AppExitReason.unknown);
-      expect(AppExitReason.fromCode('4'), AppExitReason.unknown);
       expect(AppExitReason.fromCode(99), AppExitReason.unknown);
     });
 
@@ -44,26 +42,6 @@ void main() {
       expect(AppExitReason.unknown.isCrash, isFalse);
       expect(AppExitReason.unknown.isExternalStop, isFalse);
       expect(AppExitReason.other.isExternalStop, isFalse);
-    });
-  });
-
-  group('AppExitInfo', () {
-    test('parses a platform map', () {
-      final info = AppExitInfo.fromJson({
-        'reason': 6,
-        'timestamp': 42,
-        'description': 'anr',
-      });
-
-      expect(info?.reason, AppExitReason.anr);
-      expect(info?.timestamp, 42);
-      expect(info?.description, 'anr');
-    });
-
-    test('rejects payloads without a usable timestamp', () {
-      expect(AppExitInfo.fromJson(null), isNull);
-      expect(AppExitInfo.fromJson('crash'), isNull);
-      expect(AppExitInfo.fromJson({'reason': 4}), isNull);
     });
   });
 

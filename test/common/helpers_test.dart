@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/release_changelog.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:test/test.dart';
@@ -236,10 +237,10 @@ void main() {
 
     test('stops at the changelog markers', () {
       const body =
-          '$releaseNotesBeginMarker\n'
+          '$releaseBeginMarker\n'
           '### Features\n'
           '- Item 1\n'
-          '$releaseNotesEndMarker\n'
+          '$releaseEndMarker\n'
           '<a href="FlClash-0.8.96-android-arm64.apk">APK</a>\n'
           '- Not part of the notes\n';
 
@@ -303,79 +304,6 @@ void main() {
 
     test('returns null for more subtags than it understands', () {
       expect(getLocaleForString('a_b_c_d'), isNull);
-    });
-  });
-
-  group('getFileNameForDisposition', () {
-    test('returns null for null input', () {
-      expect(getFileNameForDisposition(null), isNull);
-    });
-
-    test('reads a plain filename parameter', () {
-      expect(
-        getFileNameForDisposition('attachment; filename="profile.yaml"'),
-        'profile.yaml',
-      );
-    });
-
-    test('prefers the encoded filename* parameter', () {
-      expect(
-        getFileNameForDisposition(
-          "attachment; filename=\"fallback.yaml\"; filename*=UTF-8''%E9%85%8D%E7%BD%AE.yaml",
-        ),
-        '配置.yaml',
-      );
-    });
-
-    test('falls back to filename when filename* is malformed', () {
-      expect(
-        getFileNameForDisposition(
-          'attachment; filename*=broken; filename="fallback.yaml"',
-        ),
-        'fallback.yaml',
-      );
-    });
-
-    test('treats a filename* with an invalid percent escape as unnamed', () {
-      expect(
-        getFileNameForDisposition("attachment; filename*=UTF-8''100%.yaml"),
-        isNull,
-      );
-    });
-
-    test('treats a filename* escape that is not UTF-8 as unnamed', () {
-      expect(
-        getFileNameForDisposition("attachment; filename*=UTF-8''a%FF.yaml"),
-        isNull,
-      );
-      expect(
-        getFileNameForDisposition(
-          "attachment; filename*=UTF-8''a%FF.yaml; filename=\"fallback.yaml\"",
-        ),
-        'fallback.yaml',
-      );
-    });
-
-    test('falls back to filename when filename* has an invalid escape', () {
-      expect(
-        getFileNameForDisposition(
-          "attachment; filename*=UTF-8''100%.yaml; filename=\"fallback.yaml\"",
-        ),
-        'fallback.yaml',
-      );
-    });
-
-    test('treats an unquoted filename with a space as unnamed', () {
-      expect(
-        getFileNameForDisposition(
-          'attachment; filename=Clash subscription.yaml',
-        ),
-        isNull,
-      );
-    });
-
-    test('returns null when no filename parameter is present', () {
-      expect(getFileNameForDisposition('attachment'), isNull);
     });
   });
 }

@@ -1,16 +1,21 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bridge/bridge.dart' show startedAtLogin;
+import 'package:fl_clash/common/boot_guard.dart';
 import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/launch.dart';
-import 'package:fl_clash/common/tray.dart';
 import 'package:fl_clash/common/window.dart';
-import 'package:fl_clash/database/database.dart';
-import 'package:fl_clash/database/migration.dart';
+import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/device.dart';
+import 'package:fl_clash/host/host_channel.dart';
+import 'package:fl_clash/host/icon_cache.dart';
+import 'package:fl_clash/host/settings.dart';
+import 'package:fl_clash/host/window_requests.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/pages/error.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/disclaimer.dart';
@@ -32,15 +37,15 @@ class Bootstrap {
   }
 
   BootDecision _bootDecision = const BootDecision();
-  Object? _resetMixedPort;
+  bool _atLogin = false;
 
-  Future<ProviderContainer> init(int version) async {
+  Future<ProviderContainer> init(int version, List<String> arguments) async {
+    _atLogin = arguments.contains(atLoginArgument);
     globalState.appEnv = const String.fromEnvironment(
       'APP_ENV',
       defaultValue: 'pre',
     );
     windowPort = window;
-    trayPort = appTray;
     navigationPort = navigation;
     final dynamicColor = await _initDynamicColor();
     return _initData(version, dynamicColor);
@@ -72,61 +77,50 @@ class Bootstrap {
     );
   }
 
-  /// Runs before migration and the database: a copy started from another
-  /// install path gets past the platform's single-instance hand-off.
-  Future<void> _claimDataDirectory() async {
-    if (!system.isDesktop || await singleInstanceLock.acquire()) {
-      return;
-    }
-    commonPrint.log('another instance owns the data directory, exiting');
-    exit(0);
+  /// The host gives up what it copies once this process is gone.
+  void _showCopying() {
+    runApp(CopyingApp(onExit: () => exit(0)));
+    unawaited(window?.showBeforeInit(onExit: () async => exit(0)));
   }
 
   Future<ProviderContainer> _initData(
     int version,
     DynamicColorSeeds dynamicColor,
   ) async {
-    await _claimDataDirectory();
     globalState.packageInfo = await PackageInfo.fromPlatform();
-    final storedConfig = await preferences.getConfigMap();
-    _resetMixedPort = unusableMixedPort(storedConfig?['patchClashConfig']);
-    var config = await migration.run();
-    if (_resetMixedPort != null) {
-      await preferences.saveConfig(config);
-    }
-    _bootDecision = await bootGuard.evaluate(
-      profileId: config.currentProfileId,
+    await startHost(
+      version: globalState.packageInfo.version,
+      core: await readCoreDevice(
+        userAgent: globalState.packageInfo.ua,
+        packageName: globalState.packageInfo.packageName,
+        systemVersion: version,
+      ),
+      onCopies: _showCopying,
     );
+    await host.open();
+    if (system.isDesktop) {
+      left = await host.client.send(HostApi.uiTake());
+    }
+    final currentProfile = host.cache.of(currentProfileTopic).value;
+    _bootDecision = await bootGuard.evaluate(profileId: currentProfile);
     if (_bootDecision.recovery == BootRecovery.clearProfile) {
-      config = config.copyWith(currentProfileId: null);
-      await preferences.saveConfig(config);
+      await host.set(currentProfileTopic, currentProfile, null);
+      await host.flushSettings();
     }
-    final patchClashConfig = config.patchClashConfig.ensureControllerSecret();
-    if (patchClashConfig != config.patchClashConfig) {
-      config = config.copyWith(patchClashConfig: patchClashConfig);
-      await preferences.saveConfig(config);
-    }
-    final hostCredential = await preferences.getHostCredential();
-    final appState = AppState(
-      brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
-      version: version,
-      viewSize: Size.zero,
-      requests: ConnectionLog(maxRequestsLength),
-      logs: FixedList(maxLogsLength),
-      traffics: FixedList(trafficSampleLength),
-      totalTraffic: const Traffic(),
-      systemUiOverlayStyle: const SystemUiOverlayStyle(),
-    );
-    final appStateOverrides = buildAppStateOverrides(appState);
-    final configOverrides = buildConfigOverrides(config);
+    final brightness =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
     final container = ProviderContainer(
       overrides: [
-        ...appStateOverrides,
-        ...configOverrides,
-        hostCredentialProvider.overrideWithValue(hostCredential),
+        currentPageLabelProvider.overrideWithBuild((_, _) => left.label),
+        systemBrightnessProvider.overrideWithBuild((_, _) => brightness),
+        versionProvider.overrideWithBuild((_, _) => version),
       ],
     );
     globalState.container = container;
+    container
+        .read(keptScrollsProvider)
+        .offsets
+        .addAll(left.shown?.scrolls ?? const {});
     container
         .read(dynamicColorProvider.notifier)
         .seed(
@@ -134,14 +128,16 @@ class Bootstrap {
           darkSeed: dynamicColor.darkSeed,
           accentColor: dynamicColor.accentColor,
         );
-    final profiles = await database.profilesDao.query().get();
-    container.read(profilesProvider.notifier).reorder(profiles);
+    final profiles = container.read(profilesProvider);
+    if (profiles.indexed.any((item) => item.$2.order != item.$1)) {
+      container.read(profilesProvider.notifier).reorder(profiles);
+    }
     loadAppLocalizations(
-      getLocaleForString(config.appSettingProps.locale) ??
+      getLocaleForString(container.read(appSettingProvider).locale) ??
           WidgetsBinding.instance.platformDispatcher.locale,
     );
-    await window?.init(version, config.windowProps);
-    if (system.isAndroid) {
+    await window?.init(version, container.read(windowSettingProvider));
+    if (system.isMobile) {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
     return container;
@@ -158,40 +154,45 @@ class Bootstrap {
   ProviderContainer get _container => globalState.container;
 
   Future<void> _initApp() async {
-    unawaited(_container.read(systemActionProvider.notifier).updateTray());
-    unawaited(_container.read(updateActionProvider.notifier).settle());
-    unawaited(_container.read(updateActionProvider.notifier).checkUpdate());
-    unawaited(
-      autoLaunch?.updateStatus(_container.read(appSettingProvider).autoLaunch),
-    );
-    if (!_container.read(appSettingProvider).silentLaunch) {
-      unawaited(window?.show());
-    } else {
-      unawaited(window?.hide());
+    unawaited(deleteFormerIconCache());
+    final updates = _container.read(updateActionProvider.notifier);
+    updates.follow();
+    if (left.first) {
+      unawaited(updates.checkUpdate());
     }
-    await _handleFailedPreference();
+    if (system.isDesktop) {
+      _container.read(themeActionProvider.notifier).keepPageColors();
+    }
+    // The system tells the app of macOS only once it has launched.
+    final atLogin = _atLogin || system.isMacOS && await startedAtLogin();
+    if (atLogin && _container.read(appSettingProvider).silentLaunch) {
+      unawaited(window?.hide());
+    } else {
+      unawaited(window?.show());
+    }
     if (!await _handlerDisclaimer()) {
       return;
     }
     await _showCrashRecoveryTip();
-    if (_resetMixedPort case final value?) {
+    if (host.cache.of(portResetTopic).value case final value? when left.first) {
       dialogs.showMixedPortReset(
         value,
         _container.read(patchClashConfigProvider).mixedPort,
       );
     }
+    if (host.cache.of(unsavedTopic).value != null) {
+      dialogs.showSettingsNotSaved();
+    }
     logPort = globalState.addLog;
-    await _container.read(coreActionProvider.notifier).startCore();
     try {
-      if (!_bootDecision.isDegraded) {
-        await _container.read(setupActionProvider.notifier).initStatus();
-      }
+      await globalState.safeRun(CoreController.prepareHome);
+      _container.read(runClockProvider.notifier).follow();
+      await _container
+          .read(setupActionProvider.notifier)
+          .begin(afterCrash: _bootDecision.isDegraded);
     } finally {
       // The screens hold their loading state until this, failed start or not.
       _container.read(initProvider.notifier).value = true;
-    }
-    if (!_bootDecision.isDegraded) {
-      unawaited(_container.read(resourcesActionProvider.notifier).autoUpdate());
     }
     await bootGuard.markRunning();
     unawaited(_container.read(locationPermissionsProvider.notifier).refresh());
@@ -225,20 +226,6 @@ class Bootstrap {
     }
     final profile = _container.read(profilesProvider).getProfile(profileId);
     return profile?.label.takeFirstValid(['$profileId']) ?? '$profileId';
-  }
-
-  Future<void> _handleFailedPreference() async {
-    if (await preferences.isInit) return;
-    final res = await dialogs.showMessage(
-      title: currentAppLocalizations.tip,
-      message: TextSpan(text: currentAppLocalizations.cacheCorrupt),
-    );
-    if (res == true) {
-      final file = File(await appPath.sharedPreferencesPath);
-      await file.safeDelete();
-    }
-    // Saving here would rewrite the preferences file the user just chose to delete.
-    await _container.read(systemActionProvider.notifier).handleExit(false);
   }
 
   /// Unattended desktop installs, such as a container nobody watches, accept

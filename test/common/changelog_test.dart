@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/changelog.dart';
+import 'package:fl_clash/common/release_changelog.dart';
 import 'package:fl_clash/models/changelog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -8,7 +9,7 @@ String _body(String payload) =>
     '- Override scripts\n'
     '<!-- flclash:changelog:end -->\n'
     '\n'
-    '$releaseChangelogJsonMarker\n'
+    '$releaseJsonBeginMarker\n'
     '$payload\n'
     '-->\n'
     '\n'
@@ -58,7 +59,7 @@ void main() {
 
     test('returns null when the comment is never closed', () {
       expect(
-        parseReleaseChangelog('$releaseChangelogJsonMarker\n$_payload\n'),
+        parseReleaseChangelog('$releaseJsonBeginMarker\n$_payload\n'),
         isNull,
       );
     });

@@ -25,7 +25,6 @@ void _applyAndReport(dynamic tag, Function func, List<dynamic>? args) {
 
 class Debouncer {
   final Map<dynamic, Timer> _operations = {};
-  final Map<dynamic, ({Function func, List<dynamic>? args})> _pending = {};
 
   void call(
     dynamic tag,
@@ -33,31 +32,15 @@ class Debouncer {
     List<dynamic>? args,
     Duration? duration,
   }) {
-    _operations.remove(tag)?.cancel();
-    _pending[tag] = (func: func, args: args);
+    cancel(tag);
     _operations[tag] = Timer(duration ?? const Duration(milliseconds: 600), () {
       _operations.remove(tag);
-      final pending = _pending.remove(tag);
-      if (pending == null) {
-        return;
-      }
-      _applyAndReport(tag, pending.func, pending.args);
+      _applyAndReport(tag, func, args);
     });
-  }
-
-  void flush(dynamic tag) {
-    final timer = _operations.remove(tag);
-    timer?.cancel();
-    final pending = _pending.remove(tag);
-    if (timer == null || pending == null) {
-      return;
-    }
-    _applyAndReport(tag, pending.func, pending.args);
   }
 
   void cancel(dynamic tag) {
     _operations.remove(tag)?.cancel();
-    _pending.remove(tag);
   }
 }
 

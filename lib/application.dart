@@ -3,48 +3,63 @@ import 'dart:io';
 
 import 'package:fl_clash/bootstrap.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/launch.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/run.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/manager/hotkey_manager.dart';
 import 'package:fl_clash/manager/manager.dart';
-import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/views/config/mitm_module_link.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:native/native.dart' show NetworkState;
+import 'package:system/system.dart' show device;
 
 import 'pages/pages.dart';
 
 Widget buildManagerStack({
-  required bool isDesktop,
-  required Future<void> Function(NetworkState state) onConnectivityChanged,
+  required HostKind host,
+  required void Function(NetworkState state) onConnectivityChanged,
   Stream<ProcessSignal>? terminateSignals,
   required Widget child,
 }) {
-  final platformApp = isDesktop
-      ? WindowHeaderContainer(child: child)
-      : VpnManager(child: child);
-  final state = AppStateManager(
+  Widget shared(Widget platformApp) => AppStateManager(
     child: CoreManager(
-      child: ConnectivityManager(
-        onConnectivityChanged: onConnectivityChanged,
-        child: platformApp,
-      ),
+      child: switch (host) {
+        HostKind.desktop || HostKind.android => NetworkManager(
+          onNetworkChanged: onConnectivityChanged,
+          child: platformApp,
+        ),
+        HostKind.tunnelExtension => platformApp,
+      },
     ),
   );
-  final platformState = isDesktop
-      ? WindowManager(
-          terminateSignals: terminateSignals,
-          child: TrayManager(
-            child: HotKeyManager(child: ProxyManager(child: state)),
+  final platformState = switch (host) {
+    HostKind.desktop => WindowManager(
+      terminateSignals: terminateSignals,
+      child: DesktopManager(
+        child: HotKeyManager(
+          child: PasswordManager(
+            child: shared(switch (window) {
+              final window? => LeaveManager(
+                shown: window.shown,
+                stays: isUnpackedImage(Platform.resolvedExecutable),
+                child: WindowHeaderContainer(child: child),
+              ),
+              _ => WindowHeaderContainer(child: child),
+            }),
           ),
-        )
-      : AndroidManager(child: state);
+        ),
+      ),
+    ),
+    HostKind.android => AndroidManager(child: shared(VpnManager(child: child))),
+    HostKind.tunnelExtension => shared(VpnManager(child: child)),
+  };
   return AppEnvManager(
     child: LocaleManager(child: ThemeManager(child: platformState)),
   );
@@ -58,8 +73,9 @@ class Application extends ConsumerStatefulWidget {
 }
 
 class ApplicationState extends ConsumerState<Application> {
-  Timer? _autoUpdateProfilesTaskTimer;
-  bool _preHasVpn = false;
+  final _floatingKeyboard = ValueNotifier(false);
+  late final _moduleLinks = MitmModuleLinks(ref);
+  StreamSubscription<bool>? _keyboardChanges;
   // Windows can only watch SIGINT and SIGHUP.
   final _terminateSignals = system.isDesktop && !system.isWindows
       ? ProcessSignal.sigterm.watch()
@@ -69,77 +85,48 @@ class ApplicationState extends ConsumerState<Application> {
   void initState() {
     super.initState();
     SystemNavigator.setFrameworkHandlesBack(true);
+    _keyboardChanges = device?.floatingKeyboard().listen(
+      (floats) => _floatingKeyboard.value = floats,
+    );
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
       if (globalState.navigatorKey.currentContext != null) {
         await bootstrap.attach();
       } else {
         exit(0);
       }
-      _autoUpdateProfilesTask();
       _initLink();
       if (!developerBuild) {
-        unawaited(app?.initShortcuts());
+        unawaited(setShortcuts());
       }
     });
   }
 
   void _initLink() {
-    linkManager.initAppLinksListen((url) async {
-      unawaited(window?.show());
-      final message = currentAppLocalizations.createProfileFromUrlTip(url);
-      final parts = message.split(url);
-      final res = await dialogs.showMessage(
-        title: currentAppLocalizations.addProfile,
-        message: TextSpan(
-          children: [
-            TextSpan(text: parts.first),
-            TextSpan(
-              text: url,
-              style: TextStyle(
-                color: context.colorScheme.primary,
-                decoration: TextDecoration.underline,
-                decorationColor: context.colorScheme.primary,
-              ),
-            ),
-            if (parts.length > 1) TextSpan(text: parts.last),
-          ],
-        ),
-      );
-      if (res != true) return;
-      unawaited(
-        ref.read(profilesActionProvider.notifier).addProfileFromLink(url),
-      );
-    });
+    linkManager.initAppLinksListen(
+      (url) async {
+        unawaited(window?.show());
+        final agreed = await dialogs.confirmLink(
+          title: currentAppLocalizations.addProfile,
+          url: url,
+          message: currentAppLocalizations.createProfileFromUrlTip,
+        );
+        if (!agreed) return;
+        unawaited(
+          ref.read(profilesActionProvider.notifier).addProfileFromLink(url),
+        );
+      },
+      (url) {
+        unawaited(window?.show());
+        unawaited(_moduleLinks.install(url));
+      },
+    );
   }
 
-  void _autoUpdateProfilesTask() {
-    _autoUpdateProfilesTaskTimer = Timer(const Duration(minutes: 20), () async {
-      await ref.read(resourcesActionProvider.notifier).autoUpdate();
-      if (!mounted) {
-        return;
-      }
-      _autoUpdateProfilesTask();
-    });
-  }
-
-  Future<void> _handleConnectivityChanged(NetworkState state) async {
+  void _handleConnectivityChanged(NetworkState state) {
     commonPrint.log(
       'connectivityChanged wifi: ${state.wifi} vpn: ${state.vpn}',
     );
     unawaited(ref.read(systemActionProvider.notifier).updateLocalIp());
-    if (_preHasVpn == state.vpn) {
-      ref.read(routeTrackerProvider.notifier).bumpHostEpoch();
-    }
-    _preHasVpn = state.vpn;
-    // Android's NetworkObserver tells the Core about a new network itself.
-    if (system.isDesktop) {
-      debouncer.call(
-        FunctionTag.networkChange,
-        ref.read(coreActionProvider.notifier).reportNetworkChange,
-        args: [state.uplink],
-        duration: const Duration(milliseconds: 200),
-      );
-    }
   }
 
   @override
@@ -162,7 +149,7 @@ class ApplicationState extends ConsumerState<Application> {
           ],
           builder: (context, child) {
             return buildManagerStack(
-              isDesktop: system.isDesktop,
+              host: system.hostKind,
               onConnectivityChanged: _handleConnectivityChanged,
               terminateSignals: _terminateSignals,
               child: child!,
@@ -186,7 +173,7 @@ class ApplicationState extends ConsumerState<Application> {
           stackedBanners: !ref.watch(isMobileViewProvider),
           bannerTopInset: ref.watch(overlayTopOffsetProvider),
           remoteFocus: system.isTV,
-          floatingKeyboard: app?.floatingKeyboard,
+          floatingKeyboard: _floatingKeyboard,
           onGenerateRoute: (settings) => HomeRoute(
             settings: settings,
             builder: (_) => KeyboardInsetHold(child: child!),
@@ -207,7 +194,8 @@ class ApplicationState extends ConsumerState<Application> {
   @override
   void dispose() {
     linkManager.destroy();
-    _autoUpdateProfilesTaskTimer?.cancel();
+    unawaited(_keyboardChanges?.cancel());
+    _floatingKeyboard.dispose();
     super.dispose();
   }
 }

@@ -104,15 +104,9 @@ void main() {
   });
 
   test('a tag carrying a path names no release file', () {
-    const asset = (
-      os: ReleaseOs.macos,
-      arch: ReleaseArch.arm64,
-      form: null,
-      extension: 'dmg',
-    );
     for (final tag in ['v1.0.0-a/../../b', 'v1.0.0/..', '../v1.0.0']) {
-      expect(namesReleaseFiles(tag), isFalse, reason: tag);
-      expect(() => updateAssetName(tag, asset), throwsArgumentError);
+      final version = releaseVersionOfTag(tag);
+      expect(() => releaseChecksumsName(version), throwsArgumentError);
     }
   });
 
@@ -126,5 +120,29 @@ void main() {
       releaseChecksumsName('0.9.4-pre.2'),
       'FlClash-0.9.4-pre.2-SHA256SUMS',
     );
+  });
+
+  group('releaseChecksum', () {
+    const digest =
+        'ff6a953c0f5c12e6bdc97b49428b565b64c4a62d85e50081823ba297407529b1';
+
+    test('reads the entry sha256sum wrote for a file', () {
+      final sums =
+          '$digest  FlClash-0.9.5-android-arm64.apk\n'
+          '${'0' * 64}  FlClash-0.9.5-windows-amd64-setup.exe\n';
+
+      expect(releaseChecksum(sums, 'FlClash-0.9.5-android-arm64.apk'), digest);
+    });
+
+    test('accepts the binary marker, upper case and CRLF', () {
+      final sums = '${digest.toUpperCase()} *FlClash.apk\r\n';
+
+      expect(releaseChecksum(sums, 'FlClash.apk'), digest);
+    });
+
+    test('answers null for a file the listing does not name', () {
+      expect(releaseChecksum('$digest  other.apk\n', 'FlClash.apk'), isNull);
+      expect(releaseChecksum('not a listing', 'FlClash.apk'), isNull);
+    });
   });
 }

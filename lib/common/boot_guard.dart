@@ -5,6 +5,9 @@ import 'package:fl_clash/common/preferences.dart';
 import 'package:fl_clash/common/print.dart';
 import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:system/system.dart' show DeviceApi, device;
+
+const _exitInfoTimeout = Duration(seconds: 2);
 
 class BootGuard {
   final bool _supported;
@@ -100,5 +103,32 @@ class BootGuard {
         handledExitAt: record.handledExitAt,
       ),
     );
+  }
+}
+
+final bootGuard = BootGuard(
+  readExitInfo: () async => switch (device) {
+    final device? => readLastExit(device),
+    null => null,
+  },
+);
+
+/// The start of the app waits for this, so an Android that is slow to answer has nothing to tell.
+Future<AppExitInfo?> readLastExit(DeviceApi device) async {
+  try {
+    final exit = await device.lastExit().timeout(_exitInfoTimeout);
+    return exit == null
+        ? null
+        : AppExitInfo(
+            reason: AppExitReason.fromCode(exit.reason),
+            timestamp: exit.timestamp,
+            description: exit.description,
+          );
+  } catch (error) {
+    commonPrint.log(
+      'Failed to read the last process exit info: ${compactError(error)}',
+      logLevel: LogLevel.warning,
+    );
+    return null;
   }
 }

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/link.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -9,10 +8,12 @@ void main() {
 
   late StreamController<Uri> links;
   late List<String> received;
+  late List<String> modules;
 
   setUp(() {
     links = StreamController<Uri>.broadcast();
     received = [];
+    modules = [];
     linkManager.uriLinkStream = () => links.stream;
   });
 
@@ -22,7 +23,7 @@ void main() {
   });
 
   Future<void> listen() async {
-    await linkManager.initAppLinksListen(received.add);
+    await linkManager.initAppLinksListen(received.add, modules.add);
   }
 
   Future<void> emit(String uri) async {
@@ -40,6 +41,7 @@ void main() {
     await emit('flclash://install-config?url=https://example.com/a.yaml');
 
     expect(received, ['https://example.com/a.yaml']);
+    expect(modules, isEmpty);
   });
 
   test('an install-config link without a url is ignored', () async {
@@ -96,6 +98,44 @@ void main() {
     },
   );
 
+  test('a module link of every scheme and form reports its url', () async {
+    await listen();
+    const url = 'https://example.com/a.sgmodule?b=1&c=2';
+
+    for (final scheme in protocolSchemes) {
+      for (final action in ['install-module', 'install-override']) {
+        await emit('$scheme://$action?url=${Uri.encodeQueryComponent(url)}');
+      }
+    }
+
+    expect(modules, List.filled(6, url));
+    expect(received, isEmpty);
+  });
+
+  test('a module link with an address it may not load is ignored', () async {
+    await listen();
+
+    for (final url in [
+      '',
+      'not-a-url',
+      'file:///etc/passwd',
+      'ftp://example.com/a.sgmodule',
+      'ss://abc@1.2.3.4:443',
+      'https://example.com/a\n',
+      'https://example.com/\u202Ea',
+      'https://example.com/\u200Ea',
+    ]) {
+      await emit(
+        'flclash://install-module?url=${Uri.encodeQueryComponent(url)}',
+      );
+    }
+    await emit('flclash://install-module');
+    await emit('surge://install-module?url=https://example.com/a');
+
+    expect(modules, isEmpty);
+    expect(received, isEmpty);
+  });
+
   test('a link for another host is ignored', () async {
     await listen();
 
@@ -123,43 +163,6 @@ void main() {
     await emit('https://install-config?url=https://example.com/a.yaml');
 
     expect(received, isEmpty);
-  });
-
-  group('androidLinks', () {
-    const channel = MethodChannel('test/link');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-
-    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
-    Future<void> push(String link) async {
-      await messenger.handlePlatformMessage(
-        channel.name,
-        channel.codec.encodeMethodCall(MethodCall('link', link)),
-        (_) {},
-      );
-    }
-
-    test('delivers the held links, then pushed ones', () async {
-      final calls = <String>[];
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        calls.add(call.method);
-        return ['flclash://install-config?url=https://example.com/a.yaml'];
-      });
-      final uris = <Uri>[];
-      final subscription = androidLinks(channel).listen(uris.add);
-      await pumpEventQueue();
-
-      await push('flclash://install-config?url=https://example.com/b.yaml');
-      await pumpEventQueue();
-
-      expect(calls, ['takeLinks']);
-      expect(uris.map((uri) => uri.queryParameters['url']), [
-        'https://example.com/a.yaml',
-        'https://example.com/b.yaml',
-      ]);
-      await subscription.cancel();
-    });
   });
 
   test('destroy stops delivery and is safe to repeat', () async {

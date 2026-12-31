@@ -9,10 +9,6 @@ class TaskPool {
   final Queue<Completer<void>> _waiting = Queue();
   int _active = 0;
 
-  int get activeCount => _active;
-
-  int get pendingCount => _waiting.length;
-
   Future<T> run<T>(Future<T> Function() task) async {
     if (_active >= concurrency || _waiting.isNotEmpty) {
       final waiter = Completer<void>();

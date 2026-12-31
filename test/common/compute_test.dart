@@ -31,7 +31,7 @@ void main() {
       final groups = [
         const Group(
           name: 'auto',
-          type: GroupType.URLTest,
+          type: GroupType.Selector,
           all: [
             Proxy(name: 'proxy-a', type: 'ss'),
             Proxy(name: 'proxy-b', type: 'ss'),
@@ -62,7 +62,7 @@ void main() {
         ),
         const Group(
           name: 'group-b',
-          type: GroupType.URLTest,
+          type: GroupType.Selector,
           testUrl: 'http://test-b.com',
           all: [Proxy(name: 'proxy-leaf', type: 'ss')],
         ),
@@ -141,7 +141,7 @@ void main() {
       final groups = [
         const Group(
           name: 'auto',
-          type: GroupType.URLTest,
+          type: GroupType.Selector,
           all: [Proxy(name: 'proxy-a', type: 'ss')],
         ),
       ];
@@ -174,7 +174,7 @@ void main() {
       final groups = [
         const Group(
           name: 'auto',
-          type: GroupType.URLTest,
+          type: GroupType.Selector,
           testUrl: 'http://group-test.com',
           all: [Proxy(name: 'proxy-a', type: 'ss')],
         ),
@@ -196,7 +196,7 @@ void main() {
       final groups = [
         const Group(
           name: 'auto',
-          type: GroupType.URLTest,
+          type: GroupType.Selector,
           all: [Proxy(name: 'proxy-a', type: 'ss')],
         ),
       ];
@@ -308,13 +308,9 @@ void main() {
       expect(group.getCurrentSelectedName('proxy-input'), 'proxy-fast');
     });
 
-    test('URLTest group falls back to proxyName when now is null', () {
+    test('URLTest group has none until a Core says so, whatever is pinned', () {
       const group = Group(name: 'auto', type: GroupType.URLTest);
-      expect(group.getCurrentSelectedName('proxy-input'), 'proxy-input');
-    });
-
-    test('URLTest group returns empty when both now and proxyName empty', () {
-      const group = Group(name: 'auto', type: GroupType.URLTest);
+      expect(group.getCurrentSelectedName('proxy-pinned'), '');
       expect(group.getCurrentSelectedName(''), '');
     });
 
@@ -417,6 +413,23 @@ void main() {
       ]);
     });
 
+    test('keeps the pin of a group that has no pick without a Core', () {
+      final auto = group.copyWith(name: 'auto', type: GroupType.URLTest);
+      final delayMap = {
+        defaultTestUrl: {'slow': -1},
+      };
+      List<String> shown(Group group) => [
+        for (final proxy in hide(
+          groups: [group],
+          delayMap: delayMap,
+          selectedMap: {'auto': 'slow'},
+        ).single.all)
+          proxy.name,
+      ];
+      expect(shown(auto), ['fast', 'slow', 'untested']);
+      expect(shown(auto.copyWith(now: 'fast')), ['fast', 'untested']);
+    });
+
     test('keeps built-in adapters a delay probe cannot reach', () {
       const withBuiltins = Group(
         name: 'sel',
@@ -467,6 +480,39 @@ void main() {
         },
       );
       expect(groups.first.all.map((proxy) => proxy.name), ['nested']);
+    });
+
+    test('drops an unavailable proxy untested unless it is selected', () {
+      final groups = [
+        group.copyWith(
+          all: [
+            ...group.all,
+            const Proxy(name: 'bad', type: 'ss', unavailable: 'why'),
+          ],
+        ),
+      ];
+      for (final delayMap in <DelayMap>[
+        {},
+        {
+          defaultTestUrl: {'fast': 120},
+        },
+      ]) {
+        List<String> shown(Map<String, String> selectedMap) => [
+          for (final proxy in hide(
+            groups: groups,
+            delayMap: delayMap,
+            selectedMap: selectedMap,
+          ).single.all)
+            proxy.name,
+        ];
+        expect(shown(const {}), ['fast', 'slow', 'untested']);
+        expect(shown(const {'sel': 'bad'}), [
+          'fast',
+          'slow',
+          'untested',
+          'bad',
+        ]);
+      }
     });
 
     test("reads a group's own test url", () {

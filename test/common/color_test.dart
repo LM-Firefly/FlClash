@@ -176,7 +176,11 @@ void main() {
   test('tinted washes the surfaces with the seed and keeps their tones', () {
     const blue = Color(0xFF007AFF);
     for (final brightness in Brightness.values) {
-      final vivid = seededColorScheme(seedColor: blue, brightness: brightness);
+      final vivid = seededColorScheme(
+        seedColor: blue,
+        brightness: brightness,
+        style: ColorStyle.vivid,
+      );
       final tinted = seededColorScheme(
         seedColor: blue,
         brightness: brightness,
@@ -212,6 +216,7 @@ void main() {
           final scheme = seededColorScheme(
             seedColor: seed,
             brightness: brightness,
+            style: ColorStyle.vivid,
           );
           final reason = '$seed $brightness';
 
@@ -234,8 +239,11 @@ void main() {
 
   test('status colors keep their hue whatever the seed and follow the '
       'brightness', () {
-    ColorScheme of(Color seed, Brightness brightness) =>
-        seededColorScheme(seedColor: seed, brightness: brightness);
+    ColorScheme of(Color seed, Brightness brightness) => seededColorScheme(
+      seedColor: seed,
+      brightness: brightness,
+      style: ColorStyle.vivid,
+    );
 
     final rose = of(const Color(0xFFE91E63), Brightness.light);
     final blue = of(const Color(0xFF03A9F4), Brightness.light);
@@ -260,8 +268,11 @@ void main() {
 
   test('a solid status fill is as vivid as a kept primary and stays readable '
       'under its content', () {
-    ColorScheme of(Color seed, Brightness brightness) =>
-        seededColorScheme(seedColor: seed, brightness: brightness);
+    ColorScheme of(Color seed, Brightness brightness) => seededColorScheme(
+      seedColor: seed,
+      brightness: brightness,
+      style: ColorStyle.vivid,
+    );
 
     final rose = of(const Color(0xFFE91E63), Brightness.light);
     final blue = of(const Color(0xFF03A9F4), Brightness.light);

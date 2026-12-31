@@ -1,10 +1,10 @@
 import 'dart:io';
 
+import 'package:bridge/window.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/models/config.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:native/window.dart';
 
 import '../helpers/fake_desktop_window.dart';
 
@@ -448,11 +448,20 @@ void main() {
     });
   });
 
-  test('maximized geometry is not captured', () async {
+  test('a maximized window keeps the size and place it had before', () async {
+    const normal = WindowProps(width: 800, height: 600, left: 90, top: 70);
     isMaximized = true;
+    final kept = await Window().captureNormalGeometry(normal);
+    expect(kept, normal.copyWith(maximized: true));
 
+    isMaximized = false;
+    final restored = await Window().captureNormalGeometry(kept!);
+    expect((restored?.maximized, restored?.size), (false, bounds.size));
+  });
+
+  test('a hidden window tells nothing of itself', () async {
+    isVisible = false;
     expect(await Window().captureNormalGeometry(const WindowProps()), isNull);
-    expect(fake.methods, isNot(contains('getBounds')));
   });
 
   test('fullscreen and minimized geometry are not captured', () async {
@@ -464,10 +473,80 @@ void main() {
     expect(await Window().captureNormalGeometry(const WindowProps()), isNull);
   });
 
+  test(
+    'a window left maximized is placed, then maximized as it shows',
+    () async {
+      const steps = {'setBounds', 'maximize', 'show'};
+      const kept = WindowProps(width: 900, height: 700, maximized: true);
+      await Window().init(0, kept);
+      await Window().hide();
+      expect(fake.methods.where(steps.contains), ['setBounds']);
+
+      await Window().show();
+      await Window().show();
+      final asked = fake.methods.where(steps.contains);
+      expect(asked, ['setBounds', 'maximize', 'show', 'show']);
+    },
+  );
+
+  test('a window opened blank stays as it was opened', () async {
+    final answer = fake.responder!;
+    fake.responder = (call) => call.method == 'isBlank' ? true : answer(call);
+    const moves = {'setBounds', 'center'};
+
+    await Window().init(0, const WindowProps(width: 900, height: 700));
+    expect(fake.methods.where(moves.contains), isEmpty);
+    expect(fake.methods, contains('setMinimumSize'));
+
+    isVisible = false;
+    await Window().showBeforeInit(onExit: () async {});
+    expect(fake.methods.where(moves.contains), isEmpty);
+    expect(fake.methods, contains('show'));
+
+    fake.responder = answer;
+    await Window().init(0, const WindowProps(width: 900, height: 700));
+    expect(fake.methods, contains('setBounds'));
+  });
+
+  test(
+    'a window opened blank where no screen shows its header is centered',
+    () async {
+      final answer = fake.responder!;
+      fake.responder = (call) => switch (call.method) {
+        'isBlank' || 'isPositionSupported' => true,
+        'getDisplays' => const [
+          DesktopDisplay(
+            bounds: Rect.fromLTWH(0, 0, 1920, 1080),
+            workArea: Rect.fromLTWH(0, 0, 1920, 1080),
+            isPrimary: true,
+          ),
+        ],
+        'getCursorPosition' => Offset.zero,
+        _ => answer(call),
+      };
+      const kept = WindowProps(width: 1280, height: 880, left: 100, top: 50);
+      Iterable<MethodCall> moves() =>
+          fake.calls.where((call) => call.method == 'setBounds');
+
+      await Window().init(0, kept);
+      expect(moves(), isEmpty);
+      await Window().init(0, kept.copyWith(left: 1900));
+      expect(moves().single.arguments, containsPair('x', 320.0));
+
+      fake.calls.clear();
+      isVisible = false;
+      await Window().showBeforeInit(onExit: () async {});
+      expect(moves(), isEmpty);
+      bounds = const Rect.fromLTWH(1900, 100, 1000, 800);
+      await Window().showBeforeInit(onExit: () async {});
+      expect(moves().single.arguments, containsPair('x', 460.0));
+    },
+  );
+
   test('the init failure window closes and quits through onExit', () async {
     var exits = 0;
 
-    await Window().showInitFailure(onExit: () async => exits++);
+    await Window().showBeforeInit(onExit: () async => exits++);
 
     MethodCall callOf(String method) =>
         fake.calls.firstWhere((call) => call.method == method);

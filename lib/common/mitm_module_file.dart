@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/string.dart';
-import 'package:fl_clash/common/yaml.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:path/path.dart' as p;
 
@@ -28,10 +27,22 @@ String mitmResourceName(String source, List<int> bytes) {
   return '${sha256.convert(bytes).toString().substring(0, 32)}$suffix';
 }
 
-/// The Core's own limit on a map-local file.
 /// What a module's `LANGUAGE` requirement reads, as Surge gives it.
 String get mitmModuleLanguage => Platform.localeName.replaceAll('_', '-');
 
+/// What a module's `SYSTEM_VERSION` requirement reads.
+String get mitmModuleSystemVersion => Platform.isMacOS || Platform.isIOS
+    ? surgeSystemVersion(Platform.operatingSystemVersion)
+    : '';
+
+/// As `Version 17.4.1 (Build 21E236)`, Surge's form: Apple words [reported] in
+/// the app's language.
+String surgeSystemVersion(String reported) {
+  final match = RegExp(r'(\d[\d.]*)\D+(\w+)').firstMatch(reported);
+  return match == null ? '' : 'Version ${match[1]} (Build ${match[2]})';
+}
+
+/// The Core's own limit on a map-local file.
 const maxMitmResourceSize = 16 << 20;
 
 bool isMitmResourceUrl(String text) =>
@@ -87,11 +98,8 @@ String mitmMapLocalLine(
 }
 
 /// [text] with [line] at the end of its [section], added after the others
-/// when missing; null for a Stash override, which has no sections.
-String? mitmAddLine(String text, String section, String line) {
-  if (_isStashOverride(text)) {
-    return null;
-  }
+/// when missing.
+String mitmAddLine(String text, String section, String line) {
   final lines = text.split('\n');
   bool isHeader(String line, [String? name]) {
     final title = _sectionPattern.firstMatch(line.trim())?.group(1);
@@ -113,6 +121,12 @@ String? mitmAddLine(String text, String section, String line) {
   return (lines..insert(end, line)).join('\n');
 }
 
+/// Control characters, and those that turn the direction of the text around
+/// them, so an address could read as another.
+final _hiddenChars = RegExp(
+  r'[\x00-\x1F\x7F-\x9F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]',
+);
+
 /// The module URLs a web URL or another app's install link names.
 List<String> mitmModuleUrls(String text) {
   final uri = Uri.tryParse(text.trim());
@@ -124,14 +138,17 @@ List<String> mitmModuleUrls(String text) {
     final urls = switch (uri.scheme) {
       'http' || 'https' when uri.host == 'link.stash.ws' => _stashLinkUrls(uri),
       'http' || 'https' => [text.trim()],
-      'surge' when action == 'install-module' => [?uri.queryParameters['url']],
+      'surge' ||
+      'flclash' ||
+      'clashmeta' ||
+      'clash' when action == 'install-module' => [?uri.queryParameters['url']],
       'loon' when action == 'import' => [?uri.queryParameters['plugin']],
       'shadowrocket' when action == 'install' => [
         ?uri.queryParameters['module'],
       ],
-      'stash' || 'clash' when action == 'install-override' => [
-        ?uri.queryParameters['url'],
-      ],
+      'stash' || 'flclash' || 'clashmeta' || 'clash'
+          when action == 'install-override' =>
+        [?uri.queryParameters['url']],
       'quantumult-x'
           when const {
             'add-resource',
@@ -140,7 +157,10 @@ List<String> mitmModuleUrls(String text) {
         _quantumultXRewrites(uri.queryParameters['remote-resource']),
       _ => const <String>[],
     };
-    return urls.where((url) => url.isUrl).toList();
+    return [
+      for (final url in urls)
+        if (!_hiddenChars.hasMatch(url)) url.trim(),
+    ].where((url) => isMitmResourceUrl(url) && url.isUrl).toList();
   } on FormatException {
     return const [];
   }
@@ -161,39 +181,11 @@ List<String> _quantumultXRewrites(String? resource) {
   final rewrites = json is Map ? json['rewrite_remote'] : null;
   return [
     if (rewrites is List)
-      for (final entry in rewrites.whereType<String>())
-        entry.split(',').first.trim(),
+      for (final entry in rewrites.whereType<String>()) entry.split(',').first,
   ];
 }
 
 final _sectionPattern = RegExp(r'^\[([^\]]+)\]$');
-
-bool _isStashOverride(String text) {
-  final lines = text.split(RegExp(r'\r\n|\r|\n'));
-  if (lines.any((line) => _sectionPattern.hasMatch(line.trim()))) {
-    return false;
-  }
-  try {
-    return switch (loadPlainYaml(text)) {
-      final Map<String, Object?> document => _stashKeys.any(
-        document.containsKey,
-      ),
-      _ => false,
-    };
-  } on FormatException {
-    return false;
-  }
-}
-
-const _stashKeys = {
-  'http',
-  'script-providers',
-  'cron',
-  'rules',
-  'tiles',
-  'dns',
-  'hosts',
-};
 
 String _field(String text) {
   if (text.isNotEmpty && !RegExp(r'[\s"]').hasMatch(text)) {

@@ -25,41 +25,7 @@ class MitmListEdit {
   final List<String> after;
 
   List<String> get values => [...before, ...after];
-
-  List<String>? get replacement => replace ? applyTo(const []) : null;
-
-  List<String> applyTo(List<String> current) =>
-      {...before, if (!replace) ...current, ...after}.toList();
-
-  MitmListEdit then(MitmListEdit next) => next.replace
-      ? next
-      : MitmListEdit(
-          replace: replace,
-          before: [...next.before, ...before],
-          after: [...after, ...next.after],
-        );
-
-  @override
-  bool operator ==(Object other) =>
-      other is MitmListEdit &&
-      other.replace == replace &&
-      _sameList(other.before, before) &&
-      _sameList(other.after, after);
-
-  @override
-  int get hashCode =>
-      Object.hash(replace, Object.hashAll(before), Object.hashAll(after));
 }
-
-bool _sameList(List<String> a, List<String> b) =>
-    a.length == b.length &&
-    Iterable.generate(a.length).every((index) => a[index] == b[index]);
-
-bool _sameMap(Map<String, List<String>> a, Map<String, List<String>> b) =>
-    a.length == b.length &&
-    a.entries.every(
-      (entry) => b[entry.key] != null && _sameList(entry.value, b[entry.key]!),
-    );
 
 List<String> _listOf(Object? value) => switch (value) {
   final List list => [for (final item in list) '$item'],
@@ -150,55 +116,6 @@ class MitmNetwork {
     ])
       if (editOf(key) case final edit?) MitmNetworkChange(key, edit: edit),
   ];
-
-  static MitmNetwork merge(Iterable<MitmNetwork> modules) {
-    MitmListEdit? fold(MitmListEdit? Function(MitmNetwork module) of) =>
-        modules.fold<MitmListEdit?>(
-          null,
-          (merged, module) => switch (of(module)) {
-            final next? => merged?.then(next) ?? next,
-            null => merged,
-          },
-        );
-    return MitmNetwork(
-      nameserver: fold((module) => module.nameserver),
-      defaultNameserver: fold((module) => module.defaultNameserver),
-      fakeIpFilter: fold((module) => module.fakeIpFilter),
-      nameserverPolicy: {
-        for (final module in modules) ...module.nameserverPolicy,
-      },
-      hosts: {for (final module in modules) ...module.hosts},
-      routeAddress: {
-        for (final module in modules) ...module.routeAddress,
-      }.toList(),
-      routeExcludeAddress: fold((module) => module.routeExcludeAddress),
-      bypassDomain: fold((module) => module.bypassDomain),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is MitmNetwork &&
-      other.nameserver == nameserver &&
-      other.defaultNameserver == defaultNameserver &&
-      other.fakeIpFilter == fakeIpFilter &&
-      _sameMap(other.nameserverPolicy, nameserverPolicy) &&
-      _sameMap(other.hosts, hosts) &&
-      _sameList(other.routeAddress, routeAddress) &&
-      other.routeExcludeAddress == routeExcludeAddress &&
-      other.bypassDomain == bypassDomain;
-
-  @override
-  int get hashCode => Object.hash(
-    nameserver,
-    defaultNameserver,
-    fakeIpFilter,
-    Object.hashAll(nameserverPolicy.keys),
-    Object.hashAll(hosts.keys),
-    Object.hashAll(routeAddress),
-    routeExcludeAddress,
-    bypassDomain,
-  );
 }
 
 class MitmNetworkChange {

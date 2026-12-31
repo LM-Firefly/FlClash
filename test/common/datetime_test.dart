@@ -6,13 +6,6 @@ import '../helpers/test_app.dart';
 
 void main() {
   group('DateTimeExtension', () {
-    test('detects dates before now', () {
-      expect(
-        DateTime.now().subtract(const Duration(milliseconds: 1)).isBeforeNow,
-        isTrue,
-      );
-    });
-
     test('formats date, full datetime, and time slices', () {
       final dateTime = DateTime(2026, 5, 27, 14, 3, 9);
 

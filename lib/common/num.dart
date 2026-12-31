@@ -35,18 +35,4 @@ extension NumExt on num {
       unit: units[unitIndex].name,
     );
   }
-
-  TrafficShow get shortTraffic {
-    const units = TrafficUnit.values;
-    var size = toDouble();
-    var unitIndex = 0;
-    while (size >= 1024 && unitIndex < units.length - 1) {
-      size /= 1024;
-      unitIndex++;
-    }
-    return TrafficShow(
-      value: size.toStringAsFixed(0),
-      unit: ' ${units[unitIndex].name}',
-    );
-  }
 }
