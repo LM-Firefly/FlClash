@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/run.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
@@ -17,26 +18,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'card.dart';
 import 'profile_detail.dart';
 import 'package:prism_ui/prism_ui.dart';
-
-typedef _Usage = ({int used, int total, double share});
-
-_Usage? _usageOf(Profile? profile) {
-  final info = profile?.subscriptionInfo;
-  if (info == null || info.total <= 0) {
-    return null;
-  }
-  final used = info.upload + info.download;
-  return (
-    used: used,
-    total: info.total,
-    share: (used / info.total).clamp(0.0, 1.0).toDouble(),
-  );
-}
-
-DateTime? _expiryOf(Profile? profile) {
-  final expire = profile?.subscriptionInfo?.expire ?? 0;
-  return expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire * 1000) : null;
-}
 
 int _daysLeft(DateTime expiry) =>
     math.max(0, expiry.difference(DateTime.now()).inDays);
@@ -57,12 +38,6 @@ void _openProfile(BuildContext context, Profile? profile) {
 
 const _nearlyUsedShare = 0.9;
 
-String _sourceOf(BuildContext context, ProfileType type) => switch (type) {
-  ProfileType.url => context.appLocalizations.remote,
-  ProfileType.file => context.appLocalizations.local,
-  ProfileType.custom => context.appLocalizations.custom,
-};
-
 class ProfilesCard extends ConsumerWidget {
   const ProfilesCard({super.key});
 
@@ -78,9 +53,9 @@ class ProfilesCard extends ConsumerWidget {
     final switchable = ref.watch(
       profilesProvider.select((profiles) => profiles.length > 1),
     );
-    final usage = _usageOf(profile);
-    final expiry = _expiryOf(profile);
-    final updatedAt = profile?.lastUpdateDate;
+    final subscription = profile?.subscriptionInfo;
+    final usage = subscription?.usage;
+    final expiry = subscription?.expireDate;
     final label = DashboardText.label(context);
     final figure = mobile
         ? AppTextStyle.title3
@@ -88,25 +63,18 @@ class ProfilesCard extends ConsumerWidget {
     final name = mobile || !compact
         ? AppTextStyle.headline
         : AppTextStyle.callout;
-    final endText = switch ((profile, expiry)) {
-      (_, final expiry?) => appLocalizations.profileDaysLeft(_daysLeft(expiry)),
-      (final profile?, null) => _sourceOf(context, profile.type),
-      _ => null,
-    };
-    final Widget? end = switch ((endText, expiry)) {
-      (final text?, final expiry?) => Tooltip(
-        message: _expiryText(context, expiry),
-        child: Text(
-          text,
-          maxLines: 1,
-          style: _daysLeft(expiry) <= _soonDays
-              ? label.copyWith(color: DashboardColors.of(context).warn)
-              : label,
-        ),
-      ),
-      (final text?, null) => Text(text, maxLines: 1, style: label),
-      _ => null,
-    };
+    final Widget? days = expiry == null
+        ? null
+        : Tooltip(
+            message: _expiryText(context, expiry),
+            child: Text(
+              appLocalizations.profileDaysLeft(_daysLeft(expiry)),
+              maxLines: 1,
+              style: _daysLeft(expiry) <= _soonDays
+                  ? label.copyWith(color: DashboardColors.of(context).warn)
+                  : label,
+            ),
+          );
     final sync = profile != null && profile.type == ProfileType.url
         ? _SyncButton(profile: profile)
         : null;
@@ -114,7 +82,8 @@ class ProfilesCard extends ConsumerWidget {
       children: [
         Flexible(
           child: EmojiText(
-            profile?.realLabel ?? appLocalizations.addProfile,
+            profile?.realLabel ??
+                appLocalizations.nullTip(appLocalizations.profile),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: name.of(context, emphasized: true),
@@ -167,46 +136,25 @@ class ProfilesCard extends ConsumerWidget {
             ],
           ),
           SizedBox(height: mobile ? 12 : 10),
-          if (compact && end != null)
-            DashboardCappedRow(spacing: _rowGap, start: nameRow, end: end)
+          if (usage == null && days != null)
+            DashboardCappedRow(spacing: _rowGap, start: nameRow, end: days)
           else
             nameRow,
-          if (profile != null && !compact)
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final time = updatedAt?.getLastUpdateTimeDesc(context);
-                final updated = time == null
-                    ? null
-                    : appLocalizations.profileUpdatedAt(time);
-                final fits =
-                    updated == null ||
-                    _widthOf(updated, label) +
-                            _rowGap +
-                            _widthOf(endText ?? '', label) <=
-                        constraints.maxWidth;
-                return Row(
-                  spacing: _rowGap,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        (fits ? updated : time) ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: label,
-                      ),
-                    ),
-                    ?end,
-                  ],
-                );
-              },
-            ),
-          if (profile != null) ...[
-            if (mobile) const SizedBox(height: 14) else const Spacer(),
-            if (usage != null)
-              _UsageMeter(usage: usage, figure: figure, gap: mobile ? 8 : 6)
-            else
-              _ConfigStats(figure: figure),
-          ],
+          if (!mobile)
+            const Spacer()
+          else
+            SizedBox(height: profile == null ? 11 : 14),
+          if (profile == null)
+            _AddProfileButton(compact: compact)
+          else if (subscription != null && usage != null)
+            _UsageMeter(
+              info: subscription,
+              usage: usage,
+              days: days,
+              gap: mobile ? 11 : 6,
+            )
+          else
+            _ConfigStats(figure: figure),
         ],
       ),
     );
@@ -215,8 +163,49 @@ class ProfilesCard extends ConsumerWidget {
 
 const _rowGap = 12.0;
 
-double _widthOf(String text, TextStyle style) =>
-    globalState.measure.computeTextSize(Text(text, style: style)).width;
+typedef ProfileStats = ({int groups, int proxies, int rules});
+
+ProfileStats profileStatsOf(
+  AppliedSummary counts,
+  List<ExternalProvider> providers,
+) {
+  final providedProxies = providers
+      .where((provider) => provider.kind == ProviderKind.proxy)
+      .fold(0, (sum, provider) => sum + provider.count);
+  return (
+    groups: counts.groups,
+    proxies: counts.proxies + providedProxies,
+    rules: counts.rules,
+  );
+}
+
+class _AddProfileButton extends StatelessWidget {
+  const _AddProfileButton({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    // The button fills one level above the surface it stands on.
+    return SurfaceScope(
+      level: SurfaceLevel.card,
+      child: LayoutBuilder(
+        builder: (context, constraints) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: TonalButton(
+              size: compact ? TonalButtonSize.section : TonalButtonSize.bar,
+              glyph: AppGlyphs.addCircle,
+              label: context.appLocalizations.addProfile,
+              onPressed: () => _openProfile(context, null),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _SyncButton extends ConsumerWidget {
   const _SyncButton({required this.profile});
@@ -240,20 +229,16 @@ class _SyncButton extends ConsumerWidget {
   }
 }
 
-class _ConfigStats extends ConsumerStatefulWidget {
+class _ConfigStats extends ConsumerWidget {
   const _ConfigStats({required this.figure});
 
   final AppTextStyle figure;
 
   @override
-  ConsumerState<_ConfigStats> createState() => _ConfigStatsState();
-}
-
-class _ConfigStatsState extends ConsumerState<_ConfigStats>
-    with ConfigCountsWatch<_ConfigStats> {
-  @override
-  Widget build(BuildContext context) {
-    watchConfigCounts();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final configCounts = ref.watch(
+      runStateProvider.select((run) => run.applied.counts),
+    );
     final providers = ref.watch(providersProvider);
     final appLocalizations = context.appLocalizations;
     final stats = switch (configCounts) {
@@ -262,7 +247,7 @@ class _ConfigStatsState extends ConsumerState<_ConfigStats>
     };
     final figure = DashboardText.figure(
       context,
-      widget.figure,
+      this.figure,
     ).copyWith(letterSpacing: 0);
     final label = DashboardText.label(context);
     Widget item(
@@ -322,74 +307,59 @@ class _ConfigStatsState extends ConsumerState<_ConfigStats>
 
 class _UsageMeter extends StatelessWidget {
   const _UsageMeter({
+    required this.info,
     required this.usage,
-    required this.figure,
+    required this.days,
     required this.gap,
   });
 
-  final _Usage usage;
-  final AppTextStyle figure;
+  final SubscriptionInfo info;
+  final double usage;
+  final Widget? days;
   final double gap;
 
   @override
   Widget build(BuildContext context) {
+    final traffic = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: dashboardTraffic(info.used),
+              style: AppTextStyle.footnote
+                  .of(context, emphasized: true)
+                  .toTabular
+                  .copyWith(color: context.colorScheme.onSurface),
+            ),
+            TextSpan(
+              text: ' / ${dashboardTraffic(info.total)}',
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .toTabular
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+        maxLines: 1,
+      ),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final percent = DashboardText.figure(
-              context,
-              figure,
-            ).copyWith(letterSpacing: 0);
-            final unit = DashboardText.unit(context, AppTextStyle.footnote);
-            final used = ' ${context.appLocalizations.usedShort}';
-            final traffic =
-                '${dashboardTraffic(usage.used)} / ${dashboardTraffic(usage.total)}';
-            final trafficStyle = AppTextStyle.footnote
-                .of(context)
-                .toTabular
-                .copyWith(color: context.colorScheme.onSurfaceVariant);
-            final showUnit =
-                _widthOf(usage.share.percentText, percent) +
-                    _widthOf(used, unit) +
-                    _rowGap +
-                    _widthOf(traffic, trafficStyle) <=
-                constraints.maxWidth;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              spacing: _rowGap,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: usage.share.percentText, style: percent),
-                      if (showUnit) TextSpan(text: used, style: unit),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    traffic,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: trafficStyle,
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
+        if (days case final days?)
+          DashboardCappedRow(spacing: _rowGap, start: traffic, end: days)
+        else
+          traffic,
         SizedBox(height: gap),
         SizedBox(
           height: 12,
           child: CustomPaint(
             painter: _WavyProgressPainter(
-              value: usage.share,
-              active: usage.share >= _nearlyUsedShare
+              value: usage,
+              active: usage >= _nearlyUsedShare
                   ? DashboardColors.of(context).warn
                   : context.colorScheme.primary,
               track: DashboardColors.of(context).tone2,
