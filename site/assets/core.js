@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const { traceShape } = globalThis.FlClashForms;
+  const { traceShape, blendShape } = globalThis.FlClashForms;
   const TAU = Math.PI * 2;
   const unit = (value) => Math.min(Math.max(value, 0), 1);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -197,7 +197,8 @@
         size: lerp(Math.min(first.size * u, s.room), s.reference, side),
         turn: even(s.time * first.turn + s.at * first.by),
       };
-      const [from, to, t] = side < 1 ? ['cookie12', s.form[0], side] : s.form;
+      const figure = side > 0 && side < 1 ? blendShape(...s.form) : s.form[0];
+      const [from, to, t] = side < 1 ? ['cookie12', figure, side] : s.form;
       traceShape(ctx, from, to, t, outer);
       ctx.fill();
       if (side < 1) others.forEach(layer);
@@ -218,7 +219,7 @@
         size: lerp(Math.min(1.1 * u * s.beat, s.room * 0.5), s.reference * Math.sqrt(s.share), side),
         turn: even(s.at * 5),
       };
-      const [a, b, k] = side <= 0 ? s.core : side < 1 ? [s.core[1], s.form[0], side] : s.form;
+      const [a, b, k] = side <= 0 ? s.core : side < 1 ? [blendShape(...s.core), figure, side] : s.form;
       traceShape(ctx, a, b, k, inner);
       ctx.fill();
       if (side > 0.6) {

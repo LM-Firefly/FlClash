@@ -278,6 +278,11 @@ svg {
   scroll-snap-align: start;
 }
 
+/* A section that shows one item at a time: 1.07 screens from item to item, and a little for the last one to rest. */
+.live :is(.core, .ui, .theme, .feat) {
+  height: calc((107 * var(--items) + 1) * var(--vh));
+}
+
 .stops {
   position: absolute;
   top: 0;
@@ -928,7 +933,6 @@ svg {
 
 .live .core {
   z-index: 1;
-  height: calc(740 * var(--vh));
   margin-top: calc(-100 * var(--vh));
 }
 
@@ -2395,10 +2399,6 @@ svg {
   position: relative;
 }
 
-.live .ui {
-  height: calc(450 * var(--vh));
-}
-
 .ui .pin {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
@@ -2717,6 +2717,14 @@ svg {
   fill: var(--card);
 }
 
+.comb-was {
+  stroke: color-mix(in srgb, var(--on-surface) 55%, var(--page));
+  stroke-width: 3;
+  stroke-dasharray: 3 9;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
 .comb-hair {
   stroke: color-mix(in srgb, var(--primary) 55%, var(--page));
   stroke-width: 2;
@@ -2759,6 +2767,11 @@ svg {
   transition: background-color 0.3s, color 0.3s, border-radius 0.5s var(--spring);
 }
 
+.comb-key span:first-child:not(.on) {
+  outline: 3px dotted color-mix(in srgb, var(--on-surface) 55%, var(--page));
+  outline-offset: -3px;
+}
+
 .comb-key .on {
   border-radius: 24px;
   background: var(--primary);
@@ -2767,12 +2780,9 @@ svg {
 
 /* ---- Theme ---- */
 
-.live .theme {
-  height: calc(255 * var(--vh));
-}
-
 .skins,
-.skins > * {
+.skin,
+.skin > * {
   position: absolute;
   inset: 0;
 }
@@ -2781,11 +2791,11 @@ svg {
   isolation: isolate;
 }
 
-.skin {
+.skin-face {
   background: var(--primary-container);
 }
 
-.skin-front {
+.skin-rim {
   background: var(--primary);
 }
 
@@ -2856,10 +2866,6 @@ svg {
 }
 
 /* ---- Features ---- */
-
-.live .feat {
-  height: calc(320 * var(--vh));
-}
 
 .feat .view-text {
   color: var(--on-surface-variant);
