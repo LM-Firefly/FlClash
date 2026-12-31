@@ -108,7 +108,7 @@ Future<void> _pumpDock(WidgetTester tester, List<String> labels) {
           child: NavigationDock(
             destinations: [
               for (final label in labels)
-                NavigationDockDestination(glyph: AppGlyphs.tools, label: label),
+                NavigationDestination(glyph: AppGlyphs.tools, label: label),
             ],
             selectedIndex: 0,
             onSelected: (_) {},
@@ -576,10 +576,7 @@ Future<ValueNotifier<int>> _pumpSelectableDock(
             builder: (_, index, _) => NavigationDock(
               destinations: [
                 for (final label in labels)
-                  NavigationDockDestination(
-                    glyph: AppGlyphs.tools,
-                    label: label,
-                  ),
+                  NavigationDestination(glyph: AppGlyphs.tools, label: label),
               ],
               selectedIndex: index,
               onSelected: (index) => selected.value = index,
@@ -809,8 +806,8 @@ void main() {
           ),
           child: NavigationDock(
             destinations: const [
-              NavigationDockDestination(glyph: AppGlyphs.dashboard, label: 'a'),
-              NavigationDockDestination(glyph: AppGlyphs.tools, label: 'b'),
+              NavigationDestination(glyph: AppGlyphs.dashboard, label: 'a'),
+              NavigationDestination(glyph: AppGlyphs.tools, label: 'b'),
             ],
             selectedIndex: 0,
             onSelected: (_) {},
@@ -1142,7 +1139,7 @@ void main() {
   });
 
   testWidgets('a drag across destinations of unequal width settles on the one '
-      'whose center is nearest', (tester) async {
+      'whose cell it stops in', (tester) async {
     tester.view.physicalSize = const Size(440, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -1164,8 +1161,8 @@ void main() {
 
     for (final (from, to, share, settled) in [
       (0, 3, 1.0, 3),
-      (3, 4, 0.4, 3),
-      (3, 4, 0.6, 4),
+      (3, 4, 0.6, 3),
+      (3, 4, 0.75, 4),
       (4, 1, 1.0, 1),
     ]) {
       final end = centerOf(from) + (centerOf(to) - centerOf(from)) * share;
@@ -1404,7 +1401,7 @@ void main() {
               child: Row(
                 children: [
                   ElasticButton(
-                    child: IconButton.filled(
+                    child: IconButton(
                       tooltip: _addLabel,
                       onPressed: () {},
                       icon: const GlyphIcon(AppGlyphs.add),
