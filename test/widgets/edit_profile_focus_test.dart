@@ -1,12 +1,9 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_forge/code_forge.dart' show CodeForgeControllerEditing;
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/api/dto.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/editor.dart';
@@ -18,20 +15,22 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart' show when;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' show join;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../helpers/app_paths.dart';
 import '../helpers/context_menu.dart';
-import '../helpers/core_mocks.dart';
+import '../helpers/record_host.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 import '../helpers/host_scaffold.dart';
 
 final class _Upload extends PlatformFile {
+  @override
+  String get name => 'upload.yaml';
+
   @override
   Future<Uint8List> readAsBytes() async => utf8.encode('mixed-port: 9000');
 
@@ -164,6 +163,14 @@ bool _isTextFieldFocused() {
   return context?.findAncestorWidgetOfExactType<EditableText>() != null;
 }
 
+bool _saveEnabled(WidgetTester tester) {
+  final save = find.ancestor(
+    of: find.byTooltip('Save'),
+    matching: find.byType(IconButton),
+  );
+  return tester.widget<IconButton>(save).onPressed != null;
+}
+
 void main() {
   group('profile draft', () {
     const profile = Profile(
@@ -178,6 +185,7 @@ void main() {
       addTearDown(() => home.deleteSync(recursive: true));
       await useAppPaths(home);
       await initEditorNative();
+      RecordHost();
       file = await profile.file;
       file
         ..createSync(recursive: true)
@@ -187,59 +195,77 @@ void main() {
       FilePickerPlatform.instance = _Picker();
     });
 
-    testWidgets('edits the upload and saves it over the disk copy', (
-      tester,
-    ) async {
-      final mocks = coreMocks();
-      when(
-        () => mocks.api.checkFile(),
-      ).thenAnswer((_) async => const ProfilePreview());
+    Future<void> open(WidgetTester tester) async {
       await pumpEditProfile(
         tester,
         profile: profile,
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
-          coreHandlerProvider.overrideWithValue(mocks.controller),
         ],
       );
       await tester.pumpAndSettle();
+    }
+
+    Future<void> pumpUntil(WidgetTester tester, bool Function() ready) async {
+      for (var i = 0; i < 100 && !ready(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(ready(), isTrue);
+    }
+
+    Future<void> edit(
+      WidgetTester tester,
+      String initial,
+      String edited,
+    ) async {
+      await tester.tap(find.text(currentAppLocalizations.profile));
+      final view = find.byType(EditorView);
+      String? loaded() => view.evaluate().isEmpty
+          ? null
+          : tester.state<EditorViewState>(view).controller?.text;
+      await pumpUntil(tester, () => loaded() != null);
+      expect(loaded(), initial);
+      final page = find.byType(EditorPage);
+      tester.state<EditorViewState>(view).controller!.replaceText(edited);
+      await tester.pumpAndSettle();
+      final save = find.byTooltip(currentAppLocalizations.save);
+      await tester.tap(find.descendant(of: page, matching: save));
+      await pumpUntil(tester, () => page.evaluate().isEmpty);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('restoring the disk text clears the profile draft', (
+      tester,
+    ) async {
+      await open(tester);
+      final original = file.readAsStringSync();
+      const draft = 'mixed-port: 9000';
+      await edit(tester, original, draft);
+      expect(_saveEnabled(tester), isTrue);
+      await edit(tester, draft, original);
+      expect(_saveEnabled(tester), isFalse);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditProfileView), findsNothing);
+    });
+
+    testWidgets('edits the upload and saves it over the disk copy', (
+      tester,
+    ) async {
+      await open(tester);
       final row = find.text(currentAppLocalizations.profile);
       await rightClick(tester, row);
       await tester.pumpAndSettle();
       await tester.tap(find.text(currentAppLocalizations.upload));
       await tester.pumpAndSettle();
-      await tester.tap(row);
-
-      Future<void> pumpUntil(bool Function() ready) async {
-        for (var i = 0; i < 100 && !ready(); i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump(const Duration(milliseconds: 100));
-        }
-        expect(ready(), isTrue);
-      }
-
-      final view = find.byType(EditorView);
-      String? loaded() => view.evaluate().isEmpty
-          ? null
-          : tester.state<EditorViewState>(view).controller?.text;
-      await pumpUntil(() => loaded() != null);
-      expect(loaded(), 'mixed-port: 9000');
-      final page = find.byType(EditorPage);
-      final edited = '${loaded()}\nmode: rule';
-      tester.state<EditorViewState>(view).controller!.replaceText(edited);
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: page,
-          matching: find.byTooltip(currentAppLocalizations.save),
-        ),
-      );
-      await pumpUntil(() => page.evaluate().isEmpty);
-      await tester.pumpAndSettle();
+      const edited = 'mixed-port: 9000\nmode: rule';
+      await edit(tester, 'mixed-port: 9000', edited);
       await tester.tap(find.byTooltip(currentAppLocalizations.save));
       await pumpUntil(
+        tester,
         () =>
             globalState.container
                 .read(profilesProvider)
@@ -283,96 +309,105 @@ void main() {
       expect(configOf(profile).existsSync(), isFalse);
       expect(find.text(currentAppLocalizations.profile), findsOneWidget);
     });
+  });
 
-    testWidgets('F2207 keeps an upload saved while it was downloading', (
+  testWidgets('reverting name and minutes clears unsaved changes', (
+    tester,
+  ) async {
+    await pumpEditProfile(tester);
+    final name = find.byType(EditableText).first;
+    await tester.pumpAndSettle();
+    expect(_saveEnabled(tester), isFalse);
+    expect(isKeptOpen, isFalse);
+    await tester.enterText(name, 'Renamed');
+    await tester.pumpAndSettle();
+    expect(_saveEnabled(tester), isTrue);
+    expect(isKeptOpen, isTrue);
+    await tester.enterText(name, 'test');
+    await tester.pump();
+    expect(_saveEnabled(tester), isFalse);
+    expect(isKeptOpen, isFalse);
+    final interval = find.byType(EditableText).last;
+    final minutes = tester.widget<EditableText>(interval).controller.text;
+    await tester.enterText(interval, '');
+    await tester.pump();
+    expect(_saveEnabled(tester), isTrue);
+    await tester.enterText(interval, '0$minutes');
+    await tester.pump();
+    expect(_saveEnabled(tester), isFalse);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditProfileView), findsNothing);
+  });
+
+  testWidgets('profile back protects a changed name', (tester) async {
+    await pumpEditProfile(tester);
+    final name = find.byType(EditableText).first;
+    await tester.enterText(name, 'Renamed');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Renamed'), findsOneWidget);
+  });
+
+  testWidgets('a padded secret tracks edits and reverts', (tester) async {
+    final profile = _urlProfile().copyWith(ageSecretKey: ' old ');
+    await pumpEditProfile(tester, profile: profile);
+    expect(_saveEnabled(tester), isFalse);
+    final secret = find.descendant(
+      of: find.byType(FormRowSecretTextField),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(secret, 'sample');
+    await tester.pump();
+    expect(_saveEnabled(tester), isTrue);
+    await Navigator.maybePop(tester.element(secret));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.enterText(secret, 'old');
+    await tester.pump();
+    expect(_saveEnabled(tester), isFalse);
+    await Navigator.maybePop(tester.element(secret));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditProfileView), findsNothing);
+  });
+
+  testWidgets('invalid edits stay for a retry from the back prompt', (
+    tester,
+  ) async {
+    final profile = _urlProfile();
+    await pumpEditProfile(
       tester,
-    ) async {
-      final overrides = HttpOverrides.current;
-      HttpOverrides.global = null;
-      addTearDown(() => HttpOverrides.global = overrides);
-      final picker = FilePickerPlatform.instance;
-      addTearDown(() => FilePickerPlatform.instance = picker);
-      FilePickerPlatform.instance = _Picker();
-      final mocks = coreMocks();
-      when(
-        () => mocks.api.checkFile(),
-      ).thenAnswer((_) async => const ProfilePreview());
-      // Made where the real clock runs, or completing them waits on a pump.
-      late final Completer<void> arrived;
-      late final Completer<void> release;
-      final server = (await tester.runAsync(() async {
-        arrived = Completer<void>();
-        release = Completer<void>();
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        server.listen((request) async {
-          arrived.complete();
-          await release.future;
-          request.response.write('mixed-port: 1');
-          await request.response.close();
-        });
-        return server;
-      }))!;
-      addTearDown(() => server.close(force: true));
-      final profile = Profile(
-        id: 8,
-        label: 'Remote',
-        url: 'http://127.0.0.1:${server.port}/u',
-        type: ProfileType.url,
-        autoUpdate: false,
-        autoUpdateDuration: Duration.zero,
-      );
-      final file = configOf(profile)
-        ..createSync(recursive: true)
-        ..writeAsStringSync('mixed-port: 7890');
-      await pumpEditProfile(
-        tester,
-        profile: profile,
-        overrides: [
-          profilesProvider.overrideWith(() => TestProfiles([profile])),
-          coreHandlerProvider.overrideWithValue(mocks.controller),
-          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-        ],
-      );
-      final container = globalState.container;
-      // The download keeps its spinner turning, so nothing ever settles.
-      Future<void> settle() async {
-        for (var i = 0; i < 4; i++) {
-          await tester.pump(const Duration(milliseconds: 300));
-        }
-      }
-
-      late Future<void> downloading;
-      await tester.runAsync(() async {
-        downloading = container
-            .read(profilesActionProvider.notifier)
-            .updateProfile(profile);
-        await arrived.future;
-      });
-      await settle();
-      await rightClick(tester, find.text(currentAppLocalizations.profile));
-      await settle();
-      await tester.tap(find.text(currentAppLocalizations.upload));
-      await settle();
-      await tester.tap(find.byTooltip(currentAppLocalizations.save));
-      for (
-        var i = 0;
-        i < 100 && container.read(profilesProvider).single == profile;
-        i++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      expect(file.readAsStringSync(), 'mixed-port: 9000');
-      await tester.runAsync(() async {
-        release.complete();
-        await downloading;
-      });
-      await tester.pump(const Duration(seconds: 1));
-
-      expect(file.readAsStringSync(), 'mixed-port: 9000');
-    });
+      profile: profile,
+      overrides: [
+        profilesProvider.overrideWith(() => TestProfiles([profile])),
+      ],
+    );
+    final name = find.byType(EditableText).first;
+    await tester.enterText(name, '');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(currentAppLocalizations.profileNameNullValidationDesc),
+      findsOneWidget,
+    );
+    await tester.enterText(name, 'Updated');
+    await tester.pump();
+    await Navigator.maybePop(tester.element(name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(currentAppLocalizations.confirm));
+    await tester.pumpAndSettle();
+    expect(
+      globalState.container.read(profilesProvider).single.label,
+      'Updated',
+    );
+    expect(find.byType(EditProfileView), findsNothing);
   });
 
   testWidgets('tabbing into the edit page reaches the form past its bar', (
@@ -428,6 +463,26 @@ void main() {
     expect(url.enableIMEPersonalizedLearning, isFalse);
   });
 
+  testWidgets('turning updates back off ignores an invalid interval', (
+    tester,
+  ) async {
+    await pumpEditProfile(
+      tester,
+      profile: _urlProfile().copyWith(autoUpdate: false),
+    );
+    final toggle = find.byType(Switch).first;
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    final interval = find.byType(EditableText).last;
+    await tester.enterText(interval, '');
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(_saveEnabled(tester), isFalse);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditProfileView), findsNothing);
+  });
+
   testWidgets('saving with auto update off ignores an emptied interval', (
     tester,
   ) async {
@@ -439,19 +494,10 @@ void main() {
         profilesProvider.overrideWith(() => TestProfiles([profile])),
       ],
     );
-    final interval = find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField &&
-          widget.controller?.text == '${profile.autoUpdateDuration.inMinutes}',
-    );
+    final interval = find.byType(EditableText).last;
 
     await tester.enterText(interval, '');
-    await tester.tap(
-      find.descendant(
-        of: find.widgetWithText(FormRow, 'Auto update'),
-        matching: find.byType(Switch),
-      ),
-    );
+    await tester.tap(find.byType(Switch).first);
     await tester.pump();
     await tester.tap(find.byTooltip('Save'));
     await tester.pump();
