@@ -1,15 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:fl_clash/common/app_localizations.dart';
-import 'package:fl_clash/common/app_update.dart';
-import 'package:fl_clash/common/exception.dart';
+import 'package:fl_clash/host/app_update.dart';
 import 'package:fl_clash/common/l10n_labels.dart';
-import 'package:fl_clash/common/request.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/host/run.dart' show OutboundRef, ProfilePreview;
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/mitm.dart';
@@ -17,7 +13,6 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/about.dart';
-import 'package:fl_clash/views/config/rules.dart';
 import 'package:fl_clash/views/config/scripts.dart';
 import 'package:fl_clash/views/profiles/extend/added_rules.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
@@ -31,30 +26,16 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../helpers/added_rules_page.dart';
 import '../helpers/context_menu.dart';
+import '../helpers/core_mocks.dart';
 import '../helpers/glyph_finders.dart';
+import '../helpers/host.dart';
 import '../helpers/module_reads.dart';
+import '../helpers/selection_sheet.dart';
+import '../helpers/shown_update.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_database_providers.dart';
 import '../plugins/code_forge/support.dart';
 import '../helpers/host_scaffold.dart';
-
-class _PendingAdapter implements HttpClientAdapter {
-  final response = Completer<ResponseBody>();
-  int requests = 0;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) {
-    requests++;
-    return response.future;
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
 
 class _TestScripts extends Scripts {
   _TestScripts(this.initial);
@@ -122,6 +103,18 @@ void main() {
     );
   });
 
+  Future<ProviderContainer> pumpProxiesPage(WidgetTester tester) async {
+    final container = containerFor(tester, overrides: listedByCore);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: ProxiesView()),
+      ),
+    );
+    await tester.pump();
+    return container;
+  }
+
   Future<void> openProxiesMenu(WidgetTester tester) async {
     await tester.tap(
       find.descendant(
@@ -138,15 +131,7 @@ void main() {
   testWidgets('the proxies menu picks the style from a sub menu', (
     tester,
   ) async {
-    final container = containerFor(tester);
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const TestApp(child: ProxiesView()),
-      ),
-    );
-    await tester.pump();
+    final container = await pumpProxiesPage(tester);
     final l10n = currentAppLocalizations;
 
     await openProxiesMenu(tester);
@@ -174,15 +159,7 @@ void main() {
   testWidgets('the proxies menu sorts by delay and hides timed-out proxies', (
     tester,
   ) async {
-    final container = containerFor(tester);
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const TestApp(child: ProxiesView()),
-      ),
-    );
-    await tester.pump();
+    final container = await pumpProxiesPage(tester);
     final l10n = currentAppLocalizations;
 
     await openProxiesMenu(tester);
@@ -288,16 +265,12 @@ void main() {
         isFalse,
       );
 
-      container.read(appUpdateStateProvider.notifier).value =
-          const UpdateChecking(user: false);
+      container.shownUpdate = const AppUpdateStateChecking();
       await tester.pump();
 
       expect(tester.widget<LoadingBar>(find.byType(LoadingBar)).active, isTrue);
 
-      container.read(appUpdateStateProvider.notifier).value = const UpdateReady(
-        'v9.9.9',
-        '/tmp/update',
-      );
+      container.shownUpdate = const AppUpdateStateReady(tag: 'v9.9.9');
       await tester.pump();
 
       expect(
@@ -312,10 +285,7 @@ void main() {
       final container = await pumpAbout(tester);
       container.read(coreStatusProvider.notifier).value =
           CoreStatus.disconnected;
-      container.read(appUpdateStateProvider.notifier).value = const UpdateReady(
-        'v9.9.9',
-        '/tmp/update',
-      );
+      container.shownUpdate = const AppUpdateStateReady(tag: 'v9.9.9');
 
       await tester.tap(find.text(currentAppLocalizations.checkUpdate));
       await tester.pumpAndSettle();
@@ -330,10 +300,7 @@ void main() {
       tester,
     ) async {
       final container = await pumpAbout(tester);
-      container.read(appUpdateStateProvider.notifier).value = const UpdateReady(
-        'v9.9.9',
-        '/tmp/update',
-      );
+      container.shownUpdate = const AppUpdateStateReady(tag: 'v9.9.9');
 
       await tester.tap(find.text(currentAppLocalizations.checkUpdate));
       await tester.pumpAndSettle();
@@ -341,7 +308,7 @@ void main() {
       expect(find.text(currentAppLocalizations.installUpdate), findsOneWidget);
       expect(
         container.read(appUpdateStateProvider),
-        isA<UpdateReady>(),
+        isA<AppUpdateStateReady>(),
         reason: 'the check left the download alone',
       );
     });
@@ -404,14 +371,17 @@ void main() {
     expect(tester.takeException(), null);
   });
 
-  testWidgets('about view shows progress while checking for updates', (
+  hostWidgets('about view shows progress while checking for updates', (
     tester,
   ) async {
     final container = containerFor(tester);
-    final originalAdapter = request.dio.httpClientAdapter;
-    addTearDown(() => request.dio.httpClientAdapter = originalAdapter);
-    final adapter = _PendingAdapter();
-    request.dio.httpClientAdapter = adapter;
+    final found = Completer<Object?>();
+    var checks = 0;
+    widgetStore.run.answers['app_update.check'] = (_) {
+      checks++;
+      widgetStore.run.showUpdate({'state': 'checking'});
+      return found.future;
+    };
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -428,17 +398,10 @@ void main() {
 
     await tester.tap(find.text('Check for updates'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(adapter.requests, 1);
+    expect(checks, 1);
 
-    adapter.response.complete(
-      ResponseBody.fromString(
-        jsonEncode({'tag_name': 'v0.0.0'}),
-        200,
-        headers: {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
-        },
-      ),
-    );
+    widgetStore.run.showUpdate({});
+    found.complete({'found': 'nothing'});
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
@@ -676,7 +639,6 @@ void main() {
         id: 300 + index,
         content: 'added$index.com',
         ruleTarget: 'DIRECT',
-        order: index.toString(),
       ),
     );
     final globalRules = List.generate(
@@ -685,7 +647,6 @@ void main() {
         id: 400 + index,
         content: 'global$index.com',
         ruleTarget: 'DIRECT',
-        order: index.toString(),
       ),
     );
     final container = containerFor(
@@ -698,9 +659,9 @@ void main() {
         profileDisabledRuleIdsProvider.overrideWith2(
           (_) => TestProfileDisabledRuleIds(const []),
         ),
-        clashConfigProvider(
-          profile.id,
-        ).overrideWithValue(const AsyncData(ClashConfig())),
+        sourcePreviewProvider(profile.id).overrideWithValue(
+          const AsyncData(ProfilePreview(proxies: [], proxyGroups: [])),
+        ),
       ],
     );
 
@@ -740,7 +701,7 @@ void main() {
       List<Rule> own = const [],
       List<Rule> global = const [],
       List<int> disabled = const [],
-      AsyncValue<ClashConfig> config = const AsyncData(addedRulesOutbounds),
+      AsyncValue<ProfilePreview?> config = const AsyncData(addedRulesOutbounds),
       List<Override> overrides = const [],
     }) => pumpAddedRulesPage(
       tester,
@@ -787,7 +748,13 @@ void main() {
         expect(inRow(exit, l10n.exitDefault), findsOneWidget);
         expect(inRow(exit, 'Final'), findsOneWidget);
       }
-      expect(find.text('Off'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ExitsSection),
+          matching: find.text('Off'),
+        ),
+        findsNothing,
+      );
       expect(tester.takeException(), null);
     });
 
@@ -840,68 +807,17 @@ void main() {
       expect(find.text(currentAppLocalizations.outboundExit), findsNothing);
     });
 
-    testWidgets('the exits line up with the rows above them', (tester) async {
+    testWidgets('the exits line up with the rows below them', (tester) async {
       await pumpExits(
         tester,
         profile: Profile.normal(),
         global: [exitRule(1, 'Media')],
       );
 
-      final global = tester.getRect(
-        exitRow(currentAppLocalizations.controlGlobalAddedRules),
-      );
+      final rule = tester.getRect(find.byType(RuleItem));
       final exit = tester.getRect(exitRow('Media'));
-      expect(exit.left, global.left);
-      expect(exit.right, global.right);
-    });
-
-    testWidgets('the global added rules row ends its count in a chevron at '
-        'the margin, as an open row does', (tester) async {
-      final global = currentAppLocalizations.controlGlobalAddedRules;
-      await pumpExits(
-        tester,
-        profile: Profile.normal(),
-        global: [exitRule(1, 'Media')],
-      );
-
-      final row = tester.getRect(exitRow(global));
-      final chevron = tester.getRect(
-        find.descendant(
-          of: exitRow(global),
-          matching: find.byGlyph(AppGlyphs.chevronForward),
-        ),
-      );
-      final insets = tester.element(exitRow(global)).listInsets;
-      expect(
-        chevron.right,
-        row.right - insets.trailing + ListItem.chevronInset,
-      );
-      expect(tester.getRect(find.text('1/1')).right, lessThan(chevron.left));
-    });
-
-    testWidgets('the global added rules row sits under the header as a first '
-        'row does, and a section gap apart from the profile own rules', (
-      tester,
-    ) async {
-      final global = currentAppLocalizations.controlGlobalAddedRules;
-      await pumpExits(tester, profile: Profile.normal());
-
-      expect(
-        tester.getRect(exitRow(global)).top,
-        tester.getRect(find.byType(ListHeader)).bottom,
-      );
-
-      await pumpExits(
-        tester,
-        profile: Profile.normal(),
-        own: [Rule.parse('DOMAIN,plain.example,DIRECT', id: 1)],
-      );
-
-      expect(
-        tester.getRect(exitRow(global)).top,
-        tester.getRect(find.byType(RuleItem)).bottom +
-            tester.getSize(find.byType(ListSectionGap)).height,
-      );
+      expect(exit.left, rule.left);
+      expect(exit.right, rule.right);
     });
 
     testWidgets('a group of its name is where a default exit goes, while a '
@@ -912,11 +828,11 @@ void main() {
         profile: Profile.normal().copyWith(exitTargets: {'AI': 'HK'}),
         own: [exitRule(1, 'Media'), exitRule(2, 'AI')],
         config: const AsyncData(
-          ClashConfig(
-            proxies: [Proxy(name: 'HK', type: 'ss')],
+          ProfilePreview(
+            proxies: [OutboundRef(name: 'HK', type: 'ss')],
             proxyGroups: [
-              ProxyGroup(id: 1, name: 'Media', type: GroupType.Selector),
-              ProxyGroup(id: 2, name: 'AI', type: GroupType.Selector),
+              OutboundRef(name: 'Media', type: 'select'),
+              OutboundRef(name: 'AI', type: 'select'),
             ],
           ),
         ),
@@ -972,8 +888,7 @@ void main() {
       await tester.tap(exitRow('Media'));
       await tester.pumpAndSettle();
       expect(find.byType(SelectionSheet<OutboundPick>), findsOneWidget);
-      await tester.tap(find.text('HK'));
-      await tester.pumpAndSettle();
+      await pickInSection(tester, currentAppLocalizations.proxies, 'HK');
 
       expect(find.byType(SelectionSheet<OutboundPick>), findsNothing);
       expect(container.read(profilesProvider).first.exitTargets, {
@@ -991,21 +906,17 @@ void main() {
         profile: Profile.normal().copyWith(scriptId: 7),
         own: [exitRule(1, 'Media')],
         config: const AsyncData(
-          ClashConfig(
-            proxyGroups: [
-              ProxyGroup(id: 2, name: 'After', type: GroupType.URLTest),
-            ],
+          ProfilePreview(
+            proxies: [],
+            proxyGroups: [OutboundRef(name: 'After', type: 'url-test')],
           ),
         ),
       );
       await tester.tap(exitRow('Media'));
       await tester.pumpAndSettle();
 
-      final sheet = find.byType(SelectionSheet<OutboundPick>);
-      expect(
-        find.descendant(of: sheet, matching: find.text('After')),
-        findsOneWidget,
-      );
+      await openSection(tester, currentAppLocalizations.ruleTarget);
+      expect(inSelectionSheet('After'), findsOneWidget);
       expect(tester.takeException(), null);
     });
 
@@ -1017,10 +928,7 @@ void main() {
           exitTargets: {'Media': 'HK'},
         ),
         own: [exitRule(1, 'Media')],
-        config: const AsyncError(
-          MessageException('main is not a function'),
-          StackTrace.empty,
-        ),
+        config: AsyncError(TimeoutException('the script'), StackTrace.empty),
       );
       final l10n = currentAppLocalizations;
       await tester.tap(exitRow('Media'));
@@ -1028,105 +936,11 @@ void main() {
 
       expect(find.byType(SelectionSheet<OutboundPick>), findsNothing);
       expect(find.text(l10n.scriptFailed), findsOneWidget);
+      expect(find.text(l10n.coreUnavailableTip), findsOneWidget);
       await tester.tap(find.text(l10n.exitDefault).last);
       await tester.pumpAndSettle();
       expect(container.read(profilesProvider).first.exitTargets, isEmpty);
       expect(tester.takeException(), null);
     });
-  });
-
-  testWidgets('the global added rules page opens where they are added in a '
-      'sheet over itself', (tester) async {
-    final profile = Profile.normal();
-    final container = containerFor(
-      tester,
-      profiles: [profile],
-      overrides: [
-        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-        profileRulesProvider.overrideWith2((_) => TestProfileRules(const [])),
-        globalRulesProvider.overrideWith(() => TestGlobalRules(const [])),
-        profileDisabledRuleIdsProvider.overrideWith2(
-          (_) => TestProfileDisabledRuleIds(const []),
-        ),
-        clashConfigProvider(
-          profile.id,
-        ).overrideWithValue(const AsyncData(ClashConfig())),
-      ],
-    );
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: TestApp(
-          child: ProfileIdProvider(
-            profileId: profile.id,
-            child: const HostScaffold(
-              body: CustomScrollView(slivers: [AddedRulesContent()]),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    final l10n = currentAppLocalizations;
-
-    await tester.tap(find.text(l10n.controlGlobalAddedRules));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.goToConfigureAddedRules));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(AddedRulesView), findsOneWidget);
-    expect(find.text(l10n.editGlobalRules), findsOneWidget);
-    expect(tester.takeException(), null);
-  });
-  testWidgets('the global added rules row counts the ones this profile keeps '
-      'and the page opens their editor from a row', (tester) async {
-    final profile = Profile.normal();
-    const rules = [
-      Rule(id: 1, ruleAction: RuleAction.DOMAIN, content: 'a.com'),
-      Rule(id: 2, ruleAction: RuleAction.DOMAIN, content: 'b.com'),
-    ];
-    final container = containerFor(
-      tester,
-      profiles: [profile],
-      overrides: [
-        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-        profileRulesProvider.overrideWith2((_) => TestProfileRules(const [])),
-        globalRulesProvider.overrideWith(() => TestGlobalRules(rules)),
-        profileDisabledRuleIdsProvider.overrideWith2(
-          (_) => TestProfileDisabledRuleIds(const [2]),
-        ),
-        clashConfigProvider(
-          profile.id,
-        ).overrideWithValue(const AsyncData(ClashConfig())),
-      ],
-    );
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: TestApp(
-          child: ProfileIdProvider(
-            profileId: profile.id,
-            child: const HostScaffold(
-              body: CustomScrollView(slivers: [AddedRulesContent()]),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    final l10n = currentAppLocalizations;
-
-    expect(find.text('1/2'), findsOneWidget);
-    await tester.tap(find.text(l10n.controlGlobalAddedRules));
-    await tester.pumpAndSettle();
-    expect(find.text(l10n.editGlobalRules), findsOneWidget);
-    expect(find.byTooltip(l10n.goToConfigureAddedRules), findsNothing);
-    await tester.tap(find.text(l10n.goToConfigureAddedRules));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(AddedRulesView), findsOneWidget);
-    expect(tester.takeException(), null);
   });
 }

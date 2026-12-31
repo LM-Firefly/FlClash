@@ -1,7 +1,3 @@
-import 'dart:async';
-
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -12,15 +8,16 @@ import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/views/proxies/card.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 
 import '../helpers/core_mocks.dart';
+import '../helpers/host.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -43,6 +40,7 @@ void main() {
     globalContainer = ProviderContainer(
       overrides: [
         initProvider.overrideWithBuild((_, _) => true),
+        coreHasConfigProvider.overrideWithValue(true),
         coreHandlerProvider.overrideWithValue(mocks.controller),
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -67,6 +65,9 @@ void main() {
     globalContainer.dispose();
   });
 
+  Iterable<String> tested() =>
+      widgetStore.run.delayTests.map((test) => test.name);
+
   Future<void> mount(WidgetTester tester) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -78,25 +79,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the dragged group owns the release even as the tab changes', (
+  hostWidgets('the dragged group owns the release even as the tab changes', (
     tester,
   ) async {
     const size = Size(390, 800);
     setTestView(tester, size);
     globalContainer.read(viewSizeProvider.notifier).value = size;
-    final calls = <String>[];
-    when(
-      () => mocks.api.testDelay(
-        any(),
-        url: any(named: 'url'),
-        timeout: any(named: 'timeout'),
-        abort: any(named: 'abort'),
-      ),
-    ).thenAnswer((invocation) async {
-      final name = invocation.positionalArguments.single as String;
-      calls.add(name);
-      return DelayResult(name: name, url: defaultTestUrl, value: 20);
-    });
+    widgetStore.run.delayOf = (_) => 20;
     await mount(tester);
     final finger = await tester.startGesture(
       tester.getCenter(find.byType(RefreshScrollView)),
@@ -112,7 +101,33 @@ void main() {
     );
     await finger.up();
     await tester.pumpAndSettle();
-    expect(calls, ['node-B']);
+    expect(tested(), ['node-B']);
+  });
+
+  hostWidgets('a tab fills the delay by the width its cards really have', (
+    tester,
+  ) async {
+    globalContainer
+        .read(proxiesStyleSettingProvider.notifier)
+        .update((state) => state.copyWith(layout: ProxiesLayout.tight));
+    final fills = <double, bool>{};
+    for (final (width, columns) in [(532.0, 3), (782.0, 4)]) {
+      final size = Size(width, 800);
+      setTestView(tester, size);
+      globalContainer.read(viewSizeProvider.notifier).value = size;
+      await mount(tester);
+      final card = find.byType(ProxyCard).first;
+      final badge = find.descendant(
+        of: card,
+        matching: find.byType(PressSurface),
+      );
+      expect(
+        tester.getSize(card).width,
+        closeTo((width - 40 - 8 * (columns - 1)) / columns, 0.01),
+      );
+      fills[width] = tester.widget<PressSurface>(badge.last).fill.a > 0;
+    }
+    expect(fills, {532: false, 782: true});
   });
 
   Iterable<String?> barButtons(WidgetTester tester) => tester
@@ -124,24 +139,7 @@ void main() {
       )
       .map((button) => button.tooltip);
 
-  void stubDelay(Completer<DelayResult> reply, List<String> calls) {
-    when(
-      () => mocks.api.testDelay(
-        any(),
-        url: any(named: 'url'),
-        timeout: any(named: 'timeout'),
-        abort: any(named: 'abort'),
-      ),
-    ).thenAnswer((invocation) {
-      calls.add(invocation.positionalArguments.single as String);
-      return reply.future;
-    });
-  }
-
-  testWidgets('desktop tabs keep delay progress in the bar', (tester) async {
-    final reply = Completer<DelayResult>();
-    final calls = <String>[];
-    stubDelay(reply, calls);
+  hostWidgets('desktop tabs keep delay progress in the bar', (tester) async {
     await mount(tester);
     expect(find.byType(RefreshScrollView), findsOneWidget);
     expect(find.byType(SliverRefresh, skipOffstage: false), findsNothing);
@@ -165,15 +163,13 @@ void main() {
     await tester.tap(find.byTooltip('Delay test'));
     await tester.pump();
     await tester.pump();
-    expect(calls, ['node-B']);
+    expect(tested(), ['node-B']);
     final busy = find.descendant(
       of: find.byType(AppBarActionButton),
       matching: find.byType(ActivityIndicator),
     );
     expect(busy, findsOneWidget);
-    reply.complete(
-      const DelayResult(name: 'node-B', url: defaultTestUrl, value: 42),
-    );
+    widgetStore.run.delayTests.single.end(42);
     await tester.pumpAndSettle();
     expect(busy, findsNothing);
     await tester.tap(find.byTooltip('More'));
@@ -198,22 +194,19 @@ void main() {
     expect(barButtons(tester), ['Search', 'More']);
   });
 
-  testWidgets(
+  hostWidgets(
     'mobile pull tests the selected group once with a single locate action',
     (tester) async {
       const size = Size(390, 800);
       setTestView(tester, size);
       globalContainer.read(viewSizeProvider.notifier).value = size;
-      final reply = Completer<DelayResult>();
-      final calls = <String>[];
-      stubDelay(reply, calls);
       await mount(tester);
       expect(barButtons(tester), ['Search', 'Scroll to selected', 'More']);
       await tester.tap(find.byTooltip('Scroll to selected'));
       await tester.pumpAndSettle();
       await tester.drag(find.byType(TabBarView), const Offset(-340, 0));
       await tester.pumpAndSettle();
-      expect(calls, isEmpty);
+      expect(tested(), isEmpty);
       expect(
         globalContainer.read(currentProfileProvider)?.currentGroupName,
         'C',
@@ -232,7 +225,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 16));
         }
         final node = tester.getSemantics(indicator);
-        if (calls.isEmpty) {
+        if (tested().isEmpty) {
           expect(node, isSemantics(label: 'Delay test', isLiveRegion: false));
         }
         await finger.up();
@@ -241,7 +234,7 @@ void main() {
         }
         expect(tester.getSemantics(indicator).id, node.id);
         expect(node, isSemantics(label: 'Testing latency', isLiveRegion: true));
-        final scroll = tester.getSemantics(find.byType(CustomScrollView));
+        final scroll = tester.getSemantics(find.byType(RefreshScrollView));
         final id = scroll.getSemanticsData().customSemanticsActionIds!.single;
         expect(CustomSemanticsAction.getAction(id)?.label, 'Delay test');
       }
@@ -260,17 +253,15 @@ void main() {
       );
       await pull();
       expect(triggers, 1);
-      expect(calls, ['node-C']);
+      expect(tested(), ['node-C']);
       expect(indicator, findsOneWidget);
       expect(globalContainer.read(delayTestingGroupsProvider), {'C'});
       await pull();
       expect(triggers, 1);
-      expect(calls, ['node-C']);
+      expect(tested(), ['node-C']);
       expect(indicator, findsOneWidget);
       expect(find.byTooltip('Delay test'), findsNothing);
-      reply.complete(
-        const DelayResult(name: 'node-C', url: defaultTestUrl, value: 42),
-      );
+      widgetStore.run.delayTests.single.end(42);
       await tester.pumpAndSettle();
       expect(indicator, findsNothing);
       expect(find.bySemanticsLabel('Testing latency'), findsNothing);
@@ -278,7 +269,10 @@ void main() {
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
       expect(find.text('Scroll to selected'), findsNothing);
-      expect(find.text('Delay test'), findsNothing);
+      widgetStore.run.delayOf = (_) => 42;
+      await tester.tap(find.text('Delay test'));
+      await tester.pumpAndSettle();
+      expect(tested(), ['node-C', 'node-C']);
     },
   );
 }

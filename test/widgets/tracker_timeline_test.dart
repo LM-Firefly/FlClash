@@ -58,8 +58,7 @@ void main() {
   }) async {
     await tester.pumpWidget(
       TestApp(
-        wrapInProviderScope: overrides.isEmpty,
-        overrides: overrides,
+        overrides: [noProfiles, ...overrides],
         homeBuilder: (child) => HostScaffold(body: child),
         child: SingleChildScrollView(
           child: TrackerTimeline(trackerInfo: trackerInfo),
@@ -283,7 +282,7 @@ void main() {
       'force, and no place once a reload puts another rule there', (
     tester,
   ) async {
-    var rules = RuleTable.of(const [
+    var rules = _ruleTable(const [
       (type: 'DOMAIN', payload: 'a.test'),
       (type: 'DOMAIN-SUFFIX', payload: 'example.com'),
     ]);
@@ -296,7 +295,7 @@ void main() {
 
     expect(findRecordLine('Rule [#2] [→ DIRECT]'), findsOneWidget);
 
-    rules = RuleTable.of(const [
+    rules = _ruleTable(const [
       (type: 'DOMAIN-SUFFIX', payload: 'example.com'),
       (type: 'DOMAIN', payload: 'a.test'),
     ]);
@@ -318,7 +317,7 @@ void main() {
       _tracker(ruleIndex: 5),
       overrides: [
         activeRulesProvider.overrideWith(
-          (_) async => RuleTable.of(const [
+          (_) async => _ruleTable(const [
             (type: 'DOMAIN-SUFFIX', payload: 'example.com'),
           ]),
         ),
@@ -398,7 +397,7 @@ void main() {
     final tracker = _tracker();
     await tester.pumpWidget(
       TestApp(
-        wrapInProviderScope: true,
+        overrides: [noProfiles],
         homeBuilder: (child) => HostScaffold(body: child),
         child: SheetProvider(
           type: SheetType.page,
@@ -424,3 +423,11 @@ void main() {
     await unmount(tester);
   });
 }
+
+RuleTable _ruleTable(List<({String type, String payload})> rules) =>
+    RuleTable.fromJson({
+      'rules': [
+        for (final (:type, :payload) in rules)
+          {'type': type, 'payload': payload},
+      ],
+    });

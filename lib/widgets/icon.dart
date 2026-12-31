@@ -1,17 +1,17 @@
 import 'dart:async';
+import 'dart:math';
 
-import 'package:fl_clash/common/cache.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/host/icon_cache.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/svg.dart';
 
-export 'package:fl_clash/plugins/app_icon.dart'
+export 'package:fl_clash/common/app_icon.dart'
     show appIconBodies, appIconBodyOf, appIconIdOf, appIconMarginOf;
 
 const _maxCachedIconBytes = 16 << 20;
@@ -21,11 +21,12 @@ const _maxCachedIconBytes = 16 << 20;
 // ImageCache entry.
 const _iconDecodeExtent = 48;
 
-ImageProvider _iconImage(Uint8List bytes) {
+ImageProvider _iconImage(Uint8List bytes, [double size = 0]) {
+  final extent = max(_iconDecodeExtent, size.ceil());
   return ResizeImage(
     MemoryImage(bytes),
-    width: _iconDecodeExtent,
-    height: _iconDecodeExtent,
+    width: extent,
+    height: extent,
     policy: ResizeImagePolicy.fit,
     useLogicalSize: true,
   );
@@ -49,7 +50,7 @@ class _IconBytesCache {
 
   void operator []=(String key, Uint8List? value) {
     remove(key);
-    final size = value?.lengthInBytes ?? 0;
+    final size = _sizeOf(key, value);
     if (size > maxBytes) {
       return;
     }
@@ -61,8 +62,13 @@ class _IconBytesCache {
   }
 
   void remove(String key) {
-    _bytes -= _entries.remove(key)?.lengthInBytes ?? 0;
+    if (_entries.containsKey(key)) {
+      _bytes -= _sizeOf(key, _entries.remove(key));
+    }
   }
+
+  static int _sizeOf(String key, Uint8List? value) =>
+      key.length + (value?.lengthInBytes ?? 0);
 }
 
 final _decodedIcons = _IconBytesCache(_maxCachedIconBytes);
@@ -84,7 +90,14 @@ class CommonTargetIcon extends StatelessWidget {
   /// Shown while [src] is empty, loading or unreadable.
   final Widget? fallback;
 
-  const CommonTargetIcon({super.key, required this.src, this.fallback});
+  final BoxFit? fit;
+
+  const CommonTargetIcon({
+    super.key,
+    required this.src,
+    this.fallback,
+    this.fit,
+  });
 
   Widget _defaultIcon() {
     return fallback ?? const _ImagePlaceholder();
@@ -101,10 +114,11 @@ class CommonTargetIcon extends StatelessWidget {
         bytes: base64,
         isSvg: src.isSvg,
         fallback: _defaultIcon(),
+        fit: fit,
       );
     }
 
-    return ImageCacheWidget(src: src, defaultWidget: _defaultIcon());
+    return ImageCacheWidget(src: src, defaultWidget: _defaultIcon(), fit: fit);
   }
 
   @override
@@ -136,7 +150,7 @@ class _ImagePlaceholder extends StatelessWidget {
   }
 }
 
-/// Stands for a proxy group without an icon: the first letter or digit of
+/// Stands for a group or module without an icon: the first letter or digit of
 /// its name, past any leading emoji the name already shows.
 class GroupMonogram extends StatelessWidget {
   final String name;
@@ -179,17 +193,74 @@ class GroupMonogram extends StatelessWidget {
   }
 }
 
+/// Keeps its size while [src] loads and when only a monogram can show.
+class MarkWell extends StatelessWidget implements ListLeadingSpace {
+  const MarkWell({
+    super.key,
+    required this.src,
+    required this.name,
+    required this.size,
+    this.padding,
+    this.shape,
+    this.covers = false,
+  });
+
+  final String src;
+  final String name;
+  final double size;
+  final double? padding;
+  final ShapeBorder? shape;
+
+  final bool covers;
+
+  @override
+  ListLeadingFit leadingFitIn(BuildContext context) =>
+      const ListLeadingFit.badge();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    final insetSize = size - (padding ?? size * 0.15) * 2;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: context.raisedSurfaceLevel.colorOf(colorScheme),
+        shape: shape ?? AppShape.all(AppCorner.fit(size)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IconTheme.merge(
+        data: IconThemeData(
+          size: covers ? size : insetSize,
+          color: colorScheme.onSurfaceVariant,
+        ),
+        child: CommonTargetIcon(
+          src: src,
+          fit: covers ? BoxFit.cover : null,
+          fallback: IconTheme.merge(
+            data: IconThemeData(size: insetSize),
+            child: GroupMonogram(name),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BytesImage extends StatelessWidget {
   const _BytesImage({
     required this.bytes,
     required this.isSvg,
     required this.fallback,
+    this.fit,
     this.onError,
   });
 
   final Uint8List bytes;
   final bool isSvg;
   final Widget fallback;
+  final BoxFit? fit;
   final VoidCallback? onError;
 
   Widget _buildFallback() {
@@ -200,43 +271,35 @@ class _BytesImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = IconTheme.of(context).size ?? 24;
+    final fit =
+        this.fit ??
+        (size > _iconDecodeExtent ? BoxFit.contain : BoxFit.scaleDown);
+    // Decoding bounds the longer side; a cover has to fill the shorter one.
+    final decodeSize = fit == BoxFit.cover ? size * 2 : size;
     return isSvg
         ? SvgPicture.memory(
             bytes,
             width: size,
             height: size,
-            fit: BoxFit.scaleDown,
+            fit: fit,
             errorBuilder: (_, _, _) => _buildFallback(),
           )
         : Image(
-            image: _iconImage(bytes),
+            image: _iconImage(bytes, decodeSize),
             width: size,
             height: size,
-            fit: BoxFit.scaleDown,
+            fit: fit,
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => _buildFallback(),
           );
   }
 }
 
-final _cacheManager = CacheManager(
-  Config(
-    DefaultCacheManager.key,
-    fileService: HttpFileService()..concurrentFetches = maxConcurrentIconLoads,
-  ),
-);
-
-Stream<Uint8List> _readCachedIcon(String src) {
-  return _cacheManager
-      .getFileStreamV2(src)
-      .asyncMap((data) => data.file.readAsBytes());
-}
-
-var _readRemoteIcon = _readCachedIcon;
+var _readRemoteIcon = readIcon;
 
 @visibleForTesting
 set readRemoteIcon(Stream<Uint8List> Function(String src)? value) {
-  _readRemoteIcon = value ?? _readCachedIcon;
+  _readRemoteIcon = value ?? readIcon;
 }
 
 Stream<Uint8List> _loadRemoteIcon(String src) {
@@ -295,11 +358,13 @@ Future<void> precacheTargetIcons(Iterable<String> srcs) async {
 class ImageCacheWidget extends StatefulWidget {
   final String src;
   final Widget defaultWidget;
+  final BoxFit? fit;
 
   const ImageCacheWidget({
     super.key,
     required this.src,
     required this.defaultWidget,
+    this.fit,
   });
 
   @override
@@ -373,6 +438,7 @@ class _ImageCacheWidgetState extends State<ImageCacheWidget> {
           bytes: bytes,
           isSvg: widget.src.isSvg,
           fallback: widget.defaultWidget,
+          fit: widget.fit,
           onError: () => _remoteIcons.remove(widget.src),
         );
       },

@@ -17,10 +17,19 @@ const _testUrl = 'https://example.com/generate_204';
 
 class _RecordingProxiesAction extends ProxiesAction {
   static final List<String> tested = [];
+  static final List<String> picked = [];
 
   @override
   Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
     tested.add(proxy.name);
+  }
+
+  @override
+  Future<void> changeProxy({
+    required String groupName,
+    required String proxyName,
+  }) async {
+    picked.add(proxyName);
   }
 }
 
@@ -28,12 +37,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ProviderContainer container;
+  late bool hasCore;
 
   setUp(() {
     _RecordingProxiesAction.tested.clear();
+    _RecordingProxiesAction.picked.clear();
+    hasCore = true;
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
+        coreHasConfigProvider.overrideWith((_) => hasCore),
         proxiesActionProvider.overrideWith(_RecordingProxiesAction.new),
         delayDataSourceProvider.overrideWithBuild(
           (_, _) => {
@@ -71,6 +84,7 @@ void main() {
                     proxy: Proxy(name: 'proxy $index', type: 'Shadowsocks'),
                     groupType: GroupType.Selector,
                     type: type,
+                    fillsDelay: true,
                   ),
                 ),
             ],
@@ -131,6 +145,25 @@ void main() {
     expect(
       context?.findAncestorWidgetOfExactType<ProxyCard>()?.key,
       const ValueKey('proxy 1'),
+    );
+  });
+
+  testWidgets('without a Core the delay control takes neither the focus nor '
+      'the tap for the card', (tester) async {
+    hasCore = false;
+    await pumpCards(tester, ProxyCardType.standard);
+
+    await tester.tapAt(tester.getCenter(find.text('123 ms')));
+    await tester.pumpAndSettle();
+    expect(_RecordingProxiesAction.tested, isEmpty);
+    expect(_RecordingProxiesAction.picked, isEmpty);
+
+    await focusCard(tester, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus,
+      isNot(isA<SkipTraversalFocusNode>()),
     );
   });
 

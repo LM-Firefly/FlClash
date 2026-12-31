@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,6 +49,8 @@ class RecordSorter<T> {
               .firstWhereOrNull((column) => column.id == sort.columnId)
               ?.sortKey;
     if (sort == null || sortKey == null) {
+      _source = null;
+      _sorted = const [];
       return items;
     }
     if (identical(_source, items) && _sortedBy == sort) {
@@ -74,33 +77,45 @@ mixin TableColumnWidthsMixin<T extends ConsumerStatefulWidget>
     on ConsumerState<T> {
   String get tableId;
 
-  late Map<String, double> columnWidths =
+  late Map<String, double> _dragged =
       ref.read(appSettingProvider).tableColumnWidths[tableId] ?? const {};
+  final _widths = ValueNotifier<List<double>>(const []);
+  List<TableColumn> _columns = const [];
+  double _tableWidth = 0;
 
-  void resizeColumn(
-    List<TableColumn> columns,
-    List<double> widths,
-    int boundary,
-    double delta,
-  ) {
-    setState(() {
-      columnWidths = resizedTableColumns(
-        columns,
-        widths,
-        columnWidths,
-        boundary,
-        delta,
-      );
-    });
+  ValueListenable<List<double>> get columnWidths => _widths;
+
+  @override
+  void dispose() {
+    _widths.dispose();
+    super.dispose();
   }
 
+  void layOutColumns(List<TableColumn> columns, double width) {
+    _columns = columns;
+    _tableWidth = width;
+    _dragTo(_dragged);
+  }
+
+  void _dragTo(Map<String, double> dragged) {
+    _dragged = dragged;
+    final widths = tableColumnWidths(_columns, _tableWidth, dragged);
+    if (!listEquals(widths, _widths.value)) {
+      _widths.value = widths;
+    }
+  }
+
+  void resizeColumn(int boundary, double delta) => _dragTo(
+    resizedTableColumns(_columns, _widths.value, _dragged, boundary, delta),
+  );
+
   void resetColumnWidths() {
-    setState(() => columnWidths = const {});
+    _dragTo(const {});
     saveColumnWidths();
   }
 
   void saveColumnWidths() {
-    final widths = columnWidths;
+    final widths = _dragged;
     ref
         .read(appSettingProvider.notifier)
         .update(
@@ -109,6 +124,125 @@ mixin TableColumnWidthsMixin<T extends ConsumerStatefulWidget>
               ..removeWhere((_, widths) => widths.isEmpty),
           ),
         );
+  }
+}
+
+const recordCellInset = 8.0;
+
+class RecordTableHeader<T> extends StatelessWidget {
+  final List<RecordColumn<T>> columns;
+  final ValueListenable<List<double>> widths;
+  final double height;
+  final ShapeDecoration fill;
+  final RecordSort? sort;
+
+  /// Null for a column the rows are not sorted by.
+  final VoidCallback? Function(RecordColumn<T> column) onSort;
+  final void Function(int boundary, double delta) onResize;
+  final VoidCallback onResizeEnd;
+  final VoidCallback onReset;
+
+  const RecordTableHeader({
+    super.key,
+    required this.columns,
+    required this.widths,
+    required this.height,
+    required this.fill,
+    required this.sort,
+    required this.onSort,
+    required this.onResize,
+    required this.onResizeEnd,
+    required this.onReset,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final layouts = [for (final column in columns) column.layout];
+    final style = AppTextStyle.caption1
+        .of(context, emphasized: true)
+        .copyWith(color: context.colorScheme.onSurfaceVariant);
+    return DecoratedBox(
+      decoration: fill,
+      child: Surface.transparent(
+        shape: fill.shape as OutlinedBorder,
+        clipBehavior: Clip.antiAlias,
+        child: TableColumnResizer(
+          columns: layouts,
+          widths: widths,
+          onResize: onResize,
+          onResizeEnd: onResizeEnd,
+          onReset: onReset,
+          child: TableCells(
+            columns: layouts,
+            widths: widths,
+            height: height,
+            inset: 0,
+            cells: [
+              for (final column in columns)
+                RecordHeaderCell(
+                  label: column.layout.label,
+                  end: column.layout.end,
+                  style: style,
+                  inset: recordCellInset,
+                  descending: sort?.columnId == column.id
+                      ? sort?.descending
+                      : null,
+                  onTap: onSort(column),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class RecordTableCells<T> extends StatelessWidget {
+  final List<RecordColumn<T>> columns;
+  final ValueListenable<List<double>> widths;
+  final double height;
+  final T item;
+
+  const RecordTableCells({
+    super.key,
+    required this.columns,
+    required this.widths,
+    required this.height,
+    required this.item,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTextStyle.merge(
+      style: AppTextStyle.footnote.of(context),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      child: TableCells(
+        columns: [for (final column in columns) column.layout],
+        widths: widths,
+        height: height,
+        inset: recordCellInset,
+        cells: [for (final column in columns) column.cell(context, item)],
+      ),
+    );
+  }
+}
+
+class RecordNumber extends StatelessWidget {
+  final String text;
+  final bool muted;
+
+  const RecordNumber(this.text, {super.key, this.muted = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontFeatures: const [FontFeature.tabularFigures()],
+        color: muted ? context.colorScheme.onSurfaceVariant : null,
+      ),
+    );
   }
 }
 

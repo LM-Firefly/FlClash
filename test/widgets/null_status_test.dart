@@ -274,7 +274,6 @@ void main() {
       _switcher(isEmpty: true, isLoading: true, loadingLabel: 'Loading'),
     );
     expect(find.text('Loading'), findsOneWidget);
-    expect(find.byType(ArrivalHold), findsNothing);
 
     await tester.pumpWidget(_switcher(isEmpty: false, loadingLabel: 'Loading'));
     await tester.pumpAndSettle();
@@ -438,7 +437,7 @@ void main() {
     );
   });
 
-  testWidgets('defaults to immediate activity indicator without ArrivalHold', (
+  testWidgets('a home page shows the activity indicator at once', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -450,7 +449,6 @@ void main() {
       ),
     );
     expect(find.byType(ActivityIndicator), findsOneWidget);
-    expect(find.byType(ArrivalHold), findsNothing);
     expect(find.byKey(const ValueKey('content')), findsNothing);
   });
 

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:fl_clash/common/app_update.dart';
-import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/host/app_update.dart';
+import 'package:fl_clash/models/usage.dart';
 import 'package:fl_clash/ui/percent_ring.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/dashboard/widgets/live_status_builtin.dart';
@@ -72,7 +72,12 @@ void main() {
                 width: 320,
                 child: LiveStatusDeckCard(
                   status: const UpdateStatus(
-                    UpdateDownloading('v0.9.4', received: 25, total: 100),
+                    'v0.9.4',
+                    AppUpdateStateDownloading(
+                      tag: 'v0.9.4',
+                      received: 25,
+                      total: 100,
+                    ),
                   ),
                   asking: kAlwaysDismissedAnimation,
                   confirming: false,

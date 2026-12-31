@@ -5,10 +5,12 @@ import 'dart:ui' as ui;
 
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/glyph_finders.dart';
+import '../helpers/remote_icons.dart';
 import '../helpers/test_app.dart';
 
 Future<void> _pump(WidgetTester tester, Widget icon) {
@@ -57,6 +59,135 @@ void main() {
 
     final glyph = tester.widget<GlyphIcon>(find.byGlyph(AppGlyphs.photos));
     expect(glyph.color!.a, 1);
+  });
+
+  group('an icon that cannot be read', () {
+    withoutRemoteIcons();
+
+    testWidgets('is decoded once, until others take its place', (tester) async {
+      var decodes = 0;
+      final print = debugPrint;
+      debugPrint = (message, {wrapWidth}) {
+        if (message!.contains('invalid base64 data')) decodes++;
+      };
+      final body = '!' * (3 << 20);
+      Future<int> decodesOf(int icon) async {
+        final before = decodes;
+        await _pump(
+          tester,
+          CommonTargetIcon(src: 'data:image/png;base64,$body$icon'),
+        );
+        await _pump(tester, const SizedBox());
+        return decodes - before;
+      }
+
+      try {
+        expect(await decodesOf(0), 1);
+        expect(await decodesOf(0), 0);
+        for (var icon = 1; icon <= 6; icon++) {
+          await decodesOf(icon);
+        }
+        expect(await decodesOf(0), 1);
+      } finally {
+        debugPrint = print;
+      }
+    });
+  });
+
+  group('a well', () {
+    const extent = 40;
+    const image = Color(0xFF2196F3);
+
+    // Twice as wide as tall: its middle square is [image] over a clear half,
+    // and its sides are another color.
+    Future<String> wideIcon() async {
+      final png = await _png(64, 32, (canvas) {
+        canvas.drawColor(const Color(0xFFFF0000), BlendMode.src);
+        canvas.drawRect(
+          const Rect.fromLTWH(16, 0, 32, 32),
+          Paint()..blendMode = BlendMode.clear,
+        );
+        canvas.drawRect(
+          const Rect.fromLTWH(16, 0, 32, 16),
+          Paint()..color = image,
+        );
+      });
+      return 'data:image/png;base64,${base64Encode(png)}';
+    }
+
+    Future<Color Function(int x, int y)> paint(
+      WidgetTester tester, {
+      required String src,
+      required bool covers,
+    }) async {
+      final key = GlobalKey();
+      await _pump(
+        tester,
+        RepaintBoundary(
+          key: key,
+          child: MarkWell(
+            src: src,
+            name: 'module',
+            size: extent.toDouble(),
+            covers: covers,
+          ),
+        ),
+      );
+      final pixels = (await tester.runAsync(() async {
+        for (final element in find.byType(Image).evaluate()) {
+          await precacheImage((element.widget as Image).image, element);
+        }
+        await tester.pump();
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final painted = await boundary.toImage();
+        final data = await painted.toByteData();
+        painted.dispose();
+        return data!;
+      }))!;
+      return (x, y) {
+        final rgba = pixels.getUint32((y * extent + x) * 4);
+        return Color(rgba >> 8 | (rgba & 0xFF) << 24);
+      };
+    }
+
+    testWidgets('that its image covers shows it to the edges, cropped and '
+        'round, with its own fill behind', (tester) async {
+      final src = (await tester.runAsync(wideIcon))!;
+      final bare = await paint(tester, src: '', covers: true);
+      final fill = bare(20, 1);
+      expect(fill.a, 1);
+      expect(fill, isNot(image));
+
+      final covered = await paint(tester, src: src, covers: true);
+      expect(covered(20, 1), image);
+      expect(covered(4, 14), image);
+      expect(covered(35, 14), image);
+      expect(covered(20, 38), fill);
+      expect(covered(0, 0).a, 0);
+    });
+
+    testWidgets('keeps its image inside the padding unless told otherwise', (
+      tester,
+    ) async {
+      final src = (await tester.runAsync(wideIcon))!;
+      final fill = (await paint(tester, src: '', covers: false))(20, 1);
+      final inset = await paint(tester, src: src, covers: false);
+      expect(inset(20, 1), fill);
+      expect(inset(1, 20), fill);
+      expect(inset(20, 18), image);
+    });
+
+    testWidgets('without an image shows the same letter either way', (
+      tester,
+    ) async {
+      final sizes = <Size>[];
+      for (final covers in [false, true]) {
+        await paint(tester, src: '', covers: covers);
+        sizes.add(tester.getSize(find.text('M')));
+      }
+      expect(sizes.first, sizes.last);
+    });
   });
 
   group('a remote icon', () {
@@ -243,13 +374,20 @@ void main() {
   });
 }
 
-Future<Uint8List> _squarePng(int size) async {
+Future<Uint8List> _squarePng(int size) => _png(
+  size,
+  size,
+  (canvas) => canvas.drawColor(const Color(0xFF2196F3), BlendMode.src),
+);
+
+Future<Uint8List> _png(
+  int width,
+  int height,
+  void Function(Canvas canvas) paint,
+) async {
   final recorder = ui.PictureRecorder();
-  Canvas(recorder).drawRect(
-    Rect.fromLTWH(0, 0, size.toDouble(), size.toDouble()),
-    Paint()..color = const Color(0xFF2196F3),
-  );
-  final image = await recorder.endRecording().toImage(size, size);
+  paint(Canvas(recorder));
+  final image = await recorder.endRecording().toImage(width, height);
   final data = await image.toByteData(format: ui.ImageByteFormat.png);
   return data!.buffer.asUint8List();
 }

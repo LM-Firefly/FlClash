@@ -2,18 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/app_icon.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/app.dart';
-import 'package:fl_clash/plugins/app_icon.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,6 +20,15 @@ import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../helpers/host_scaffold.dart';
 import '../helpers/record_lines.dart';
+
+class _Icons extends AppIconSource {
+  _Icons(this._file);
+
+  final Future<String> Function(String id) _file;
+
+  @override
+  Future<String?> loadIconFile(String id) => _file(id);
+}
 
 TrackerInfo _tracker({
   String rule = 'DOMAIN-SUFFIX',
@@ -62,7 +69,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       TestApp(
-        wrapInProviderScope: true,
+        overrides: [noProfiles],
         homeBuilder: (child) => HostScaffold(body: child),
         child: SheetProvider(
           type: SheetType.page,
@@ -118,7 +125,7 @@ void main() {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       await tester.pumpWidget(
         TestApp(
-          wrapInProviderScope: true,
+          overrides: [noProfiles],
           homeBuilder: (child) => HostScaffold(body: child),
           child: SheetProvider(
             type: SheetType.page,
@@ -178,7 +185,7 @@ void main() {
     );
     await tester.pumpWidget(
       TestApp(
-        wrapInProviderScope: true,
+        overrides: [noProfiles],
         homeBuilder: (child) => HostScaffold(body: child),
         child: SheetProvider(
           type: SheetType.page,
@@ -218,7 +225,7 @@ void main() {
   testWidgets('TrackerInfoDetailView omits empty fields', (tester) async {
     await tester.pumpWidget(
       TestApp(
-        wrapInProviderScope: true,
+        overrides: [noProfiles],
         homeBuilder: (child) => HostScaffold(body: child),
         child: SheetProvider(
           type: SheetType.page,
@@ -248,7 +255,7 @@ void main() {
     );
     await tester.pumpWidget(
       TestApp(
-        wrapInProviderScope: true,
+        overrides: [noProfiles],
         homeBuilder: (child) => HostScaffold(body: child),
         child: TrackerInfoItem(trackerInfo: failed, detailTitle: 'detail'),
       ),
@@ -258,7 +265,7 @@ void main() {
 
     await tester.pumpWidget(
       TestApp(
-        wrapInProviderScope: true,
+        overrides: [noProfiles],
         homeBuilder: (child) => HostScaffold(body: child),
         child: SheetProvider(
           type: SheetType.page,
@@ -500,8 +507,8 @@ void main() {
   });
 
   group('the app icon of a connection', () {
-    const channel = MethodChannel('$packageName/app');
     late Directory icons;
+    late _Icons app;
     late List<String> requested;
     late Map<String, Completer<void>> held;
 
@@ -513,29 +520,23 @@ void main() {
       for (final name in ['com.own', 'default']) {
         File('${icons.path}/$name.png').writeAsBytesSync(png);
       }
-      App().clearPackageIconCache();
       requested = [];
       held = {};
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-            final name = call.arguments['packageName'] as String;
-            requested.add(name);
-            await held[name]?.future;
-            return '${icons.path}/${name == 'com.own' ? name : 'default'}.png';
-          });
+      app = _Icons((name) async {
+        requested.add(name);
+        await held[name]?.future;
+        return '${icons.path}/${name == 'com.own' ? name : 'default'}.png';
+      });
     });
 
     tearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null);
-      App().clearPackageIconCache();
       icons.deleteSync(recursive: true);
     });
 
     Future<void> pumpRow(
       WidgetTester tester,
       String process, {
-      App? source,
+      AppIconSource? source,
     }) async {
       await tester.pumpWidget(
         TestApp(
@@ -556,7 +557,7 @@ void main() {
 
     testWidgets('draws the icon an app gives as it is, with no well of its '
         'own under it', (tester) async {
-      await pumpRow(tester, 'com.own', source: App());
+      await pumpRow(tester, 'com.own', source: app);
 
       expect(find.byType(Image), findsOneWidget);
       expect(find.text('C'), findsNothing);
@@ -622,8 +623,8 @@ void main() {
       expect(find.byType(Image), findsNothing);
       expect(find.text('C'), findsOneWidget);
 
-      await tester.runAsync(() => App().getOwnPackageIcon('com.plain'));
-      await pumpRow(tester, 'com.plain', source: App());
+      await tester.runAsync(() => app.getOwnPackageIcon('com.plain'));
+      await pumpRow(tester, 'com.plain', source: app);
       expect(find.byType(Image), findsNothing);
       expect(find.text('C'), findsOneWidget);
       expect(wellSize(tester), const Size.square(40));
@@ -639,7 +640,7 @@ void main() {
         ('com.plain', null),
       ]) {
         held[process] = Completer();
-        await pumpRow(tester, process, source: App());
+        await pumpRow(tester, process, source: app);
         expect(find.byType(Image), findsNothing, reason: process);
         expect(find.text('C'), findsNothing, reason: process);
         expect(wellSize(tester), const Size.square(40), reason: process);
@@ -669,7 +670,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         TestApp(
-          overrides: [packageIconSourceProvider.overrideWithValue(App())],
+          overrides: [packageIconSourceProvider.overrideWithValue(app)],
           homeBuilder: (child) => HostScaffold(body: child),
           child: Column(
             children: [
@@ -696,7 +697,7 @@ void main() {
       tester,
     ) async {
       held['com.own'] = Completer();
-      await pumpRow(tester, 'com.own', source: App());
+      await pumpRow(tester, 'com.own', source: app);
       await tester.pumpWidget(const SizedBox.shrink());
 
       held['com.own']!.complete();
@@ -709,8 +710,8 @@ void main() {
     testWidgets('a row moved to another app does not take the icon its last '
         'app loads late', (tester) async {
       held['com.own'] = Completer();
-      await pumpRow(tester, 'com.own', source: App());
-      await pumpRow(tester, 'com.plain', source: App());
+      await pumpRow(tester, 'com.own', source: app);
+      await pumpRow(tester, 'com.plain', source: app);
 
       held['com.own']!.complete();
       await tester.pump();
@@ -725,7 +726,6 @@ void main() {
 
     testWidgets('a row of an app whose icon is cached shows it in its first '
         'frame', (tester) async {
-      final app = App();
       await tester.runAsync(() => app.getOwnPackageIcon('com.own'));
       await tester.pumpWidget(
         TestApp(

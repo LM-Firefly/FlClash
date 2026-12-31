@@ -69,6 +69,19 @@ void main() {
     );
   });
 
+  testWidgets('Command and F open search on an iPad', (tester) async {
+    await tester.pumpWidget(
+      TestApp(wrapInProviderScope: true, child: _page(onSearch: (_) {})),
+    );
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextField), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('search takes the focus as it opens though the page holds '
       'it', (tester) async {
     final page = FocusNode();

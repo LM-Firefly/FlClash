@@ -13,6 +13,7 @@ import '../helpers/test_app.dart';
 import '../helpers/host_scaffold.dart';
 
 const _view = Size(400, 900);
+final _shortTop = _view.height * (1 - snapSheetDetents.first);
 final _tallTop = _view.height * (1 - snapSheetDetents.last);
 const _rowHeight = 48.0;
 
@@ -76,14 +77,14 @@ void main() {
 
   bool isOpen(WidgetTester tester) => tester.any(find.text('title'));
 
-  testWidgets('a short sheet rests at the short detent and closes when '
-      'its content is dragged down', (tester) async {
+  testWidgets('a short sheet rests at both detents and closes when its '
+      'content is dragged down from the short one', (tester) async {
     final result = await openSheet(tester, (_) => _list(3));
     var closed = false;
     unawaited(result.then((_) => closed = true));
 
     final top = sheetTop(tester);
-    expect(top, closeTo(_view.height * (1 - snapSheetDetents.first), 1));
+    expect(top, closeTo(_shortTop, 1));
     expect(tester.getBottomLeft(find.text('row 2')).dy, lessThan(_view.height));
 
     await tester.drag(find.text('row 1'), const Offset(0, 40));
@@ -92,6 +93,10 @@ void main() {
     expect(isOpen(tester), isTrue);
 
     await tester.fling(find.text('row 1'), const Offset(0, -200), 2000);
+    await tester.pumpAndSettle();
+    expect(sheetTop(tester), closeTo(_tallTop, 1));
+
+    await tester.fling(find.text('row 1'), const Offset(0, 200), 2000);
     await tester.pumpAndSettle();
     expect(sheetTop(tester), closeTo(top, 1));
 
@@ -107,7 +112,7 @@ void main() {
   ) async {
     await openSheet(tester, (_) => _list(60));
     final top = sheetTop(tester);
-    expect(top, closeTo(_view.height * (1 - snapSheetDetents.first), 1));
+    expect(top, closeTo(_shortTop, 1));
 
     await tester.fling(content(), const Offset(0, -200), 2000);
     await tester.pumpAndSettle();
@@ -133,31 +138,9 @@ void main() {
     expect(isOpen(tester), isFalse);
   });
 
-  testWidgets('a sheet a little taller than the short detent opens to its '
-      'content height and no further', (tester) async {
-    await openSheet(tester, (_) => _list(14));
-    final top = sheetTop(tester);
-    expect(top, closeTo(_view.height * (1 - snapSheetDetents.first), 1));
-
-    await tester.drag(content(), const Offset(0, -600));
-    await tester.pumpAndSettle();
-    final open = sheetTop(tester);
-    expect(open, inExclusiveRange(1, top - 1));
-    expect(
-      tester.getBottomLeft(find.text('row 13')).dy,
-      lessThanOrEqualTo(_view.height),
-    );
-
-    await tester.fling(content(), const Offset(0, -300), 2000);
-    await tester.pumpAndSettle();
-    expect(sheetTop(tester), closeTo(open, 1));
-  });
-
-  testWidgets('a flick up from the short detent rises to the height of '
-      'content a little taller than it without dropping on the way', (
-    tester,
-  ) async {
-    await openSheet(tester, (_) => _list(14));
+  testWidgets('a flick up from the short detent raises a short sheet to the '
+      'tall one without dropping on the way', (tester) async {
+    await openSheet(tester, (_) => _list(3));
 
     await tester.fling(content(), const Offset(0, -100), 3000);
     var top = sheetTop(tester);
@@ -168,22 +151,15 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    expect(sheetTop(tester), greaterThan(_tallTop + 1));
-    expect(
-      tester.getBottomLeft(find.text('row 13')).dy,
-      lessThanOrEqualTo(_view.height),
-    );
+    expect(sheetTop(tester), closeTo(_tallTop, 1));
   });
 
-  testWidgets('a drag let go nearer the height of content a little taller '
-      'than the short detent than the detent opens the sheet to it', (
-    tester,
-  ) async {
-    await openSheet(tester, (_) => _list(14));
-    final short = sheetTop(tester);
+  testWidgets('a drag let go nearer the tall detent opens a short sheet to '
+      'it', (tester) async {
+    await openSheet(tester, (_) => _list(3));
 
     final gesture = await tester.startGesture(tester.getCenter(content()));
-    for (var move = 0; move < 6; move++) {
+    for (var move = 0; move < 10; move++) {
       await gesture.moveBy(const Offset(0, -20));
       await tester.pump(const Duration(milliseconds: 16));
     }
@@ -191,18 +167,12 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(sheetTop(tester), lessThan(short - 1));
-    expect(
-      tester.getBottomLeft(find.text('row 13')).dy,
-      lessThanOrEqualTo(_view.height),
-    );
+    expect(sheetTop(tester), closeTo(_tallTop, 1));
   });
 
-  testWidgets('a wheel tick opens a sheet a little taller than the short '
-      'detent to its content height without dropping on the way', (
-    tester,
-  ) async {
-    await openSheet(tester, (_) => _list(14));
+  testWidgets('a wheel tick opens a short sheet to the tall detent without '
+      'dropping on the way', (tester) async {
+    await openSheet(tester, (_) => _list(3));
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     await tester.sendEventToBinding(pointer.hover(tester.getCenter(content())));
 
@@ -215,11 +185,7 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    expect(sheetTop(tester), greaterThan(_tallTop + 1));
-    expect(
-      tester.getBottomLeft(find.text('row 13')).dy,
-      lessThanOrEqualTo(_view.height),
-    );
+    expect(sheetTop(tester), closeTo(_tallTop, 1));
   });
 
   double rowBottom(WidgetTester tester, int row) =>
@@ -248,7 +214,7 @@ void main() {
     tester.view.padding = const FakeViewPadding(bottom: 30);
     await tester.pumpAndSettle();
     final top = sheetTop(tester);
-    expect(top, closeTo(_view.height * (1 - snapSheetDetents.first), 1));
+    expect(top, closeTo(_shortTop, 1));
 
     const keyboard = 400.0;
     await raiseKeyboard(tester, keyboard);
@@ -337,17 +303,16 @@ void main() {
     }
   }
 
-  testWidgets('a short sheet starts and stops rising with the keyboard and '
-      'keeps its content above it', (tester) async {
+  testWidgets('a short sheet rises as far as the keyboard on every frame and '
+      'comes back with it', (tester) async {
     await openSheet(tester, (_) => _list(3));
     addTearDown(tester.view.resetViewInsets);
     final rest = sheetTop(tester);
     const step = 10.0;
-    final insets = [for (var inset = 0.0; inset <= 400; inset += step) inset];
+    final insets = [for (var inset = 0.0; inset <= 340; inset += step) inset];
 
     final rising = await trackKeyboard(tester, insets);
-    expect(rising.last, lessThan(rest - 1));
-    expect(rowBottom(tester, 2), lessThanOrEqualTo(_view.height - 400));
+    expect(rising.last, closeTo(rest - 340, 1));
     expectEased(rising, step);
 
     final falling = await trackKeyboard(tester, insets.reversed);
@@ -421,25 +386,17 @@ void main() {
     expect(sheetTop(tester), closeTo(stackedSheetPeek, 1));
   });
 
-  testWidgets('a sheet the tall detent would cut off above the keyboard '
-      'rises only as far as its content needs', (tester) async {
-    await openSheet(tester, (_) => _list(9));
+  testWidgets('a tall keyboard raises a short sheet no further than the '
+      'peek', (tester) async {
+    await openSheet(tester, (_) => _list(3));
     const keyboard = 400.0;
     await raiseKeyboard(tester, keyboard);
 
-    expect(sheetTop(tester), lessThan(_tallTop));
-    expect(sheetTop(tester), greaterThan(stackedSheetPeek));
-    expect(rowBottom(tester, 8), lessThanOrEqualTo(_view.height - keyboard));
-    expect(
-      tester.state<ScrollableState>(content()).position.maxScrollExtent,
-      0,
-    );
+    expect(sheetTop(tester), closeTo(stackedSheetPeek, 1));
+    expect(rowBottom(tester, 2), lessThanOrEqualTo(_view.height - keyboard));
 
     await lowerKeyboard(tester);
-    expect(
-      sheetTop(tester),
-      closeTo(_view.height * (1 - snapSheetDetents.first), 1),
-    );
+    expect(sheetTop(tester), closeTo(_shortTop, 1));
   });
 
   testWidgets('a nested sheet keeps its content above the keyboard on every '
@@ -457,30 +414,8 @@ void main() {
     }
   });
 
-  testWidgets('a short sheet the keyboard has left grows to the short detent '
-      'as if it had never risen', (tester) async {
-    final rows = ValueNotifier(3);
-    addTearDown(rows.dispose);
-    await openSheet(
-      tester,
-      (_) => ValueListenableBuilder(
-        valueListenable: rows,
-        builder: (_, count, _) => _list(count),
-      ),
-    );
-    await raiseKeyboard(tester, 400);
-    await lowerKeyboard(tester);
-
-    rows.value = 20;
-    await tester.pumpAndSettle();
-    expect(
-      sheetTop(tester),
-      closeTo(_view.height * (1 - snapSheetDetents.first), 1),
-    );
-  });
-
-  testWidgets('a nested sheet opened to the tall detent stays there across '
-      'a shorter page', (tester) async {
+  testWidgets('a nested sheet opened to the tall detent stays there on every '
+      'frame of a push to a shorter page and back', (tester) async {
     Widget page({required VoidCallback onNext}) => Scaffold(
       title: 'title',
       body: ListView(
@@ -510,58 +445,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(sheetTop(tester), closeTo(_tallTop, 1));
 
+    double top() => tester.getTopLeft(find.byType(SheetDragHandle).first).dy;
+    Future<void> expectStill() async {
+      for (var frame = 0; frame < 40; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(top(), closeTo(_tallTop, 1), reason: 'frame $frame');
+      }
+      await tester.pumpAndSettle();
+    }
+
     await tester.tap(find.text('next'));
-    await tester.pumpAndSettle();
-    expect(
-      sheetTop(tester),
-      closeTo(_view.height * (1 - snapSheetDetents.first), 1),
-    );
+    await expectStill();
+    expect(find.text('row 5'), findsNothing);
 
     await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(sheetTop(tester), closeTo(_tallTop, 1));
-  });
-
-  testWidgets('a nested sheet resting at its page height follows a shorter '
-      'page down on every frame of the push', (tester) async {
-    final shortTop = _view.height * (1 - snapSheetDetents.first);
-    await openSheet(
-      tester,
-      (_) => NestedPagedSheet(
-        builder: (context) => Scaffold(
-          title: 'title',
-          body: ListView(
-            shrinkWrap: true,
-            children: [
-              for (var index = 0; index < 11; index++)
-                TestRow(title: Text('row $index'), minTileHeight: _rowHeight),
-              TestRow(
-                title: const Text('next'),
-                minTileHeight: _rowHeight,
-                onTap: () => Navigator.of(
-                  context,
-                ).push(PagedSheetRoute(builder: (_) => _list(3))),
-              ),
-            ],
-          ),
-        ),
-      ),
-      props: nestedPagedSheetProps,
-    );
-    double top() => tester.getTopLeft(find.byType(SheetDragHandle).first).dy;
-    await tester.drag(find.text('row 2'), const Offset(0, -300));
-    await tester.pumpAndSettle();
-    var last = top();
-    expect(last, inExclusiveRange(_tallTop + 1, shortTop - 1));
-
-    await tester.tap(find.text('next'));
-    for (var frame = 0; frame < 30; frame++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(top(), greaterThanOrEqualTo(last - 0.5));
-      last = top();
-    }
-    await tester.pumpAndSettle();
-    expect(top(), closeTo(shortTop, 1));
+    await expectStill();
+    expect(find.text('row 5'), findsOneWidget);
   });
 
   testWidgets('a mouse moving over the sheet between frames finds it laid '

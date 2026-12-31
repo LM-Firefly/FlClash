@@ -43,6 +43,7 @@ void main() {
     );
     final container = ProviderContainer(
       overrides: [
+        coreHasConfigProvider.overrideWithValue(true),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
         currentGroupsStateProvider.overrideWithValue(

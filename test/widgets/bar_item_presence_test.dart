@@ -409,7 +409,7 @@ void main() {
     return count;
   }
 
-  for (final glass in [null, LiquidGlassQuality.standard]) {
+  for (final glass in [null, ...LiquidGlassQuality.values]) {
     testWidgets('bar buttons come in and swap glyphs without a filter layer '
         'under ${glass?.name ?? 'no'} glass', (tester) async {
       await tester.pumpWidget(pushApp(glass: glass));
@@ -425,19 +425,6 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
-
-  testWidgets('bar buttons blur as they come in under ultra glass', (
-    tester,
-  ) async {
-    await tester.pumpWidget(pushApp(glass: LiquidGlassQuality.ultra));
-    await tester.tap(find.text('Push1'));
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(filterLayers(tester), greaterThan(0));
-    await tester.pumpAndSettle();
-    expect(filterLayers(tester), 0);
-  });
 
   testWidgets('a push keeps the glass both pages have in a slot and swaps '
       'its glyph', (tester) async {
@@ -490,13 +477,13 @@ void main() {
     await tester.tap(find.text('Push1'));
     await tester.pump();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 16));
-    await tester.pump(const Duration(milliseconds: 100));
-
-    final capture = LiquidGlassDebug.lastCapture!;
-    expect(capture.panes.length, greaterThan(1));
-    expect(capture.panes.map((pane) => pane.level), everyElement(0));
-    expect(capture.snapshots, lessThanOrEqualTo(1));
+    for (var frame = 0; frame < 4; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final capture = LiquidGlassDebug.lastCapture!;
+      expect(capture.panes.length, greaterThan(1));
+      expect(capture.panes.map((pane) => pane.level), everyElement(0));
+      expect(capture.snapshots, lessThanOrEqualTo(1));
+    }
     await tester.pumpAndSettle();
   });
 
@@ -517,10 +504,7 @@ void main() {
                 child: NavigationDock(
                   destinations: [
                     for (final label in ['One', 'Two'])
-                      NavigationDockDestination(
-                        glyph: AppGlyphs.add,
-                        label: label,
-                      ),
+                      NavigationDestination(glyph: AppGlyphs.add, label: label),
                   ],
                   selectedIndex: 0,
                   onSelected: (_) {},

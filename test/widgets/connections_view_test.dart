@@ -1,5 +1,4 @@
 import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -190,20 +189,20 @@ void main() {
         .apply(
           ConnectionsReset(
             ConnectionSnapshot([
-              ConnectionInfo(
-                id: 1,
-                start: DateTime.utc(2026).millisecondsSinceEpoch,
-                network: 'tcp',
-                sourceIp: '127.0.0.1',
-                sourcePort: 50000,
-                destinationPort: 443,
-                host: 'stale.test',
-                inboundType: 'mixed',
-                chains: const ['Proxy'],
-                rule: 'MATCH',
-                upload: 0,
-                download: 0,
-              ),
+              trackerOf({
+                'id': 1,
+                'start': DateTime.utc(2026).millisecondsSinceEpoch,
+                'network': 'tcp',
+                'sourceIp': '127.0.0.1',
+                'sourcePort': 50000,
+                'destinationPort': 443,
+                'host': 'stale.test',
+                'inboundType': 'mixed',
+                'chains': const ['Proxy'],
+                'rule': 'MATCH',
+                'upload': 0,
+                'download': 0,
+              }),
             ]),
           ),
         );

@@ -61,6 +61,7 @@ void main() {
     _RecordingProxiesAction.tested.clear();
     container = ProviderContainer(
       overrides: [
+        coreHasConfigProvider.overrideWithValue(true),
         viewModeProvider.overrideWithValue(viewMode),
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -159,6 +160,23 @@ void main() {
     final header = tester.getRect(headerOf('G1'));
     final card = tester.getRect(find.byKey(const ValueKey('G1.G1-25')).first);
     expect(card.top, header.bottom);
+  });
+
+  testWidgets('cards grown too narrow for it drop the fill of the delay', (
+    tester,
+  ) async {
+    await pumpList(tester, unfoldSet: {'G0'});
+    final fills = <double, bool>{};
+    for (final width in [390.0, 330.0]) {
+      tester.view.physicalSize = Size(width, 700);
+      await tester.pumpAndSettle();
+      final badge = find.descendant(
+        of: find.byKey(const ValueKey('G0.G0-0')).first,
+        matching: find.byType(PressSurface),
+      );
+      fills[width] = tester.widget<PressSurface>(badge.last).fill.a > 0;
+    }
+    expect(fills, {390: true, 330: false});
   });
 
   testWidgets('a refresh that moves a card to another row keeps its element', (

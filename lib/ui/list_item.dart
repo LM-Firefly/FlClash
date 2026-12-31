@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import 'keep_open.dart';
+
 sealed class _ListItemAction {
   const _ListItemAction();
 }
@@ -31,14 +33,12 @@ final class _OpenAction extends _ListItemAction {
   final ValueChanged<dynamic>? onChanged;
 
   final bool forceFull;
-  final bool enabled;
 
   const _OpenAction({
     this.widget,
     this.builder,
     this.onChanged,
     required this.forceFull,
-    required this.enabled,
   }) : assert((widget == null) != (builder == null));
 
   Widget buildPage(BuildContext context) => widget ?? builder!(context);
@@ -50,6 +50,8 @@ final class _OptionsAction<T> extends _ListItemAction {
   final String Function(T value) textBuilder;
   final ValueChanged<T> onChanged;
   final Set<T> sectionStarts;
+  final List<PopupMenuItem> actions;
+  final bool enabled;
 
   const _OptionsAction({
     required this.options,
@@ -57,11 +59,14 @@ final class _OptionsAction<T> extends _ListItemAction {
     required this.value,
     required this.onChanged,
     required this.sectionStarts,
+    required this.actions,
+    required this.enabled,
   });
 }
 
 final class _InputAction extends _ListItemAction {
   final String title;
+  final String? description;
   final String value;
   final String? suffixText;
   final String? hintText;
@@ -73,6 +78,7 @@ final class _InputAction extends _ListItemAction {
 
   const _InputAction({
     required this.title,
+    this.description,
     required this.value,
     this.suffixText,
     this.hintText,
@@ -89,12 +95,9 @@ class ListItem<T> extends StatelessWidget {
   final Widget title;
   final Widget? subtitle;
   final EdgeInsetsGeometry? padding;
-  final ListRowAlignment alignment;
   final Widget? trailing;
   final _ListItemAction _action;
-  final double? horizontalTitleGap;
   final double? minVerticalPadding;
-  final double? minTileHeight;
   final void Function()? onTap;
 
   const ListItem({
@@ -104,11 +107,8 @@ class ListItem<T> extends StatelessWidget {
     this.leading,
     this.padding,
     this.trailing,
-    this.horizontalTitleGap,
     this.onTap,
-    this.minTileHeight,
     this.minVerticalPadding,
-    this.alignment = ListRowAlignment.center,
   }) : _action = const _DefaultAction();
 
   ListItem.open({
@@ -116,25 +116,20 @@ class ListItem<T> extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leading,
-    this.padding,
     this.trailing,
     Widget? widget,
     WidgetBuilder? builder,
     ValueChanged<dynamic>? onChanged,
     bool forceFull = true,
-    bool enabled = true,
-    this.horizontalTitleGap,
-    this.minTileHeight,
     this.minVerticalPadding,
-    this.alignment = ListRowAlignment.center,
   }) : assert((widget == null) != (builder == null)),
        _action = _OpenAction(
          widget: widget,
          builder: builder,
          onChanged: onChanged,
          forceFull: forceFull,
-         enabled: enabled,
        ),
+       padding = null,
        onTap = null;
 
   ListItem.options({
@@ -142,24 +137,25 @@ class ListItem<T> extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leading,
-    this.padding,
     required List<T> options,
     required T value,
     required String Function(T value) textBuilder,
     required ValueChanged<T> onChanged,
     Set<T> sectionStarts = const {},
-    this.horizontalTitleGap,
-    this.minTileHeight,
+    List<PopupMenuItem> actions = const [],
+    bool enabled = true,
     this.minVerticalPadding,
-    this.alignment = ListRowAlignment.center,
   }) : _action = _OptionsAction<T>(
          options: options,
          value: value,
          textBuilder: textBuilder,
          onChanged: onChanged,
          sectionStarts: sectionStarts,
+         actions: actions,
+         enabled: enabled,
        ),
        trailing = null,
+       padding = null,
        onTap = null;
 
   ListItem.input({
@@ -167,9 +163,9 @@ class ListItem<T> extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leading,
-    this.padding,
     this.trailing,
     required String dialogTitle,
+    String? dialogDescription,
     required String value,
     String? suffixText,
     String? hintText,
@@ -178,12 +174,10 @@ class ListItem<T> extends StatelessWidget {
     int? maxLength,
     TextInputType? keyboardType,
     String? resetValue,
-    this.horizontalTitleGap,
-    this.minTileHeight,
     this.minVerticalPadding,
-    this.alignment = ListRowAlignment.center,
   }) : _action = _InputAction(
          title: dialogTitle,
+         description: dialogDescription,
          value: value,
          suffixText: suffixText,
          hintText: hintText,
@@ -193,6 +187,7 @@ class ListItem<T> extends StatelessWidget {
          keyboardType: keyboardType,
          resetValue: resetValue,
        ),
+       padding = null,
        onTap = null;
 
   ListItem.checkbox({
@@ -200,15 +195,12 @@ class ListItem<T> extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leading,
-    this.padding,
     bool value = false,
     ValueChanged<bool?>? onChanged,
-    this.horizontalTitleGap,
-    this.minTileHeight,
     this.minVerticalPadding,
-    this.alignment = ListRowAlignment.center,
   }) : _action = _CheckboxAction(value: value, onChanged: onChanged),
        trailing = null,
+       padding = null,
        onTap = null;
 
   ListItem.toggle({
@@ -216,15 +208,12 @@ class ListItem<T> extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leading,
-    this.padding,
     required bool value,
     ValueChanged<bool>? onChanged,
-    this.horizontalTitleGap,
-    this.minTileHeight,
     this.minVerticalPadding,
-    this.alignment = ListRowAlignment.center,
   }) : _action = _ToggleAction(value: value, onChanged: onChanged),
        trailing = null,
+       padding = null,
        onTap = null;
 
   Widget _buildRow(
@@ -242,7 +231,7 @@ class ListItem<T> extends StatelessWidget {
           start: insets.leading,
           end: trailing == null
               ? insets.leading
-              : insets.trailing - trailingInset,
+              : insets.trailing - trailingInset - trailingInsetOf(trailing),
         );
     if (position != null) {
       // OpenContainer reparents the closed tile out of the section's provider.
@@ -255,10 +244,7 @@ class ListItem<T> extends StatelessWidget {
           subtitle: subtitle,
           trailing: trailing,
           contentPadding: padding,
-          horizontalTitleGap: horizontalTitleGap,
           minVerticalPadding: minVerticalPadding,
-          alignment: alignment,
-          minHeight: minTileHeight,
           onPressed: onTap,
         ),
       );
@@ -270,10 +256,7 @@ class ListItem<T> extends StatelessWidget {
       subtitle: subtitle,
       trailing: trailing,
       padding: padding,
-      horizontalTitleGap: horizontalTitleGap,
       minVerticalPadding: minVerticalPadding,
-      minHeight: minTileHeight,
-      alignment: alignment,
     );
     if (onTap == null) {
       return row;
@@ -289,17 +272,20 @@ class ListItem<T> extends StatelessWidget {
   Future<void> _editInput(BuildContext context, _InputAction input) async {
     final value = await showFloatingDialog<String>(
       context: Navigator.of(context, rootNavigator: true).context,
-      child: InputDialog(
-        title: input.title,
-        value: input.value,
-        suffixText: input.suffixText,
-        hintText: input.hintText,
-        resetValue: input.resetValue,
-        inputFormatters: input.maxLength == null
-            ? null
-            : [LengthLimitingTextInputFormatter(input.maxLength)],
-        keyboardType: input.keyboardType,
-        validator: input.validator,
+      child: KeptOpen(
+        child: InputDialog(
+          title: input.title,
+          description: input.description,
+          value: input.value,
+          suffixText: input.suffixText,
+          hintText: input.hintText,
+          resetValue: input.resetValue,
+          inputFormatters: input.maxLength == null
+              ? null
+              : [LengthLimitingTextInputFormatter(input.maxLength)],
+          keyboardType: input.keyboardType,
+          validator: input.validator,
+        ),
       ),
     );
     input.onChanged(value);
@@ -307,6 +293,9 @@ class ListItem<T> extends StatelessWidget {
 
   Widget get _pageTrailing =>
       trailing ?? const GlyphIcon(Glyphs.chevronForward);
+
+  /// The most a value at a row's end takes from the title and subtitle.
+  static const valueMaxWidth = 160.0;
 
   // The glyph's stroke ends 6.7 inside its box; iOS's ends 0.7 inside its own.
   /// What the chevron glyph leaves beside its stroke.
@@ -322,26 +311,23 @@ class ListItem<T> extends StatelessWidget {
     );
   }
 
+  RoundedSuperellipseBorder? _closedShapeOf(
+    BuildContext context,
+    ItemPosition? position,
+  ) {
+    if (position == null) {
+      return null;
+    }
+    final segmented = SegmentedListScope.of(context);
+    return AppShape.of(listItemRadiusOf(position, segmented: segmented));
+  }
+
   @override
   Widget build(BuildContext context) {
     final position = ItemPositionProvider.of(context)?.position;
     switch (_action) {
       case final _OpenAction openDelegate:
         final onChanged = openDelegate.onChanged;
-        if (!openDelegate.enabled) {
-          // Dimmed as a disabled Switch draws its thumb; the row's text stays as it is.
-          return _buildRow(
-            context,
-            position: position,
-            trailingInset: chevronInset,
-            trailing:
-                trailing ??
-                GlyphIcon(
-                  Glyphs.chevronForward,
-                  color: context.colorScheme.onSurface.opacity38,
-                ),
-          );
-        }
         if (!context.isMobileView) {
           return _buildRow(
             context,
@@ -351,7 +337,7 @@ class ListItem<T> extends StatelessWidget {
             onTap: () async {
               final result = await showNestedExtend<dynamic>(
                 context,
-                props: ExtendProps(forceFull: openDelegate.forceFull),
+                forceFull: openDelegate.forceFull,
                 builder: openDelegate.buildPage,
               );
               onChanged?.call(result);
@@ -360,9 +346,7 @@ class ListItem<T> extends StatelessWidget {
         }
         return OpenContainer<dynamic>(
           clipBehavior: Clip.none,
-          closedShape: position == null
-              ? null
-              : AppShape.of(listItemRadiusOf(position)),
+          closedShape: _closedShapeOf(context, position),
           closedBuilder: (context, action) {
             return _buildRow(
               context,
@@ -384,7 +368,7 @@ class ListItem<T> extends StatelessWidget {
           context,
           position: position,
           // As on an iOS pop-up row, a tap anywhere opens the value's menu.
-          onTap: () => openMenu?.call(),
+          onTap: optionsDelegate.enabled ? () => openMenu?.call() : null,
           trailingInset: _OptionsValueButton.endInset,
           trailing: PopupAnchor(
             bare: true,
@@ -392,7 +376,7 @@ class ListItem<T> extends StatelessWidget {
               openMenu = open;
               return _OptionsValueButton(
                 label: optionsDelegate.textBuilder(optionsDelegate.value),
-                onPressed: open,
+                onPressed: optionsDelegate.enabled ? open : null,
               );
             },
             popupBuilder: (_) => PopupMenu(
@@ -406,6 +390,7 @@ class ListItem<T> extends StatelessWidget {
                         : null,
                     onPressed: () => optionsDelegate.onChanged(option),
                   ),
+                ...optionsDelegate.actions,
               ],
             ),
           ),
@@ -425,7 +410,6 @@ class ListItem<T> extends StatelessWidget {
               : () {
                   checkboxDelegate.onChanged!(!checkboxDelegate.value);
                 },
-          trailingInset: Checkbox.edgeInset,
           trailing: Checkbox(
             value: checkboxDelegate.value,
             onChanged: checkboxDelegate.onChanged,
@@ -440,7 +424,6 @@ class ListItem<T> extends StatelessWidget {
               : () {
                   toggleAction.onChanged!(!toggleAction.value);
                 },
-          trailingInset: Switch.edgeInset,
           trailing: Switch(
             value: toggleAction.value,
             onChanged: toggleAction.onChanged,
@@ -452,8 +435,6 @@ class ListItem<T> extends StatelessWidget {
   }
 }
 
-const _optionsValueMaxWidth = 160.0;
-
 class _OptionsValueButton extends StatelessWidget {
   const _OptionsValueButton({required this.label, required this.onPressed});
 
@@ -462,7 +443,7 @@ class _OptionsValueButton extends StatelessWidget {
   static const endInset = _padding + 5.7;
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -480,7 +461,7 @@ class _OptionsValueButton extends StatelessWidget {
           Flexible(
             child: ConstrainedBox(
               constraints: const BoxConstraints(
-                maxWidth: _optionsValueMaxWidth,
+                maxWidth: ListItem.valueMaxWidth,
               ),
               child: PopupValueText(
                 label,

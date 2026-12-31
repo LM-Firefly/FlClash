@@ -218,8 +218,8 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         _phoneView(tester),
-        dashboardStateProvider.overrideWithValue(
-          const DashboardState(dashboardWidgets: []),
+        appSettingProvider.overrideWithBuild(
+          (_, _) => const AppSettingProps(dashboardWidgets: []),
         ),
       ],
     );
@@ -289,8 +289,8 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         _phoneView(tester),
-        dashboardStateProvider.overrideWithValue(
-          const DashboardState(dashboardWidgets: []),
+        appSettingProvider.overrideWithBuild(
+          (_, _) => const AppSettingProps(dashboardWidgets: []),
         ),
       ],
     );
@@ -320,12 +320,14 @@ void main() {
   testWidgets('system back keeps a card removed in edit mode', (tester) async {
     final container = ProviderContainer(
       overrides: [
+        noProfiles,
         _phoneView(tester),
-        dashboardStateProvider.overrideWithValue(
-          const DashboardState(
+        appSettingProvider.overrideWithBuild(
+          (_, _) => const AppSettingProps(
             dashboardWidgets: [
               DashboardWidget.networkSpeed,
               DashboardWidget.outboundMode,
+              DashboardWidget.networkTakeover,
             ],
           ),
         ),

@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/mitm_body.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
@@ -77,6 +76,8 @@ MitmExchangeSummary _summary(MitmExchange exchange) => MitmExchangeSummary(
   duration: exchange.duration,
   method: exchange.method,
   url: exchange.url,
+  host: 'a.test',
+  path: exchangePathOf(exchange.url),
   status: exchange.status,
   responseSize: exchange.responseSize,
 );
@@ -102,6 +103,7 @@ Future<ProviderContainer> _pumpDetail(
   final container = ProviderContainer(
     retry: retry ? null : (_, _) => null,
     overrides: [
+      noProfiles,
       mitmExchangesProvider(
         _decrypted.id,
       ).overrideWith((ref) async => listError == null ? list : throw listError),
@@ -110,7 +112,7 @@ Future<ProviderContainer> _pumpDetail(
         7,
         response: true,
         contentType: contentType,
-      ).overrideWith((ref) async {
+      ).overrideWith((_) async {
         onBodyRead?.call();
         return bodyError == null
             ? readMitmBody((responseBody, contentType, grpcOverLimitNote: null))
@@ -152,7 +154,6 @@ Future<ProviderContainer> _pumpDetail(
 
 class _Modules extends MitmModules {
   _Modules(this.modules);
-
   final List<MitmModule> modules;
 
   @override
@@ -389,6 +390,8 @@ void main() {
             pending: true,
             method: 'POST',
             url: 'https://a.test/upload',
+            host: 'a.test',
+            path: '/upload',
           ),
         ],
       ),
@@ -404,27 +407,22 @@ void main() {
     expect(find.text('/new?x=1'), findsOneWidget);
     expect(
       tester
-          .getSize(
-            find.ancestor(
-              of: find.text('/new?x=1'),
-              matching: find.byType(DecorationListItem),
-            ),
-          )
+          .getSize(find.widgetWithText(DecorationListItem, '/new?x=1'))
           .height,
       listRowExtent(titleHeight: 20, subtitleHeight: 18 + recordLabelLineGap),
     );
+    Finder inRow(String path, String text) => find.descendant(
+      of: find.widgetWithText(HttpRequestRow, path),
+      matching: find.text(text),
+    );
+    for (final text in ['GET', '200', 2048.traffic.show]) {
+      expect(inRow('/new?x=1', text), findsOneWidget);
+    }
     expect(
-      findRecordLine(
-        'GET [+200] [${2048.traffic.show}] [35 ms] '
-        '[${appLocalizations.headerRewrite} +2]',
-      ),
+      findRecordLine('a.test [35 ms] [${appLocalizations.headerRewrite} +2]'),
       findsOneWidget,
     );
-    expect(find.text('/upload'), findsOneWidget);
-    expect(
-      findRecordLine('POST [${appLocalizations.inProgress}]'),
-      findsOneWidget,
-    );
+    expect(inRow('/upload', appLocalizations.inProgress), findsOneWidget);
     expect(find.text(appLocalizations.httpRequestsMissing), findsNothing);
 
     await tester.tap(find.text('/new?x=1'));
@@ -523,8 +521,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a decrypted connection with no requests yet says they '
-      'will show there, and offers nothing to do', (tester) async {
+  testWidgets('a decrypted connection with no requests yet says so and '
+      'offers nothing to do', (tester) async {
     await _pumpDetail(
       tester,
       list: MitmExchangeList(
@@ -535,10 +533,6 @@ void main() {
     await _openTab(tester, currentAppLocalizations.httpRequests);
 
     expect(find.text(currentAppLocalizations.noHttpRequests), findsOneWidget);
-    expect(
-      find.text(currentAppLocalizations.noHttpRequestsHint),
-      findsOneWidget,
-    );
     expect(find.byType(TonalButton), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());

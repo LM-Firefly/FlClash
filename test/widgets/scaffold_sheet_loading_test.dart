@@ -83,6 +83,39 @@ void main() {
     expect(_lineActive(tester, 'Page'), isTrue);
   });
 
+  testWidgets('a button with a dot keeps it while it shows the loading', (
+    tester,
+  ) async {
+    const dot = Color(0xFF12AB34);
+    await _open(
+      tester,
+      const Size(400, 800),
+      (context) => showSheet<void>(
+        context: context,
+        builder: (_) => _sheet(
+          iconActions: [
+            DotIconButtonData(
+              glyph: AppGlyphs.target,
+              tooltip: 'Overview',
+              onPressed: () {},
+              dot: dot,
+            ),
+          ],
+        ),
+      ),
+    );
+    await _load(tester, true);
+
+    expect(_spinnerIn(find.byTooltip('Overview')), findsOneWidget);
+    final button = tester.widget<AppBarActionButton>(
+      find.ancestor(
+        of: find.byTooltip('Overview'),
+        matching: find.byType(AppBarActionButton),
+      ),
+    );
+    expect((button.data as DotIconButtonData).dot, dot);
+  });
+
   testWidgets('a sheet shows its loading at its bar\'s corner, and the page '
       'under it shows none', (tester) async {
     var pressed = 0;

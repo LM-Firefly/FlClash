@@ -631,8 +631,8 @@ void main() {
     expect(position.maxScrollExtent, greaterThan(0));
 
     final gesture = await tester.startGesture(tester.getCenter(content()));
-    for (var i = 0; i < 40; i++) {
-      await gesture.moveBy(const Offset(0, -10));
+    while (sheetTop(tester) > expanded + 0.5) {
+      await gesture.moveBy(Offset(0, max(-10, expanded - sheetTop(tester))));
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(position.maxScrollExtent, 0);
@@ -949,10 +949,10 @@ void main() {
     final plain = seededColorScheme(
       seedColor: const Color(defaultPrimaryColor),
       brightness: Brightness.dark,
+      style: ColorStyle.vivid,
     );
     tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.reset);
     for (final page in [plain, plain.toPureBlack(true)]) {
       final sheet = page.elevated;
       expect(sheet.surface, SurfaceLevel.card.colorOf(page));

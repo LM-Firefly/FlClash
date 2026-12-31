@@ -58,7 +58,7 @@ void main() {
                 ),
                 ListItem(
                   leading: GlyphIcon(
-                    AppGlyphs.wrench,
+                    AppGlyphs.proxies,
                     color: Color(0xFFFF0000),
                   ),
                   title: Text('colored'),
@@ -77,8 +77,8 @@ void main() {
   ) async {
     void checkLine() {
       final box = tester.getRect(find.byGlyph(AppGlyphs.language));
-      expect(box.size, const Size.square(22));
-      const bare = 2.25 * 22 / 24;
+      expect(box.size, const Size.square(24));
+      const bare = 2.25;
       expect(box.left + bare, 20);
       expect(tester.getTopLeft(find.text('plain')).dx - (box.right - bare), 14);
     }
@@ -91,7 +91,7 @@ void main() {
         16,
       );
       expect(
-        tester.getSize(find.byGlyph(AppGlyphs.wrench)),
+        tester.getSize(find.byGlyph(AppGlyphs.proxies)),
         const Size.square(24),
       );
     }
@@ -252,7 +252,7 @@ void main() {
         find.descendant(of: icon, matching: find.byType(CustomPaint)),
       );
       final box = tester.getRect(icon);
-      expect(box.size, Size.square(fill == 0 ? 22 : 28));
+      expect(box.size, Size.square(fill == 0 ? 24 : 28));
       expect(
         tester.getTopLeft(find.text('backup')).dx -
             box.right +
@@ -315,7 +315,7 @@ void main() {
                   ),
                 ),
                 ListItem(
-                  leading: GlyphIcon(AppGlyphs.wrench, size: 32),
+                  leading: GlyphIcon(AppGlyphs.proxies, size: 32),
                   title: Text('custom'),
                 ),
               ],
@@ -325,9 +325,9 @@ void main() {
       ),
     );
     for (final (glyph, title, size, gap) in [
-      (AppGlyphs.logs, 'card', 22.0, 14),
-      (AppGlyphs.language, 'fallback', 22.0, 14),
-      (AppGlyphs.wrench, 'custom', 32.0, 16),
+      (AppGlyphs.logs, 'card', 24.0, 14),
+      (AppGlyphs.language, 'fallback', 24.0, 14),
+      (AppGlyphs.proxies, 'custom', 32.0, 16),
     ]) {
       final box = tester.getRect(find.byGlyph(glyph));
       expect(box.size, Size.square(size));
@@ -357,8 +357,8 @@ void main() {
       final icon = find.byGlyph(AppGlyphs.backupRestore);
       final row = find.ancestor(of: icon, matching: find.byType(ListRow));
       final box = tester.getRect(icon);
-      const bare = 2.25 * 22 / 24;
-      expect(box.size, const Size.square(22));
+      const bare = 2.25;
+      expect(box.size, const Size.square(24));
       expect(box.left + bare - tester.getTopLeft(row).dx, inset);
       final titleX = tester.getTopLeft(find.text('Backup and restore')).dx;
       expect(titleX - (box.right - bare), 14);
@@ -382,7 +382,7 @@ void main() {
 
   test('a glyph keeps its functional group across pages', () {
     expect(glyphToneOf(AppGlyphs.language), GlyphTone.settings);
-    expect(glyphToneOf(AppGlyphs.wrench), GlyphTone.connection);
+    expect(glyphToneOf(AppGlyphs.proxies), GlyphTone.connection);
     expect(glyphToneOf(AppGlyphs.backupRestore), GlyphTone.data);
     expect(glyphToneOf(AppGlyphs.gavel), GlyphTone.system);
   });
@@ -413,10 +413,10 @@ void main() {
         .read(appSettingProvider.notifier)
         .update((s) => s.copyWith(developerMode: true));
     await show(tester, const ToolsView());
-    expectVariedGlyphSections([4, 3, 5, 5, 3]);
+    expectVariedGlyphSections([5, 3, 5, 7, 3]);
     for (final hidden in [AppGlyphs.logs, AppGlyphs.requests]) {
       expectVariedGlyphSections(
-        [3, 3, 5, 4, 3],
+        [4, 3, 5, 6, 3],
         hidden: {hidden, AppGlyphs.keyboard, AppGlyphs.appsList},
       );
     }
@@ -424,7 +424,7 @@ void main() {
         .read(appSettingProvider.notifier)
         .update((s) => s.copyWith(developerMode: false));
     await tester.pumpAndSettle();
-    expectVariedGlyphSections([4, 3, 5, 5]);
+    expectVariedGlyphSections([5, 3, 5, 7]);
     expect(glyphToneOf(AppGlyphs.appsList), GlyphTone.connection);
   });
 

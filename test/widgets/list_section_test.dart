@@ -182,14 +182,13 @@ void main() {
     expect(rowRect(tester, 'row').top, 0);
   });
 
-  testWidgets('a grouped list item keeps the padding and alignment it is '
-      'given, as one standing alone does', (tester) async {
+  testWidgets('a grouped list item keeps the padding it is given, as one '
+      'standing alone does', (tester) async {
     Widget item(String name) => ListItem(
       leading: SizedBox(key: ValueKey('$name leading'), width: 24, height: 10),
       title: Text('$name title'),
       subtitle: const Text('one\ntwo\nthree'),
       minVerticalPadding: 30,
-      alignment: ListRowAlignment.top,
     );
     await tester.pumpWidget(
       TestApp(

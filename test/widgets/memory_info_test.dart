@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -429,7 +428,7 @@ void main() {
     final mocks = coreMocks();
     when(
       () => mocks.api.stats(view: StatsView.summary),
-    ).thenAnswer((_) async => const CoreStats(rss: 4096));
+    ).thenAnswer((_) async => const CoreMemoryStats(rss: 4096));
     final container = _containerWith(mocks.controller, CoreStatus.connected);
     addTearDown(container.dispose);
 
@@ -454,9 +453,9 @@ void main() {
     'shared polls skip summaries and read diagnostics only in detail',
     (tester) async {
       final mocks = coreMocks();
-      when(
-        () => mocks.api.stats(view: StatsView.detail),
-      ).thenAnswer((_) async => const CoreStats(rss: 10, sharedIdleBytes: 512));
+      when(() => mocks.api.stats(view: StatsView.detail)).thenAnswer(
+        (_) async => const CoreMemoryStats(rss: 10, sharedIdleBytes: 512),
+      );
       when(() => mocks.api.releaseMemory()).thenAnswer((_) async {});
       final container = _containerWith(mocks.controller, CoreStatus.connected);
       addTearDown(container.dispose);
@@ -495,7 +494,7 @@ void main() {
     final mocks = coreMocks();
     when(
       () => mocks.api.stats(view: StatsView.summary),
-    ).thenAnswer((_) async => const CoreStats(rss: 4096));
+    ).thenAnswer((_) async => const CoreMemoryStats(rss: 4096));
     final container = _containerWith(mocks.controller, CoreStatus.disconnected);
     addTearDown(container.dispose);
 
@@ -1972,7 +1971,6 @@ void main() {
       captureBytes: (used: 1000, limit: 2000),
       mainTableBytes: 500,
       sharedIdleBytes: 200,
-      goBytes: 100,
       bodyBytes: (used: 300, limit: 500),
       quickJsBytes: (used: 600, limit: 700),
       jqTreeBytes: (used: 500, limit: 700),
@@ -2043,15 +2041,12 @@ void main() {
   });
 
   group('memory detail sheet', () {
-    const goNote =
-        'The Go runtime reports this Tailscale value. The system measures memory differently.';
     const stats = CoreMemoryStats(
       rss: 4 * 1024 * 1024,
       captureBytes: (used: 2 * 1024 * 1024, limit: 8 * 1024 * 1024),
       quickJsSlots: (used: 0, limit: 4),
       mainTableBytes: 1024 * 1024,
       sharedIdleBytes: 512 * 1024,
-      goBytes: 256 * 1024,
       runtime: (workers: 2, aliveTasks: 300, globalQueueDepth: 0),
     );
 
@@ -2148,15 +2143,10 @@ void main() {
       expect(inSheet('2 / 8 MB'), findsOneWidget);
       expect(inSheet('Main rule table'), findsOneWidget);
       expect(inSheet('Idle shared buffers'), findsOneWidget);
-      expect(inSheet('Tailscale (including Go runtime)'), findsOneWidget);
-      expect(inSheet(goNote), findsNothing);
-      expect(inSheet('Global ready queue'), findsNothing);
       await tester.ensureVisible(inSheet('Diagnostics'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet('Diagnostics'));
       await tester.pumpAndSettle();
-      expect(inSheet(goNote), findsOneWidget);
-      expect(inSheet('Global ready queue'), findsNothing);
       expect(inSheet('0 / 4'), findsOneWidget);
       expect(inSheet(_estimateDesc), findsOneWidget);
 
@@ -2506,11 +2496,7 @@ void main() {
           CoreStatus.connected,
         );
         addTearDown(container.dispose);
-        container.listen(tailscaleSettingProvider, (_, _) {});
         container.listen(patchClashConfigProvider, (_, _) {});
-        container
-            .read(tailscaleSettingProvider.notifier)
-            .update((s) => s.copyWith(enable: true));
         container
             .read(patchClashConfigProvider.notifier)
             .update((s) => s.copyWith(mitm: s.mitm.copyWith(enable: true)));
@@ -2537,7 +2523,6 @@ void main() {
           'QuickJS quota',
           'jq parse trees',
           'Main rule table',
-          'Tailscale (including Go runtime)',
           'Idle shared buffers',
         ];
         for (final name in names) {
@@ -2545,9 +2530,8 @@ void main() {
         }
         await tester.tap(inSheet('Diagnostics'));
         await tester.pumpAndSettle();
-        expect(inSheet(goNote), findsOneWidget);
         List<double> tops() => [
-          for (final name in [...names, 'Diagnostics', goNote, 'Connections'])
+          for (final name in [...names, 'Diagnostics', 'Connections'])
             tester.getTopLeft(inSheet(name)).dy,
         ];
         final before = tops();
@@ -2606,7 +2590,6 @@ void main() {
       expect(reads, afterSummary + 1);
       expect(inSheet('Captures'), findsNothing);
       expect(inSheet('MITM body pool'), findsNothing);
-      expect(inSheet('Tailscale (including Go runtime)'), findsNothing);
       expect(rowValue(tester, 'Idle shared buffers'), '12 B');
       pending.complete(
         const MemorySnapshot(app: 300, core: CoreMemoryStats(rss: 50)),
@@ -2698,7 +2681,6 @@ void main() {
       expect(rowValue(tester, 'Captures'), '0 / 8 B');
       expect(rowValue(tester, 'Main rule table'), '0 B');
       expect(rowValue(tester, 'Idle shared buffers'), '0 B');
-      expect(inSheet('Tailscale (including Go runtime)'), findsNothing);
       expect(inSheet('TUN'), findsNothing);
       final rows = tester.widgetList(find.byType(ListItem)).length;
 
@@ -2717,20 +2699,6 @@ void main() {
             mainCount: 0,
             mainCache: (used: 6, limit: 7),
             connections: (open: 11, udpFlows: 12, natSlots: 13),
-            tun: (
-              rxPackets: 12,
-              rxDropped: 1,
-              txErrors: 2,
-              tcpAccepted: 3,
-              tcpRefused: 0,
-              tcpActive: 2,
-              udpPackets: 4,
-              udpReplies: 3,
-              udpOversize: 0,
-              udpSessions: 1,
-              dnsHijacked: 1,
-              icmpEcho: 0,
-            ),
             runtime: (workers: 21, aliveTasks: 22, globalQueueDepth: 0),
           ),
         ),
@@ -2754,11 +2722,9 @@ void main() {
       expect(inSheet('—'), findsNothing);
       for (final name in [
         'TUN',
-        'Packets received',
         'Tokio runtime',
         'Worker threads',
         'Live tasks',
-        'Global ready queue',
       ]) {
         expect(inSheet(name), findsNothing, reason: name);
       }
@@ -2896,34 +2862,6 @@ void main() {
         },
       );
     }
-
-    testWidgets('zero Tailscale memory is shown and missing memory is hidden', (
-      tester,
-    ) async {
-      int? bytes = 0;
-      await openSheet(
-        tester,
-        reader: () async => MemorySnapshot(
-          core: CoreMemoryStats(
-            goBytes: bytes,
-            runtime: (workers: 1, aliveTasks: 0, globalQueueDepth: 0),
-          ),
-        ),
-      );
-      expect(inSheet('Tailscale (including Go runtime)'), findsOneWidget);
-      expect(inSheet('Tailscale'), findsNothing);
-      expect(inSheet(goNote), findsNothing);
-      await tester.tap(inSheet('Diagnostics'));
-      await tester.pumpAndSettle();
-      expect(inSheet(goNote), findsOneWidget);
-      bytes = null;
-      await tester.pump(const Duration(seconds: 30));
-      await tester.pump();
-      expect(inSheet('Tailscale (including Go runtime)'), findsNothing);
-      expect(inSheet(goNote), findsNothing);
-      expect(inSheet('Diagnostics'), findsNothing);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
 
     testWidgets('a failed first read has no previous sample or stopped state', (
       tester,
@@ -3234,10 +3172,10 @@ void main() {
         final mocks = coreMocks();
         when(
           () => mocks.api.stats(view: StatsView.summary),
-        ).thenAnswer((_) async => const CoreStats(rss: 10));
-        when(
-          () => mocks.api.stats(view: StatsView.detail),
-        ).thenAnswer((_) async => const CoreStats(rss: 20, sharedIdleBytes: 5));
+        ).thenAnswer((_) async => const CoreMemoryStats(rss: 10));
+        when(() => mocks.api.stats(view: StatsView.detail)).thenAnswer(
+          (_) async => const CoreMemoryStats(rss: 20, sharedIdleBytes: 5),
+        );
         final container = _containerWith(
           mocks.controller,
           CoreStatus.connected,
@@ -3284,9 +3222,9 @@ void main() {
       'a resident-only detail read preserves the summary\'s pending rows',
       (tester) async {
         final mocks = coreMocks();
-        final detail = Completer<CoreStats>();
+        final detail = Completer<CoreMemoryStats>();
         when(() => mocks.api.stats(view: StatsView.summary)).thenAnswer(
-          (_) async => const CoreStats(
+          (_) async => const CoreMemoryStats(
             rss: 10,
             sharedIdleBytes: 0,
             captureBytes: (used: 0, limit: 8),
@@ -3333,7 +3271,7 @@ void main() {
         }
         expect(inSheet('Diagnostics'), findsOneWidget);
 
-        detail.complete(const CoreStats(rss: 20));
+        detail.complete(const CoreMemoryStats(rss: 20));
         await tester.pump();
         await tester.pump();
 
@@ -3871,7 +3809,7 @@ void main() {
         expect(find.text('120 MB', findRichText: true), findsOneWidget);
         expect(paintedCircles(tester, _memoryGraph).length, 3);
         final card = tester.state(find.byType(MemoryInfo)) as dynamic;
-        expect((card.history.archive as Iterable).single.bytes, 120 << 20);
+        expect((card.history.chart as Iterable).single.bytes, 120 << 20);
         expect(framePoints(tester, _memoryGraph).map((p) => p.bytes), [
           120 << 20,
           120 << 20,
@@ -4320,74 +4258,72 @@ void main() {
       },
     );
 
-    testWidgets('archive records missed beats without fabricating readings', (
-      tester,
-    ) async {
-      var now = DateTime.utc(2026, 12, 14);
-      var reads = 0;
-      var fail = false;
-      await withClock(Clock(() => now), () async {
-        await tester.pumpWidget(
-          TestApp(
-            wrapInProviderScope: true,
-            homeBuilder: _scaffoldBody,
-            child: MemoryInfo(
-              coreInProcess: true,
-              memoryReader: () async {
-                if (fail) throw StateError('offline');
-                return MemorySnapshot(app: ++reads << 20);
-              },
+    testWidgets(
+      'the history records missed beats without fabricating readings',
+      (tester) async {
+        var now = DateTime.utc(2026, 12, 14);
+        var reads = 0;
+        var fail = false;
+        await withClock(Clock(() => now), () async {
+          await tester.pumpWidget(
+            TestApp(
+              wrapInProviderScope: true,
+              homeBuilder: _scaffoldBody,
+              child: MemoryInfo(
+                coreInProcess: true,
+                memoryReader: () async {
+                  if (fail) throw StateError('offline');
+                  return MemorySnapshot(app: ++reads << 20);
+                },
+              ),
             ),
-          ),
-        );
-        await tester.pump();
-        final card = tester.state(find.byType(MemoryInfo)) as dynamic;
-        final history = card.history;
-        final archive = history.archive as Iterable;
-        Future<void> resume(int milliseconds) async {
-          tester.binding.handleAppLifecycleStateChanged(
-            AppLifecycleState.paused,
-          );
-          expect(history.baseline, isNull);
-          now = now.add(Duration(milliseconds: milliseconds));
-          tester.binding.handleAppLifecycleStateChanged(
-            AppLifecycleState.resumed,
           );
           await tester.pump();
-          await tester.pump();
-        }
+          final card = tester.state(find.byType(MemoryInfo)) as dynamic;
+          final history = card.history;
+          final chart = history.chart as Iterable;
+          Future<void> resume(int milliseconds) async {
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.paused,
+            );
+            expect(history.baseline, isNull);
+            now = now.add(Duration(milliseconds: milliseconds));
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            );
+            await tester.pump();
+            await tester.pump();
+          }
 
-        await resume(500);
-        expect(archive.map((p) => p.gap), [false, false]);
-        await resume(600);
-        expect(archive.map((p) => p.gap), [false, false, true]);
-        final id = archive.last.id;
-        await resume(0);
-        expect(archive.last.id, id);
-        expect(archive.last.gap, isTrue);
-        expect(archive.last.bytes, 4 << 20);
-        fail = true;
-        await resume(100);
-        expect(history.baseline, isNull);
-        expect(archive, hasLength(3));
-        fail = false;
-        await resume(100);
-        expect(archive.map((p) => p.gap), [false, false, true, true]);
-        expect(history.baseline.total, 5 << 20);
-        now = now.add(const Duration(milliseconds: 1700));
-        expect(history.baseline, isNull);
-        await tester.pump(const Duration(seconds: 1));
-        await tester.pump();
-        expect(archive.last.gap, isTrue);
-        await resume(3600000);
-        expect(archive.map((p) => p.bytes), [6 << 20, 7 << 20]);
-        await resume(1);
-        expect(archive.map((p) => p.bytes), [7 << 20, 8 << 20]);
-        expect(archive.map((p) => p.gap), [true, false]);
-        expect(framePointCount(tester, _memoryGraph), 8);
-        await tester.pumpWidget(const SizedBox.shrink());
-      });
-    });
+          await resume(500);
+          expect(chart, hasLength(2));
+          await resume(600);
+          expect(chart, hasLength(3));
+          final id = chart.last.id;
+          await resume(0);
+          expect(chart.last.id, id);
+          expect(chart.last.bytes, 4 << 20);
+          fail = true;
+          await resume(100);
+          expect(history.baseline, isNull);
+          expect(chart, hasLength(3));
+          fail = false;
+          await resume(100);
+          expect(chart, hasLength(4));
+          expect(history.baseline.total, 5 << 20);
+          now = now.add(const Duration(milliseconds: 1700));
+          expect(history.baseline, isNull);
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump();
+          await resume(3600000);
+          expect(chart.last.bytes, 7 << 20);
+          await resume(1);
+          expect(chart.last.bytes, 8 << 20);
+          expect(framePointCount(tester, _memoryGraph), 8);
+          await tester.pumpWidget(const SizedBox.shrink());
+        });
+      },
+    );
 
     testWidgets('clock rollback drops future samples from the graph', (
       tester,
@@ -4422,9 +4358,8 @@ void main() {
         await tester.pump();
         expect(reads, 3);
         final card = tester.state(find.byType(MemoryInfo)) as dynamic;
-        final archive = card.history.archive as Iterable;
-        expect(archive.single.time, now);
-        expect(archive.single.gap, isFalse);
+        final chart = card.history.chart as Iterable;
+        expect(chart.single.time, now);
         expect(framePoints(tester, _memoryGraph).map((p) => p.bytes), [
           3 << 20,
           3 << 20,
@@ -4542,7 +4477,7 @@ void main() {
             for (var sample = 42; sample <= 44; sample++) {
               final start = value();
               expect(start, isNot(target));
-              final lastRead = card.history.archive.last.time as DateTime;
+              final lastRead = card.history.chart.last.time as DateTime;
               final time = lastRead.add(
                 Duration(milliseconds: sample == 42 ? 1 : 64),
               );
@@ -4557,7 +4492,7 @@ void main() {
                 await tester.pump();
               });
               expect(reads, sample);
-              expect(card.history.archive.last.id, id + sample - 41);
+              expect(card.history.chart.last.id, id + sample - 41);
               expect(value(), start);
               var last = 0;
               for (final ms
@@ -5218,9 +5153,7 @@ void main() {
   });
 }
 
-const _estimateDesc =
-    'Estimated from process resident memory; it may differ from what the '
-    'system reports.';
+const _estimateDesc = 'Estimated; it may differ from what the system reports.';
 
 Finder _graphRange(String start) => find.byWidgetPredicate(
   (w) => w is Semantics && w.properties.label == '$start – Now',

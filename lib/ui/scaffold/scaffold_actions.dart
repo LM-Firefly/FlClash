@@ -3,7 +3,7 @@ part of 'scaffold.dart';
 Widget _buildPopButton(
   BuildContext context, {
   required bool useCloseIcon,
-  required VoidCallback onPressed,
+  required VoidCallback? onPressed,
 }) {
   final localizations = UiLocalizations.of(context);
   return AppBarActionButton(
@@ -23,8 +23,7 @@ Widget _buildPopButton(
 
 Widget? _buildLeadingButton(
   BuildContext context, {
-  required VoidCallback? backAction,
-  required VoidCallback closeSheet,
+  required VoidCallback? closeSheet,
   required _SheetPop? pop,
 }) {
   if (pop != null) {
@@ -36,11 +35,8 @@ Widget? _buildLeadingButton(
       useCloseIcon: pop.useCloseIcon,
       onPressed: pop.useCloseIcon
           ? closeSheet
-          : backAction ?? () => Navigator.of(context).pop(),
+          : () => Navigator.of(context).pop(),
     );
-  }
-  if (backAction != null) {
-    return _buildPopButton(context, useCloseIcon: false, onPressed: backAction);
   }
   final route = ModalRoute.of(context);
   if (route?.impliesAppBarDismissal != true) {
@@ -53,40 +49,11 @@ Widget? _buildLeadingButton(
   );
 }
 
-Widget _buildKeywordsBar(
-  BuildContext context,
-  List<ScaffoldKeyword> keywords, {
-  required Widget? caption,
-}) {
-  final strip = _KeywordStrip(keywords: keywords);
-  if (caption == null) {
-    return strip;
-  }
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 8,
-    children: [
-      strip,
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: context.listInsets.margin),
-        child: DefaultTextStyle.merge(
-          style: AppTextStyle.caption1
-              .of(context)
-              .copyWith(color: context.colorScheme.onSurfaceVariant),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          child: caption,
-        ),
-      ),
-    ],
-  );
-}
-
 Widget _buildFootActions(
   BuildContext context, {
   required IconButtonData confirmation,
   required bool loading,
-  required VoidCallback onCancel,
+  required VoidCallback? onCancel,
 }) {
   final busy = loading || confirmation.isLoading;
   return Padding(
@@ -156,20 +123,29 @@ bool _markBusy(
   if (!lastIsButton || shown.isEmpty) {
     return true;
   }
-  shown.last = shown.last.busy;
+  shown.last = shown.last.copyWith(isLoading: true);
   return false;
 }
 
 extension on IconButtonData {
-  IconButtonData get busy => IconButtonData(
-    glyph: glyph,
-    onPressed: onPressed,
-    tooltip: tooltip,
-    isLoading: true,
-    isSelected: isSelected,
-    selectedGlyph: selectedGlyph,
-    menuItems: menuItems,
-  );
+  Widget? get dotted => switch (this) {
+    DotIconButtonData(:final dot?) => Stack(
+      clipBehavior: Clip.none,
+      children: [
+        GlyphIcon(glyph),
+        PositionedDirectional(
+          top: -2,
+          end: -3,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(color: dot, shape: AppShape.circle),
+            child: const SizedBox.square(dimension: 8),
+          ),
+        ),
+      ],
+    ),
+    DotIconButtonData(:final tint?) => GlyphIcon(glyph, fill: 1, color: tint),
+    _ => null,
+  };
 }
 
 class _BusySlot extends StatelessWidget {
@@ -181,10 +157,35 @@ class _BusySlot extends StatelessWidget {
   );
 }
 
+/// [dot] colors a dot at the glyph's corner; [tint] colors the glyph, filled.
+class DotIconButtonData extends IconButtonData {
+  const DotIconButtonData({
+    required super.glyph,
+    required super.onPressed,
+    super.tooltip,
+    super.isLoading,
+    this.dot,
+    this.tint,
+  });
+
+  final Color? dot;
+  final Color? tint;
+
+  @override
+  DotIconButtonData copyWith({bool? isLoading}) => DotIconButtonData(
+    glyph: glyph,
+    onPressed: onPressed,
+    tooltip: tooltip,
+    isLoading: isLoading ?? this.isLoading,
+    dot: dot,
+    tint: tint,
+  );
+}
+
 Widget _barButton(IconButtonData data, {Widget? icon}) => ElasticPress(
   enabled:
       !data.isLoading && (data.onPressed != null || data.menuItems != null),
-  child: AppBarActionButton(data: data, icon: icon),
+  child: AppBarActionButton(data: data, icon: icon ?? data.dotted),
 );
 
 /// [Scaffold.selectionActions] as the bar shows them, searching or not.
