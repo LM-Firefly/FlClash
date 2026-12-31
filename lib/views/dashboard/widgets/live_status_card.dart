@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -12,16 +13,31 @@ import 'live_status.dart';
 
 const liveStatusCardHeight = 300.0;
 const _cardInset = 8.0;
-const _heroHeight = 156.0;
+const liveStatusHeroHeight = 156.0;
+const liveStatusTallHeroHeight = 200.0;
 const liveStatusHeroCorner = AppCorner.alert - _cardInset;
 const _actionHeight = 44.0;
 const _textTop = 12.0;
 const _listTop = 8.0;
 const _actionBottom = 4.0;
-const _bottomHeight = liveStatusCardHeight - _cardInset * 2 - _heroHeight;
+
+/// How much larger a picture that grows by up to [growth] is drawn in a hero
+/// [heroHeight] tall.
+double liveStatusFigureScale(double heroHeight, double growth) {
+  const spare = liveStatusTallHeroHeight - liveStatusHeroHeight;
+  return 1 +
+      growth * ((heroHeight - liveStatusHeroHeight) / spare).clamp(0.0, 1.0);
+}
+
+const _bottomHeight =
+    liveStatusCardHeight - _cardInset * 2 - liveStatusHeroHeight;
+const _quietBottomHeight =
+    liveStatusCardHeight - _cardInset * 2 - liveStatusTallHeroHeight;
 const _openBottomHeight = _listTop + _actionHeight + _actionBottom;
 const liveStatusMaxCardHeight = 460.0;
 const liveStatusLabelFade = Duration(milliseconds: 160);
+const liveStatusTurn = Duration(milliseconds: 460);
+const liveStatusTurnCurve = Cubic(0.2, 0.9, 0.25, 1);
 const _askGap = 8.0;
 
 class LiveStatusDeckCard extends ConsumerWidget {
@@ -62,16 +78,25 @@ class LiveStatusDeckCard extends ConsumerWidget {
     BuildContext context,
     ColorScheme colorScheme,
     String title,
-    String body,
-  ) => Column(
+    String body, [
+    LiveStatusMark? mark,
+  ]) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTextStyle.headline.of(context),
+      Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.headline.of(context),
+            ),
+          ),
+          if (mark != null) _Mark(mark),
+        ],
       ),
       const SizedBox(height: 2),
       Text(
@@ -125,6 +150,29 @@ class LiveStatusDeckCard extends ConsumerWidget {
     ],
   );
 
+  /// What stands under the hero of a card with no button, which gives the
+  /// hero what its lines leave.
+  static double _restingBottomOf(BuildContext context, {required bool tall}) {
+    if (!tall) return _bottomHeight;
+    const lines = 22.0 + 18.0 * 2;
+    final needed =
+        _textTop +
+        2 +
+        _actionBottom +
+        MediaQuery.textScalerOf(context).scale(lines);
+    return needed.clamp(_quietBottomHeight, _bottomHeight);
+  }
+
+  /// What stands under the hero of a card that has grown by [expansion].
+  static double bottomOf(
+    BuildContext context, {
+    required bool tall,
+    required double expansion,
+  }) {
+    final resting = _restingBottomOf(context, tall: tall);
+    return resting + (_openBottomHeight - resting) * expansion;
+  }
+
   Widget _buildConfirmFade(double asked, Widget rest, Widget? question) {
     // The question stays mounted, so only asking and answering change what keys
     // can reach, never a fade starting or ending.
@@ -154,25 +202,39 @@ class LiveStatusDeckCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = context.colorScheme;
-    final appLocalizations = context.appLocalizations;
-    final level = SurfaceLevel.floatingOf(colorScheme);
-    final neutral = level.next.colorOf(colorScheme);
-    final (:tint, :hero, :title, :body, :action, :ask) = status.cardOf(
+    final card = status.cardOf(
       context,
       ref,
       LiveStatusCardScope(
-        live: status.preview == null,
         ask: onAsk,
-        neutral: neutral,
+        neutral: SurfaceLevel.floatingOf(colorScheme).next.colorOf(colorScheme),
         expansion: expansion,
         listOpen: listOpen,
         toggleList: onToggleList,
         listScroll: listScroll,
       ),
     );
-    final heroBox = DecoratedBox(
+    final leaning = LiveStatusArrival.maybeOf(context)?.leaning ?? false;
+    // A new build brings a new card, so the picture never offers an old action.
+    return LiveStatusLeaningRaster(
+      leaning: leaning,
+      content: card,
+      child: Builder(builder: (context) => _buildCard(context, card, leaning)),
+    );
+  }
+
+  Widget _buildCard(BuildContext context, LiveStatusCard card, bool leaning) {
+    final colorScheme = context.colorScheme;
+    final appLocalizations = context.appLocalizations;
+    final level = SurfaceLevel.floatingOf(colorScheme);
+    final neutral = level.next.colorOf(colorScheme);
+    final landing = status.landingOf(context, neutral);
+    final (:hero, :title, :body, :action, :ask) = card;
+    final heroBox = AnimatedContainer(
+      duration: context.motionDuration(liveStatusTurn),
+      curve: liveStatusTurnCurve,
       decoration: ShapeDecoration(
-        color: tint,
+        color: landing.ground,
         shape: AppShape.all(liveStatusHeroCorner),
       ),
       child: listScroll == null
@@ -182,19 +244,25 @@ class LiveStatusDeckCard extends ConsumerWidget {
               child: hero,
             ),
     );
-    final restText = _buildLines(context, colorScheme, title, body);
+    final restText = _buildLines(
+      context,
+      colorScheme,
+      title,
+      body,
+      status.markOf(context, neutral),
+    );
     final askText = ask == null
         ? null
         : _buildLines(context, colorScheme, ask.title, ask.body);
+    final label = Text(action?.label ?? '', key: ValueKey(action?.label));
     final button = action == null
         ? null
         : FilledButton(
             onPressed: action.onPressed,
             style: _buttonStyle(action.background, action.foreground),
-            child: AnimatedSwitcher(
-              duration: liveStatusLabelFade,
-              child: Text(action.label, key: ValueKey(action.label)),
-            ),
+            child: leaning
+                ? label
+                : AnimatedSwitcher(duration: liveStatusLabelFade, child: label),
           );
     final askButtons = ask == null
         ? null
@@ -202,62 +270,96 @@ class LiveStatusDeckCard extends ConsumerWidget {
 
     return SurfaceScope(
       level: level,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([asking, expansion]),
-        builder: (context, _) {
-          final a = asking.value;
-          final t = expansion.value;
-          double toward(double from, double to) => from + (to - from) * t;
-          return _ExpandingBox(
-            progress: t,
-            child: Padding(
-              padding: const EdgeInsets.all(_cardInset),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: heroBox),
-                  SizedBox(
-                    height: toward(_bottomHeight, _openBottomHeight),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        8,
-                        toward(_textTop, _listTop),
-                        8,
-                        _actionBottom,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: ClipRect(
-                              child: Opacity(
-                                opacity: 1 - t,
-                                child: OverflowBox(
-                                  alignment: AlignmentDirectional.topStart,
-                                  maxHeight: double.infinity,
-                                  child: _buildConfirmFade(
-                                    a,
-                                    restText,
-                                    askText,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: _restingBottomOf(context, tall: landing.tall)),
+        duration: context.motionDuration(liveStatusTurn),
+        curve: liveStatusTurnCurve,
+        builder: (context, bottomHeight, _) => AnimatedBuilder(
+          animation: Listenable.merge([asking, expansion]),
+          builder: (context, _) {
+            final a = asking.value;
+            final t = expansion.value;
+            double toward(double from, double to) => from + (to - from) * t;
+            return _ExpandingBox(
+              progress: t,
+              child: Padding(
+                padding: const EdgeInsets.all(_cardInset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: heroBox),
+                    SizedBox(
+                      height: toward(bottomHeight, _openBottomHeight),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          8,
+                          toward(_textTop, _listTop),
+                          8,
+                          _actionBottom,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: ClipRect(
+                                child: Opacity(
+                                  opacity: 1 - t,
+                                  child: OverflowBox(
+                                    alignment: AlignmentDirectional.topStart,
+                                    maxHeight: double.infinity,
+                                    child: _buildConfirmFade(
+                                      a,
+                                      restText,
+                                      askText,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          if (button != null)
-                            _buildConfirmFade(a, button, askButtons),
-                        ],
+                            if (button != null)
+                              _buildConfirmFade(a, button, askButtons),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+class _Mark extends StatelessWidget {
+  const _Mark(this.mark);
+
+  static const _dot = 8.0;
+
+  final LiveStatusMark mark;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 6,
+    children: [
+      SizedBox.square(
+        dimension: _dot,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(color: mark.dot, shape: AppShape.circle),
+        ),
+      ),
+      Text(
+        mark.text,
+        maxLines: 1,
+        style: AppTextStyle.footnote
+            .of(context, emphasized: true)
+            .copyWith(color: mark.ink),
+      ),
+    ],
+  );
 }
 
 /// A card [progress] of the way from its resting height to the height its
@@ -398,20 +500,43 @@ class LiveStatusHeroChip extends StatelessWidget {
   }
 }
 
+/// Tells a card's picture that its main part is still on its way from the
+/// button, and drawn there.
+class LiveStatusArrival extends InheritedWidget {
+  const LiveStatusArrival({
+    super.key,
+    required this.awaited,
+    required this.leaning,
+    required super.child,
+  });
+
+  final bool awaited;
+  final bool leaning;
+
+  static LiveStatusArrival? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LiveStatusArrival>();
+
+  @override
+  bool updateShouldNotify(LiveStatusArrival oldWidget) =>
+      awaited != oldWidget.awaited || leaning != oldWidget.leaning;
+}
+
 /// Draws a card that leans from a snapshot, so its text is neither
 /// rasterized at a new scale on every frame of a flip nor drawn under a
 /// perspective transform, where Impeller has logged glyphs missing from its
-/// atlas. A new [content] retakes it.
+/// atlas. A new [content] retakes it, and a new [opacity] needs no layer.
 class LiveStatusLeaningRaster extends StatefulWidget {
   const LiveStatusLeaningRaster({
     super.key,
     required this.leaning,
     required this.content,
+    this.opacity = 1,
     required this.child,
   });
 
   final bool leaning;
   final Object content;
+  final double opacity;
   final Widget child;
 
   @override
@@ -427,7 +552,7 @@ class _LiveStatusLeaningRasterState extends State<LiveStatusLeaningRaster> {
   @override
   void didUpdateWidget(LiveStatusLeaningRaster oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.content, widget.content)) {
+    if (oldWidget.content != widget.content) {
       _controller.allowSnapshotting = false;
     }
     _controller.allowSnapshotting = widget.leaning;
@@ -441,10 +566,60 @@ class _LiveStatusLeaningRasterState extends State<LiveStatusLeaningRaster> {
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
     return SnapshotWidget(
       controller: _controller,
       mode: SnapshotMode.permissive,
-      child: widget.child,
+      painter: _LeaningPainter(widget.opacity),
+      // The snapshot holds the first frame of a change, so that is its last.
+      child: MediaQuery(
+        data: media.copyWith(
+          disableAnimations: widget.leaning || media.disableAnimations,
+        ),
+        child: widget.child,
+      ),
     );
   }
+}
+
+class _LeaningPainter extends SnapshotPainter {
+  _LeaningPainter(this.opacity);
+
+  final double opacity;
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    PaintingContextCallback painter,
+  ) {
+    if (opacity == 1) return painter(context, offset);
+    if (opacity == 0) return;
+    context.pushOpacity(offset, (opacity * 255).round(), painter);
+  }
+
+  @override
+  void paintSnapshot(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    ui.Image image,
+    Size sourceSize,
+    double pixelRatio,
+  ) {
+    if (opacity == 0) return;
+    context.canvas.drawImageRect(
+      image,
+      Offset.zero & sourceSize,
+      offset & size,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..color = Color.fromRGBO(0, 0, 0, opacity),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LeaningPainter oldPainter) =>
+      oldPainter.opacity != opacity;
 }

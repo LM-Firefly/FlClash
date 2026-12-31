@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -9,6 +10,49 @@ import 'live_status.dart';
 import 'live_status_card.dart';
 
 typedef LiveStatusListRow = ({String text, String detail});
+
+/// One status for a whole list, whose button counts the entries.
+abstract class LiveStatusList extends LiveStatus {
+  const LiveStatusList();
+
+  int get length;
+
+  @override
+  String? pillNumber(int count) => count > 1 ? '$count' : '$length';
+}
+
+abstract class LiveStatusWarnings extends LiveStatusList {
+  const LiveStatusWarnings();
+
+  String labelOf(BuildContext context);
+
+  @override
+  LiveStatusPill pillOf(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    return (
+      fill: colorScheme.warningFill,
+      content: colorScheme.onWarningFill,
+      label: labelOf(context),
+      glyph: const GlyphIcon(AppGlyphs.warning, fill: 1),
+    );
+  }
+
+  @override
+  LiveStatusLanding landingOf(BuildContext context, Color neutral) =>
+      LiveStatusLanding(context.colorScheme.warningContainer);
+}
+
+LiveStatusAction listToggleOf(BuildContext context, LiveStatusCardScope scope) {
+  final appLocalizations = context.appLocalizations;
+  return (
+    label: scope.listOpen
+        ? appLocalizations.showLess
+        : appLocalizations.viewAll,
+    onPressed: scope.toggleList,
+    background: scope.neutral,
+    foreground: context.colorScheme.onSurface,
+  );
+}
 
 class LiveStatusListHero extends StatelessWidget {
   const LiveStatusListHero({
@@ -43,6 +87,20 @@ class LiveStatusListHero extends StatelessWidget {
 
   final LiveStatusCardScope scope;
 
+  /// The round glyph of the first row, as a hero of the resting height has it.
+  static LiveStatusPart firstMark(int count) {
+    const room = liveStatusHeroHeight - _inset * 2;
+    final row = count < _shown
+        ? (room - _gap * (count - 1)) / count
+        : _rowHeight;
+    return (
+      center: Offset(_inset + 12 + _glyphSize / 2, _inset + row / 2),
+      size: const Size.square(_glyphSize * 19.4 / Glyph.size),
+      corner: _glyphSize * 9.7 / Glyph.size,
+      turn: 0,
+    );
+  }
+
   static ShapeBorder _rowShape(int index, int last) => AppShape.vertical(
     top: index == 0 ? _outerCorner : _innerCorner,
     bottom: index == last ? _outerCorner : _innerCorner,
@@ -51,9 +109,71 @@ class LiveStatusListHero extends StatelessWidget {
   Widget _glyph() =>
       GlyphIcon(glyph, size: _glyphSize, fill: 1, color: glyphColor);
 
+  /// The first rows. Too few to fill the hero, they share its height, with
+  /// room for the whole text over the detail until the text is set large.
   Widget _summary(BuildContext context, Color fill, TextStyle detailStyle) {
     final shown = [for (var i = 0; i < math.min(count, _shown); i++) rowOf(i)];
     final last = shown.length - 1;
+    final tall = shown.length < _shown;
+    final stacked = tall && MediaQuery.textScalerOf(context).scale(1) <= 1.5;
+
+    Widget row(int i, LiveStatusListRow item) {
+      final text = Text(
+        item.text,
+        maxLines: last == 0 ? 3 : 1,
+        overflow: TextOverflow.ellipsis,
+        style: (last == 0 ? AppTextStyle.body : AppTextStyle.subheadline).of(
+          context,
+        ),
+      );
+      final detail = item.detail.isEmpty
+          ? null
+          : Text(
+              item.detail,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: detailStyle,
+            );
+      return DecoratedBox(
+        decoration: ShapeDecoration(color: fill, shape: _rowShape(i, last)),
+        child: SizedBox(
+          height: tall ? null : _rowHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              spacing: 10,
+              children: [
+                Opacity(
+                  opacity:
+                      i == 0 &&
+                          (LiveStatusArrival.maybeOf(context)?.awaited ?? false)
+                      ? 0
+                      : 1,
+                  child: _glyph(),
+                ),
+                if (stacked)
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [text, ?detail],
+                    ),
+                  )
+                else ...[
+                  Expanded(child: text),
+                  if (detail != null)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: _detailWidth),
+                      child: detail,
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.all(_inset),
       child: Column(
@@ -61,44 +181,7 @@ class LiveStatusListHero extends StatelessWidget {
         spacing: _gap,
         children: [
           for (final (i, item) in shown.indexed)
-            DecoratedBox(
-              decoration: ShapeDecoration(
-                color: fill,
-                shape: _rowShape(i, last),
-              ),
-              child: SizedBox(
-                height: _rowHeight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    spacing: 10,
-                    children: [
-                      _glyph(),
-                      Expanded(
-                        child: Text(
-                          item.text,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.subheadline.of(context),
-                        ),
-                      ),
-                      if (item.detail.isNotEmpty)
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: _detailWidth,
-                          ),
-                          child: Text(
-                            item.detail,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: detailStyle,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            if (tall) Expanded(child: row(i, item)) else row(i, item),
         ],
       ),
     );
