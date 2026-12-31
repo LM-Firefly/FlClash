@@ -32,8 +32,8 @@ dialogs, and interaction behavior.
 - Every icon is a glyph, never an icon font: reuse or add one in `AppGlyphs` (`Glyphs` when a
   `prism_ui` component draws it) and show it
   with `GlyphIcon`, or with `AnimatedGlyph` where it fills on selection. Glyphs are outlined, except inside a filled
-  button, where they take `fill: 1`. The Icons section of `.agents/architecture.md` covers shape roles, the stroke, the
-  fill animation, and when to fill.
+  button and on a solid badge or segment that shows something is on or selected, where they take `fill: 1`. The Icons
+  section of `.agents/architecture.md` covers shape roles, the stroke, the fill animation, and when to fill.
 - Text sizes and weights come from `AppTextStyle` in `plugins/prism_ui/lib/typography.dart`, Apple's iOS Dynamic Type scale, never a
   bare `fontSize`, or a `fontWeight`; the Typography section of `.agents/rules.md` has the
   rule.
@@ -58,9 +58,10 @@ dialogs, and interaction behavior.
 - A page loads what it shows as it mounts, never once its route has settled; what waits out a transition is work
   that repeats, such as a live feed's refreshes (`RouteMotionHoldMixin`), and the rows past the viewport
   (`ArrivalCacheExtentMixin`). Page Arrival in `.agents/architecture.md` has the rule.
-- A page that waits on its data slides in at once with a page spinner, or the illustration it passes as
-  `loadingStatus`, and shows its content once all of it is ready (`NullStatusSwitcher.isLoading`), never a skeleton
-  screen; Page Arrival in `.agents/architecture.md` has the rule.
+- A page that waits on its data passes `NullStatusSwitcher.isLoading` and shows its content once all of it is ready,
+  never a skeleton screen; a page of slivers takes `FirstLoadBuilder` for the part that waits. What needs no load shows
+  from the first frame. Page Arrival in `.agents/architecture.md` has the rule for when the push waits, when a spinner
+  shows and when late content comes in.
 - App bar buttons reach `Scaffold` as data (`primaryAction`, `iconActions`, `menuItems`) so it can fold them into
   its overflow menu; App Bar Actions in `.agents/architecture.md` has the rule.
 - A row's secondary actions open from a context menu, never a trailing more button; a list whose rows have one
@@ -92,8 +93,8 @@ reads as a pill at 24 and as a square at 400, so one radius everywhere is the wr
 | `sm` | 8 | up to 48 | chips, thumbs, swatches, small square tiles |
 | `md` | 16 | up to 64 | interactive chrome: inputs, menus, buttons, popups |
 | `lg` | 20 | 64 to 180 | mid-size cards: dashboard tiles, proxy node cards |
-| `xl` | 24 | full-bleed | other surfaces spanning the whole width: the profiles card, the proxy group card |
-| `listGroup` | 26 | - | the ends of a grouped run, as iOS 27 rounds an inset grouped section; on `AppCorner` only |
+| `xl` | 24 | full-bleed | full-width surfaces in a page of their own kind: the profiles card, the proxy group card |
+| `listGroup` | 26 | - | the ends of a grouped run, as iOS 27 rounds an inset grouped section, and a card standing in a column with such runs; on `AppCorner` only |
 | `xxl` | 28 | over 200 | sheets, full-screen containers |
 | `alert` | 34 | - | alerts, the corner of iOS 27's UIAlertController; on `AppCorner` only, passed to the builders |
 | `full` | 1000 | - | pills and circles: buttons, tracks, indicators, progress, avatars |
@@ -112,8 +113,8 @@ reads as a pill at 24 and as a square at 400, so one radius everywhere is the wr
 `xl` and `lg` exist because one token cannot serve both size classes. A full-bleed surface is wide and short, so its
 corner must be larger than its height alone suggests or it stops reading as a card; full-bleed surfaces share `xl`
 (the profiles card, the proxy group card in `lib/views/proxies/list.dart`) and do not use `fit()`. A grouped run in
-`DecorationListItem` takes the measured `listGroup` instead. This is the one deliberate overshoot of the
-one-third rule; the value stays under half a standard row so nothing clamps and every full-bleed surface renders the
+`DecorationListItem`, and a card in a column with grouped runs, take the measured `listGroup` instead. This is the one
+deliberate overshoot of the one-third rule; the value stays under half a standard row so nothing clamps and every full-bleed surface renders the
 same radius. `lg` is for mid-size cards that are not full-bleed: a proxy node card in the tab view at
 `ProxyCardType.compact` is only about 64 tall, which caps its radius at 21, so `xl` would break on a setting the user
 can change at any time while `lg` clears both heights and the smallest dashboard tile.
@@ -133,22 +134,18 @@ chip-sized `sm` and the near-pill `md` on a 40 tall row. Reach for this only onc
 ## Verification
 
 - A behavior change gets a focused widget test covering rendering states, taps, scrolling, and empty/error states,
-  including the exception path of any async action. The `test-scope` skill says which tests and checks to run.
+  including the exception path of any async action. The `test-scope` skill says when to write it, and which tests and
+  checks to run.
 - A UI test pins what a user can rely on: the data and state shown, taps and navigation, empty and error states, the
   exception path of an async action, Semantics, where an animation comes to rest, reduced motion, and that switching
   quickly back and forth breaks nothing. It does not pin how a motion gets there: no intermediate frames, no
   frame-by-frame sequences, no grids of parameters, no curve shapes, and no position, color or opacity read while an
-  animation runs. People judge those by watching the change. One behavior gets one to a few cases, never a sweep over
-  the values it takes.
+  animation runs. People judge those by watching the change. How many tests a behavior gets is under Test Size And Seams
+  in `.agents/rules.md`.
 - A motion change gets these four checks and no others: once it settles, the layout and data match what switching
   there directly with no motion shows; reduced motion skips to that state; taps and Semantics work; and after rapid
   switching nothing has thrown, no value is non-finite, and the motion comes to rest.
-- A test file stays at or under 600 lines, and code adds no new `@visibleForTesting` seam; Test Size And Seams in
-  `.agents/rules.md` has both checks.
-- The scans in `test/lint/` fail on the common UI mistakes and run as part of `flutter test`: an `IconButton`
-  whose icon is an icon needs a `tooltip`; a field that constructs its own controller, notifier, or focus node is released in
-  the same file; a public declaration nothing references is dead. `.agents/rules.md` explains each rule and its
-  allowlist.
+- The scans in `test/lint/` fail on the common UI and test mistakes; Testing Rules in `.agents/rules.md` lists them.
 
 ## Pitfalls
 

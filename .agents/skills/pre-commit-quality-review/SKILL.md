@@ -7,8 +7,7 @@ description: Use when about to create, amend, or squash a commit, or asked for a
 
 Check that iterative edits converged into a clear, cohesive, maintainable implementation before they become a commit,
 so later code review is not spent on basic structure. `AGENTS.md` and `.agents/rules.md` apply throughout. This skill
-grants no authority: commit, push, and history rewrites need authorization that already exists, from the user or from
-the task a coordinator assigned, and silence is not consent.
+grants no authority: commit, push, and history rewrites need the user's authorization, and silence is not consent.
 
 ## Triage
 
@@ -63,7 +62,7 @@ Business logic, UI behavior, performance, security, platform compatibility, and 
 scope. Report an incidentally found serious defect separately through the normal defect workflow, without hiding it or
 widening this review.
 
-## Findings and the Authorizer's Decision
+## Findings and Who Decides
 
 A finding qualifies only when all three hold:
 
@@ -78,11 +77,18 @@ improvements into a suggestion list.
 
 With qualifying findings, finish the read-only review and independent checks first, merge findings that share a cause,
 and give for each: file, symbol, and location with how this change introduced it; the concrete maintenance cost; the
-smallest proposal with its scope and any behavioral impact. Then **pause before creating the commit and ask whoever
-authorized it, the user or the coordinator that assigned the task, whether to optimize first; do not edit or commit
-until they answer.** Attribute the pause to this skill by file path so they recognize the configured workflow, for
-example: "The structural issues above support consolidating the duplicate state-update paths. Should I make that change
-before committing?"
+smallest proposal with its scope and any behavioral impact. Then sort each finding by its fix:
+
+- **Fix it without asking** only when all of these hold: this change introduced the problem, the fix stays in files the
+  change already edits, and behavior, public interfaces and dependencies stay the same. A problem the change only
+  worsened does not qualify.
+- **Otherwise pause before creating the commit and ask** the user whether to optimize first; do not make that fix or
+  commit until they answer. Name this skill by file path and the limit the fix passes, for example: "Consolidating the
+  duplicate state-update paths also changes `lib/providers/`, which this commit does not touch. Should I do it before
+  committing?"
+
+The direct fixes are one pass: a problem found while making or checking them is reported, not fixed, unless the fix
+itself caused it. When a fix turns out to pass a limit, undo that fix and ask.
 
 Existing explicit authorization for these findings is enough to act without asking again. They may accept all, some,
 or none. Keep accepted findings and tradeoffs in the task context only, and do not re-ask because files were
@@ -90,16 +96,16 @@ restaged, a hash changed, or unrelated edits landed; reassess only when relevant
 
 ## Resolve and Finish
 
-Once authorized, make the smallest adjustments that resolve the accepted findings while preserving behavior and task
-scope; explain separately if either must change. Verify only the accepted findings and the direct effects of the
-adjustments, without another search for improvements. Raise a new finding only with evidence that meets the threshold
-and exceeds the existing authorization.
+For the direct fixes and the accepted findings, make the smallest adjustments that resolve them while
+preserving behavior and task scope; explain separately if an accepted finding must change either. Verify only those
+findings and the direct effects of the adjustments, without another search for improvements. Raise a new finding only
+with evidence that meets the threshold and exceeds the existing authorization.
 
 Before committing, recheck status and the actual staged diff so the pending snapshot matches what was reviewed, and
-review only the delta of later edits. Run the checks `AGENTS.md` requires for the change, scoped by the
-`test-scope` skill. Reuse results that are still valid, rerun those a later edit invalidated, and never present
-results from an earlier snapshot as verification of the staged one. The `comment-density` and `commit-msg` hooks in
-`.agents/rules.md` still gate the commit.
+review only the delta of later edits. Run the checks the `test-scope` skill gives for the change. Reuse
+results that are still valid, rerun those a later edit invalidated, and never present results from an earlier snapshot
+as verification of the staged one. The `comment-density` and `commit-msg` hooks in `.agents/rules.md` still gate the
+commit.
 
 Report the reviewed scope, completed improvements or accepted tradeoffs, check results, and any verification limits.
 Claim the commit is done only after it exists.

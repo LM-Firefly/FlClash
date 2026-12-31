@@ -47,7 +47,7 @@ be checked against the new SDK with a plain `diff` of that file between the two 
 - **Fix upstream:** [flutter/flutter#192522](https://github.com/flutter/flutter/pull/192522), still open; 3.50.3
   ships the same `FlutterSurfaceManager.mm` as 3.47.9, whose `removeSurfaceForSize:` compares only the first cached
   surface's size.
-- **Workaround:** `plugins/native/rust/src/window/macos/back_buffer.rs`, installed from the window module's
+- **Workaround:** `plugins/bridge/rust/src/window/macos/back_buffer.rs`, installed from the window module's
   `ensureInitialized`, replaces
   `-[FlutterBackBufferCache removeSurfaceForSize:]` at runtime and answers nil when the cached surface is not the
   requested size, so the engine allocates a new one. It does nothing if the engine no longer has that class or
@@ -59,7 +59,7 @@ be checked against the new SDK with a plain `diff` of that file between the two 
 ## Windows view visibility forwarded by the runner
 
 - **Bug:** the Windows embedder's `WindowsLifecycleManager` counts the Flutter view as a window of its own and keeps
-  it visible until the view is sized to zero. Hiding the top-level window never resizes the view, and `native`'s
+  it visible until the view is sized to zero. Hiding the top-level window never resizes the view, and `bridge`'s
   window module keeps it sized while minimized, so the app was never told `hidden`: animations kept rendering in the tray
   and `appVisibleProvider` stayed true.
 - **Workaround:** `FlutterWindow::MessageHandler` in `windows/runner/flutter_window.cpp` hands the top-level
@@ -76,9 +76,9 @@ be checked against the new SDK with a plain `diff` of that file between the two 
   `NSApp.windows` is visible, and the tray's `NSStatusBarWindow` always is. Activating the app while its window was
   minimized or hidden, such as Cmd-Tab back to a minimized window, reported `resumed`, and the next deactivation
   `inactive`, so frames ran until the window was shown again.
-- **Workaround:** `native`'s window module observes will-become-active and will-resign-active and, once the engine
+- **Workaround:** `bridge`'s window module observes will-become-active and will-resign-active and, once the engine
   has answered, has `AppLifecycleState.hidden` sent on `flutter/lifecycle` while its window is not visible
-  (`applicationActivityChanged:` in `plugins/native/rust/src/window/macos/mod.rs`). A window brought back without another activation change
+  (`applicationActivityChanged:` in `plugins/bridge/rust/src/window/macos/mod.rs`). A window brought back without another activation change
   would then wait on an occlusion notification macOS does not always post, keeping its last frame, so `show` and a
   deminiaturize hand the state back (`became_visible`).
 - **Remove when:** the engine ignores status item windows on activation; 3.50.3's `handleWillBecomeActive` still
@@ -91,7 +91,7 @@ be checked against the new SDK with a plain `diff` of that file between the two 
 - **Bug:** the Linux engine reports `hidden` for `GDK_WINDOW_STATE_ICONIFIED`, but xdg-shell has no minimized state,
   so GTK 3 never sets it on Wayland. A minimized window reported only its focus loss, as `inactive`, and kept
   rendering at the display rate (GNOME 46).
-- **Workaround:** `native`'s Linux window module records the time of `minimize`, and a focus loss within 500 ms of it sends
+- **Workaround:** `bridge`'s Linux window module records the time of `minimize`, and a focus loss within 500 ms of it sends
   `AppLifecycleState.hidden`. Its `window-state-event` handler is connected after the engine's, so that message
   follows the engine's `inactive`; the compositor focuses the window when it restores it, which the engine reports as
   `resumed`. A minimize the compositor starts itself (Super+H, the dock) is not covered.
@@ -106,13 +106,23 @@ be checked against the new SDK with a plain `diff` of that file between the two 
   `map` and `size_allocate` handlers, but `map` runs before GDK has made the surface, so a window shown again at the
   size it had gets no subsurface: the view paints its background and nothing else until the window is resized.
   Hiding to the tray and showing again left the window black (3.50.0, GNOME 46 Wayland).
-- **Workaround:** the `map-event` handler of `native`'s Linux window module (`on_map_event` in
-  `plugins/native/rust/src/window/linux.rs`), which runs once the surface exists, queues a resize of every widget
+- **Workaround:** the `map-event` handler of `bridge`'s Linux window module (`on_map_event` in
+  `plugins/bridge/rust/src/window/linux.rs`), which runs once the surface exists, queues a resize of every widget
   under the Flutter view, so the renderer is allocated again even at an unchanged size.
 - **Remove when:** `fl_view_renderer_subsurface.cc` finds the new parent surface without an allocation. 3.50.2
   rewrote that file to present without waiting on GTK, but as of 3.50.3 a realized window that is shown again still looks for
   the new surface only from `map` and `size_allocate`. Check in a GNOME Wayland session without the workaround: close
   the window to the tray, show it from the tray at the same size; it must draw.
+
+## Linux view sized before the engine starts
+
+- **Behavior relied on:** `FlView` sends the size it was allocated when it is realized (`handle_geometry_changed` from
+  `realize_cb` in `fl_view.cc`). An unrealized view otherwise starts at 1x1, builds the first page for that, and
+  builds it again when shown, while the renderer blocks GTK's thread for up to 100 ms waiting for a frame of the new
+  size.
+- **Where:** `flclash_blank_add` in `plugins/bridge/rust/src/blank/linux.rs` allocates the view before it has a
+  parent. If the engine stops reading the size there, nothing breaks; the first frame comes some 60 ms later.
+- **Check:** start the app from a terminal on Wayland and on X11: neither may log `Timed out waiting for`.
 
 ## Liquid glass saves around the transform of a blurring layer
 
@@ -128,9 +138,8 @@ be checked against the new SDK with a plain `diff` of that file between the two 
 
 ## Removed before their check ran
 
-A workaround here is gone from the tree, removed by the maintainer's decision before its removal check had run, so a
-report that matches its symptom points back at it. Drop an entry once the check passes or a stable release has shipped
-without such a report.
+A workaround here is gone from the tree although its removal check has not run, so a report that matches its symptom
+points back at it. Drop an entry once the check passes or a stable release has shipped without such a report.
 
 ### Impeller on Windows
 
@@ -139,7 +148,7 @@ without such a report.
   window on its last frame: the EGL context was lost, no frame of the new size was ever produced, and every later frame
   was dropped while Dart kept running. Hiding and showing the window left it white until the app restarted.
 - **Removed:** on moving to 3.50.0, by turning Impeller back on in `wWinMain` (`windows/runner/main.cpp`). Upstream
-  never reproduced the freeze, and a bot closed #193504 on 2026-10-29 with no fix linked, but 3.50 changed the path
+  never reproduced the freeze, and a bot closed #193504 with no fix linked, but 3.50 changed the path
   underneath it: the embedder asks for OpenGL ES 3 before falling back to ES 2
   ([#191516](https://github.com/flutter/flutter/pull/191516)) and uses offscreen MSAA where implicit MSAA is missing.
   It was not retested on a machine that reproduced it.

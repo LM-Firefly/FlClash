@@ -26,14 +26,13 @@ is tagged on it. A stable release commits on `main`.
 
 ## Build Dependencies
 
-Builds need Flutter and `cargo` with the toolchain pinned in `concord/rust-toolchain.toml`. Desktop and Android
-builds also build Concord's Tailscale library, through `xtask dist` and the Core's build script, which needs exactly
-the Go release named on the `toolchain` line of `concord/crates/tsnet/go/go.mod`, found on PATH, and cgo's C compiler
-for the target:
-`clang` on macOS, `cc` on Linux, MinGW `gcc` on Windows x64, and llvm-mingw's `aarch64-w64-mingw32-clang` on
-Windows arm64, which must come after LLVM's `bin` on PATH or bindgen picks up its headers. Android uses the NDK's
-clang. Build hooks see only the environment Flutter's hooks runner passes through, so neither the Go binary nor the
-compiler can be named by a variable.
+Builds need Flutter and `cargo` with the toolchain pinned in `concord/rust-toolchain.toml`, and for the Core's C
+libraries, on every platform:
+
+- CMake, which builds BoringSSL.
+- A C and C++ compiler: Xcode's, GCC or Clang on Linux, the MSVC build tools on Windows, and the NDK's clang for Android.
+- A libclang of the host's (Xcode's, or LLVM's on Linux and Windows), with which bindgen reads BoringSSL's headers and,
+  in a build for Android, the script engine's, for the Core and for the bridge.
 
 The `rust-version` field in `services/helper/Cargo.toml` requires Rust 1.100 or later for Helper builds on all platforms.
 The Windows Helper uses `ChildExt::main_thread_handle`, which became stable in Rust 1.100.
@@ -43,18 +42,20 @@ The Windows Helper uses `ChildExt::main_thread_handle`, which became stable in R
 Linux:
 
 ```bash
-sudo apt-get install ninja-build libgtk-3-dev libsecret-1-dev
+sudo apt-get install build-essential cmake libclang-dev ninja-build libgtk-3-dev
 ```
 
 Windows:
 
-- Inno Setup, and on x64 NASM for BoringSSL's assembly (CI installs it with
-  `choco install nasm`).
+- Visual Studio's C++ build tools with CMake, and LLVM, whose `bin` goes into `LIBCLANG_PATH`.
+- For BoringSSL's assembly, NASM on x64 (CI installs it with `choco install nasm`), and LLVM's `clang-cl` and Ninja on
+  Arm64.
+- Inno Setup.
 
 macOS:
 
 ```bash
-npm install -g appdmg
+npm install -g appdmg@0.6.6
 ```
 
 ## Vendored Code
@@ -62,7 +63,7 @@ npm install -g appdmg
 - `lib/common/yaml_writer.dart` quotes every key that the Core's YAML parser would otherwise read as a parse error or
   a non-string, such as `!a`, `'a` or `0x1F`. A merge key `<<` stays plain on purpose, because `package:yaml` keeps it
   as an ordinary key and the Core applies the merge.
-- `plugins/code_forge` and the `editor/` module of `plugins/native` are upstream code_forge trimmed to what FlClash
+- `plugins/code_forge` and the `editor/` module of `plugins/bridge` are upstream code_forge trimmed to what FlClash
   uses: `plugins/code_forge/README.md` records what was kept and removed, and upstream's MIT notice stays in
   `plugins/code_forge/LICENSE`.
 

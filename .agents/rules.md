@@ -26,27 +26,11 @@ own way, or the input method.
 
 ### Corner Radius
 
-Rounded corners are superellipses (continuous corners) everywhere, never circular arcs; when a component offers
-both, pick the superellipse. `test/lint/superellipse_corners_test.dart` fails on the circular APIs below in `lib/` and
-`prism_ui`. Use the superellipse API at each layer:
-
-- Shapes: `RoundedSuperellipseBorder` instead of `RoundedRectangleBorder`.
-- Clips: `ClipRSuperellipse` instead of `ClipRRect`.
-- Container decorations: `ShapeDecoration(shape: RoundedSuperellipseBorder(...))` instead of
-  `BoxDecoration(borderRadius: ...)`; borders move to the shape's `side`, and a `Container` with
-  `clipBehavior` still clips to the shape path.
-- Canvas: `canvas.drawRSuperellipse(RSuperellipse.fromRectAndRadius(...))` instead of `drawRRect`.
-
-Passing `BorderRadius.circular(x)` as the `borderRadius` argument of these APIs is expected — it only
-carries the corner magnitude; the rendered geometry stays a superellipse.
-
-Pills are no exception. `StadiumBorder` joins its round caps to the straight sides with a curvature jump, while
-`AppShape.full`, a superellipse at full radius, blends them, and on a square it renders the exact circle, so it serves
-circles too. The buttons of `plugins/prism_ui/lib/common_button.dart` default to `AppShape.full`, and `ButtonTheme.merge`
-keeps what the ambient theme sets. `CircleBorder` and `BoxShape.circle` are fine for something that is always square.
-
-APIs that accept only a `Radius` keep circular corners; supply the superellipse with an enclosing clip or shape where it
-shows.
+Rounded corners are superellipses everywhere, pills included (`AppShape.full`), never circular arcs.
+`test/lint/superellipse_corners_test.dart` fails on the circular APIs in `lib/` and `prism_ui` and names the
+replacement; on a canvas that is `drawRSuperellipse`. `BorderRadius.circular(x)` passed to a superellipse API is fine, and
+so are `CircleBorder` and `BoxShape.circle` for something always square. An API that accepts only a `Radius` keeps
+circular corners; supply the superellipse with an enclosing clip or shape where it shows.
 
 ### Typography
 
@@ -63,8 +47,8 @@ App bar titles sit at the leading edge in `pageTitle` on a root page and on any 
 such as the editor's name field, stays at the leading edge. Past a back button a title keeps the bar's action inset
 clear of the button on either side.
 
-`test/lint/typography_test.dart` fails on `textTheme` anywhere in `lib/` or `prism_ui` but `typography.dart`, and on `fontSize:` or
-`fontWeight:` in the app, except in the code editor, whose text follows the editor font-size setting.
+`test/lint/typography_test.dart` scans `lib/` only: it fails on `textTheme`, `fontSize:` or `fontWeight:`, except sizes
+and weights in the code editor, whose text follows the editor font-size setting. In `prism_ui` the same holds by review.
 
 ### Text Field Suggestions
 
@@ -79,9 +63,9 @@ A rule, regex or filter field that should not be corrected sets `autocorrect: fa
 credential or a value that can carry one, such as a header or a module argument, also sets
 `enableIMEPersonalizedLearning: false`. Text overrides, test settings, a User-Agent, an interface name and the editor's
 replace box set both too. A name keeps the keyboard's help. In the node editor everything typed but the node's name sets
-both, whether it is a row, a list entry, a key and value or a certificate. `EntryDialog` always sets both. An
-`InputDialog` sets both when given `keyboardType: TextInputType.url`, so a prompt for such a value passes it, link or
-not: it is also the keyboard a dialog gets by default, so nothing looks different.
+both, whether it is a row, a list entry, a key and value or a certificate. An `InputDialog` sets both
+when given `corrects: false`, as for a list entry, or `keyboardType: TextInputType.url`, so a prompt for such a value
+passes that, link or not: it is also the keyboard a dialog gets by default, so nothing looks different.
 
 `test/lint/text_field_suggestions_test.dart` fails on `TextInputType.visiblePassword`, or on `enableSuggestions:` given
 anything but a literal `true`, anywhere else in `lib/`.
@@ -98,37 +82,17 @@ own: a long press on Android selects a word.
 
 ### Length Units
 
-Flutter lengths are logical pixels, the unit Android calls dp. Comments, test names, docs and reports give them in dp,
-as in `48 dp`, never px: a reader takes px for physical pixels and misjudges the size by the device pixel ratio. Write
-"physical pixel" in full where the code really works in them, as the hairline snapping in
-`plugins/prism_ui/lib/list_row_separator.dart` and the Win32 frame metrics in `plugins/native/rust/src/window/windows` do; raster image sizes in
-`tool/` and CSS under `site/` keep px. `test/lint/length_unit_test.dart` fails on a number followed by px in `lib/`,
-`prism_ui` and `test/`.
+Comments, test names, docs and reports give lengths in dp, never px; write "physical pixel" in full where the code
+really works in them. Raster image sizes in `tool/` and CSS under `site/` keep px. `test/lint/length_unit_test.dart`
+checks `lib/`, `prism_ui` and `test/`.
 
-CI gates formatting: `dart format --output=none --set-exit-if-changed lib test
-tool plugins` runs before `flutter analyze`.
-
-These directories are excluded from analysis:
-
-- `build/**`
-- `core/**`
-- `services/**`
-- `dist/**`
-- `concord/**`
-- `lib/l10n/**`
-- `lib/**/generated/**`
-- `plugins/**`
-- the platform runner directories: `android/`, `ios/`, `web/`, `windows/`, `macos/`, `linux/`
+CI gates formatting: `dart format --output=none --set-exit-if-changed lib test tool plugins` runs before
+`flutter analyze`. `analysis_options.yaml` lists what analysis excludes.
 
 ## Comments
 
-Comments are part of the code and some of them are load-bearing. What this repository limits is the useless and the
-frequent. Every comment that restates the code devalues the ones carrying real information, until readers skim past all
-of them — a file with three comments that matter is more readable than one with thirty.
-
-The two halves are enforced differently, because only one of them can be counted. Whether a comment is useless is a
-judgment, and it lives in the rules below and in review. Whether comments are too frequent is arithmetic, and
-`comment-density` measures it.
+A useless comment is a matter of judgment, covered below and in review; too many comments is arithmetic, measured by
+`comment-density`.
 
 ### What a Comment Must Earn
 
@@ -150,75 +114,55 @@ judgment, and it lives in the rules below and in review. Whether comments are to
 
 ### Density
 
-`tool/hooks/comment_density.sh`, run as the `comment-density` pre-commit hook and after agent edits, caps how often
-comments appear. The cap is a ceiling, not a target to fill.
+`tool/hooks/comment_density.sh`, run as the `comment-density` pre-commit hook and after agent edits, fails a file
+whose added lines are more than 5% standalone comments (files under 20 added lines are skipped) and prints what to do.
 
-- It fails a file whose added lines are more than 5% standalone comment lines, and skips a file with fewer than 20 added
-  lines.
-- Run by hand, give it paths (`tool/hooks/comment_density.sh lib/a.dart test/b.dart`; exit 0 means pass): with no
-  arguments it reads a hook payload from stdin and waits forever on a terminal.
-- When a change genuinely warrants more, raise the ceiling for that run, `COMMENT_DENSITY_MAX=20 git commit`, or step
-  past it with `SKIP=comment-density git commit`.
-- Only a single line holding `Copyright`, `SPDX-` or `Licensed under` is exempt; the rest of a license text written with
-  `//` counts, so a vendored header goes in a `/* ... */` block whose body lines carry no `//` or `*` prefix.
+- Run by hand, give it paths: with no arguments it waits for a hook payload on stdin.
+- When a change genuinely warrants more, `COMMENT_DENSITY_MAX=20 git commit` or `SKIP=comment-density git commit`.
+- A vendored license header goes in a `/* ... */` block without `//` or `*` line prefixes, or its lines count.
 
 ### Where Knowledge Belongs
 
-A comment is one of three destinations, and often the weakest. Pick by where the constraint would be violated, not by
-how important it feels.
-
-- **Assertable behavior goes in a test.** A test is the only form that cannot drift, because it fails when the behavior
-  it describes is broken. Prefer it over both a comment and a document whenever the fact can be checked in code.
-- **Repository-wide defaults, ownership, and invariants go in `.agents/*.md` or a `.agents/skills/*/SKILL.md`.** They
-  are violated from many files, so they must reach every future agent at session start. A comment in one file cannot do
-  that.
-- **A fact that is true only at one call site, and is not visible from that call site, is the one thing a comment does
-  better than a test or a document.** Its value is being in the reader's line of sight at the moment of the edit.
-  `lib/common/constant.dart` carries one: the delay-test concurrency cap is bound to the Core's own cap, and
-  whoever changes that number must see the constraint on the same screen. This is the case a
-  comment is for; the bar is that no test and no `.agents/` entry could hold the fact instead.
-
-Both failure directions are real. Moving a local constraint into `.agents/` hides it from the person editing the line;
-leaving a repo-wide policy as a comment reaches only the reader of that one file.
+- Assertable behavior goes in a test, the only form that cannot drift.
+- Repository-wide defaults, ownership and invariants go in `.agents/*.md` or a repo skill, under a heading `AGENTS.md`
+  routes to.
+- A fact true at one call site and not visible from it goes in a comment there.
 
 ## Core API Safety
 
 - Do not expose direct filesystem deletion APIs through Core or helper IPC; use
   a scope-specific cleanup API instead.
-- The desktop IPC socket in `plugins/native` lives in a `0700` directory of the app user (`/run/user/<uid>` or `/tmp` on Linux, `$XDG_RUNTIME_DIR` or the
-  system temp directory on macOS, subdirectory `FlClash`, 128-bit random file name) and admits a Unix peer only when its
+- The socket a desktop Core dials the host on lives in a `0700` directory of the app user (`/run/user/<uid>` or `/tmp`
+  on Linux, `$XDG_RUNTIME_DIR` or the system temp directory on macOS, subdirectory `FlClash`, 128-bit random file name)
+  and admits a Unix peer only when its
   effective uid is the app's own or root: the Core connects as root whenever it runs setuid for TUN or under the Linux
-  Helper. A launch mode that runs the Core as any other user has to widen `admit` in `ipc/access.rs`, and Windows
-  keeps its identity check on the Dart side, which compares the named-pipe peer PID with the Core it launched.
+  Helper. A launch mode that runs the Core as any other user has to widen `admit` in `services/host/src/access.rs`. On
+  Windows the host compares the named-pipe peer PID with the Core it launched.
 - Both ends then prove they hold the session token before `core.hello`, in the transport and not in the RPC layer. The
   token is the launch's `sessionId`; the Core reads it from one line of standard input and it never goes into argv, the
-  environment, a log line or an error message. The Dart side is `IpcHandshake` (`lib/core/desktop/ipc_auth.dart`), the
-  Rust side `concord_ipc::{initiate, respond}`; changing either changes the wire format both must pin, and
-  `helperProtocolVersion` moves with it.
-- `FfiFrameChannel` carries Dart's frames on Android: in by `concord_send`, out by `Dart_PostCObject` onto a
-  `ReceivePort`. Never `NativeCallable.listener` for it, whose callback is undefined behavior once its
-  isolate is gone while the VPN service lives on. A receiver that reports its host gone ends the session and with it every
-  subscription it held; do not keep a session alive for a host that cannot answer. The service and the app reach the Core
-  without a Flutter engine through `Core.kt`'s typed calls, and those must not block the Core's own threads.
+  environment, a log line or an error message. Both sides are `concord_ipc::{initiate, respond}`; changing them changes
+  the wire format, and the Helper's protocol version moves with it.
+- The host reaches a Core in the app process by `concord_open_callback`, `concord_send` and `concord_close`
+  (`plugins/bridge/rust/src/embedded.rs`), never through Dart: a callback into an isolate that is gone while the VPN
+  service lives on is undefined behavior. The service reaches the Core without a Flutter engine through `Core.kt`'s
+  typed calls, and those must not block the Core's own threads.
 - Delay-test progress lives in `pendingDelayTestsProvider`, never as a sentinel value in `DelayDataSource`, so a result
   and the state of a test cannot overwrite each other and no card spins on after the Core restarts. A test owns its
-  key until its `delay.test` call settles, which the call's guard bounds, so nothing depends on a reply arriving; core
-  status leaving `connected` cancels every test queued or in flight.
-- Every delay test goes through the one window `ProxiesAction` holds, `maxConcurrentDelayTests` wide across groups,
-  test URLs and requests; only a tap on a single node starts beside it. A node already queued or in flight under the
-  same URL is awaited, not sent again. Cancelling aborts the calls in flight, which sends `$/cancel`, so the Core drops
-  their probes and no reply to them lands; a `delay` event the Core had already sent still can. A Core that cannot be
-  reached cancels the whole window, but a call past its guard drops only its own node, since a health-check timeout the
-  config declares may outlast the guard.
+  key until its `delay.test` call settles, which `ANSWERED_WITHIN` bounds, so nothing depends on a reply arriving; the
+  Core going away or another profile becoming current drops every test queued or in flight.
+- Every delay test goes through the one window the host holds (`services/host/src/engine/delays.rs`), `AT_ONCE` wide
+  across groups, test URLs and clients; only a tap on a single node starts beside it. A node already queued or in flight
+  under the same URL is awaited, not sent again. Dropping the window sends `$/cancel` for the calls in flight, so the
+  Core drops their probes and no reply to them lands; a `delay` event the Core had already sent still can. A call past
+  its guard drops only its own node, since a health-check timeout the config declares may outlast the guard.
 - Whether a key FlClash sends takes effect is what `concord -t` reports through `tool/check_sent_config.dart` and what
-  `test/core/sent_config_golden_test.dart` pins, never what a search for the key name suggests.
+  `services/host/tests/sent_config/` pins, never what a search for the key name suggests.
 
 ### Core Constants
 
 Some constants in `lib/common/constant.dart` mirror the Core and move with it. `delayTimedOutValue` is the `-1` the Core
-reports for a delay test that ran out of time; any other negative value failed outright. `downloadTimeoutDuration` bounds
-the Core's provider downloads end to end. `shareLinkSchemes` are the schemes share links are read from, less http(s),
-which is a subscription.
+reports for a delay test that ran out of time; any other negative value failed outright. `shareLinkSchemes` are the
+schemes share links are read from, less http(s), which is a subscription.
 
 ## Invalid Configuration
 
@@ -230,10 +174,14 @@ The client passes what the user wrote through as written: it neither validates a
 unreachable DNS server, nor rewrites one the format cannot carry, such as a rule target whose name holds a comma. The
 Core then treats it as mihomo would.
 
+A custom profile the user has half changed may be refused as a whole, such as one with a rule that still names a proxy
+whose only group was deleted. That is how an unfinished edit behaves: mark what is wrong on the page, and neither
+complete the config nor change the rule for the user.
+
 ## Lifecycle Rules
 
 - Crash recovery is owned by `BootGuard` (`lib/common/boot_guard.dart`), and the signal it acts on is the persisted
-  `BootRecord`, never a crash reporter. The record is stamped `starting` before `startCore` and `running` once
+  `BootRecord`, never a crash reporter. The record is stamped `starting` before the Core is asked for and `running` once
   `_initApp` finishes, so only a launch that died before reaching `running` is a failed launch — a crash after hours of
   runtime, or a process the system reclaimed in the background, is not one. `ApplicationExitInfo` can only veto a
   failure (user stop, low memory, signal, package change), never create one, and its timestamp is consumed through
@@ -243,70 +191,70 @@ Core then treats it as mihomo would.
   exit, so a bare sentinel there would read a window closed on the disclaimer dialog, or a session ended by shutdown,
   as a failed launch. Keep the platform check inside the guard; callers in `bootstrap.dart` and `SystemAction` stay
   unconditional.
-- Recovery is graded: the first failed launch only skips `initStatus`, and `currentProfileId` is cleared only from
-  `crashRecoveryClearThreshold` consecutive failures on. Do not let a single interrupted launch write to the config.
-- Desktop process ownership belongs to `DesktopCoreLifecycle`; do not start/kill `FlClashCore` from providers, widgets,
-  managers, or ad hoc exit callbacks. Acquire and release it through a `CoreProcessLease`.
+- Recovery is graded: the first failed launch only holds the config back (`run.begin` with `after_crash`), and
+  `currentProfileId` is cleared only from `crashRecoveryClearThreshold` consecutive failures on. Do not let a single
+  interrupted launch write to the config.
+- A run that the system or the user ended with the app's process is not brought back: low memory, a vendor's battery
+  saver, a force stop, and on Android also with Always-on VPN. Add no keep-alive, no service that wakes another and no
+  timed restart, and do not take the missing recovery for a defect. What must hold is the next start: the state shown is
+  true, the run can be started, no data is damaged, and nothing left behind keeps the user offline. A crash of the app
+  itself is a defect, and the start at boot that the user turned on stays.
+- Desktop process ownership belongs to `Lifecycle` in `services/host/src/desktop/`; do not start/kill `FlClashCore` from
+  Dart, or in the host other than through a `Lease`.
 - `CoreController.close()` and platform `close()` implementations are terminal and idempotent. Application shutdown must
-  stay centralized in `SystemAction`/`SystemExitCoordinator`.
-- Android service intent belongs to `ServiceStateMachine`. The switch animation can anticipate its next value.
-  Only the current service observation sets intent, actual run time and options in Flutter. A `stopped` report
-  goes to `SetupAction.resetTrafficOnServiceStop` for statistics alone. Explicit stops reach the host immediately
-  even while a policy or take receipt is pending. Keep Android dispatch in `AndroidRun` and the desktop listeners
-  in `SetupAction._listen`.
-- Android `RunState` is derived in `ServiceStateMachine.publish`; do not assign it from a transition step, and do not
-  add a second "is it running" field beside `ServiceStateMachine.runtime`. Every divergence between the tile and the
-  service so far came from a copy that one path forgot to update.
+  stay centralized in `SystemAction.handleExit` and the host's `exit`.
+- Only the desktop host changes the system proxy, through `SystemProxy` in `services/host/src/engine/system_proxy.rs`.
+  Nothing in `lib/` sets or clears it, or nothing would order that against an exit.
+- Dart and Kotlin read `running` and `ready` from the topic `run`; do not keep a second "is it running" beside them.
+  Every divergence between the tile and the service so far came from a copy that one path forgot to update.
 - Android service callbacks are not automatically user intent. Route explicit Quick Settings, Always-on VPN, and revoke
-  actions through `ServiceState` and keep `ServiceController` as the sole binding/run-time owner.
+  actions through `ServiceState`. `ServiceGround` is the sole owner of the binding, and does only what the topic
+  `ground` asks.
 - Every `BroadcastReceiver.goAsync()` path must finish its `PendingResult` exactly once. A watchdog may release the
   broadcast lease, but must not cancel, reverse, or otherwise redefine the service operation.
-- Anything that probes through the outbound route is a `RoutedProbe` judged against `routeTrackerProvider` (Route
-  Consistency in `.agents/architecture.md`); the Core stamps every answer with its counters and a move asks again,
-  so do not add a change signal, a trigger counter, or a `coreStatusProvider` watch of your
-  own.
+- Anything that probes through the outbound route is a `Target` of the host's `Routed` (Route Consistency in
+  `.agents/architecture.md`); the Core stamps every answer with its counters and a move asks again, so do not add a
+  change signal, a trigger counter, or a `coreStatusProvider` watch of your own.
 - Presentation smoothing such as `heldCoreStatusProvider`'s starting hold (`HeldCoreStatus`, 1,500 ms) must stay a
   display-only layer over `coreStatusProvider`. It must not delay or overwrite `coreStatusProvider`, and a real failure
   must bypass/cancel the hold immediately.
 - The Developer build (`DEVELOPER` define, see the Developer Build section of `.agents/architecture.md`) is consulted by each host
   integration at its owner, never by rewriting the user's settings. `developerBuild` is for handles created before the
   container exists; everything else reads `isDeveloperBuildProvider` so a test can override it.
-- `Tray.hide()` is idempotent on all three desktop platforms and returns native state to "`show` was never called".
-  `AppTray.shutdown()` latches, so no later `update()`/`updateTitle()` can resurrect the icon once shutdown begins.
-  Keep it that way; a resurrected icon outlives `exit(0)` as a Windows ghost icon, because nothing deletes it once the
-  process is gone. That is also why Windows `hide_tray` deletes the icon on the calling thread instead of posting to
-  the tray thread.
-- `Tray` (`package:native/tray.dart`) owns call ordering, idempotency, serialization, and unchanged-payload
-  suppression. Application code declares desired state through one `Tray.show(TraySpec)` call and must not add
-  platform branches to work around ordering. Platform branches in `lib/common/tray.dart` are only for deliberate
-  product differences (macOS speed title and group submenus); query `Tray.instance.capabilities` for ability
-  differences.
-- Every native `show` returns whether the tray accepted the payload, and reports `false` instead of showing a broken
-  icon. `Tray` caches the payload signature only on `true`, so a rejected `show` is retried by the next update rather
-  than suppressed until restart. Windows and Linux accept a payload the shell refused, as at sign-in, and retry the
-  icon natively until it lands, so `Tray` still treats it as visible and `hide` reaches native to delete an add that
-  may have landed. A test replaces the native side with `Tray.instance.resetForTesting(host)`, as
-  `test/helpers/fake_tray_host.dart` does.
-- Reading the Wi-Fi SSID is opt-in work, not ambient state. `ConnectivityManager` reads it only while `excludeSSIDs` is
-  non-empty, because that list is its only consumer through `suspendProvider`, and the read costs a blocking platform
-  call plus a location permission on Android and macOS. A second consumer must widen that gate, not drop it.
+- The tray is the host's (`services/host/src/engine/tray/`), and the app neither draws it nor hears its clicks. It is one
+  task that draws from the settings, the run and the groups, and a payload equal to the one shown is not sent again. A
+  payload the system refuses is not held as shown, so the next change sends it again. Windows and Linux accept a
+  payload the shell refused, as at sign-in, and retry the icon natively until it lands.
+- `Engine::end_tray` ends that task before it hides the icon, so nothing can put the icon back once the exit begins.
+  Keep it that way; a resurrected icon outlives the process as a Windows ghost icon, because nothing deletes it. That
+  is also why Windows `hide_tray` deletes the icon on the calling thread instead of posting to the tray thread. macOS
+  does not remove its item: removing one makes the system forget where the user dragged it.
+- What a tray item does belongs in `engine/actions.rs` beside what the hotkeys do. Only what needs the window, or a
+  notice, reaches the app: through `ui.watch`, which `DesktopManager` follows, and the run's notices.
+- Reading the Wi-Fi SSID is opt-in work, not ambient state. `WifiNames` on Android and the desktop host's
+  `engine/network.rs` read it only while `onDemand.enable` is on, and the HarmonyOS extension, in
+  `services/tunnel/src/on_demand.rs`, only while the saved rules are not null, because on demand is its only consumer, and the read costs a location permission
+  on Android, macOS and Windows and blocks on the desktops. A second consumer must widen that gate, not drop it.
 - On Android the SSID permission is only `granted` once `ACCESS_BACKGROUND_LOCATION` is held too (Q+). Fine
   location alone reads the SSID in the foreground but returns `UNKNOWN_SSID` once the app is backgrounded, which is
-  where on-demand spends most of its time. `getSsid` itself only needs fine location, so the split stays inside
-  `WifiSsidPlugin`.
-- No SSID implementation may answer `getSsid` on the platform thread. Android resolves through a network callback with
-  a timeout. The desktop reads come from `native`'s `wifi` module through async bridge calls, which run on the
-  flutter_rust_bridge runtime and do the blocking part (CoreWLAN, `WlanQueryInterface`) in
-  `spawn_blocking`. On macOS only the location work hops to the main queue: the `CLLocationManager`, its delegate and
-  the pending requests live there, and the SSID read waits for that answer before it asks CoreWLAN, which reaches
-  `wifid` over XPC, so a wedged daemon would freeze the window.
-- `native` starts no child process on Linux. While a `dart:io` child is alive the Dart VM reaps every child of the app
-  with `wait()`, so the library's own `waitpid` gets `ECHILD`. A command the library needs is planned in Rust and run
-  from Dart with `Process.run`, as `_LinuxSystemProxy` in `lib/common/proxy.dart` runs `plan_start_system_proxy`.
+  where on-demand spends most of its time. A name once read stays with its network, so a later withheld one does not
+  take it back. `WifiNameAccess` in `plugins/system` only asks for the permissions, and has `LocationGrants`, which
+  `WifiNames` follows, look again.
+- Android follows the network and reads the SSID in the app's process without Flutter (`ServiceState.tellNetworks`), so
+  a run is paused and goes on again with no window. The network is the physical one `NetworkObserver` selected, never
+  the VPN. A paused run keeps its foreground service, without which nothing is left to notice the next network.
+- No SSID implementation may read it on the platform thread. Android takes it from a network callback. The desktop host
+  reads it in `services/host/src/desktop/wifi/`, with the blocking part (CoreWLAN, `WlanQueryInterface`) in
+  `spawn_blocking`, as the host has one thread. On macOS only the location work hops to the main queue: the
+  `CLLocationManager`, its delegate and the pending requests live there, and the SSID read waits for that answer before
+  it asks CoreWLAN, which reaches `wifid` over XPC, so a wedged daemon would freeze the window.
+- A child process the host starts on Linux may lose its exit code: while a `dart:io` child is alive the Dart VM reaps
+  every child of the app with `wait()`, so the host's own gets `ECHILD`. `Platform::run` tells that apart from a signal
+  (`Output::code` and `Output::signal` both `None`), and what runs a command says what a lost code means for it.
 - Android's `system` nameserver resolves only through the DNS `NetworkObserver` reports; the Core's `system` client
   (`SystemServers` in `concord/crates/dns/src/system.rs`) falls back only to `default-nameserver`, so with no list
   every other lookup through it fails at once. The Core tests delays and updates providers with no
-  service running, so the observer lives for the process from the first `init` or native `quickSetup` and never sends
+  service running, so the observer lives for the process from `ServiceState.connect` on and never sends
   an empty list on a service stop.
 - The service follows Android's default physical network even under its own VPN. Only a change of that network
   after the callback burst closes connections. A losing hint, another candidate or a DNS change alone leaves them
@@ -331,9 +279,15 @@ through its push. Check a UI change against these before moving anything to an i
   children all build at once. A settings page of a fixed 15 to 30 rows is bounded and stays eager.
 - Lazy lists go through `plugins/prism_ui/lib/prism_list.dart` (`PrismListView`, `SliverPrismList`, and the
   reorderable pair): Flutter's `ListView.builder` and `SliverList` lay out every row a scrollbar drag passes, about
-  250 rows a frame on a 5000-row list, where these place the skipped rows at `estimatedItemExtent`. Give rows of one
-  fixed height `itemExtent`, and a gap between rows `gap`, not a separator. `test/lint/prism_list_test.dart` holds
-  the few short lists allowed to stay on Flutter's.
+  250 rows a frame on a 5000-row list, where these place the skipped rows at `estimatedItemExtent`. Put a gap between
+  rows in `gap`, not a separator. `test/lint/prism_list_test.dart` holds the few short lists allowed to stay on
+  Flutter's. A page of a few tall sections that keeps its place under a `PageStorageKey` is a `ListView(children:)`:
+  a lazy list would find the kept offset by its estimates, and open elsewhere.
+- A list row stands as tall as its content and the padding around it, and at least as tall as a tap target. It takes
+  no height, typed or computed, and no blank line to fill one out. A long list gives an `estimatedItemExtent` close to
+  its rows that follows the text size (`estimatedListRowExtentOf`), not the default 64. Only where that scrolls worse
+  than one height does a list share one, measured from a real row passed as `prototypeItem`, as the rule lists do;
+  `itemExtent` is for tables. `test/lint/row_height_test.dart` checks it.
 - Rebuild what changed. Editing one item rebuilds that row: a row whose inputs are equal returns its last subtree
   through `MemoBuilder` (`plugins/prism_ui/lib/builder.dart`), with everything its builder reads from outside its own
   context in `inputs`. A value one widget shows, such as the current group or a test in progress, is watched by that
@@ -348,15 +302,14 @@ through its push. Check a UI change against these before moving anything to an i
   cost a layer. A page that scales as a whole is drawn from a `SnapshotWidget` while it scales,
   since Impeller rasterizes text again at every step of a scale. A page coming back into view from under a sheet or a
   zoom keeps that snapshot until a touch reaches it, and is drawn live from there so the touch shows.
-- Keep transitions clear. Page Arrival in `.agents/architecture.md` is binding: a push never waits for a load, as a
-  page waiting on its data slides in with a spinner and mounts its content once the route settles
-  (`NullStatusSwitcher`), a feed holds its refreshes while its route moves, and the editor mounts once its route
-  settles. A route's transition wrapper keeps one structure for every state: switching it moves
+- Keep transitions clear. Page Arrival in `.agents/architecture.md` is binding: the push of a route that takes an
+  `ArrivalHold` waits for a load no longer than `arrivalHoldLimit`, a page takes content loaded later than that once its
+  route has settled (`NullStatusSwitcher`, `FirstLoadBuilder`) but for the cases named there, and a feed holds its
+  refreshes while its route moves. A route's transition wrapper keeps one structure for every state: switching it moves
   the page under a `GlobalKey`, which rebuilds every element with an inherited dependency.
 - Split a first screen that overruns a frame. A first screen that takes more than 8 ms to build and lay out is built
   in parts, each part one frame: `NextFrame` mounts its child a frame after itself, and `ArrivalHold` holds a push still
-  for the parts, at most `arrivalHoldLimit` (50 ms). `CustomProfileView` builds its proxy groups a frame after its
-  overview this way; one frame of both took 9 to 15 ms on a phone while the menu it was opened from closed.
+  for the parts, at most `arrivalHoldLimit`.
 - Build no rows ahead while anything moves. A list on a page coming in takes its cache extent from
   `ArrivalCacheExtentMixin` or `ArrivalCacheExtentBuilder`: none until its route settles and no ticker runs, since the
   rows built ahead at the moment the route settles overran a frame of the bar items still fading in.
@@ -373,7 +326,8 @@ through its push. Check a UI change against these before moving anything to an i
   a 120 Hz Android phone only where counts cannot show the cost: a new shader, offscreen pass or `saveLayer`, glass,
   a platform view, an engine-level path, or a screen whose counts are right that users still report dropping frames.
   Accessibility services, which many users run, make every frame that changes a route spend 5 to 7 ms on semantics,
-  so a phone run keeps them as the user has them. No gate checks this section.
+  so a phone run keeps them as the user has them. No gate checks frame times; the tests named above hold only the counts
+  and list types they cover.
 
 ### UI Isolate Work
 
@@ -382,22 +336,22 @@ as it needs anywhere else, so this part is about where work runs, not how much o
 
 - Work that grows with the user's data (profiles, rules, proxies, groups, dialers, icons, connections) and can take
   more than about 8 ms on the largest data the app expects runs in an isolate, through `compute` or `Isolate.run`.
-  Thousands of rules or proxies and hundreds of groups are in that range. `clashConfigTask` in
-  `lib/common/task.dart` and the backup tasks in `lib/database/backup.dart` are the existing shape.
+  Thousands of rules or proxies and hundreds of groups are in that range. `encodeLogsTask` in
+  `lib/common/task.dart` is the existing shape.
 - Make the algorithm linear or cached first. Work superlinear in that data, such as a walk of the whole graph per
   item, a scan of every group per group, or a list copy per inserted element, is a defect on any isolate; moving it
   only hides the cost until the data outgrows the move.
 - Sending data to an isolate copies it on the sending isolate, so hand the task the smallest input it reads. A value
   the UI reads synchronously, such as a sync provider watched in `build`, becomes an async provider with a loading
   state rather than a blocking call.
-- drift runs SQL on its own isolate but maps rows into models on the caller's, so a watched query over a large table
-  costs the UI isolate on every emission, and any write to that table makes it emit again.
+- `host` queries run on a thread of their own, but the rows become models on the UI isolate, so a watched query over a
+  large table costs it on every emission, and any write to that table makes it emit again.
 - Bounded work stays where it is: a provider recompute that reuses a cache, a single-item update, a search filter over
   a list sized for scrolling. Moving it costs more than it saves: an isolate is spawned and its input copied on the
-  UI isolate, and drift's `computeWithDatabase` over 20,000 rules blocked the UI isolate as long as mapping them in place.
+  UI isolate.
 - Reach for Rust when Dart is measurably not enough. If a computation is still too slow for its use once it is linear
   and off the UI isolate, costs too much to copy across isolates, or needs a codec or parser Dart has no solid package
-  for, reuse `plugins/native` (`rust/src/api/`, regenerated as `.agents/commands.md` says, tested with `cargo test`)
+  for, reuse `plugins/bridge` (`rust/src/api/`, regenerated as `.agents/commands.md` says, tested with `cargo test`)
   before adding a Dart port or a pub package that wraps native code of its own: the library already ships on every
   platform. A Dart version that meets its budget at the largest data stays in Dart, since a bridge call and a crate
   have a cost of their own, and `flutter test` needs the Rust library built to reach it. Data the Core produces and
@@ -413,18 +367,11 @@ verify cross-language protocol behavior through the contract test `test/core/api
 
 Register fallback values for freezed params used with `any()` matchers.
 
-`tool/check_coverage.dart` enforces a total floor passed by CI plus per-group floors declared in `_groupFloors`. Raise a
-group's floor when new tests lift it; do not lower one to make a run pass.
+`tool/check_coverage.dart` enforces a total floor and a floor per top-level `lib/` directory (`_groupFloors`). Raise a
+floor when new tests lift it, never lower one; a new directory adds its floor in the same change.
 
-Every measured group needs a floor. A group the report measures but `_groupFloors` does not declare fails the run, so
-adding a top-level directory under `lib/` means adding its floor in the same change. Set a new floor at or just below
-the coverage the directory actually has; the point is to stop a slide, not to backfill tests before the directory can
-land.
-
-Inject a fake `CoreController` in tests with `coreHandlerProvider.overrideWithValue(CoreController.scoped(fake))`.
-`CoreController.scoped` never claims the process-wide singleton, so each `ProviderContainer` stays isolated in a shared
-isolate and any call site that still reaches the global `coreController` fails instead of silently reading another
-test's fake.
+Inject a fake `CoreController` in tests with `coreHandlerProvider.overrideWithValue(CoreController(fake))`; there is no
+global one, so each `ProviderContainer` stays isolated in a shared isolate.
 
 No tracked file carries a published third-party module, not even with its author header removed, no tracked file or
 commit message names such a module's author or channel or links a module or script file beyond the official references
@@ -446,16 +393,16 @@ sees it. Set up what the tests need in `setUp` or `setUpAll` instead, from the h
 - `preferences` opens its store once per process. Use `await mockPreferences(values)` from
   `test/helpers/preferences.dart` rather than `SharedPreferences.setMockInitialValues` alone, which leaves `preferences`
   on the store it already opened.
+- A remote icon is asked of the host, which answers outside a widget test's clock. A widget test whose widgets carry icon
+  addresses calls `withoutRemoteIcons()` from `test/helpers/remote_icons.dart`.
 
-Both cache the resolved value, not the future that produced it. A future completed in one test's fake-async zone runs
-its listeners in that zone, so a later test that awaits it never resumes. Await the helpers outside `testWidgets`
-bodies for the same reason.
+`appPath` and `preferences` cache the resolved value, not the future that produced it. A future completed in one test's
+fake-async zone runs its listeners in that zone, so a later test that awaits it never resumes. Await the helpers outside
+`testWidgets` bodies for the same reason.
 
-A test that only passes in a fresh isolate is leaning on a global it did not set up: `database_test.dart` once caught
-its write failures only because `currentAppLocalizations` threw before anything had loaded them. The script reruns such
-a file alone so it cannot fail the run, and lists it; fix it where it reads the global.
-
-Android Core tests construct an independent instance with `CoreLib.scoped(fakeService)`.
+A test that only passes in a fresh isolate is leaning on a global it did not set up, such as the locale
+`currentAppLocalizations` reads, which starts as English and stays at whatever an earlier file loaded. The script reruns
+such a file alone so it cannot fail the run, and lists it; fix it where it reads the global.
 
 `RustLib.initMock` replaces the Rust bridge for the whole isolate, so follow it with `addTearDown(RustLib.dispose)`. A
 mock left behind makes the next `initEditorNative` throw that the bridge is initialized twice, and hands every later
@@ -466,22 +413,17 @@ handler or with null, takes the assets from every later file, and a widget waiti
 `pumpAndSettle` times out. Intercept it with the messenger's `allMessagesHandler` and set that back to null in
 `addTearDown`.
 
-Three globals in `lib/common` reach real host state and carry a `@visibleForTesting` seam to stand in front of it:
-`AutoLaunch.entry`, `listNetworkInterfaces` and `LinkManager.uriLinkStream`. Replace the entry in particular — every
-`setEnabled`/`isEnabled` reaches the actual autostart entry (the macOS login item, a `.desktop` file or a registry
-value), so a test that skips the seam registers the test binary on the machine that ran it. `updateStatus` returns early
-under `kDebugMode`, which is always true beneath `flutter test`, so its remaining branches cannot be reached from a test
-at all; `test/common/launch_test.dart` pins the early return instead.
+Two globals in `lib/common` reach real host state and carry a `@visibleForTesting` seam to stand in front of it:
+`listNetworkInterfaces` and `LinkManager.uriLinkStream`.
 
 `pumpAndSettle` never returns on a page holding `EditorView` (what `EditorPage` embeds): the code editor blinks its
 caret forever, so frames keep being scheduled. Pump explicitly instead. `encodeYamlTask` and its neighbours in
 `common/task.dart` hand work to a real isolate through `compute`, which only runs outside the fake-async zone, so a test
 awaiting one needs `tester.runAsync(...)` between the pumps.
 
-The `@visibleForTesting` `database` setter in `lib/database/database.dart` deliberately does not close the instance it
-replaces. Tests inject `NativeDatabase.memory()`, which holds no file handle, and `Database.close()` is async while the
-setter is not, so closing there would either be unawaited or force the seam to become async for no gain. A test that
-does open a file-backed database owns closing it.
+`useTestHost()` in `test/helpers/host.dart` gives a test the real `services/host` on an empty database in the directory
+`useAppPaths` set. It is waited for inside each call, so it works under a widget test's fake clock. It calls
+`blocking_host_*` in `plugins/bridge/rust/src/blocking.rs`, which the build hook leaves out of a release library.
 
 `system.isAndroid` / `isMacOS` / `isWindows` / `isLinux` read `dart:io` `Platform` and cannot be overridden, unlike
 `debugDefaultTargetPlatformOverride`. A branch behind one of them is only ever exercised on a host that matches it, so CI
@@ -496,75 +438,37 @@ which is what lets `test/manager/window_header_test.dart` measure the Windows ca
 
 A `Stack` under loose constraints sizes to its non-positioned children, and falls back to `constraints.biggest` only when
 it has none — so a bar that fills the window must keep every slot positioned. One non-positioned child is enough to
-collapse `WindowHeaderBar` to that child's width: the macOS title did exactly that, leaving the app name over the traffic
-lights and the raw window painted black beside it, while Windows, whose slots are all positioned, stayed correct.
+collapse `WindowHeaderBar` to that child's width, which puts the macOS title over the traffic lights and leaves the raw
+window black beside it.
 `WindowHeaderLayout` positions the header across the top for the same reason, and the macOS group asserts the bar's
 width, not just its height — a height-only assertion cannot see this.
 
-The same seam carries the two other places a platform decision changed what was built: `AppTray` holds `isMacOS`/
-`isWindows` as state — `AppTray()` fills them from `system`, `AppTray.forPlatform` is the test seam — and `OnDemandView`
-takes nullable `isAndroid`/`isMacOS` that fall back to the host. Every test names the platform it means, because
+The same seam carries the other place a platform decision changed what was built: `OnDemandView` takes nullable
+`isAndroid`/`isMacOS` that fall back to the host. Every test names the platform it means, because
 `debugDefaultTargetPlatformOverride` does not move `system` and a suite that leaves it to the host asserts the macOS
 shape on a developer machine and the Linux one on CI. `WindowHeaderContainer` builds the caption buttons on every
 non-macOS host, so a test mounting it needs `TestApp` for `AppLocalizations` and an installed `FakeDesktopWindow`
 (`test/helpers/fake_desktop_window.dart`).
 
-Auto-dispose providers need a container-level hold before a test reads them back. `proxyGroupProvider`, `ruleProvider`,
-`itemsProvider` and friends mix in `AutoDisposeNotifierMixin`, so a `container.read` that no widget is currently watching
-rebuilds the provider from its override and silently discards whatever the code under test wrote. Add
+Auto-dispose providers need a container-level hold before a test reads them back. `proxyGroupProvider`, `ruleProvider`
+and friends mix in `AutoDisposeNotifierMixin`, so a `container.read` that no widget is currently watching rebuilds the
+provider from its override and silently discards whatever the code under test wrote. Add
 `container.listen(theProvider, (_, _) {})` in the harness, as `test/providers/action_test.dart` does for `scriptsProvider`.
 
-A field that constructs its own `ValueNotifier`, `TextEditingController`, `ScrollController`, `FocusNode`, `TabController`,
-`PageController`, `AnimationController` or `StreamController` must be released in the same file.
-`test/lint/disposable_field_test.dart` enforces this by scanning `lib/`, because no lint covers it: `close_sinks` only sees
-sinks, and nothing in the standard set tracks `ChangeNotifier` disposal. A field that genuinely outlives its owner goes in
-that test's `_allowed` set with the reason, not left bare. Controllers received as widget parameters belong to the caller
-and are out of scope.
+These scans of `lib/` fail with the fix in their message or allowlist:
 
-An `IconButton` whose icon is an icon needs a `tooltip`. It is the button's only accessible name — without it TalkBack and
-VoiceOver announce nothing and the desktop build shows no hover hint. `test/lint/icon_button_tooltip_test.dart` enforces
-it and skips one shape: an `icon:` holding a `Text`, which is already a visible label. Reuse an existing string before
-adding one; a label that depends on state goes on the button
-inside the `ValueListenableBuilder`, not outside it, or the tooltip cannot follow the icon. A row of window buttons hidden
-behind `system.isMacOS` is unreachable from a macOS test host, so extract it — `WindowHeaderActions` is the pattern.
+- `test/lint/disposable_field_test.dart`: a controller, notifier or focus node a field constructs is released in the
+  same file.
+- `test/lint/icon_button_tooltip_test.dart`: an icon `IconButton` has a `tooltip`. A tooltip needs an `Overlay`
+  ancestor at build time, so a manager above the app Navigator hosts its own with `Overlay.wrap`; test it from the
+  app's `builder`, never from `home:`.
+- `test/lint/dead_file_test.dart`: a public declaration nothing else references.
+- `test/lint/scaffold_bottom_inset_test.dart`: content clears `context.bottomInset`, read below the `Scaffold`
+  (`body: Builder(...)`).
+- `test/lint/reorder_proxy_decorator_test.dart`: a reorderable list uses `commonProxyDecorator`.
 
-A tooltip needs an `Overlay` ancestor at build time, not at hover time: `RawTooltip` builds an `OverlayPortal`, so a
-button whose `tooltip` has nowhere to go throws "No Overlay widget found" and takes its whole subtree down with it.
-Everything `buildManagerStack` wraps around `PrismApp.builder`'s child sits *above* the app Navigator and therefore
-above the only Overlay in the tree. A manager that renders a tooltip — `WindowHeaderLayout` and its caption buttons are
-the case that broke Windows while macOS, which renders a bare title there, stayed clean — hosts its own with
-`Overlay.wrap`, spanning the window so the tooltip is not clipped to the widget that owns it. A test only reproduces this
-by mirroring that topology: build the widget from the app's `builder`, never from `home:`.
-
-A public top-level declaration that nothing outside its own file references is dead, and no lint catches it:
-`unused_element` covers only private ones, and a barrel `export` keeps a dead file compiling and off every
-"unused import" report. `test/lint/dead_file_test.dart` scans `lib/` for files whose declared names — types plus the
-`final appPath = AppPath()` singletons next to them — appear nowhere else, counting generated code as a consumer (a
-riverpod notifier is reached through its generated provider) and barrels as neither. Files publishing only extensions or
-typedefs are skipped: those are reached through the types they attach to, never by name.
-
-`Scaffold` runs its body under the system bar at the foot of the window, as Android's edge-to-edge guidance
-asks, and only the end of the content clears it. A three-button bar is no exception: `ThemeManager` leaves it
-Android's translucent scrim (`systemNavigationBarContrastEnforced`). Telling the two apart by the side back-swipe
-zones Flutter reports reserved a gesture handle again on a real phone, so no page asks which bar it has. A scroll view
-ends, and anything fixed at the foot of a body stands, `context.bottomInset` above the edge: `BottomInsetScope` (the
-home dock, a docked search) plus the system bar `MediaQuery` still carries. The home shell takes the system bar out of
-`MediaQuery` for its tabs because the dock's inset already counts it. A bare `BottomInsetScope.of` leaves the system
-bar out, so code outside `prism_ui` never reads it. The scaffold adds its docked search to the scope around its body, so a page with a `searchState` reads
-`context.bottomInset` below the scaffold, inside `body: Builder(builder: (context) => ...)`; read with the context the
-scaffold is built from, it leaves the end of the content under the search field.
-`test/lint/scaffold_bottom_inset_test.dart` enforces both by scanning `lib/`.
-
-Every reorderable list builds its drag proxy with `commonProxyDecorator`, which tells `DecorationListItem` it is lifted:
-the row drops its separator and rounds from its corners in the run to a card of its own as it lifts, and back as it
-drops. A list without it lifts a middle row with square edges. `test/lint/reorder_proxy_decorator_test.dart` enforces
-this by scanning `lib/`.
-
-A `State.dispose()` override must not await before `super.dispose()`. `StatefulElement.unmount` calls `dispose()` and then
-immediately asserts that `super.dispose()` already ran, so an `await` defers the call past the assert and every teardown
-throws "`…State.dispose failed to call super.dispose.`" in debug and profile builds. Declare the override as `void
-dispose()` and hand async teardown to `unawaited(...)`; `Future<void> dispose() async` compiles and is the shape that
-invites the bug.
+A `State.dispose()` override must not await before `super.dispose()`; declare it `void dispose()` and hand async
+teardown to `unawaited(...)`.
 
 Use `ProviderContainer` directly for simple Riverpod provider tests, released with `addTearDown(container.dispose)`.
 Assert against the provider's generated public API, not its implementation, re-read source defaults before asserting
@@ -582,32 +486,17 @@ failure, disposal, and any timer boundary that changes visible state.
 
 ### Test Size And Seams
 
+A test holds behavior a user would notice, or a severe outcome: traffic that bypasses the proxy or takes the wrong node,
+lost or damaged data, a leak, a crash or a hang. One behavior gets one test, not one for each input, and no test holds
+an internal detail.
+
 What a UI test asserts is under Verification in the `ui-work` skill. Two scans in `test/lint/` keep tests from growing
 past it.
 
-A file stays at or under 800 lines under `lib/` and in `android/`, and a test file (`test/**/*_test.dart`,
-`plugins/prism_ui/test/**/*_test.dart`) at or under 600; a Dart function or method outside the tests stays at or under
-120. `test/lint/length_ratchet_test.dart` enforces the three ceilings. Test functions are not measured, because each
-test file's `main()` holds all of its cases. A file or function already over its ceiling is listed in
-`test/lint/length_ratchets.txt` at its current length, and that ceiling only moves down: the test fails when a listed
-file grows, when it shrinks without its entry being lowered, and when it falls back under the default without its
-entry being removed. A test file that exceeds its ceiling is cut back, by dropping cases that sweep values or replay
-frames or by splitting it by behavior, rather than given a higher entry. The test only sees the tree as it is, so a
-change that raises an entry together with the file it lists passes it; keeping ceilings moving down also rests on
-review of every diff to `test/lint/length_ratchets.txt`.
-
-Code under `lib` and `plugins/prism_ui/lib` adds no `@visibleForTesting` seam, and no `.kt` file under `android` adds a
-`@VisibleForTesting` declaration:
-a test reaches code through what it shows or returns and what a user does to it, not through a seam that exposes its
-internals. `test/lint/visible_for_testing_test.dart` parses every Dart declaration there whose annotation is spelled
-`visibleForTesting`, with or without an import prefix, a constructor's `this.` parameter included; it goes by that
-spelling, not by the resolved symbol. For Kotlin it matches the text `@VisibleForTesting` followed by a `val`, `var`,
-`fun`, `class`, `object` or `interface` declaration, which is all it sees. It fails on a seam that `test/lint/visible_for_testing.txt` does not list.
-The list freezes named seams, one `<path> <Owner.member>` key each, not annotations: a field and the constructor
-parameter of the same name share a key. It holds the seams that existed when the check arrived and only shrinks: an
-entry whose seam is gone fails the test until it is removed, and a new seam is not added to it. The test catches an
-unlisted or stale key; a change that adds a seam and its entry together passes it, so the list's diff is checked in
-review.
+`test/lint/length_ratchet_test.dart` caps files at 800 lines (`lib/`, `android/`) or 600 (tests) and functions at 120.
+Entries in `test/lint/length_ratchets.txt` only move down. `test/lint/visible_for_testing_test.dart` allows no new
+`@visibleForTesting` seam: tests reach code through what it shows or returns. Raising an entry or adding a seam to
+`test/lint/visible_for_testing.txt` in the same change passes the scans, so review checks those two lists' diffs.
 
 ## Running the App Locally
 
@@ -625,28 +514,12 @@ review.
 
 ## Commit Messages
 
-Subjects follow Conventional Commits and are enforced by the `commit-msg` hook in `.pre-commit-config.yaml`, which runs
-`tool/hooks/commit_msg.sh`:
-
-```text
-<type>[(scope)][!]: <description>
-```
-
-- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-- Scope is optional and lower case; use a comma to list several, as in `fix(core,android)`.
-- `!` before the colon marks a breaking change.
-- Descriptions start in lower case, omit the trailing period, and keep the whole subject within 100 characters.
-  Identifiers and acronyms keep their own casing, as in `fix(ui): AppBar text is truncated`.
-- `Merge`/`Revert` subjects and `fixup!`/`squash!` commits are exempt.
-- No `Co-authored-by` trailer crediting a coding agent, whatever that tool's own convention says. The history
-  records who owns the change, not which tool typed it; human co-authors are still fine. The hook rejects the
-  known agent identities.
-
-Write what the change does, not that something changed: `perf(views): stop redoing per-frame work in build`, not
-`Optimize more details`.
+The `commit-msg` hook (`tool/hooks/commit_msg.sh`) enforces Conventional Commits, `<type>[(scope)][!]: <description>`,
+the changelog trailers, no coding-agent `Co-authored-by` and, in a checkout whose `concord/` has the git-ignored list of
+them, no private name, and prints what is wrong. Write what the change does: `perf(views): stop redoing per-frame work
+in build`, not `Optimize more details`.
 
 Install the hooks once with `pre-commit install --hook-type pre-commit --hook-type commit-msg`. No hook runs on push.
-CI analyzes every pushed branch of a public repository; a private copy starts its jobs by hand.
 
 ### Fixup Commits
 
@@ -659,27 +532,6 @@ that introduced what it amends.
 - Asking for a fixup means creating the `fixup!` commit only. Do not run `git rebase --autosquash`, amend, or otherwise
   fold it into its target unless the user asks for the squash.
 
-### When the User Asks to Squash
-
-- Back up first (`git branch backup/<name>-before-<what> <old HEAD>`) and rehearse in a detached temporary worktree
-  (`git worktree add --detach`) with `-c rerere.enabled=false -c core.hooksPath=/dev/null`: rerere records
-  resolutions in the shared `rr-cache` and replays them later. Remove the worktree and prune when done.
-- Base both the rehearsal and the move on the HEAD of that moment, since a parallel session may rewrite the branch.
-  When a fixup touches a file that a commit after its target adds or changes again, split it by file and aim each part
-  at the right commit; the hunk that deletes a file, for example, belongs to the commit that added it, or the squash
-  drops the file silently. A fixup whose target a stable tag contains goes to the pending release commit instead.
-- After squashing, `HEAD^{tree}` must equal the old HEAD's tree, and `git range-diff` must show `=` for every commit
-  that was not a target. When rewording or splitting, build commits with `git commit-tree` so the tree and authorship
-  carry over; the final tree must still match.
-- To fold by feature, group the files by path into modules and replay each file in the new order with a three-way
-  `git merge-file`; only a conflicting spot moves to its lowest module. Keep messages short: the subject names one
-  thing, `Changelog:` runs about eight words, and a `!` commit keeps one `BREAKING CHANGE:` line. The changelog
-  parser keeps one `Changelog:` and one `BREAKING CHANGE:` per commit, a later one replacing an earlier, so check
-  each message with `tool/hooks/commit_msg.sh` and the rendering with
-  `dart run tool/changelog.dart --root <worktree> release --version X.Y.Z`.
-- After rewriting a pushed branch, tell the user it needs a force push, which the user does, and tell parallel
-  sessions based on the old HEAD to run `git rebase --onto <new> <old HEAD>`.
-
 ### Changelog Trailers
 
 `tool/changelog.dart` builds the user facing changelog from the commit history, so the trailers below are the copy that
@@ -691,18 +543,12 @@ feat(profiles): support per-profile override script
 Changelog: Per-profile override scripts
 ```
 
-- `Changelog:` is the English entry. `Changelog: skip` drops the commit from the changelog entirely.
-- The changelog is English only. A `Changelog-<locale>:` or `Breaking-<locale>:` trailer fails the hook, because
-  translated release copy does not belong in the commit history. Translate after the fact if ever needed, not in the
-  commit message.
-- `Changelog-Type:` moves an entry into another group, for example to promote a `refactor` that users will notice. Valid
-  values are `breaking`, `feat`, `fix`, `perf`, `revert`.
-- `BREAKING CHANGE:` is required whenever the subject carries `!`, and its text becomes the breaking entry. A `!` commit
-  therefore needs two lines of copy: the footer for the breaking entry and `Changelog:` for the normal one.
+- `Changelog:` is the English entry; `Changelog: skip` drops the commit. The changelog is English only.
+- `Changelog-Type:` moves an entry into another group, for example to promote a `refactor` that users will notice.
+- A `!` commit needs a `BREAKING CHANGE:` footer for the breaking entry and `Changelog:` for the normal one.
 
 `feat`, `fix`, `perf`, `revert` and breaking commits are collected by default; every other type is dropped unless it
-carries a `Changelog:` trailer. Commits missing a trailer reuse their subject; for `feat`, `fix` and `perf` the hook
-says so without blocking.
+carries a `Changelog:` trailer.
 
 ## Migrations
 
@@ -711,15 +557,15 @@ data move, or a test for one, check that the state it reads shipped: `git tag --
 introduced it, or `git show <tag>:<path>` for the file as the release had it. A state that only ever existed between
 two releases gets no migration; a development install holding it may lose that setting or fall back to its default.
 
-A release that resets or rewrites settings, instead of reading their old shape, adds a step to `_upgrades` in
-`lib/database/migration.dart` under the next `upgradeVersion`. A step takes and returns the `Config`, runs once on an
-install that already had settings, and never on a new one. Leave `currentVersion` for changes to the stored format:
+A release that resets or rewrites settings, instead of reading their old shape, adds a step to
+`services/host/src/settings/upgrades.rs` under the next `upgradeVersion`. A step changes the stored settings, runs once
+on an install that already had some, and never on a new one. Leave the settings' `VERSION` for changes to the stored format:
 backups carry it, and an older app refuses a backup stamped newer than its own, so bumping it for a reset would strand
 backups between devices on different releases.
 
-The database takes one migration step per release. The newest step in `lib/database/database.dart` has not shipped
-while `schemaVersion` at the last release tag is below its number; a schema change then goes into that step, raising
-`schemaVersion` and the step's condition together so a development install runs the step again, instead of adding a
+The database takes one migration step per release. The newest step in `services/host/src/upgrade.rs` has not shipped
+while the version at the last release tag is below its number; a schema change then goes into that step, raising the
+version and the step's condition together so a development install runs the step again, instead of adding a
 step of its own. Every operation in it checks the shape it finds, a missing table or column or a column under its old
 name, so it can run again on a database that went through part of it. Its tests start from the released shape.
 
@@ -730,7 +576,8 @@ Do not manually edit generated files under:
 - `lib/l10n/`
 - `lib/models/generated/`
 - `lib/providers/generated/`
-- `lib/database/generated/`
+- `lib/host/generated/`
+- `test/drift/generated/`
 
 After schema, model, or provider changes, run build generation and include focused tests when behavior changes.
 
@@ -754,9 +601,6 @@ orders the parameters alphabetically and, as they are untyped `Object`s, a call 
 swapped. `test/lint/dynamic_message_key_test.dart` enforces it. Chinese is `zh`; a setting saved as `zh_CN` by older
 versions still resolves to it.
 
-Labels for enum values go through the exhaustive switches in `lib/common/l10n_labels.dart`, never
-`Intl.message(<runtime string>)`. A key built from an enum name or a stored string is invisible to the analyzer, and
-`Intl.message` has no messages to look up under `gen-l10n`, so it returns the key itself and ships
-`routeMode_config` in the UI rather than throwing.
-`test/lint/dynamic_message_key_test.dart` fails on any `Intl.message(` in `lib` outside the generated code, and checks
-that every locale carries the same keys and has a display name.
+Labels for enum values go through the exhaustive switches in `lib/common/l10n_labels.dart`: a runtime
+`Intl.message` key ships as text like `routeMode_config`. `test/lint/dynamic_message_key_test.dart` rejects it and checks
+that every locale carries the same keys.
