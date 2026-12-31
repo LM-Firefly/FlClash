@@ -38,14 +38,12 @@ class ProxyService : Service(), ManagedService, RunResources {
 
     override fun onBind(intent: Intent): IBinder = binder
 
-    override fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean) =
-        runs.start(run, options, admitted)
-
-    override fun holds(run: RunId): Boolean = runs.holds(run)
+    override fun start(run: RunId, options: VpnOptions, paused: Boolean, admitted: () -> Boolean) =
+        runs.start(run, options, paused, admitted)
 
     override fun stop() {
         try {
-            runs.end()
+            runs.stop()
         } finally {
             stopSelf()
         }

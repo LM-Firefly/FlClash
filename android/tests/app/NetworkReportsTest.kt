@@ -2,6 +2,8 @@ package com.follow.clash.plugins
 
 import com.follow.clash.service.AssignedAddress
 import com.follow.clash.service.dialableAddresses
+import com.google.gson.JsonParser
+import java.io.File
 import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -10,6 +12,9 @@ import org.junit.Test
 class NetworkReportsTest {
     private val wifiLink = NetworkLink(1, setOf("192.168.1.2/24"))
     private val wifi = NetworkPath(default = 1, link = wifiLink, wifi = true, vpn = false)
+    // `engine/default_network.rs` of the host reads the same sample.
+    private val told = JsonParser.parseString(File("../../services/host/tests/wire/network.json").readText())
+        .asJsonObject["told"].asJsonObject.entrySet().associate { it.key to it.value.asBoolean }
     private val reported = mutableListOf<Map<String, Boolean>>()
     private val reports = NetworkReports(reported::add)
 
@@ -24,7 +29,7 @@ class NetworkReportsTest {
     fun `reports the first snapshot once however often the network repeats it`() {
         repeat(3) { offer(wifi) }
 
-        assertEquals(listOf(mapOf("wifi" to true, "vpn" to false)), reported)
+        assertEquals(listOf(told), reported)
     }
 
     @Test
@@ -57,15 +62,6 @@ class NetworkReportsTest {
     }
 
     @Test
-    fun `reports the same network again after a reset`() {
-        offer(wifi)
-        reports.reset()
-        offer(wifi)
-
-        assertEquals(2, reported.size)
-    }
-
-    @Test
     fun `reports each time a network passes validation, not when it fails it`() {
         offer(wifi, validated = false)
         offer(wifi)
@@ -77,16 +73,6 @@ class NetworkReportsTest {
         offer(wifi)
         offer(wifi)
         assertEquals(3, reported.size)
-    }
-
-    @Test
-    fun `takes the link under a VPN and the default network's own without one`() {
-        val own = NetworkLink(9, setOf("172.19.0.1/30"))
-        val underlying = NetworkLink(2, setOf("10.0.0.7/24"))
-
-        assertEquals(wifiLink, linkOf(vpn = false, own = wifiLink, underlying, observed = own))
-        assertEquals(underlying, linkOf(vpn = true, own, underlying, observed = wifiLink))
-        assertEquals(wifiLink, linkOf(vpn = true, own, underlying = null, observed = wifiLink))
     }
 
     @Test

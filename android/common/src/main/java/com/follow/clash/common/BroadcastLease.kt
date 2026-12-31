@@ -15,9 +15,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 class BroadcastLease(private val release: () -> Unit) {
     private val released = AtomicBoolean(false)
 
-    val isReleased: Boolean
-        get() = released.get()
-
     fun release(onRelease: () -> Unit = {}): Boolean {
         if (!released.compareAndSet(false, true)) {
             return false

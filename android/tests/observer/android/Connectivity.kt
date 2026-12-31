@@ -22,9 +22,13 @@ class NetworkRequest(private val required: Set<Int>) {
 
 data class LinkAddress(val address: InetAddress, val prefixLength: Int, val flags: Int = 0)
 
+data class RouteInfo(val gateway: InetAddress?, val isDefaultRoute: Boolean = true)
+
 class LinkProperties(
     val dnsServers: List<InetAddress> = emptyList(),
     val linkAddresses: List<LinkAddress> = emptyList(),
+    val interfaceName: String? = null,
+    val routes: List<RouteInfo> = emptyList(),
 )
 
 class ConnectivityManager {
@@ -37,6 +41,7 @@ class ConnectivityManager {
     }
 
     val activeNetwork: Network? = Network.VPN
+    var looked = LinkProperties()
     private val listeners = mutableSetOf<NetworkCallback>()
     private var preferred: Network? = null
     private var all: NetworkCallback? = null
@@ -77,7 +82,7 @@ class ConnectivityManager {
     }
 
     fun getNetworkCapabilities(network: Network): NetworkCapabilities? = NetworkCapabilities(network.transport)
-    fun getLinkProperties(network: Network): LinkProperties? = LinkProperties()
+    fun getLinkProperties(network: Network): LinkProperties? = looked
 
     private fun checkPhysical(request: NetworkRequest) {
         check(request.matches(Network.WIFI) && request.matches(Network.MOBILE))

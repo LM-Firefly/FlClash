@@ -88,13 +88,6 @@ val cargoExecutablePath =
         "The Android Core is built with cargo, which needs Rust on PATH",
     )
 
-val goExecutablePath =
-    toolPath(
-        "go",
-        listOf("/opt/homebrew/bin", "/usr/local/go/bin", "/usr/local/bin"),
-        "The Tailscale library in the Android Core is built with Go, which needs Go on PATH",
-    )
-
 // An object, not a script function: a task class that calls a script function becomes an inner
 // class, which Gradle cannot instantiate.
 object Ndk {
@@ -118,9 +111,6 @@ abstract class CargoBuild : DefaultTask() {
 
     @get:Internal
     abstract val cargoExecutable: Property<String>
-
-    @get:Internal
-    abstract val goExecutable: Property<String>
 
     @get:Internal
     abstract val checkoutDirectory: DirectoryProperty
@@ -190,7 +180,6 @@ abstract class CargoBuild : DefaultTask() {
             }
             execOperations.exec {
                 ndkEnvironment()
-                environment("GO", goExecutable.get())
                 workingDir(workspace)
                 commandLine(
                     cargoExecutable.get(), "run", "--locked", "--target", "host-tuple", "-p", "xtask", "--",
@@ -211,8 +200,8 @@ abstract class CargoBuild : DefaultTask() {
                 commandLine(cargoExecutable.get(), "build", "--release", "--locked", "--target", triple)
             }
             val manifest = JsonSlurper().parse(dist.resolve("dist.json")) as Map<*, *>
-            val published = listOf("core", "tsnet").map { dist.resolve((manifest[it] as Map<*, *>)["file"] as String) }
-            built += abi to published + target.resolve("$triple/release/libcore_jni.so")
+            val core = dist.resolve((manifest["core"] as Map<*, *>)["file"] as String)
+            built += abi to listOf(core, target.resolve("$triple/release/libcore_jni.so"))
         }
         // Only this run's ABIs, and only their named files, so nothing from an earlier selection stays;
         // copyTo fails on a missing source where a copy spec would skip it.
@@ -232,7 +221,7 @@ abstract class CargoBuild : DefaultTask() {
         return out.toString().trim()
     }
 
-    // Mirrors plugins/setup/setup_hooks/lib/src/path_remap.dart, which the Helper and `native` builds use.
+    // Mirrors plugins/setup/setup_hooks/lib/src/path_remap.dart, which the Helper and `bridge` builds use.
     private fun pathPrefixes(verbose: String, target: File): List<Pair<String, String>> {
         val commit = Regex("^commit-hash: (\\S+)$", RegexOption.MULTILINE).find(verbose)?.groupValues?.get(1) ?: "unknown"
         val home = System.getenv("HOME") ?: System.getenv("USERPROFILE")
@@ -249,19 +238,13 @@ abstract class CargoBuild : DefaultTask() {
     }
 }
 
-val concordWorkspace =
-    buildConfig.map { config ->
-        rootProject.layout.projectDirectory.dir("..").asFile.resolve(config["concord_dir"] ?: "concord")
-    }
-
 val cargoCore =
     tasks.register<CargoBuild>("cargoCore") {
         outputs.upToDateWhen { false }
-        workspace.set(layout.dir(concordWorkspace))
+        workspace.set(rootProject.layout.projectDirectory.dir("../concord"))
         glue.set(layout.projectDirectory.dir("jni"))
         checkoutDirectory.set(rootProject.layout.projectDirectory.dir(".."))
         cargoExecutable.set(cargoExecutablePath)
-        goExecutable.set(goExecutablePath)
         abis.set(cargoAbis.map { listOf(it.triple, it.abi, it.clangPrefix) })
         androidApi.set(libs.versions.minSdk.get().toInt())
         ndkDirectory.set(androidComponents.sdkComponents.ndkDirectory)

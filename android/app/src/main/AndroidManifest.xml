@@ -53,7 +53,7 @@
             <meta-data
                 android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/NormalTheme" />
-            <!-- install-config links go through LinkPlugin; Flutter would also push them as routes. -->
+            <!-- Links go through SystemPlugin; Flutter would also push them as routes. -->
             <meta-data
                 android:name="flutter_deeplinking_enabled"
                 android:value="false" />
@@ -78,6 +78,8 @@
                 <data android:scheme="flclash" />
 
                 <data android:host="install-config" />
+                <data android:host="install-module" />
+                <data android:host="install-override" />
             </intent-filter>
         </activity>
 
@@ -97,6 +99,10 @@
             <intent-filter>
                 <category android:name="android.intent.category.DEFAULT" />
                 <action android:name="${applicationId}.action.TOGGLE" />
+            </intent-filter>
+            <intent-filter>
+                <category android:name="android.intent.category.DEFAULT" />
+                <action android:name="${applicationId}.action.RESUME" />
             </intent-filter>
         </activity>
 

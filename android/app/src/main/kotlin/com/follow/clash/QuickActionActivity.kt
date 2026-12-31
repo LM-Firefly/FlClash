@@ -28,6 +28,7 @@ class QuickActionActivity : Activity() {
             QuickAction.START -> ServiceState.handleStartAction()
             QuickAction.STOP -> ServiceState.handleStopAction()
             QuickAction.TOGGLE -> ServiceState.handleToggleAction()
+            QuickAction.RESUME -> ServiceState.handleResumeAction()
         }
     }
 }

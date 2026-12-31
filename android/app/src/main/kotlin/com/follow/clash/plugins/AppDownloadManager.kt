@@ -19,45 +19,46 @@ internal class AppDownloadManager(
     fun enqueue(
         url: String,
         destination: File,
-        title: String?,
-        userAgent: String?,
+        title: String,
+        userAgent: String,
     ): Long {
         destination.delete()
         val request = DownloadManager.Request(url.toUri())
             .setDestinationUri(Uri.fromFile(destination))
             .setTitle(title)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-        userAgent?.let { request.addRequestHeader("User-Agent", it) }
+            .addRequestHeader("User-Agent", userAgent)
         return downloadManager.enqueue(request)
     }
 
-    fun query(id: Long): Map<String, Any>? {
+    fun query(id: Long): DownloadState? {
         val query = DownloadManager.Query().setFilterById(id)
         return downloadManager.query(query)?.use { cursor ->
             if (!cursor.moveToFirst()) {
                 return@use null
             }
             fun column(name: String) = cursor.getColumnIndexOrThrow(name)
-            mapOf(
-                "status" to cursor.getInt(column(DownloadManager.COLUMN_STATUS)),
-                "reason" to cursor.getInt(column(DownloadManager.COLUMN_REASON)),
-                "received" to cursor.getLong(
-                    column(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
-                ),
-                "total" to cursor.getLong(column(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
+            DownloadState(
+                status = cursor.getInt(column(DownloadManager.COLUMN_STATUS)),
+                reason = cursor.getInt(column(DownloadManager.COLUMN_REASON)),
+                received = cursor.getLong(column(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
+                total = cursor.getLong(column(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
             )
         }
     }
 
     // A query only sees the downloads this app started, which are all updates;
     // removing one deletes its file too.
-    fun clear() {
+    fun keepOnly(kept: Set<Long>) {
         val ids = downloadManager.query(DownloadManager.Query())?.use { cursor ->
             val column = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
             buildList { while (cursor.moveToNext()) add(cursor.getLong(column)) }
-        }.orEmpty()
+        }.orEmpty() - kept
         if (ids.isNotEmpty()) {
             downloadManager.remove(*ids.toLongArray())
         }
     }
 }
+
+/** [reason] is the HTTP status where the server refused, and [total] is negative until it is known. */
+internal data class DownloadState(val status: Int, val reason: Int, val received: Long, val total: Long)

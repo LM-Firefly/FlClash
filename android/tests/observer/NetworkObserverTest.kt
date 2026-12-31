@@ -5,12 +5,14 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.Network.MOBILE
 import android.net.Network.WIFI
+import android.net.RouteInfo
 import android.os.Looper
 import android.util.Log
 import com.follow.clash.common.GlobalState
 import com.follow.clash.core.mobile.Mobile
 import com.follow.clash.plugins.DefaultNetworkWatcher
 import java.net.InetAddress
+import java.net.NetworkInterface
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +22,9 @@ import org.junit.Test
 
 // Replays of the previous priority algorithm must use the handler clock for losing hints too.
 internal typealias System = Looper
+
+// The observer names only a link this machine lists.
+private val links = NetworkInterface.getNetworkInterfaces().toList().map { it.name }
 
 abstract class NetworkReplay {
     protected val connectivity = GlobalState.application
@@ -34,9 +39,16 @@ abstract class NetworkReplay {
         selections += "${Looper.currentTimeMillis() - start}ms=${NetworkObserver.physical?.network}"
     }
 
-    protected fun properties(dns: String, ip: String = "192.0.2.1") = LinkProperties(
+    protected fun properties(
+        dns: String,
+        ip: String = "192.0.2.1",
+        name: String? = links[0],
+        routes: List<RouteInfo> = emptyList(),
+    ) = LinkProperties(
         dnsServers = listOf(InetAddress.getByName(dns)),
         linkAddresses = listOf(LinkAddress(InetAddress.getByName(ip), 24)),
+        interfaceName = name,
+        routes = routes,
     )
 
     protected fun available(network: Network, dns: String) {
@@ -76,6 +88,7 @@ abstract class NetworkReplay {
         NetworkObserver.removeListener(onSelection)
         watcher.stop()
         Mobile.refuseNextReset = false
+        connectivity.looked = LinkProperties()
     }
 
     protected fun moveToMobile() {
@@ -225,5 +238,131 @@ class NetworkResetTest : NetworkReplay() {
         Looper.advanceBy(1_000)
         assertEquals(MOBILE, NetworkObserver.physical?.network)
         expectResets(1)
+    }
+}
+
+class NetworkInterfaceTest : NetworkReplay() {
+    private val names get() = Mobile.updates.map { it.params["defaultInterface"]?.asString }
+
+    private fun moveToNamedMobile(name: String = links[1]) {
+        connectivity.best.onLinkPropertiesChanged(MOBILE, properties(mobileDns, name = name))
+        candidates.onLost(WIFI)
+    }
+
+    @Test
+    fun `an unchanged interface is not named again`() {
+        candidates.onLinkPropertiesChanged(WIFI, properties("192.0.2.55"))
+        Looper.advanceBy(1_000)
+        assertEquals(setOf("dnsServers"), Mobile.updates.single().params.keySet())
+    }
+
+    @Test
+    fun `a handover names the new interface in the same update`() {
+        moveToNamedMobile()
+        Looper.advanceBy(1_000)
+        assertEquals(listOf(links[1]), names)
+        expectResets(1)
+    }
+
+    @Test
+    fun `a lost network empties the name`() {
+        candidates.onLost(WIFI)
+        Looper.advanceBy(1_000)
+        assertEquals(listOf(""), names)
+    }
+
+    @Test
+    fun `each look asks for the properties the callback lacked`() {
+        moveToNamedMobile("absent0")
+        Looper.advanceBy(500)
+        assertTrue(Mobile.updates.isEmpty())
+        connectivity.looked = properties(mobileDns, name = links[1])
+        Looper.advanceBy(100)
+        assertEquals(listOf(links[1]), names)
+        expectResets(1)
+    }
+
+    @Test
+    fun `a handover without a name goes out after ten looks and so does a later change`() {
+        connectivity.primary.onAvailable(MOBILE)
+        Looper.advanceBy(1_099)
+        assertTrue(Mobile.updates.isEmpty())
+        Looper.advanceBy(1)
+        assertEquals(listOf(null), names)
+        expectResets(1)
+        connectivity.looked = properties(mobileDns, name = "absent0")
+        connectivity.primary.onLinkPropertiesChanged(MOBILE, connectivity.looked)
+        Looper.advanceBy(1_099)
+        assertEquals(1, Mobile.updates.size)
+        Looper.advanceBy(1)
+        assertEquals(listOf(null, null), names)
+    }
+
+    @Test
+    fun `another network ends the wait`() {
+        connectivity.primary.onAvailable(MOBILE)
+        Looper.advanceBy(1_000)
+        connectivity.primary.onAvailable(WIFI)
+        connectivity.primary.onLinkPropertiesChanged(WIFI, properties(wifiDns))
+        Looper.advanceBy(2_000)
+        assertTrue(Mobile.updates.isEmpty())
+    }
+
+    @Test
+    fun `a refused update names the interface again`() {
+        Mobile.refuseNextReset = true
+        moveToNamedMobile()
+        Looper.advanceBy(3_000)
+        assertEquals(listOf(false, true), Mobile.updates.map { it.accepted })
+        assertEquals(listOf(links[1], links[1]), names)
+    }
+}
+
+class NetworkGatewayTest : NetworkReplay() {
+    private val gateways get() = Mobile.updates.map { it.params["gateway"]?.asString }
+
+    private fun routed(dns: String, vararg gateways: String) =
+        properties(dns, routes = gateways.map { RouteInfo(InetAddress.getByName(it)) })
+
+    @Test
+    fun `the first ipv4 router of a default route is told once`() {
+        val inner = RouteInfo(InetAddress.getByName("192.0.2.7"), isDefaultRoute = false)
+        val routes = listOf("fe80::1", "0.0.0.0", "192.0.2.8", "192.0.2.9").map { RouteInfo(InetAddress.getByName(it)) }
+        repeat(2) {
+            candidates.onLinkPropertiesChanged(WIFI, properties(wifiDns, routes = listOf(inner) + routes))
+            Looper.advanceBy(1_000)
+        }
+        assertEquals(setOf("gateway"), Mobile.updates.single().params.keySet())
+        assertEquals(listOf("192.0.2.8"), gateways)
+    }
+
+    @Test
+    fun `a handover tells the new router in the same update and an ipv6 one empties it`() {
+        candidates.onLinkPropertiesChanged(WIFI, routed(wifiDns, "192.0.2.8"))
+        Looper.advanceBy(1_000)
+        connectivity.best.onLinkPropertiesChanged(MOBILE, routed(mobileDns, "192.0.2.9"))
+        Looper.advanceBy(1_000)
+        expectResets(1)
+        candidates.onLinkPropertiesChanged(MOBILE, routed(mobileDns, "fe80::1"))
+        Looper.advanceBy(1_000)
+        assertEquals(listOf("192.0.2.8", "192.0.2.9", ""), gateways)
+    }
+
+    @Test
+    fun `a lost network empties the router`() {
+        candidates.onLinkPropertiesChanged(WIFI, routed(wifiDns, "192.0.2.8"))
+        Looper.advanceBy(1_000)
+        candidates.onLost(WIFI)
+        Looper.advanceBy(1_000)
+        assertEquals(listOf("192.0.2.8", ""), gateways)
+    }
+
+    @Test
+    fun `a refused update tells the router again`() {
+        Mobile.refuseNextReset = true
+        connectivity.best.onLinkPropertiesChanged(MOBILE, routed(mobileDns, "192.0.2.9"))
+        Looper.advanceBy(3_000)
+        assertEquals(listOf(false, true), Mobile.updates.map { it.accepted })
+        assertEquals(listOf("192.0.2.9", "192.0.2.9"), gateways)
     }
 }

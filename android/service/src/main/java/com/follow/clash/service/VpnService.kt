@@ -8,6 +8,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import android.provider.Settings
 import androidx.core.content.getSystemService
 import com.follow.clash.common.AccessControlMode
 import com.follow.clash.common.GlobalState
@@ -16,8 +17,7 @@ import com.follow.clash.common.R as CommonR
 import com.follow.clash.core.Core
 import com.follow.clash.core.TunOptions
 import com.follow.clash.service.models.VpnOptions
-import com.follow.clash.service.models.configureTun
-import com.follow.clash.service.models.tunMtu
+import com.follow.clash.service.models.install
 import com.follow.clash.service.modules.ServiceModules
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
@@ -88,8 +88,16 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Android starts always-on VPN through this callback instead of FlClash's bound-service
         // path. Notify the app layer so it can restore Core and fully initialize the VPN service.
+        if (intent?.action == SystemVpnService.SERVICE_INTERFACE) ServiceConfig.updateAlwaysOn(true)
         notifyVpnStartRequested()
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    /** False from Android 10 on for a VPN that is not up, whatever the user has set. */
+    private fun isKeptUp() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        isAlwaysOn
+    } else {
+        Settings.Secure.getString(contentResolver, "always_on_vpn_app") == packageName
     }
 
     override fun onRevoke() {
@@ -103,14 +111,14 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
 
     override fun openTunnel(options: VpnOptions): Tunnel {
         val builder = Builder()
-        val tun = options.configureTun(
+        val tunnel = options.tunnel.install(
             addAddress = { ip, prefix -> builder.addAddress(ip, prefix) },
             addRoute = { ip, prefix -> builder.addRoute(ip, prefix) },
             addDns = { builder.addDnsServer(it) },
             onIpv6Failure = { GlobalState.log("IPv6 VPN address rejected, disabling IPv6: $it") },
         )
         val fd = with(builder) {
-            setMtu(options.tunMtu)
+            setMtu(tunnel.mtu)
             configureAccessControl(options)
             setSession(getString(CommonR.string.app_name))
             setBlocking(false)
@@ -120,12 +128,12 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             if (options.allowBypass) {
                 allowBypass()
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.systemProxy) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.proxyHost != null) {
                 GlobalState.log("Enable VPN HTTP proxy")
                 setHttpProxy(
                     ProxyInfo.buildDirectProxy(
-                        LOCAL_HOST,
-                        options.port,
+                        options.proxyHost,
+                        options.proxyPort,
                         options.bypassDomain,
                     ),
                 )
@@ -141,19 +149,17 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                     resolveUid = this@VpnService::resolveUid,
                     resolvePackage = this@VpnService::resolvePackage,
                     options = TunOptions(
-                        mtu = options.tunMtu,
-                        address = tun.address,
-                        dns = tun.dns,
-                        congestionController = options.congestionController,
+                        mtu = tunnel.mtu,
+                        address = tunnel.addresses,
+                        dns = tunnel.hijackedDns,
+                        congestionController = tunnel.congestionController,
                     ),
                 )
             }
 
             override fun discard() = ParcelFileDescriptor.adoptFd(fd).close()
 
-            override fun detach() {
-                Core.stopTun()
-            }
+            override fun detach() = Core.stopTun()
         }
     }
 
@@ -162,13 +168,13 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         if (!accessControl.enable) return
         when (accessControl.mode) {
             AccessControlMode.ACCEPT_SELECTED -> {
-                (accessControl.acceptList + packageName).forEach { name ->
+                accessControl.acceptList.forEach { name ->
                     addApplication(name, ::addAllowedApplication)
                 }
             }
 
             AccessControlMode.REJECT_SELECTED -> {
-                (accessControl.rejectList - packageName).forEach { name ->
+                accessControl.rejectList.forEach { name ->
                     addApplication(name, ::addDisallowedApplication)
                 }
             }
@@ -184,14 +190,14 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         }
     }
 
-    override fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean) =
-        runs.start(run, options, admitted)
-
-    override fun holds(run: RunId): Boolean = runs.holds(run)
+    override fun start(run: RunId, options: VpnOptions, paused: Boolean, admitted: () -> Boolean) {
+        runs.start(run, options, paused, admitted)
+        if (!paused) ServiceConfig.updateAlwaysOn(isKeptUp())
+    }
 
     override fun stop() {
         try {
-            runs.end()
+            runs.stop()
         } finally {
             stopSelf()
         }
@@ -200,8 +206,4 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
     override fun startModules() = modules.start()
 
     override fun stopModules() = modules.stop()
-
-    companion object {
-        private const val LOCAL_HOST = "127.0.0.1"
-    }
 }

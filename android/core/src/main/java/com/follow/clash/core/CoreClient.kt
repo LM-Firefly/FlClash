@@ -16,25 +16,25 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * An error answer of the Core; [kind] is the stable `error.data.kind`, [state] a conflict's `error.data.state`,
- * [message] is for people only.
+ * An error answer of the peer; [kind] is the stable `error.data.kind`, [message] is for people only.
  */
-class CoreCallException(
+open class CoreCallException(
     val kind: String?,
     message: String,
     cause: Throwable? = null,
-    state: String? = null,
-) : Exception(message, cause) {
-    /** Whether a replay found no saved apply it could run. */
-    val nothingSaved = kind == "conflict" && (state == "accepted_absent" || state == "accepted_damaged")
+) : Exception(message, cause)
 
-    companion object {
-        const val NOT_RUNNING = "not_running"
-    }
-}
+/** There is no peer, which a lost session does not say. */
+class PeerAbsentException(message: String) : CoreCallException("unavailable", message)
+
+/** Of `tun.stop`: a Core that is not there has no tunnel, nor has one that was not initialized, a `conflict`. */
+internal fun hasNoTunnel(error: CoreCallException) = error is PeerAbsentException || error.kind == "conflict"
+
+const val SESSION_REOPEN_DELAY_MILLIS = 1_000L
 
 private const val INITIAL_CREDIT = 4
 private const val PROTOCOL_VERSION = 1
+private const val CLIENT_NAME = "flclash-service"
 
 private val timeouts =
     ScheduledThreadPoolExecutor(1) { task -> Thread(task, "core-client-timeout").apply { isDaemon = true } }
@@ -76,16 +76,23 @@ private class Session {
  */
 class CoreClient(
     private val transport: FrameTransport,
-    private val clientName: String = "flclash-service",
-    private val clientVersion: String = "",
     private val timeoutMillis: Long = 30_000,
     private val asyncTimeoutMillis: Long = 180_000,
     private val log: (String) -> Unit = {},
+    /** What answers, the `core` or the `host`: it names the hello and the errors. */
+    private val peer: String = "core",
+    /** Else only [open] opens a session, and what is sent without one fails. */
+    private val reopens: Boolean = true,
 ) {
     private val gson = Gson()
     private val lock = Any()
     private val ids = AtomicLong()
     private val session = AtomicReference<Session?>()
+
+    /** Fails with why there is no session. */
+    fun open() {
+        ensureReady()
+    }
 
     /** A call whose answer arrives when the Core has done it; it fails with [CoreCallException]. */
     fun callAsync(
@@ -104,29 +111,6 @@ class CoreClient(
         params: Any? = null,
         timeoutMillis: Long = this.timeoutMillis,
     ): JsonElement? = await(begin(method, params), method, timeoutMillis)
-
-    /** Passes a Core that is not running, and no other failure. */
-    fun callIfRunning(method: String) {
-        try {
-            call(method)
-        } catch (error: CoreCallException) {
-            if (error.kind != CoreCallException.NOT_RUNNING) throw error
-        }
-    }
-
-    /** Opens a stream method for its snapshot alone and unsubscribes at once. */
-    fun snapshot(
-        method: String,
-        params: Map<String, Any?>,
-        timeoutMillis: Long = this.timeoutMillis,
-    ): JsonObject? {
-        val call = begin(method, params + ("credit" to 0))
-        try {
-            return await(call, method, timeoutMillis) as? JsonObject
-        } finally {
-            cancel(call)
-        }
-    }
 
     private fun await(
         call: Call,
@@ -234,6 +218,8 @@ class CoreClient(
         if (error != null) log("$method failed: ${error.cause?.message ?: error.message}")
     }
 
+    private fun noSession() = CoreCallException("unavailable", "there is no session with the $peer")
+
     /** Registers before reading [Session.ended], so an end racing the call either settles it or is seen here. */
     private fun begin(
         method: String,
@@ -245,14 +231,14 @@ class CoreClient(
         val future = CompletableFuture<JsonElement?>()
         val live =
             try {
-                ensureReady()
+                if (reopens) ensureReady() else session.get() ?: throw noSession()
             } catch (error: CoreCallException) {
                 future.completeExceptionally(error)
                 return Call(id, null, future)
             }
         val frame = envelope(id, method, params)
         if (frame.size > live.maxMessage) {
-            val reason = "$method is ${frame.size} bytes, more than the ${live.maxMessage} the core takes"
+            val reason = "$method is ${frame.size} bytes, more than the ${live.maxMessage} the $peer takes"
             future.completeExceptionally(CoreCallException("payload_too_large", reason))
             return Call(id, null, future)
         }
@@ -311,27 +297,27 @@ class CoreClient(
                         },
                     )
                 } catch (error: Exception) {
-                    throw CoreCallException("unavailable", "the core did not open a session: ${error.message}", error)
+                    throw CoreCallException("unavailable", "the $peer did not open a session: ${error.message}", error)
                 }
-            if (opened == 0L) throw CoreCallException(CoreCallException.NOT_RUNNING, "the core is not running")
+            if (opened == 0L) throw PeerAbsentException("the $peer is not running")
             opening.handle = opened
             val id = ids.incrementAndGet()
-            val hello = CompletableFuture<JsonElement?>()
-            opening.pending[id] = Pending(hello)
+            val greeted = CompletableFuture<JsonElement?>()
+            opening.pending[id] = Pending(greeted)
             val greeting =
                 mapOf(
                     "protocol" to mapOf("min" to PROTOCOL_VERSION, "max" to PROTOCOL_VERSION),
-                    "client" to mapOf("name" to clientName, "version" to clientVersion),
+                    "client" to mapOf("name" to CLIENT_NAME, "version" to ""),
                 )
             try {
-                check(!opening.ended.get() && transport.send(opened, envelope(id, "core.hello", greeting))) {
-                    "the core refused the session"
+                check(!opening.ended.get() && transport.send(opened, envelope(id, "$peer.hello", greeting))) {
+                    "the $peer refused the session"
                 }
-                val greeted = hello.get(timeoutMillis, TimeUnit.MILLISECONDS) as? JsonObject
-                val limit = greeted?.getAsJsonObject("limits")?.get("maxMessage")
+                val limits = greeted.get(timeoutMillis, TimeUnit.MILLISECONDS) as? JsonObject
+                val limit = limits?.getAsJsonObject("limits")?.get("maxMessage")
                 opening.maxMessage = checkNotNull(limit) { "the hello names no message limit" }.asLong
             } catch (error: Exception) {
-                val failure = CoreCallException("unavailable", "the core did not greet: ${error.message}", error)
+                val failure = CoreCallException("unavailable", "the $peer did not greet: ${error.message}", error)
                 end(opening, failure)
                 throw failure
             }
@@ -364,7 +350,7 @@ class CoreClient(
             try {
                 JsonParser.parseString(String(bytes, Charsets.UTF_8)).asJsonObject
             } catch (error: Exception) {
-                log("an unreadable message from the core: ${error.message}")
+                log("an unreadable message from the $peer: ${error.message}")
                 return true
             }
         val id = message.get("id")
@@ -373,7 +359,7 @@ class CoreClient(
             message.get("method")?.asString == "\$/event" -> event(live, message.getAsJsonObject("params"))
             message.get("error") is JsonObject -> {
                 val error = failure(message.getAsJsonObject("error"))
-                log("the core refused a message it could not tie to a call: ${error.message}")
+                log("the $peer refused a message it could not tie to a call: ${error.message}")
             }
         }
         return true
@@ -422,7 +408,6 @@ class CoreClient(
                 ?.asJsonObject
                 ?.get("message")
                 ?.asString
-        val state = data?.get("state")?.takeIf { it.isJsonPrimitive }?.asString
-        return CoreCallException(kind, issue ?: error.get("message")?.asString.orEmpty(), state = state)
+        return CoreCallException(kind, issue ?: error.get("message")?.asString.orEmpty())
     }
 }
