@@ -186,34 +186,14 @@ extension _RendererFolding on _CodeFieldRenderer {
   bool _stillFolds(FoldRange fold) => _foldsInBackground || _foldsAt(fold);
 
   void _rebuildFoldedLineCache() {
-    if (_layout.lineCount != controller.lineCount) {
-      final edit = controller.pendingLineEdit;
-      if (edit == null || !_spliceLayout(edit)) {
-        _layout.reset(controller.lineCount);
-        _wrappedRowEstimateStale = true;
-      }
-    }
     final hidden = <({int start, int end})>[];
     for (final fold in _foldRanges.values) {
       if (fold != null && fold.isFolded) {
         hidden.add((start: fold.startIndex + 1, end: fold.endIndex + 1));
       }
     }
-    _hasActiveFoldsCache = hidden.isNotEmpty;
     _layout.setHiddenRanges(hidden);
-    _caretInfoCache.clear();
     _foldedLineCacheDirty = false;
-  }
-
-  void _ensureFoldedLineCacheValid() {
-    if (_foldedLineCacheDirty || _layout.lineCount != controller.lineCount) {
-      _rebuildFoldedLineCache();
-    }
-  }
-
-  bool get _hasActiveFolds {
-    _ensureFoldedLineCacheValid();
-    return _hasActiveFoldsCache;
   }
 
   void _scheduleAsyncFoldComputation() {
@@ -235,7 +215,7 @@ extension _RendererFolding on _CodeFieldRenderer {
     try {
       final computed = await foldsComputeAll(
         rope: controller.rope.core,
-        tabSize: BigInt.from(controller.tabSize),
+        tabSize: BigInt.from(CodeForgeController.tabSize),
       );
       if (!attached) {
         _asyncFoldComputationPending = false;
@@ -276,7 +256,7 @@ extension _RendererFolding on _CodeFieldRenderer {
     }
   }
 
-  // Kept in step with `compute_all` in `native`'s editor/folds.rs.
+  // Kept in step with `compute_all` in `bridge`'s editor/folds.rs.
   FoldRange? _computeFoldRangeForLine(int lineIndex) {
     final line = controller.getLineText(lineIndex);
     final bracketEnd = _bracketFoldEnd(lineIndex, line);
@@ -327,7 +307,6 @@ extension _RendererFolding on _CodeFieldRenderer {
   }
 
   int _measureLeadingIndentColumns(String lineText) {
-    final tabSize = controller.tabSize;
     int columns = 0;
 
     for (int i = 0; i < lineText.length; i++) {
@@ -335,10 +314,8 @@ extension _RendererFolding on _CodeFieldRenderer {
       if (ch == ' ') {
         columns += 1;
       } else if (ch == '\t') {
-        final nextStop = tabSize <= 0
-            ? columns + 1
-            : columns + (tabSize - (columns % tabSize));
-        columns = nextStop;
+        columns +=
+            CodeForgeController.tabSize - columns % CodeForgeController.tabSize;
       } else {
         break;
       }
@@ -452,7 +429,6 @@ extension _RendererFolding on _CodeFieldRenderer {
     };
     _foldedLineCacheDirty = true;
     _foldLayoutPending = true;
-    _invalidateCaret();
     markNeedsLayout();
     markNeedsPaint();
   }

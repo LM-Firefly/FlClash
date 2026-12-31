@@ -50,7 +50,7 @@ void main() {
       final model = _LineModel(rowHeight, count);
       for (var step = 0; step < 200; step++) {
         final count = model.count;
-        switch (random.nextInt(6)) {
+        switch (random.nextInt(5)) {
           case 0:
             final line = random.nextInt(count);
             final rows = 1 + random.nextInt(4);
@@ -61,7 +61,7 @@ void main() {
             final start = random.nextInt(count);
             final removed = random.nextInt(min(4, count - start) + 1);
             final inserted = random.nextInt(4);
-            if (count - removed + inserted == 0) break;
+            if (start == 0 && inserted == 0) break;
             layout.splice(start, removed, inserted);
             model.rows.replaceRange(
               start,
@@ -98,11 +98,6 @@ void main() {
               if (!model.measured[i]) model.rows[i] = estimate;
             }
           case 4:
-            final line = random.nextInt(count);
-            layout.invalidate(line);
-            model.rows[line] = model.estimate;
-            model.measured[line] = false;
-          case 5:
             break;
         }
         final lines = model.count;

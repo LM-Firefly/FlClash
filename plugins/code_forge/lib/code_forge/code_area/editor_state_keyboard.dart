@@ -63,146 +63,87 @@ extension _EditorStateKeyboard on _CodeForgeState {
       ..setEditingState(_controller.currentTextEditingValue);
   }
 
-  void _resetCursorBlink() {
-    if (!mounted) return;
-    _caretBlinkController.stop();
-    if (!_focusNode.hasFocus || _readOnly) {
-      _caretBlinkController.value = 0.0;
-      return;
-    }
-    _caretBlinkController
-      ..value = 1.0
-      ..repeat(reverse: true);
-  }
-
-  List<({ShortcutActivator? keys, bool edits, VoidCallback run})>
-  _shortcutActions() {
-    final shortcuts = CodeForgeKeyboardShortcuts.forPlatform(
-      defaultTargetPlatform,
-    );
+  // The keys that carry a modifier; [_handleEditingKey] has the plain ones.
+  // Shift+Up and Shift+Down stand here to go before an open popup's arrows.
+  List<(SingleActivator keys, bool edits, VoidCallback run)> get _shortcuts {
     final controller = _controller;
     final undo = _undoRedoController;
+    final apple = switch (defaultTargetPlatform) {
+      TargetPlatform.macOS || TargetPlatform.iOS => true,
+      _ => false,
+    };
+    SingleActivator command(LogicalKeyboardKey key, {bool shift = false}) =>
+        SingleActivator(key, control: !apple, meta: apple, shift: shift);
+    SingleActivator byWord(LogicalKeyboardKey key, {bool shift = false}) =>
+        SingleActivator(key, control: !apple, alt: apple, shift: shift);
+    SingleActivator moveLine(LogicalKeyboardKey key) => apple
+        ? SingleActivator(key, alt: true)
+        : SingleActivator(key, control: true, shift: true);
+    const up = LogicalKeyboardKey.arrowUp, down = LogicalKeyboardKey.arrowDown;
+    const left = LogicalKeyboardKey.arrowLeft;
+    const right = LogicalKeyboardKey.arrowRight;
+    const backspace = LogicalKeyboardKey.backspace;
+    final top = apple ? up : LogicalKeyboardKey.home;
+    final bottom = apple ? down : LogicalKeyboardKey.end;
+
     return [
-      (keys: shortcuts.duplicate, edits: true, run: controller.duplicateLine),
+      (command(LogicalKeyboardKey.keyA), false, controller.selectAll),
+      (command(LogicalKeyboardKey.keyC), false, controller.copy),
+      (command(LogicalKeyboardKey.keyX), true, controller.cut),
+      (command(LogicalKeyboardKey.keyV), true, controller.paste),
+      (command(LogicalKeyboardKey.keyD), true, controller.duplicateLine),
+      (command(LogicalKeyboardKey.keyZ), true, undo.undo),
+      (command(LogicalKeyboardKey.keyZ, shift: true), true, undo.redo),
+      if (!apple) (command(LogicalKeyboardKey.keyY), true, undo.redo),
+      (byWord(backspace), true, controller.deleteWordBackward),
+      (byWord(LogicalKeyboardKey.delete), true, controller.deleteWordForward),
+      if (apple) (command(backspace), true, controller.deleteToLineStart),
+      (moveLine(up), true, controller.moveLineUp),
+      (moveLine(down), true, controller.moveLineDown),
       (
-        keys: shortcuts.deleteWordBackward,
-        edits: true,
-        run: controller.deleteWordBackward,
+        const SingleActivator(up, shift: true),
+        false,
+        () => controller.pressUpArrowKey(isShiftPressed: true),
       ),
       (
-        keys: shortcuts.deleteWordForward,
-        edits: true,
-        run: controller.deleteWordForward,
+        const SingleActivator(down, shift: true),
+        false,
+        () => controller.pressDownArrowKey(isShiftPressed: true),
       ),
-      (
-        keys: shortcuts.moveCursorToPreviousWord,
-        edits: false,
-        run: controller.moveWordLeft,
-      ),
-      (
-        keys: shortcuts.moveCursorToNextWord,
-        edits: false,
-        run: controller.moveWordRight,
-      ),
-      (
-        keys: shortcuts.jumpToDocumentStart,
-        edits: false,
-        run: controller.pressDocumentHomeKey,
-      ),
-      (
-        keys: shortcuts.jumpToDocumentStartAndSelectText,
-        edits: false,
-        run: () => controller.pressDocumentHomeKey(isShiftPressed: true),
-      ),
-      (
-        keys: shortcuts.jumpToDocumentEnd,
-        edits: false,
-        run: controller.pressDocumentEndKey,
-      ),
-      (
-        keys: shortcuts.jumpToDocumentEndAndSelectText,
-        edits: false,
-        run: () => controller.pressDocumentEndKey(isShiftPressed: true),
-      ),
-      (keys: shortcuts.shiftLineUp, edits: true, run: controller.moveLineUp),
-      (
-        keys: shortcuts.shiftLineDown,
-        edits: true,
-        run: controller.moveLineDown,
-      ),
-      (
-        keys: shortcuts.moveSelectionToPreviousWord,
-        edits: false,
-        run: () => controller.moveWordLeft(extend: true),
-      ),
-      (
-        keys: shortcuts.moveSelectionToNextWord,
-        edits: false,
-        run: () => controller.moveWordRight(extend: true),
-      ),
-      (
-        keys: shortcuts.moveSelectionForward,
-        edits: false,
-        run: () => controller.pressRightArrowKey(isShiftPressed: true),
-      ),
-      (
-        keys: shortcuts.moveSelectionBackward,
-        edits: false,
-        run: () => controller.pressLeftArrowKey(isShiftPressed: true),
-      ),
-      (
-        keys: shortcuts.moveSelectionUpward,
-        edits: false,
-        run: () => controller.pressUpArrowKey(isShiftPressed: true),
-      ),
-      (
-        keys: shortcuts.moveSelectionDownward,
-        edits: false,
-        run: () => controller.pressDownArrowKey(isShiftPressed: true),
-      ),
-      (
-        keys: shortcuts.selectToLineStart,
-        edits: false,
-        run: () => controller.pressHomeKey(isShiftPressed: true),
-      ),
-      (
-        keys: shortcuts.selectToLineEnd,
-        edits: false,
-        run: () => controller.pressEndKey(isShiftPressed: true),
-      ),
-      (
-        keys: shortcuts.jumpToLineStart,
-        edits: false,
-        run: controller.pressHomeKey,
-      ),
-      (
-        keys: shortcuts.jumpToLineEnd,
-        edits: false,
-        run: controller.pressEndKey,
-      ),
-      (
-        keys: shortcuts.deleteToLineStart,
-        edits: true,
-        run: controller.deleteToLineStart,
-      ),
-      (keys: shortcuts.copy, edits: false, run: controller.copy),
-      (keys: shortcuts.cut, edits: true, run: controller.cut),
-      (keys: shortcuts.paste, edits: true, run: controller.paste),
-      (keys: shortcuts.selectAll, edits: false, run: controller.selectAll),
-      (
-        keys: shortcuts.undo,
-        edits: true,
-        run: () {
-          if (undo.canUndo) undo.undo();
-        },
-      ),
-      (
-        keys: shortcuts.redo,
-        edits: true,
-        run: () {
-          if (undo.canRedo) undo.redo();
-        },
-      ),
+      for (final shift in const [false, true]) ...[
+        (
+          byWord(left, shift: shift),
+          false,
+          () => controller.moveWordLeft(extend: shift),
+        ),
+        (
+          byWord(right, shift: shift),
+          false,
+          () => controller.moveWordRight(extend: shift),
+        ),
+        (
+          command(top, shift: shift),
+          false,
+          () => controller.pressDocumentHomeKey(isShiftPressed: shift),
+        ),
+        (
+          command(bottom, shift: shift),
+          false,
+          () => controller.pressDocumentEndKey(isShiftPressed: shift),
+        ),
+        if (apple) ...[
+          (
+            command(left, shift: shift),
+            false,
+            () => controller.pressHomeKey(isShiftPressed: shift),
+          ),
+          (
+            command(right, shift: shift),
+            false,
+            () => controller.pressEndKey(isShiftPressed: shift),
+          ),
+        ],
+      ],
     ];
   }
 
@@ -212,10 +153,10 @@ extension _EditorStateKeyboard on _CodeForgeState {
       return KeyEventResult.ignored;
     }
     final keyboard = HardwareKeyboard.instance;
-    for (final shortcut in _shortcutActions()) {
-      if (!(shortcut.keys?.accepts(event, keyboard) ?? false)) continue;
-      if (!shortcut.edits || !_readOnly) {
-        shortcut.run();
+    for (final (keys, edits, run) in _shortcuts) {
+      if (!keys.accepts(event, keyboard)) continue;
+      if (!edits || !_readOnly) {
+        run();
         _resetCursorBlink();
       }
       return KeyEventResult.handled;

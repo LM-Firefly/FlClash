@@ -1,0 +1,52 @@
+[
+  {
+    "name": "a key folds over its deeper lines across blank ones",
+    "text": "proxies:\n  - name: a\n    ws-opts:\n      path: /\n\n  - name: b\nrules:\n  - MATCH,DIRECT\n\n",
+    "folds": [[0, 5], [2, 3], [6, 7]]
+  },
+  {
+    "name": "a key without deeper lines does not fold",
+    "text": "a:\nb: 1\nc:\n",
+    "folds": []
+  },
+  {
+    "name": "a byte order mark after a key counts as blank",
+    "text": "a:\ufeff\n  b\nc\n",
+    "folds": [[0, 1]]
+  },
+  {
+    "name": "a line of a byte order mark counts as blank",
+    "text": "a:\n  b\n\ufeff\n  c\nd\n",
+    "folds": [[0, 3]]
+  },
+  {
+    "name": "a tab reaches the next stop",
+    "text": "a:\n \tb:\n\t c\n  d\ne:\n\tf\n",
+    "folds": [[0, 3], [1, 2], [4, 5]]
+  },
+  {
+    "name": "a key inside brackets folds on its own",
+    "text": "f(a,\n  b:\n    c\n  d)\n",
+    "folds": [[0, 3], [1, 2]]
+  },
+  {
+    "name": "a line with both keeps the smaller fold",
+    "text": "x: [ y:\n    a\n  ]\n    b\n",
+    "folds": [[0, 2]]
+  },
+  {
+    "name": "a stray round bracket leaves the braces their fold",
+    "text": "a {\n  b (\n}\n",
+    "folds": [[0, 2]]
+  },
+  {
+    "name": "a stray round bracket leaves the square ones their fold",
+    "text": "a [\n  b )\n]\n",
+    "folds": [[0, 2]]
+  },
+  {
+    "name": "the kind closed first ends the fold",
+    "text": "f(x, [\n  y)\n]\n",
+    "folds": [[0, 1]]
+  }
+]

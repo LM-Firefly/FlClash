@@ -103,25 +103,8 @@ void main() {
       '  r: 1',
     ];
 
-    Future<List<(int, int)>> foldsOf(String text) async {
-      final controller = CodeForgeController()..text = text;
-      await pumpEditor(tester, controller);
-      await tester.pump(const Duration(milliseconds: 400));
-      await settle(tester);
-      final folds = <(int, int)>[];
-      for (var line = 0; line < lines.length; line++) {
-        controller.toggleFold(line);
-        await tester.pump();
-        final fold = controller.foldings[line];
-        if (fold != null && fold.isFolded) folds.add((line, fold.endIndex));
-        controller.toggleFold(line);
-        await tester.pump();
-      }
-      return folds;
-    }
-
     final text = lines.join('\n');
-    final perLine = await foldsOf(text);
+    final perLine = await foldsOf(tester, text, lines.length);
     expect(perLine, [
       (0, 3),
       (1, 5),
@@ -131,7 +114,10 @@ void main() {
       (14, 17),
       (19, 20),
     ]);
-    expect(await foldsOf('$text${'\n' * 10001}'), perLine);
+    expect(
+      await foldsOf(tester, '$text${'\n' * 10001}', lines.length),
+      perLine,
+    );
   });
 
   testWidgets('an indentation fold holds past the per-line folding limit', (

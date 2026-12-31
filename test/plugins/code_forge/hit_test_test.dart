@@ -566,13 +566,11 @@ void main() {
       buttons: kSecondaryButton,
     );
     await settle(tester, 2);
-    expect(request!.hasSelection, isFalse);
-    expect(request!.isAllSelected, isFalse);
+    expect(request!.selectionRect!.width, 0);
 
-    request!.selectAll();
+    controller.selectAll();
 
-    expect(request!.hasSelection, isTrue);
-    expect(request!.isAllSelected, isTrue);
+    expect(request!.selectionRect!.width, greaterThan(0));
   });
 
   testWidgets('a selection in one row gives the menu only its span', (

@@ -1,4 +1,6 @@
-import 'generated/concord_tiers.dart';
+import 'package:fl_clash/models/generated/concord_tiers.dart';
+import 'package:fl_clash/models/proxy_values.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 enum YamlKind { scalar, map, list }
 
@@ -33,6 +35,9 @@ class YamlSchema {
   final YamlKind kind;
   final Map<String, YamlSchema> _fields;
   final Map<String, Map<String, YamlSchema>> _variants;
+
+  /// By `type` and then `protocol`, the fields read in place of the variant's.
+  final Map<String, Map<String, Map<String, YamlSchema>>> protocols;
   final YamlSchema? entry;
   final List<String> _values;
   final YamlScalar scalar;
@@ -45,6 +50,7 @@ class YamlSchema {
     : kind = YamlKind.scalar,
       _fields = const {},
       _variants = const {},
+      protocols = const {},
       entry = null,
       _values = values,
       concordSection = null;
@@ -55,6 +61,7 @@ class YamlSchema {
   ) : kind = YamlKind.scalar,
       _fields = const {},
       _variants = const {},
+      protocols = const {},
       entry = null,
       _values = values,
       scalar = YamlScalar.plain;
@@ -62,6 +69,7 @@ class YamlSchema {
   const YamlSchema.map(
     Map<String, YamlSchema> fields, {
     Map<String, Map<String, YamlSchema>> variants = const {},
+    this.protocols = const {},
     this.concordSection,
   }) : kind = YamlKind.map,
        _fields = fields,
@@ -74,6 +82,7 @@ class YamlSchema {
     : kind = YamlKind.map,
       _fields = const {},
       _variants = const {},
+      protocols = const {},
       _values = const [],
       scalar = YamlScalar.plain,
       concordSection = null;
@@ -82,6 +91,7 @@ class YamlSchema {
     : kind = YamlKind.list,
       _fields = const {},
       _variants = const {},
+      protocols = const {},
       _values = const [],
       scalar = YamlScalar.plain,
       concordSection = null;
@@ -114,6 +124,7 @@ class YamlSchema {
       : _values;
 
   /// Every field this map describes, Concord's tiers aside.
+  @visibleForTesting
   Iterable<String> get listedFields => _fields.keys;
 
   static Map<String, V> _appliedOf<V>(String section, Map<String, V> all) => {
@@ -130,19 +141,24 @@ class YamlSchema {
   };
 
   /// The fields of a map whose `type` is [type], all variants when unknown.
-  Map<String, YamlSchema> fieldsFor(String? type) {
+  Map<String, YamlSchema> fieldsFor(String? type, [String? protocol]) {
     if (variants.isEmpty) {
       return fields;
     }
-    final variant = variants[type];
+    final variant = protocols[type]?[protocol] ?? variants[type];
     return {
       ...fields,
       if (variant != null)
         ...variant
-      else
+      else ...{
+        for (final fields in protocolFields) ...fields,
         for (final fields in variants.values) ...fields,
+      },
     };
   }
+
+  Iterable<Map<String, YamlSchema>> get protocolFields =>
+      protocols.values.expand((byProtocol) => byProtocol.values);
 }
 
 enum EditorSchema {
@@ -204,6 +220,9 @@ const _ruleExamples = {
   'UID': '1001',
   'NETWORK': 'udp',
   'DSCP': '4',
+  'URL-REGEX': r'^https?://example\.com/',
+  'USER-AGENT': 'curl*',
+  'SCRIPT': 'name',
   'RULE-SET': 'provider',
   'SUB-RULE': '(NETWORK,tcp)',
   'AND': '((DOMAIN,…),(NETWORK,udp))',
@@ -215,16 +234,6 @@ const _ruleExamples = {
 final ruleTypes = {
   for (final MapEntry(:key, :value) in _ruleExamples.entries)
     if (_concordApplies('rule-types', key)) key: value,
-};
-
-/// Rules that take the options after their policy.
-const noResolveRuleTypes = {
-  'IP-CIDR',
-  'IP-CIDR6',
-  'IP-SUFFIX',
-  'IP-ASN',
-  'GEOIP',
-  'RULE-SET',
 };
 
 const rulePayloadValues = {
@@ -287,6 +296,8 @@ const rulePayloadValues = {
     'SUDOKU',
     'TRUSTTUNNEL',
     'SHADOWQUIC',
+    'NAIVE',
+    'MASQUE',
   ],
 };
 
@@ -310,21 +321,7 @@ const _nameserver = YamlSchema.list(
   ]),
 );
 
-const _clientFingerprint = YamlSchema.scalar([
-  'chrome',
-  'firefox',
-  'safari',
-  'ios',
-  'android',
-  'edge',
-  '360',
-  'qq',
-  'random',
-  'chrome120',
-  'firefox120',
-  'safari16',
-  'none',
-]);
+const _clientFingerprint = YamlSchema.scalar(clientFingerprints);
 
 const _ipVersion = YamlSchema.scalar([
   'dual',
@@ -336,7 +333,7 @@ const _ipVersion = YamlSchema.scalar([
 
 const _smux = YamlSchema.map({
   'enabled': _bool,
-  'protocol': YamlSchema.scalar(['smux', 'yamux', 'h2mux']),
+  'protocol': YamlSchema.scalar(smuxProtocols),
   'max-connections': _str,
   'min-streams': _str,
   'max-streams': _str,
@@ -346,19 +343,9 @@ const _smux = YamlSchema.map({
   'brutal-opts': YamlSchema.map({'enabled': _bool, 'up': _str, 'down': _str}),
 });
 
-const _congestionController = YamlSchema.scalar([
-  'bbr',
-  'cubic',
-  'new_reno',
-  'bbr_meta_v1',
-  'bbr_meta_v2',
-]);
+const _congestionController = YamlSchema.scalar(quicCongestionControls);
 
-const _bbrProfile = YamlSchema.scalar([
-  'conservative',
-  'standard',
-  'aggressive',
-]);
+const _bbrProfile = YamlSchema.scalar(bbrProfiles);
 
 const _ech = YamlSchema.map({
   'enable': _bool,
@@ -372,59 +359,9 @@ const _ipStack = YamlSchema.map({
   ),
 });
 
-const _sudokuMultiplex = YamlSchema.scalar(['off', 'auto', 'on']);
-
-const _sudokuHttpMaskMode = YamlSchema.scalar([
-  'legacy',
-  'stream',
-  'poll',
-  'auto',
-  'ws',
-]);
-
-const _openvpnCiphers = [
-  'AES-128-GCM',
-  'AES-192-GCM',
-  'AES-256-GCM',
-  'AES-128-CBC',
-  'AES-192-CBC',
-  'AES-256-CBC',
-  'CHACHA20-POLY1305',
-];
-
-const _proxyTypes = [
-  'ss',
-  'ssr',
-  'vmess',
-  'vless',
-  'trojan',
-  'anytls',
-  'hysteria2',
-  'hysteria',
-  'tuic',
-  'wireguard',
-  'socks5',
-  'http',
-  'snell',
-  'ssh',
-  'mieru',
-  'easytier',
-  'shadowquic',
-  'gost-relay',
-  'sudoku',
-  'masque',
-  'trusttunnel',
-  'openvpn',
-  'zerotier',
-  'direct',
-  'dns',
-  'reject',
-  'rematch',
-];
-
 const _proxyCommon = {
   'name': _str,
-  'type': YamlSchema.concordValues('proxy-types', _proxyTypes),
+  'type': YamlSchema.concordValues('proxy-types', customProxyTypes),
 };
 
 const _server = {'server': _str, 'port': _str};
@@ -509,27 +446,8 @@ const _grpcOpts = YamlSchema.map({
   'max-streams': _str,
 });
 
-const _mkcpFields = {
-  'mtu': _str,
-  'tti': _str,
-  'uplink-capacity': _str,
-  'downlink-capacity': _str,
-  'congestion': _bool,
-  'write-buffer': _str,
-  'read-buffer': _str,
-  'seed': _str,
-  'header': YamlSchema.scalar([
-    'none',
-    'srtp',
-    'utp',
-    'wechat-video',
-    'dtls',
-    'wireguard',
-  ]),
-};
-
 const _vmessTransport = {
-  'network': YamlSchema.scalar(['tcp', 'ws', 'http', 'h2', 'grpc']),
+  'network': YamlSchema.scalar(vmessNetworks),
   'ws-opts': _wsOpts,
   'http-opts': _httpOpts,
   'h2-opts': _h2Opts,
@@ -538,7 +456,7 @@ const _vmessTransport = {
 };
 
 const _vlessTransport = {
-  'network': YamlSchema.scalar(['tcp', 'ws', 'http', 'h2', 'grpc', 'xhttp']),
+  'network': YamlSchema.scalar(vlessNetworks),
   'ws-opts': _wsOpts,
   'http-opts': _httpOpts,
   'h2-opts': _h2Opts,
@@ -546,7 +464,7 @@ const _vlessTransport = {
   'xhttp-opts': YamlSchema.map({
     'path': _str,
     'host': _str,
-    'mode': YamlSchema.scalar(['auto', 'packet-up', 'stream-up', 'stream-one']),
+    'mode': YamlSchema.scalar(xhttpModes),
     'headers': YamlSchema.dict(_str),
     'no-grpc-header': _bool,
     'x-padding-bytes': _str,
@@ -615,83 +533,10 @@ const _xhttpReuse = YamlSchema.map({
 });
 
 const _trojanTransport = {
-  'network': YamlSchema.scalar(['tcp', 'ws', 'grpc']),
+  'network': YamlSchema.scalar(trojanNetworks),
   'ws-opts': _wsOpts,
   'grpc-opts': _grpcOpts,
   'smux': _smux,
-};
-
-const _aeadCiphers = [
-  'aes-128-gcm',
-  'aes-192-gcm',
-  'aes-256-gcm',
-  'chacha20-ietf-poly1305',
-  'xchacha20-ietf-poly1305',
-];
-
-const _ssCiphers = [
-  ..._aeadCiphers,
-  '2022-blake3-aes-128-gcm',
-  '2022-blake3-aes-256-gcm',
-  '2022-blake3-chacha20-poly1305',
-  ..._streamCiphers,
-];
-
-/// ShadowsocksR takes stream ciphers only.
-const _streamCiphers = [
-  'aes-128-ctr',
-  'aes-192-ctr',
-  'aes-256-ctr',
-  'aes-128-cfb',
-  'aes-192-cfb',
-  'aes-256-cfb',
-  'rc4-md5',
-  'chacha20-ietf',
-  'xchacha20',
-  'chacha20',
-  'none',
-];
-
-const _kcptunFields = {
-  'key': _str,
-  'crypt': YamlSchema.scalar([
-    'aes',
-    'aes-128',
-    'aes-192',
-    'aes-128-gcm',
-    'salsa20',
-    'blowfish',
-    'twofish',
-    'cast5',
-    '3des',
-    'tea',
-    'xtea',
-    'xor',
-    'none',
-    'null',
-  ]),
-  'conn': _str,
-  'autoexpire': _str,
-  'scavengettl': _str,
-  'mtu': _str,
-  'ratelimit': _str,
-  'sndwnd': _str,
-  'rcvwnd': _str,
-  'datashard': _str,
-  'parityshard': _str,
-  'dscp': _str,
-  'nocomp': _bool,
-  'acknodelay': _bool,
-  'nodelay': _str,
-  'interval': _str,
-  'resend': _str,
-  'nc': _str,
-  'sockbuf': _str,
-  'smuxver': YamlSchema.scalar(['1', '2']),
-  'smuxbuf': _str,
-  'framesize': _str,
-  'streambuf': _str,
-  'keepalive': _str,
 };
 
 const _pluginTls = {
@@ -700,11 +545,6 @@ const _pluginTls = {
   'certificate': _str,
   'private-key': _str,
 };
-
-const _tlsMirrorTime = YamlSchema.map({
-  'base-nanoseconds': _str,
-  'uniform-random-multiplier-nanoseconds': _str,
-});
 
 /// The ss plugins and snell obfs modes shadow-tls, restls and jls read these.
 const _tlsLayerOpts = {
@@ -719,18 +559,12 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     ..._server,
     'udp': _bool,
     ..._tcpDial,
-    'cipher': YamlSchema.scalar(_ssCiphers),
+    'cipher': YamlSchema.scalar(ssCiphers),
     'password': _str,
     'udp-over-tcp': _bool,
     'udp-over-tcp-version': YamlSchema.scalar(['1', '2']),
     'client-fingerprint': _clientFingerprint,
-    'plugin': YamlSchema.scalar([
-      'obfs',
-      'v2ray-plugin',
-      'gost-plugin',
-      'shadow-tls',
-      'jls',
-    ]),
+    'plugin': YamlSchema.scalar(ssPlugins),
     'plugin-opts': YamlSchema.map({
       'mode': YamlSchema.scalar(['http', 'tls', 'websocket']),
       'host': _str,
@@ -751,25 +585,11 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     ..._server,
     'udp': _bool,
     ..._tcpDial,
-    'cipher': YamlSchema.scalar(_streamCiphers),
+    'cipher': YamlSchema.scalar(ssrCiphers),
     'password': _str,
-    'obfs': YamlSchema.scalar([
-      'plain',
-      'http_simple',
-      'http_post',
-      'random_head',
-      'tls1.2_ticket_auth',
-      'tls1.2_ticket_fastauth',
-    ]),
+    'obfs': YamlSchema.scalar(ssrObfs),
     'obfs-param': _str,
-    'protocol': YamlSchema.scalar([
-      'origin',
-      'auth_sha1_v4',
-      'auth_aes128_md5',
-      'auth_aes128_sha1',
-      'auth_chain_a',
-      'auth_chain_b',
-    ]),
+    'protocol': YamlSchema.scalar(ssrProtocols),
     'protocol-param': _str,
   },
   'vmess': {
@@ -778,15 +598,10 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     ..._tcpDial,
     'uuid': _str,
     'alterId': _str,
-    'cipher': YamlSchema.scalar([
-      'auto',
-      'none',
-      'zero',
-      'aes-128-gcm',
-      'chacha20-poly1305',
-      'aes-128-cfb',
-    ]),
-    'packet-encoding': YamlSchema.scalar(['packetaddr', 'xudp']),
+    'cipher': YamlSchema.scalar(vmessCiphers),
+    'packet-encoding': YamlSchema.scalar(packetEncodings),
+    'xudp': _bool,
+    'packet-addr': _bool,
     'global-padding': _bool,
     'authenticated-length': _bool,
     ..._optionalTls,
@@ -799,9 +614,11 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'udp': _bool,
     ..._tcpDial,
     'uuid': _str,
-    'flow': YamlSchema.scalar(['xtls-rprx-vision']),
+    'flow': YamlSchema.scalar(vlessFlows),
     'encryption': _str,
-    'packet-encoding': YamlSchema.scalar(['packetaddr', 'xudp']),
+    'packet-encoding': YamlSchema.scalar(packetEncodings),
+    'xudp': _bool,
+    'packet-addr': _bool,
     ..._optionalTls,
     ..._tlsLayers,
     ..._reality,
@@ -814,7 +631,7 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'password': _str,
     'ss-opts': YamlSchema.map({
       'enabled': _bool,
-      'method': YamlSchema.scalar(_aeadCiphers),
+      'method': YamlSchema.scalar(trojanSsMethods),
       'password': _str,
     }),
     'client-fingerprint': _clientFingerprint,
@@ -837,6 +654,26 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     ..._sniTls,
     ..._tlsLayers,
   },
+  'naive': {
+    ..._server,
+    'udp': _bool,
+    ..._tcpDial,
+    'username': _str,
+    'password': _str,
+    'headers': YamlSchema.dict(_str),
+    'quic': _bool,
+    'quic-congestion-control': YamlSchema.scalar(naiveCongestionControls),
+    'insecure-concurrency': _str,
+    'udp-over-tcp': _bool,
+    'udp-over-tcp-version': YamlSchema.scalar(['1', '2']),
+    'stream-receive-window': _str,
+    'quic-session-receive-window': _str,
+    'sni': _str,
+    'skip-cert-verify': _bool,
+    'name-cert-verify': _str,
+    'fingerprint': _str,
+    'ech-opts': _ech,
+  },
   'hysteria2': {
     ..._server,
     ..._dial,
@@ -844,7 +681,7 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'password': _str,
     'up': _str,
     'down': _str,
-    'obfs': YamlSchema.scalar(['salamander', 'gecko']),
+    'obfs': YamlSchema.scalar(hysteria2Obfs),
     'obfs-password': _str,
     'obfs-min-packet-size': _str,
     'obfs-max-packet-size': _str,
@@ -876,10 +713,13 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'ports': _str,
     'auth-str': _str,
     'auth': _str,
-    'protocol': YamlSchema.scalar(['udp', 'wechat-video', 'faketcp']),
+    'protocol': YamlSchema.scalar(hysteriaProtocols),
+    'obfs-protocol': YamlSchema.scalar(hysteriaProtocols),
     'obfs': _str,
     'up': _str,
     'down': _str,
+    'up-speed': _str,
+    'down-speed': _str,
     'recv-window-conn': _str,
     'recv-window': _str,
     'disable-mtu-discovery': _bool,
@@ -898,7 +738,7 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'disable-sni': _bool,
     'reduce-rtt': _bool,
     'request-timeout': _str,
-    'udp-relay-mode': YamlSchema.scalar(['native', 'quic']),
+    'udp-relay-mode': YamlSchema.scalar(udpRelayModes),
     'congestion-controller': _congestionController,
     'bbr-profile': _bbrProfile,
     'max-udp-relay-packet-size': _str,
@@ -1007,7 +847,7 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'reuse': _bool,
     'client-fingerprint': _clientFingerprint,
     'obfs-opts': YamlSchema.map({
-      'mode': YamlSchema.scalar(['http', 'tls', 'shadow-tls', 'jls']),
+      'mode': YamlSchema.scalar(snellObfsModes),
       'host': _str,
       'alpn': _strList,
       ..._pluginTls,
@@ -1029,21 +869,11 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'udp': _bool,
     ..._tcpDial,
     'port-range': _str,
-    'transport': YamlSchema.scalar(['TCP', 'UDP']),
+    'transport': YamlSchema.scalar(mieruTransports),
     'username': _str,
     'password': _str,
-    'multiplexing': YamlSchema.scalar([
-      'MULTIPLEXING_DEFAULT',
-      'MULTIPLEXING_OFF',
-      'MULTIPLEXING_LOW',
-      'MULTIPLEXING_MIDDLE',
-      'MULTIPLEXING_HIGH',
-    ]),
-    'handshake-mode': YamlSchema.scalar([
-      'HANDSHAKE_DEFAULT',
-      'HANDSHAKE_STANDARD',
-      'HANDSHAKE_NO_WAIT',
-    ]),
+    'multiplexing': YamlSchema.scalar(mieruMultiplexing),
+    'handshake-mode': YamlSchema.scalar(mieruHandshakeModes),
     'traffic-pattern': _str,
   },
   'easytier': {
@@ -1118,45 +948,11 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'private-key': _str,
     'client-fingerprint': _clientFingerprint,
   },
-  'sudoku': {
-    ..._server,
-    ..._tcpDial,
-    'key': _str,
-    'aead-method': YamlSchema.scalar([
-      'aes-128-gcm',
-      'chacha20-poly1305',
-      'none',
-    ]),
-    'padding-min': _str,
-    'padding-max': _str,
-    'table-type': YamlSchema.scalar([
-      'prefer_ascii',
-      'prefer_entropy',
-      'up_ascii_down_entropy',
-      'up_entropy_down_ascii',
-    ]),
-    'custom-table': _str,
-    'custom-tables': _strList,
-    'enable-pure-downlink': _bool,
-    'multiplex': _sudokuMultiplex,
-    'http-mask': _bool,
-    'http-mask-mode': _sudokuHttpMaskMode,
-    'http-mask-tls': _bool,
-    'http-mask-host': _str,
-    'path-root': _str,
-    'httpmask': YamlSchema.map({
-      'disable': _bool,
-      'mode': _sudokuHttpMaskMode,
-      'tls': _bool,
-      'host': _str,
-      'path-root': _str,
-      'multiplex': _sudokuMultiplex,
-    }),
-  },
   'masque': {
     ..._server,
     'udp': _bool,
     ..._dial,
+    'protocol': _masqueProtocol,
     'private-key': _str,
     'public-key': _str,
     'ip': _str,
@@ -1164,7 +960,7 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'uri': _str,
     'sni': _str,
     'skip-cert-verify': _bool,
-    'network': YamlSchema.scalar(['h2', 'h3-l4proxy']),
+    'network': YamlSchema.scalar(masqueNetworks),
     'congestion-controller': _congestionController,
     'bbr-profile': _bbrProfile,
     'cwnd': _str,
@@ -1202,7 +998,7 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     ..._server,
     'udp': _bool,
     ..._tcpDial,
-    'proto': YamlSchema.scalar(['udp', 'tcp']),
+    'proto': YamlSchema.scalar(openVpnProtos),
     'dev': YamlSchema.scalar(['tun']),
     'ca': _str,
     'cert': _str,
@@ -1210,42 +1006,20 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'tls-auth': _str,
     'tls-crypt': _str,
     'tls-crypt-v2': _str,
-    'key-direction': YamlSchema.scalar(['0', '1']),
+    'key-direction': YamlSchema.scalar(openVpnKeyDirections),
     'username': _str,
     'password': _str,
-    'cipher': YamlSchema.scalar(_openvpnCiphers),
-    'data-ciphers': YamlSchema.list(YamlSchema.scalar(_openvpnCiphers)),
-    'data-ciphers-fallback': YamlSchema.scalar(_openvpnCiphers),
-    'auth': YamlSchema.scalar(['MD5', 'SHA1', 'SHA256', 'SHA384', 'SHA512']),
-    'comp-lzo': YamlSchema.scalar(['yes', 'adaptive']),
+    'cipher': YamlSchema.scalar(openVpnCiphers),
+    'data-ciphers': YamlSchema.list(YamlSchema.scalar(openVpnCiphers)),
+    'data-ciphers-fallback': YamlSchema.scalar(openVpnCiphers),
+    'auth': YamlSchema.scalar(openVpnAuths),
+    'comp-lzo': YamlSchema.scalar(openVpnCompLzo),
     'peer-info': YamlSchema.dict(_str),
     'ping': _str,
     'ping-restart': _str,
     'tran-window': _str,
     'handshake-timeout': _str,
     'mtu': _str,
-    'ip-stack': _ipStack,
-    'remote-dns-resolve': _bool,
-    'dns': _strList,
-  },
-  'zerotier': {
-    'udp': _bool,
-    ..._dial,
-    'network': _str,
-    'state-dir': _str,
-    'identity-secret': _str,
-    'planet': _str,
-    'orbit': YamlSchema.list(YamlSchema.map({'world': _str, 'seed': _str})),
-    'mtu': _str,
-    'physical-mtu': _str,
-    'primary-port': _str,
-    'secondary-port': _str,
-    'low-bandwidth': _bool,
-    'encrypted-hello': _bool,
-    'tcp-fallback-mode': YamlSchema.scalar(['auto', 'force', 'disable']),
-    'tcp-fallback-relay': _str,
-    'remote-trace-target': _str,
-    'remote-trace-level': _str,
     'ip-stack': _ipStack,
     'remote-dns-resolve': _bool,
     'dns': _strList,
@@ -1265,9 +1039,33 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
   },
 };
 
+const _masqueProtocol = YamlSchema.scalar([connectIpProtocol]);
+
+const _connectIp = {
+  ..._server,
+  'udp': _bool,
+  ..._dial,
+  'protocol': _masqueProtocol,
+  'username': _str,
+  'password': _str,
+  'path': _str,
+  'headers': YamlSchema.dict(_str),
+  'network': YamlSchema.scalar(connectIpNetworks),
+  'sni': _str,
+  'fingerprint': _str,
+  ..._pluginTls,
+  'mtu': _str,
+  'ip-stack': _ipStack,
+  'remote-dns-resolve': _bool,
+  'dns': _strList,
+};
+
 const _proxy = YamlSchema.map(
   _proxyCommon,
   variants: _proxyVariants,
+  protocols: {
+    'masque': {connectIpProtocol: _connectIp},
+  },
   concordSection: 'proxy-types',
 );
 
@@ -1411,6 +1209,7 @@ const _dns = YamlSchema.map({
   'fake-ip-filter': _strList,
   'fake-ip-filter-mode': YamlSchema.scalar(concordDnsFakeIpFilterMode),
   'fake-ip-ttl': _str,
+  'fake-ip-disable-mapping': _bool,
   'default-nameserver': _nameserver,
   'nameserver': _nameserver,
   'fallback': _nameserver,
@@ -1452,15 +1251,50 @@ const _mesh = YamlSchema.map({
     'dialer-proxy': _outbound,
     'interface-name': _str,
     'routing-mark': _str,
+    'inbound': YamlSchema.map({'tcp': _strList, 'udp': _strList}),
   }, concordSection: 'mesh.tailscale'),
 }, concordSection: 'mesh');
 
+const _mitm = YamlSchema.map({
+  'enable': _bool,
+  'hostname': _strList,
+  'hostname-disabled': _strList,
+  'skip-server-cert-verify': _bool,
+  'skip-server-cert-verify-hostname': _strList,
+  'client-source-address': _strList,
+  'auto-quic-block': _bool,
+  'h2': _bool,
+  'url-rewrite': _strList,
+  'header-rewrite': _strList,
+  'body-rewrite': _strList,
+  'map-local': _strList,
+  'request-body-mock': _strList,
+  'script': _strList,
+  'modules': YamlSchema.list(
+    YamlSchema.map({
+      'name': _str,
+      'path': _str,
+      'text': _str,
+      'arguments': YamlSchema.dict(_str),
+      'attachments': YamlSchema.dict(_str),
+      'enabled': _bool,
+    }),
+  ),
+  'module-policy': YamlSchema.dict(_policy),
+  'limits': YamlSchema.map({
+    'max-body-size': _str,
+    'body-buffer': _str,
+    'certificate-cache': _str,
+    'max-sessions': _str,
+    'script-concurrency': _str,
+    'script-memory': _str,
+    'capture-entries': _str,
+    'capture-bytes': _str,
+  }),
+});
+
 const _tun = YamlSchema.map({
   'enable': _bool,
-  ..._tunFields,
-}, concordSection: 'tun');
-
-const _tunFields = {
   'stack': _str,
   'device': _str,
   'dns-hijack': YamlSchema.list(YamlSchema.scalar(['any:53', 'tcp://any:53'])),
@@ -1511,7 +1345,7 @@ const _tunFields = {
   'file-descriptor': _str,
   'recvmsgx': _bool,
   'sendmsgx': _bool,
-};
+}, concordSection: 'tun');
 
 const _sniffPorts = YamlSchema.map({
   'ports': _strList,
@@ -1553,7 +1387,7 @@ const _listenerUsers = YamlSchema.list(
 
 const _listenerUserDict = YamlSchema.dict(_str);
 
-const _snellV6Mode = YamlSchema.scalar(['default', 'unshaped', 'unsafe-raw']);
+const _snellV6Mode = YamlSchema.scalar(snellModes);
 
 const _fallbackLimit = YamlSchema.map({
   'after-bytes': _str,
@@ -1590,15 +1424,6 @@ const _listenerTlsLayers = {
     'strict-mode': _bool,
     'wildcard-sni': YamlSchema.scalar(['authed', 'all', 'off']),
   }),
-  'res-tls': YamlSchema.map({
-    'enable': _bool,
-    'dest': _str,
-    'password': _str,
-    'restls-script': _str,
-    'min-record-len': _str,
-    'rate-limit': _str,
-    'proxy': _outbound,
-  }),
   'jls-config': YamlSchema.map({
     'enable': _bool,
     'users': _listenerUsers,
@@ -1619,7 +1444,14 @@ const _v2rayListener = {
   'mux-option': _muxOption,
 };
 
-const _mkcpConfig = YamlSchema.map({'enable': _bool, ..._mkcpFields});
+const _http2Or3Listener = {
+  'users': _listenerUsers,
+  ..._serverTls,
+  'network': YamlSchema.list(YamlSchema.scalar(['tcp', 'udp'])),
+  'congestion-controller': _congestionController,
+  'bbr-profile': _bbrProfile,
+  'cwnd': _str,
+};
 
 const _listener = YamlSchema.map(
   {
@@ -1630,7 +1462,6 @@ const _listener = YamlSchema.map(
       'http',
       'redir',
       'tproxy',
-      'tun',
       'tunnel',
       'shadowsocks',
       'vmess',
@@ -1643,8 +1474,9 @@ const _listener = YamlSchema.map(
       'snell',
       'hysteria2-realm',
       'shadowquic',
-      'sudoku',
+      'naive',
       'trusttunnel',
+      'masque',
     ]),
     'port': _str,
     'listen': _str,
@@ -1672,14 +1504,13 @@ const _listener = YamlSchema.map(
     },
     'redir': {},
     'tproxy': {'udp': _bool},
-    'tun': {'inet4-address': _strList, ..._tunFields},
     'tunnel': {
       'network': YamlSchema.list(YamlSchema.scalar(['tcp', 'udp'])),
       'target': _str,
     },
     'shadowsocks': {
       'password': _str,
-      'cipher': YamlSchema.scalar(_ssCiphers),
+      'cipher': YamlSchema.scalar(ssListenerCiphers),
       'users': _listenerUserDict,
       'udp': _bool,
       'mux-option': _muxOption,
@@ -1687,11 +1518,6 @@ const _listener = YamlSchema.map(
       'simple-obfs': YamlSchema.map({
         'enable': _bool,
         'mode': YamlSchema.scalar(['http', 'tls']),
-      }),
-      'kcp-tun': YamlSchema.map({
-        'enable': _bool,
-        'mode': YamlSchema.scalar(['normal', 'fast', 'fast2', 'fast3']),
-        ..._kcptunFields,
       }),
     },
     'snell': {
@@ -1710,40 +1536,13 @@ const _listener = YamlSchema.map(
         YamlSchema.map({'username': _str, 'uuid': _str, 'alterId': _str}),
       ),
       ..._v2rayListener,
-      'tlsmirror-config': YamlSchema.map({
-        'primary-key': _str,
-        'dest': _str,
-        'proxy': _outbound,
-        'explicit-nonce-ciphersuites': _strList,
-        'defer-instance-derived-write-time': _tlsMirrorTime,
-        'transport-layer-padding': YamlSchema.map({'enabled': _bool}),
-        'connection-enrolment': YamlSchema.map({
-          'primary-ingress-outbound': _str,
-          'primary-egress-outbound': _str,
-        }),
-        'sequence-watermarking-enabled': _bool,
-      }),
-      'mekya-config': YamlSchema.map({
-        'enable': _bool,
-        'url': _str,
-        'h2-pool-size': _str,
-        'max-write-delay': _str,
-        'max-request-size': _str,
-        'polling-interval-initial': _str,
-        'max-write-size': _str,
-        'max-write-duration-ms': _str,
-        'max-simultaneous-write-connection': _str,
-        'packet-writing-buffer': _str,
-        'kcp': _mkcpConfig,
-      }),
-      'mkcp-config': _mkcpConfig,
     },
     'vless': {
       'users': YamlSchema.list(
         YamlSchema.map({
           'username': _str,
           'uuid': _str,
-          'flow': YamlSchema.scalar(['xtls-rprx-vision']),
+          'flow': YamlSchema.scalar(vlessFlows),
         }),
       ),
       'decryption': _str,
@@ -1788,13 +1587,13 @@ const _listener = YamlSchema.map(
       ..._v2rayListener,
       'ss-option': YamlSchema.map({
         'enabled': _bool,
-        'method': YamlSchema.scalar(_aeadCiphers),
+        'method': YamlSchema.scalar(trojanSsMethods),
         'password': _str,
       }),
     },
     'hysteria2': {
       'users': _listenerUserDict,
-      'obfs': YamlSchema.scalar(['salamander', 'gecko']),
+      'obfs': YamlSchema.scalar(hysteria2Obfs),
       'obfs-password': _str,
       'obfs-min-packet-size': _str,
       'obfs-max-packet-size': _str,
@@ -1886,43 +1685,16 @@ const _listener = YamlSchema.map(
       'user-hint-is-mandatory': _bool,
       'tcp-idle-timeout': _str,
     },
-    'sudoku': {
-      'key': _str,
-      'aead-method': YamlSchema.scalar([
-        'aes-128-gcm',
-        'chacha20-poly1305',
-        'none',
-      ]),
-      'padding-min': _str,
-      'padding-max': _str,
-      'handshake-timeout': _str,
-      'table-type': YamlSchema.scalar([
-        'prefer_ascii',
-        'prefer_entropy',
-        'up_ascii_down_entropy',
-        'up_entropy_down_ascii',
-      ]),
-      'custom-table': _str,
-      'custom-tables': _strList,
-      'enable-pure-downlink': _bool,
-      'disable-http-mask': _bool,
-      'http-mask-mode': _sudokuHttpMaskMode,
-      'path-root': _str,
-      'fallback': _str,
-      'httpmask': YamlSchema.map({
-        'disable': _bool,
-        'mode': _sudokuHttpMaskMode,
-        'path-root': _str,
-      }),
-      'mux-option': _muxOption,
-    },
-    'trusttunnel': {
+    'naive': _http2Or3Listener,
+    'trusttunnel': _http2Or3Listener,
+    'masque': {
       'users': _listenerUsers,
       ..._serverTls,
-      'network': YamlSchema.list(YamlSchema.scalar(['tcp', 'udp'])),
-      'congestion-controller': _congestionController,
-      'bbr-profile': _bbrProfile,
-      'cwnd': _str,
+      'network': YamlSchema.list(YamlSchema.scalar(connectIpNetworks)),
+      'path': _str,
+      'address': _strList,
+      'advertise-routes': _strList,
+      'mtu': _str,
     },
   },
 );
@@ -1956,6 +1728,10 @@ const clashConfigSchema = YamlSchema.map({
   'interface-name': _str,
   'routing-mark': _str,
   'etag-support': _bool,
+  'memory-watchdog': _bool,
+  'memory-limit': _str,
+  'memory-safety-margin': _str,
+  'memory-report-only': _bool,
   'external-controller': YamlSchema.scalar(['127.0.0.1:9090']),
   'external-controller-routing-mark': _str,
   'external-controller-cors': YamlSchema.map({
@@ -1990,6 +1766,7 @@ const clashConfigSchema = YamlSchema.map({
   'sniffer': _sniffer,
   'ntp': _ntp,
   'mesh': _mesh,
+  'mitm': _mitm,
   'listeners': YamlSchema.list(_listener),
   'tunnels': YamlSchema.list(
     YamlSchema.map({

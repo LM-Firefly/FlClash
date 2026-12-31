@@ -11,6 +11,8 @@ typedef _LineSlice = ({
   ui.Paragraph paragraph,
 });
 
+typedef _Guide = ({int startLine, int endLine, double x});
+
 class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   final CodeForgeController controller;
   final ScrollController vscrollController, hscrollController;
@@ -20,6 +22,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   final bool isMobile;
   final ValueNotifier<bool> selectionActiveNotifier;
   final ValueNotifier<Rect?> caretRectNotifier;
+  final ValueNotifier<int> firstVisibleLine;
   final ValueChanged<Offset> onContextMenuRequest;
   final ValueNotifier<MagnifierInfo?> magnifierNotifier;
   final Map<int, double> _lineWidthCache = {};
@@ -33,30 +36,13 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   ui.Paragraph? _cutMarker, _foldMarker;
   final Map<int, FoldRange?> _foldRanges = {};
   final Map<int, int?> _bracketCache = {};
-  final Map<
-    int,
-    List<({int startLine, int endLine, int indentLevel, double guideX})>
-  >
-  _indentGuideCache = {};
-  final Map<
-    int,
-    ({int lineIndex, int columnIndex, Offset offset, double height})
-  >
-  _caretInfoCache = {};
-  final Map<int, int> _lineIndentCache = {};
+  ({int at, int line, double rowTop, Offset offset})? _caret;
   final Map<int, ui.Paragraph> _lineNumberCache = {};
   final Map<int, ui.Paragraph> _activeLineNumberCache = {};
   TextStyle? _cachedLineNumberStyle;
   double? _cachedLineNumberFontSize;
   final Map<String, double> _indentWidthCache = {};
-  ({
-    int version,
-    int first,
-    int last,
-    int tabSize,
-    List<({int startLine, int endLine, int leadingSpaces, int indentLevel})>
-    blocks,
-  })?
+  ({int version, int first, int last, List<_Guide> guides})?
   _viewportGuidesCache;
   final _dtap = DoubleTapGestureRecognizer();
   final _onetap = TapGestureRecognizer();
@@ -68,16 +54,14 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   late final ViewLineLayout _layout;
   late double _lineHeight;
   late ui.ParagraphStyle _paragraphStyle;
-  late ui.TextStyle _uiTextStyle;
   late SyntaxHighlighter _syntaxHighlighter;
   late double _gutterWidth;
   Map<String, TextStyle> _editorTheme;
   Mode _language;
   EdgeInsets? _innerPadding;
   TextStyle? _textStyle;
-  GutterStyle _gutterStyle;
+  TextStyle? _lineNumberStyle;
   CodeSelectionStyle _selectionStyle;
-  int _cachedCaretOffset = -1, _cachedCaretLine = 0, _cachedCaretLineStart = 0;
   Rect? _lastImeCaretRect;
   Rect? _lastImeComposingRect;
   Size? _lastImeEditableSize;
@@ -90,7 +74,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   Timer? _selectionTimer;
   Offset _currentPosition = Offset.zero;
   bool _isFoldToggleInProgress = false, _lineWrap;
-  bool _hasActiveFoldsCache = false, _foldLayoutPending = false;
+  bool _foldLayoutPending = false;
   bool _foldedLineCacheDirty = true;
   bool _asyncFoldComputationPending = false;
   int _asyncFoldsVersion = -1;
@@ -123,15 +107,16 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     required this.selectionActiveNotifier,
     required this.onContextMenuRequest,
     required this.caretRectNotifier,
+    required this.firstVisibleLine,
     required this.magnifierNotifier,
     required this._lineWrap,
     required this._editorTheme,
     required this._language,
     required this._readOnly,
-    required this._gutterStyle,
     required this._selectionStyle,
     this._innerPadding,
     this._textStyle,
+    this._lineNumberStyle,
   }) {
     _applyTextStyle();
     _syntaxHighlighter = SyntaxHighlighter(
@@ -149,7 +134,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
       _onetap.onTap = () => controller.suggestionsNotifier.value = null;
     }
 
-    vscrollController.addListener(_onScroll);
+    vscrollController.addListener(_onVerticalScroll);
     hscrollController.addListener(_onScroll);
     caretBlinkController.addListener(_onCaretBlink);
     controller.addListener(_onControllerChange);
@@ -176,7 +161,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   bool get _selectionActive => selectionActiveNotifier.value;
   set _selectionActive(bool value) => selectionActiveNotifier.value = value;
   bool get lineWrap => _lineWrap;
-  GutterStyle get gutterStyle => _gutterStyle;
+  TextStyle? get lineNumberStyle => _lineNumberStyle;
   CodeSelectionStyle get selectionStyle => _selectionStyle;
 
   set editorTheme(Map<String, TextStyle> theme) {
@@ -221,9 +206,9 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     markNeedsPaint();
   }
 
-  set gutterStyle(GutterStyle style) {
-    if (identical(style, _gutterStyle)) return;
-    _gutterStyle = style;
+  set lineNumberStyle(TextStyle? style) {
+    if (style == _lineNumberStyle) return;
+    _lineNumberStyle = style;
     _lineNumberCache.clear();
     _activeLineNumberCache.clear();
     _updateGutterWidth();
@@ -247,12 +232,22 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     markNeedsPaint();
   }
 
+  void _onVerticalScroll() {
+    _publishFirstVisibleLine();
+    _onScroll();
+  }
+
   void _onScroll() {
     if (controller.suggestions != null) _publishCaretRect();
     markNeedsPaint();
   }
 
   void _onControllerChange() {
+    _applyChange();
+    _publishFirstVisibleLine();
+  }
+
+  void _applyChange() {
     final change = controller.takeChange();
     if (change.replaced) {
       _seenSelection = controller.selection;
@@ -266,9 +261,8 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
 
     final caretMoved = change.selection || change.composition || change.typing;
     if (caretMoved) _revealCaret();
-    if (change.composition) _caretInfoCache.clear();
     if (edit == null && change.typing) {
-      _invalidateCaret();
+      _caret = null;
       _pauseBracketHighlightDuringTyping();
     } else if (edit == null &&
         change.selection &&
@@ -289,7 +283,9 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     if (isMobile) _showBubble = false;
     _pauseBracketHighlightDuringTyping();
     _invalidateFrom(edit);
-    if (_spliceLayout(edit)) _foldedLineCacheDirty = true;
+    _layout.splice(edit.line, edit.removed + 1, edit.inserted + 1);
+    assert(_layout.lineCount == controller.lineCount);
+    _foldedLineCacheDirty = true;
     _applyLineEditToFolds(edit);
 
     final lineCount = controller.lineCount;
@@ -317,8 +313,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     _gutterWidth = digits * _lineNumberFontSize * 0.6 + _foldIconStripWidth * 2;
   }
 
-  double get _lineNumberFontSize =>
-      gutterStyle.lineNumberStyle?.fontSize ?? _gutterPadding;
+  double get _lineNumberFontSize => lineNumberStyle?.fontSize ?? _gutterPadding;
 
   double get _foldIconSize => _lineNumberFontSize + 4;
 
@@ -417,7 +412,6 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
         ..style = PaintingStyle.fill,
     );
 
-    final hasActiveFolds = _hasActiveFolds;
     final paintLines = _collectPaintLines(viewTop, viewBottom);
     _paintLines = paintLines;
     final firstVisibleLine = paintLines.first;
@@ -443,20 +437,13 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
 
     _drawSearchHighlights(canvas, offset, firstVisibleLine, lastVisibleLine);
 
-    _drawLineHighlight(
-      canvas,
-      offset,
-      firstVisibleLine,
-      lastVisibleLine,
-      hasActiveFolds,
-    );
+    _drawLineHighlight(canvas, offset, firstVisibleLine, lastVisibleLine);
 
     _drawFoldedLineHighlights(
       canvas,
       offset,
       firstVisibleLine,
       lastVisibleLine,
-      hasActiveFolds,
     );
 
     _drawSelection(canvas, offset, firstVisibleLine, lastVisibleLine);
@@ -528,7 +515,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
       canvas,
       offset,
       bgColor,
-      gutterStyle.lineNumberStyle ?? textStyle,
+      lineNumberStyle ?? textStyle,
       paintWatch: paintWatch,
       budgetUs: _paintBudgetUs,
       minColdLines: _minColdLinesPerFrame,
@@ -555,24 +542,23 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
         offset,
         firstVisibleLine,
         lastVisibleLine,
-        hasActiveFolds,
         textColor,
       );
     }
 
-    _drawImeComposition(canvas, offset, hasActiveFolds);
+    _drawImeComposition(canvas, offset);
 
     if (!_readOnly &&
         focusNode.hasFocus &&
         caretBlinkController.value > 0.5 &&
         controller.imeComposition == null) {
-      final caretInfo = _getCaretInfo();
+      final caret = getCaretOffset();
       canvas.drawRect(
         Rect.fromLTWH(
-          _screenX(offset, caretInfo.offset.dx),
-          _screenY(offset, caretInfo.offset.dy),
+          _screenX(offset, caret.dx),
+          _screenY(offset, caret.dy),
           1.5,
-          caretInfo.height,
+          _lineHeight,
         ),
         _caretPainter,
       );
@@ -590,7 +576,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   @override
   void dispose() {
     controller.removeListener(_onControllerChange);
-    vscrollController.removeListener(_onScroll);
+    vscrollController.removeListener(_onVerticalScroll);
     hscrollController.removeListener(_onScroll);
     caretBlinkController.removeListener(_onCaretBlink);
     _lineHighlightAnimation.removeListener(markNeedsPaint);

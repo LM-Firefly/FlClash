@@ -4,7 +4,9 @@ import 'package:code_forge/code_forge.dart'
         CodeForgeCompletionRequest,
         CodeForgeSnippet,
         CodeForgeSuggestion;
-import 'package:fl_clash/enum/enum.dart' show RuleTarget;
+import 'package:fl_clash/common/yaml.dart';
+import 'package:fl_clash/enum/enum.dart'
+    show RuleAction, RuleActionExt, RuleTarget;
 
 import 'clash_schema.dart';
 import 'completion_matcher.dart';
@@ -52,13 +54,14 @@ class ClashCompletionSource {
 
   CodeForgeCompletion? call(CodeForgeCompletionRequest request) {
     final before = request.textBeforeCaret;
-    if (before.contains(' #') || before.trimLeft().startsWith('#')) {
-      return null;
-    }
     final match = _caretLinePattern.firstMatch(before)!;
     final indent = match[1]!.length;
     final startsItem = match[2] != null;
     final typed = match[3]!;
+    final valueMatch = _valueTypedPattern.firstMatch(typed);
+    if (yamlCommentStart(valueMatch?[2] ?? typed) >= 0) {
+      return null;
+    }
     final column = indent + (match[2]?.length ?? 0);
     final lines = _linesOf(request);
     final scope = lines.mappingScope(
@@ -67,7 +70,7 @@ class ClashCompletionSource {
       startsItem: startsItem,
       itemIndent: indent,
     );
-    final node = scope == null ? null : _resolve(scope.path);
+    final node = scope == null ? null : _resolve(scope.path, lines);
     if (node == null) {
       return _words(request, before);
     }
@@ -78,8 +81,10 @@ class ClashCompletionSource {
     if (node.kind != YamlKind.map) {
       return null;
     }
-    final fields = node.fieldsFor(scope!.siblings['type']);
-    final valueMatch = _valueTypedPattern.firstMatch(typed);
+    final fields = node.fieldsFor(
+      scope!.siblings['type'],
+      scope.siblings['protocol'],
+    );
     if (valueMatch != null) {
       final key = unquoteYaml(valueMatch[1]!);
       final value = fields[key] ?? node.entry;
@@ -105,13 +110,13 @@ class ClashCompletionSource {
     );
   }
 
-  YamlSchema? _resolve(List<YamlStep> path) {
+  YamlSchema? _resolve(List<YamlStep> path, YamlDocumentLines lines) {
     YamlSchema? node = root;
     for (final step in path) {
       node = switch ((node, step)) {
-        (final YamlSchema map, YamlKeyStep(:final key))
+        (final YamlSchema map, final YamlKeyStep step)
             when map.kind == YamlKind.map =>
-          map.fieldsFor(null)[key] ?? map.entry,
+          _fieldsAt(map, step, lines)[step.key] ?? map.entry,
         (final YamlSchema list, YamlItemStep())
             when list.kind == YamlKind.list =>
           list.entry,
@@ -122,6 +127,18 @@ class ClashCompletionSource {
       }
     }
     return node;
+  }
+
+  Map<String, YamlSchema> _fieldsAt(
+    YamlSchema map,
+    YamlKeyStep step,
+    YamlDocumentLines lines,
+  ) {
+    if (map.variants.isEmpty) {
+      return map.fields;
+    }
+    final siblings = lines.siblingsOf(step);
+    return map.fieldsFor(siblings['type'], siblings['protocol']);
   }
 
   CodeForgeSuggestion _keySuggestion(
@@ -265,7 +282,7 @@ class ClashCompletionSource {
         );
       case 3 when withPolicy && !nested:
         return completeFrom(text, _policies(request, withGlobal: true));
-      case 3 || 4 when noResolveRuleTypes.contains(type):
+      case 3 || 4 when RuleAction.of(type)?.hasParams ?? false:
         return completeFrom(text, _plain(ruleOptions));
     }
     return null;

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:collection/collection.dart';
+import 'package:fl_clash/common/yaml.dart';
 
 import 'clash_schema.dart';
 
@@ -193,7 +194,7 @@ class _Relaxer {
     int indent,
   ) {
     final pad = ' ' * frame.indent;
-    final inline = _stripComment(value);
+    final inline = stripYamlComment(value);
     final isList = _isScalarList(schema);
     if (inline.isNotEmpty && (!isList || _nodeStart.hasMatch(inline))) {
       _block = _Block(frame.indent + 2, isList: false);
@@ -218,13 +219,13 @@ class _Relaxer {
     if (block.isList) {
       final item = _itemOf(text, loose: true);
       if (item != null) {
-        final entry = _stripComment(item);
+        final entry = stripYamlComment(item);
         final pad = ' ' * block.indent;
         _out.add(entry.isEmpty ? '$pad-' : '$pad- ${_scalar(entry)}');
         return;
       }
       if (!_nodeStart.hasMatch(text)) {
-        _entries(_stripComment(text));
+        _entries(stripYamlComment(text));
         return;
       }
     }
@@ -257,17 +258,8 @@ class _Relaxer {
     return loose && !rest.startsWith('-') ? rest : null;
   }
 
-  static bool _isQuote(String text) =>
-      text.startsWith("'") || text.startsWith('"');
-
-  static String _stripComment(String text) {
-    final from = _isQuote(text) ? max(text.indexOf(text[0], 1), 0) : 0;
-    final index = text.startsWith('#') ? 0 : text.indexOf(' #', from);
-    return index < 0 ? text : text.substring(0, index).trimRight();
-  }
-
   static String _scalar(String text) {
-    if (text.length > 1 && _isQuote(text) && text.endsWith(text[0])) {
+    if (text.length > 1 && isYamlQuoted(text) && text.endsWith(text[0])) {
       return text;
     }
     final plain =

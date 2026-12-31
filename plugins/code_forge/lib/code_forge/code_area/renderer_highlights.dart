@@ -64,7 +64,6 @@ extension _RendererHighlights on _CodeFieldRenderer {
     Offset offset,
     int firstVisibleLine,
     int lastVisibleLine,
-    bool hasActiveFolds,
     Color textColor,
   ) {
     if (!controller.selection.isValid || !controller.selection.isCollapsed) {
@@ -82,7 +81,7 @@ extension _RendererHighlights on _CodeFieldRenderer {
       final line = controller.getLineAtOffset(bracket);
       if (line >= firstVisibleLine &&
           line <= lastVisibleLine &&
-          (!hasActiveFolds || !_isLineFolded(line))) {
+          !_isLineFolded(line)) {
         _drawBracketBox(canvas, offset, bracket, line, textColor);
       }
     }
@@ -186,9 +185,8 @@ extension _RendererHighlights on _CodeFieldRenderer {
     Offset offset,
     int firstVisibleLine,
     int lastVisibleLine,
-    bool hasActiveFolds,
   ) {
-    if (!hasActiveFolds) return;
+    if (!_lines.hasHiddenLines) return;
 
     final highlightColor = selectionStyle.selectionColor.withAlpha(60);
 
@@ -376,28 +374,40 @@ extension _RendererHighlights on _CodeFieldRenderer {
     }
   }
 
+  Size get _viewSize => Size(
+    hscrollController.position.viewportDimension,
+    vscrollController.position.viewportDimension,
+  );
+
   Rect? getVisibleSelectionRect() {
+    if (!vscrollController.hasClients || !hscrollController.hasClients) {
+      return null;
+    }
     final selection = controller.selection;
     if (selection.isCollapsed) return _visibleCaretRect();
-    final startRow = _selectionRowTop(selection.start);
-    final endRow = _selectionRowTop(selection.end - 1);
+    final start = _selectionEdge(selection.start);
+    final startRow = start.dy;
+    // Past a line break, the last row is the one the break ends.
+    final endsLine =
+        controller.getLineStartOffset(
+          controller.getLineAtOffset(selection.end),
+        ) ==
+        selection.end;
+    final last = _selectionEdge(selection.end - (endsLine ? 1 : 0));
+    final view = _viewSize;
     var left = _gutterWidth;
-    var right = size.width;
-    if (startRow == endRow) {
-      final startX = _selectionRowX(selection.start);
-      final endX = _selectionRowX(selection.end);
-      // A start that opens a wrapped row reports the end of the row before it.
-      if (startX < endX) {
-        left = startX;
-        right = endX;
-      }
+    var right = view.width;
+    // A start that opens a wrapped row reports the end of the row before it.
+    if (startRow == last.dy && !endsLine && start.dx < last.dx) {
+      left = start.dx;
+      right = last.dx;
     }
     final rows = Rect.fromLTRB(
       left,
       startRow,
       right,
-      endRow + _lineHeight + (isMobile ? _handleSize : 0),
-    ).intersect(Rect.fromLTRB(_gutterWidth, 0, size.width, size.height));
+      last.dy + _lineHeight + (isMobile ? _handleSize : 0),
+    ).intersect(Rect.fromLTRB(_gutterWidth, 0, view.width, view.height));
     return rows.isEmpty
         ? null
         : Rect.fromPoints(
@@ -407,47 +417,34 @@ extension _RendererHighlights on _CodeFieldRenderer {
   }
 
   Rect? _visibleCaretRect() {
-    final caret = _getCaretInfo();
-    final x = _screenX(Offset.zero, caret.offset.dx);
-    final y = _screenY(Offset.zero, caret.offset.dy);
+    final caret = getCaretOffset();
+    final x = _screenX(Offset.zero, caret.dx);
+    final y = _screenY(Offset.zero, caret.dy);
+    final view = _viewSize;
     final visible =
         x >= _gutterWidth &&
-        x <= size.width &&
+        x <= view.width &&
         y >= 0 &&
-        y + caret.height <= size.height;
+        y + _lineHeight <= view.height;
     if (!visible) return null;
     return Rect.fromPoints(
       localToGlobal(Offset(x, y)),
-      localToGlobal(Offset(x, y + caret.height)),
+      localToGlobal(Offset(x, y + _lineHeight)),
     );
   }
 
-  double _selectionRowTop(int offset) {
+  Offset _selectionEdge(int offset) {
     final line = controller.getLineAtOffset(offset);
-    final text = _lineText(line);
-    final box = _boxBefore(
-      line,
-      text,
-      text.toUtf16Offset(offset - controller.getLineStartOffset(line)),
+    final box = _boxAt(line, offset - controller.getLineStartOffset(line));
+    return Offset(
+      _screenX(Offset.zero, box?.right ?? 0),
+      _screenY(Offset.zero, _lineTop(line) + _rowTopForBox(box)),
     );
-    final top = box == null ? 0.0 : _rowTopForBox(box);
-    return _screenY(Offset.zero, _lineTop(line) + top);
   }
 
-  double _selectionRowX(int offset) {
-    final line = controller.getLineAtOffset(offset);
-    final text = _lineText(line);
-    final box = _boxBefore(
-      line,
-      text,
-      text.toUtf16Offset(offset - controller.getLineStartOffset(line)),
-    );
-    return _screenX(Offset.zero, box?.right ?? 0);
-  }
-
+  // A handle hangs from the character's own box, not from the top of its row.
   Offset _selectionHandleAnchor(Offset offset, int line, int column) {
-    final lineText = _lineText(line);
-    final box = _boxBefore(line, lineText, lineText.toUtf16Offset(column));
+    final box = _boxAt(line, column);
     return Offset(
       _screenX(offset, box?.right ?? 0),
       _screenY(offset, _lineTop(line) + (box?.top ?? 0)),
@@ -459,7 +456,6 @@ extension _RendererHighlights on _CodeFieldRenderer {
     Offset offset,
     int firstVisibleLine,
     int lastVisibleLine,
-    bool hasActiveFolds,
   ) {
     if (_highlightedLine == null) return;
 
@@ -469,7 +465,7 @@ extension _RendererHighlights on _CodeFieldRenderer {
       return;
     }
 
-    if (hasActiveFolds && _isLineFolded(highlightLine)) return;
+    if (_isLineFolded(highlightLine)) return;
 
     final opacity = _lineHighlightAnimation.value;
     if (opacity <= 0.0) {

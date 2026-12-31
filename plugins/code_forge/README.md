@@ -10,7 +10,7 @@ in step with upstream.
 ## What changed from upstream
 
 - The Rust backend (rope buffer, fold ranges, bracket matching, indent guides,
-  completion words) is the `editor/` module of `plugins/native`, loaded through
+  completion words) is the `editor/` module of `plugins/bridge`, loaded through
   the app's single `RustLib`; this package has no native build of its own.
 - Vertical layout goes through one row-based `ViewLineLayout` (prefix sums over
   per-line row counts, folded lines take no rows), so scrolling and jumping stay
@@ -23,8 +23,10 @@ in step with upstream.
   and scrollbar with the options that styled them.
 - Added for FlClash: `suggestionPopupBuilder`, `onContextMenu` and
   `scrollbarBuilder` hooks, a `completionSource` the app fills the popup from,
-  with Tab-stop snippets as what a suggestion inserts, platform keyboard shortcuts
-  (`CodeForgeKeyboardShortcuts.forPlatform`), whole-line copy and cut with no
-  selection, line selection from the gutter, and Material from `material_ui`.
+  with Tab-stop snippets as what a suggestion inserts, one list of keyboard
+  shortcuts that follows the platform (`_shortcuts` in
+  `code_area/editor_state_keyboard.dart`) instead of configurable ones,
+  whole-line copy and cut with no selection, line selection from the gutter, and
+  Material from `material_ui`.
 
 Regression tests live in `test/plugins/code_forge/` at the repository root.

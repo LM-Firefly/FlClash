@@ -9,7 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:re_highlight/re_highlight.dart';
-import 'package:native/editor.dart';
+import 'package:bridge/editor.dart';
 
 import '../code_forge.dart';
 import 'text_offsets.dart';
@@ -83,14 +83,6 @@ class CodeForge extends StatefulWidget {
   /// color comes from [editorTheme].
   final TextStyle? lineNumberStyle;
 
-  /// Custom tabSize for the editor.
-  /// Defaults to 1 if using `\t`,
-  /// or 2 if using space, by setting the [useSpaceAsTab] to `true`
-  final int? tabSize;
-
-  /// Use space instead of the `\t` character for tab key press.
-  final bool useSpaceAsTab;
-
   /// Builder for a custom Finder widget.
   ///
   /// This builder is called to create the finder/search widget. It provides
@@ -128,8 +120,6 @@ class CodeForge extends StatefulWidget {
   /// controller when the drag ends. No loupe is shown when null.
   final MagnifierBuilder? magnifierBuilder;
 
-  final int _tabSize;
-
   /// Creates a [CodeForge] code editor widget.
   const CodeForge({
     super.key,
@@ -147,12 +137,10 @@ class CodeForge extends StatefulWidget {
     this.readOnly = false,
     this.lineWrap = false,
     this.lineNumberStyle,
-    this.tabSize,
-    this.useSpaceAsTab = false,
     this.selectionStyle,
     this.finderBuilder,
     this.magnifierBuilder,
-  }) : _tabSize = tabSize ?? (useSpaceAsTab ? 2 : 1);
+  });
 
   @override
   State<CodeForge> createState() => _CodeForgeState();
@@ -169,10 +157,11 @@ class _CodeField extends LeafRenderObjectWidget {
   final AnimationController caretBlinkController;
   final AnimationController lineHighlightController;
   final TextStyle? textStyle;
-  final GutterStyle gutterStyle;
+  final TextStyle? lineNumberStyle;
   final CodeSelectionStyle selectionStyle;
   final ValueNotifier<bool> selectionActiveNotifier;
   final ValueNotifier<Rect?> caretRectNotifier;
+  final ValueNotifier<int> firstVisibleLine;
   final ValueChanged<Offset> onContextMenuRequest;
   final ValueNotifier<MagnifierInfo?> magnifierNotifier;
 
@@ -187,16 +176,17 @@ class _CodeField extends LeafRenderObjectWidget {
     required this.readOnly,
     required this.caretBlinkController,
     required this.lineHighlightController,
-    required this.gutterStyle,
     required this.selectionStyle,
     required this.isMobile,
     required this.selectionActiveNotifier,
     required this.onContextMenuRequest,
     required this.caretRectNotifier,
+    required this.firstVisibleLine,
     required this.magnifierNotifier,
     required this.lineWrap,
     this.textStyle,
     this.innerPadding,
+    this.lineNumberStyle,
   });
 
   @override
@@ -213,13 +203,14 @@ class _CodeField extends LeafRenderObjectWidget {
       caretBlinkController: caretBlinkController,
       lineHighlightController: lineHighlightController,
       textStyle: textStyle,
-      gutterStyle: gutterStyle,
+      lineNumberStyle: lineNumberStyle,
       selectionStyle: selectionStyle,
       isMobile: isMobile,
       selectionActiveNotifier: selectionActiveNotifier,
       onContextMenuRequest: onContextMenuRequest,
       lineWrap: lineWrap,
       caretRectNotifier: caretRectNotifier,
+      firstVisibleLine: firstVisibleLine,
       magnifierNotifier: magnifierNotifier,
     );
   }
@@ -236,49 +227,24 @@ class _CodeField extends LeafRenderObjectWidget {
       ..innerPadding = innerPadding
       ..readOnly = readOnly
       ..lineWrap = lineWrap
-      ..gutterStyle = gutterStyle
+      ..lineNumberStyle = lineNumberStyle
       ..selectionStyle = selectionStyle;
   }
 }
 
-/// What a context menu needs of the editor. The selection getters read the
-/// editor as it stands now, so a menu kept open follows a change it made.
 class CodeForgeContextMenuRequest {
   final Offset globalPosition;
-  final TextSelection Function() _selection;
-  final int Function() _length;
-  final Rect? Function() _selectionRect;
-
-  bool get hasSelection => !_selection().isCollapsed;
-
-  bool get isAllSelected {
-    final selection = _selection();
-    return selection.start == 0 && selection.end == _length();
-  }
-
-  /// Where the selection stands on screen in global coordinates: the caret
-  /// when collapsed, the selected span of a single row, or the rows of several;
-  /// null when scrolled out of view.
-  Rect? get selectionRect => _selectionRect();
-
-  final bool readOnly;
-
-  final VoidCallback copy;
-  final VoidCallback cut;
-  final VoidCallback paste;
-  final VoidCallback selectAll;
+  final ValueGetter<Rect?> _selectionRect;
 
   const CodeForgeContextMenuRequest({
     required this.globalPosition,
-    required this._selection,
-    required this._length,
     required this._selectionRect,
-    required this.readOnly,
-    required this.copy,
-    required this.cut,
-    required this.paste,
-    required this.selectAll,
   });
+
+  /// Where the selection stands on screen now, in global coordinates: the
+  /// caret when collapsed, the selected span of a single row, or the rows of
+  /// several; null when scrolled out of view.
+  Rect? get selectionRect => _selectionRect();
 }
 
 class CodeForgeScrollbarDetails {

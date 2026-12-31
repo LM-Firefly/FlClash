@@ -10,15 +10,12 @@ class _CodeForgeState extends State<CodeForge>
   late final AnimationController _caretBlinkController;
   late final AnimationController _lineHighlightController;
   late CodeSelectionStyle _selectionStyle;
-  late GutterStyle _gutterStyle;
   late final ValueNotifier<bool> _selectionActiveNotifier;
   late UndoRedoController _undoRedoController;
   late FindController _findController;
   late bool _ownsUndoController, _ownsFindController;
-  late final VoidCallback _controllerListener;
-  late final VoidCallback _scrollbarLineNumberListener;
   final ValueNotifier<Rect?> _caretRectNotifier = ValueNotifier(null);
-  final ValueNotifier<int> _scrollbarLineNumberIndicator = ValueNotifier(1);
+  final ValueNotifier<int> _firstVisibleLine = ValueNotifier(1);
   final ValueNotifier<MagnifierInfo?> _magnifierNotifier = ValueNotifier(null);
   final ValueNotifier<MagnifierInfo> _magnifierInfo = ValueNotifier(
     MagnifierInfo.empty,
@@ -45,8 +42,6 @@ class _CodeForgeState extends State<CodeForge>
     _magnifierNotifier.addListener(_syncMagnifier);
     _selectionStyle = widget.selectionStyle ?? CodeSelectionStyle();
 
-    _gutterStyle = _gutterStyleFor(widget.editorTheme);
-
     _caretBlinkController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 500),
@@ -61,18 +56,10 @@ class _CodeForgeState extends State<CodeForge>
       ..addListener(_handleFocusChange)
       ..addListener(_resetCursorBlink);
 
-    _controllerListener = () {
-      _resetCursorBlink();
-      _updateScrollbarLineNumberIndicator();
-    };
-
     _attachController();
 
-    _scrollbarLineNumberListener = _updateScrollbarLineNumberIndicator;
-    _vscrollController.addListener(_scrollbarLineNumberListener);
-
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _updateScrollbarLineNumberIndicator(),
+      (_) => _renderer?._publishFirstVisibleLine(),
     );
   }
 
@@ -100,22 +87,9 @@ class _CodeForgeState extends State<CodeForge>
   @override
   void scrollToLine(int line) => _renderer?._scrollToLine(line);
 
-  GutterStyle _gutterStyleFor(Map<String, TextStyle> theme) {
-    final themeColor = theme['root']?.color;
-    return GutterStyle(
-      foldIconColor: themeColor,
-      backgroundColor: theme['root']?.backgroundColor,
-      lineNumberStyle: widget.lineNumberStyle,
-    );
-  }
-
   @override
   void didUpdateWidget(covariant CodeForge oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(widget.editorTheme, oldWidget.editorTheme) ||
-        widget.lineNumberStyle != oldWidget.lineNumberStyle) {
-      _gutterStyle = _gutterStyleFor(widget.editorTheme);
-    }
     if (widget.selectionStyle != oldWidget.selectionStyle) {
       _selectionStyle = widget.selectionStyle ?? CodeSelectionStyle();
     }
@@ -136,9 +110,6 @@ class _CodeForgeState extends State<CodeForge>
       }
     }
 
-    _controller
-      ..useSpaceAsTab = widget.useSpaceAsTab
-      ..tabSize = widget._tabSize;
     if (widget.readOnly != oldWidget.readOnly) {
       _controller.readOnly = widget.readOnly;
       _resetCursorBlink();
@@ -184,7 +155,6 @@ class _CodeForgeState extends State<CodeForge>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _vscrollController.removeListener(_scrollbarLineNumberListener);
     _detachController();
     _caretBlinkController.dispose();
     _lineHighlightController.dispose();
@@ -193,7 +163,7 @@ class _CodeForgeState extends State<CodeForge>
     _magnifierNotifier.dispose();
     _magnifierController.hide();
     _magnifierInfo.dispose();
-    _scrollbarLineNumberIndicator.dispose();
+    _firstVisibleLine.dispose();
     _focusNode.dispose();
     _hscrollController.dispose();
     _ownedVscrollController?.dispose();
@@ -201,13 +171,24 @@ class _CodeForgeState extends State<CodeForge>
     super.dispose();
   }
 
+  // An extension's method is a new closure each time and is never removed.
+  void _resetCursorBlink() {
+    if (!mounted) return;
+    _caretBlinkController.stop();
+    if (!_focusNode.hasFocus || _readOnly) {
+      _caretBlinkController.value = 0.0;
+      return;
+    }
+    _caretBlinkController
+      ..value = 1.0
+      ..repeat(reverse: true);
+  }
+
   void _attachController() {
     _controller = widget.controller
       ..attachView(this)
       ..readOnly = widget.readOnly
-      ..tabSize = widget._tabSize
-      ..useSpaceAsTab = widget.useSpaceAsTab
-      ..addListener(_controllerListener);
+      ..addListener(_resetCursorBlink);
     _attachFindController();
     _attachUndoController();
   }
@@ -226,7 +207,7 @@ class _CodeForgeState extends State<CodeForge>
   // A re-keyed editor mounts its replacement on the same controller before
   // this state is disposed, so only hooks still pointing here are cleared.
   void _detachController() {
-    _controller.removeListener(_controllerListener);
+    _controller.removeListener(_resetCursorBlink);
     _closeImeConnection();
     _detachUndoController();
     _detachFindController();
@@ -291,13 +272,14 @@ class _CodeForgeState extends State<CodeForge>
             caretBlinkController: _caretBlinkController,
             lineHighlightController: _lineHighlightController,
             textStyle: widget.textStyle,
-            gutterStyle: _gutterStyle,
+            lineNumberStyle: widget.lineNumberStyle,
             selectionStyle: _selectionStyle,
             isMobile: _isMobile,
             selectionActiveNotifier: _selectionActiveNotifier,
             onContextMenuRequest: _handleContextMenuRequest,
             lineWrap: widget.lineWrap,
             caretRectNotifier: _caretRectNotifier,
+            firstVisibleLine: _firstVisibleLine,
             magnifierNotifier: _magnifierNotifier,
           ),
         );

@@ -17,22 +17,3 @@ class CodeSelectionStyle {
     this.cursorBubbleColor = const Color(0xFF2196F3),
   });
 }
-
-/// This class provides styling options for the Gutter.
-class GutterStyle {
-  /// The background color of the gutter bar.
-  final Color? backgroundColor;
-
-  /// The color of the fold indicator icons. Defaults to the line number color.
-  final Color? foldIconColor;
-
-  /// The text style of the line numbers. Defaults to the editor's text style;
-  /// a missing color comes from the theme.
-  final TextStyle? lineNumberStyle;
-
-  const GutterStyle({
-    this.backgroundColor,
-    this.foldIconColor,
-    this.lineNumberStyle,
-  });
-}

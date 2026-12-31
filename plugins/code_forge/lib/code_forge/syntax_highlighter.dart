@@ -26,6 +26,9 @@ class SyntaxHighlighter {
     _resolveTheme(editorTheme),
     baseTextStyle,
   );
+  late final TextStyle _baseStyle =
+      baseTextStyle ?? editorTheme['root'] ?? const TextStyle();
+  late final ui.TextStyle _plainStyle = _textStyleToUiStyle(_baseStyle);
   var _highlightsInline = false;
   Future<void>? _pending;
 
@@ -52,9 +55,7 @@ class SyntaxHighlighter {
 
   ui.Paragraph buildHighlightedParagraph(
     String lineText,
-    ui.ParagraphStyle paragraphStyle,
-    double fontSize,
-    String? fontFamily, {
+    ui.ParagraphStyle paragraphStyle, {
     double? width,
     bool allowSynchronousHighlight = true,
   }) {
@@ -62,17 +63,11 @@ class SyntaxHighlighter {
         ? lineSpan(lineText)
         : _spans[lineText];
     if (span == null || lineText.isEmpty) {
-      return buildPlainParagraph(
-        lineText,
-        paragraphStyle,
-        fontSize,
-        fontFamily,
-        width: width,
-      );
+      return buildPlainParagraph(lineText, paragraphStyle, width: width);
     }
 
     final builder = ui.ParagraphBuilder(paragraphStyle);
-    _addTextSpanToBuilder(builder, span, fontSize, fontFamily);
+    _addTextSpanToBuilder(builder, span, _baseStyle);
 
     final p = builder.build();
     p.layout(ui.ParagraphConstraints(width: width ?? double.infinity));
@@ -81,13 +76,11 @@ class SyntaxHighlighter {
 
   ui.Paragraph buildPlainParagraph(
     String text,
-    ui.ParagraphStyle paragraphStyle,
-    double fontSize,
-    String? fontFamily, {
+    ui.ParagraphStyle paragraphStyle, {
     double? width,
   }) {
     final builder = ui.ParagraphBuilder(paragraphStyle)
-      ..pushStyle(_getUiTextStyle(fontSize, fontFamily))
+      ..pushStyle(_plainStyle)
       ..addText(text.isEmpty ? ' ' : text);
     return builder.build()
       ..layout(ui.ParagraphConstraints(width: width ?? double.infinity));
@@ -96,18 +89,10 @@ class SyntaxHighlighter {
   void _addTextSpanToBuilder(
     ui.ParagraphBuilder builder,
     TextSpan span,
-    double fontSize,
-    String? fontFamily, {
-    TextStyle? inheritedStyle,
-  }) {
-    final effectiveStyle =
-        (inheritedStyle ??
-                baseTextStyle ??
-                editorTheme['root'] ??
-                const TextStyle())
-            .merge(span.style);
-    final style = _textStyleToUiStyle(effectiveStyle, fontSize, fontFamily);
-    builder.pushStyle(style);
+    TextStyle inheritedStyle,
+  ) {
+    final effectiveStyle = inheritedStyle.merge(span.style);
+    builder.pushStyle(_textStyleToUiStyle(effectiveStyle));
 
     if (span.text != null) {
       builder.addText(span.text!);
@@ -116,13 +101,7 @@ class SyntaxHighlighter {
     if (span.children != null) {
       for (final child in span.children!) {
         if (child is TextSpan) {
-          _addTextSpanToBuilder(
-            builder,
-            child,
-            fontSize,
-            fontFamily,
-            inheritedStyle: effectiveStyle,
-          );
+          _addTextSpanToBuilder(builder, child, effectiveStyle);
         }
       }
     }
@@ -130,37 +109,14 @@ class SyntaxHighlighter {
     builder.pop();
   }
 
-  ui.TextStyle _textStyleToUiStyle(
-    TextStyle? style,
-    double fontSize,
-    String? fontFamily,
-  ) {
-    return ui.TextStyle(
-      color:
-          style?.color ?? editorTheme['root']?.color ?? const Color(0xFF000000),
-      fontSize: fontSize,
-      fontFamily: fontFamily,
-      fontFamilyFallback: baseTextStyle?.fontFamilyFallback,
-      fontWeight: style?.fontWeight,
-      fontStyle: style?.fontStyle,
-    );
-  }
-
-  ui.TextStyle _getUiTextStyle(double fontSize, String? fontFamily) {
-    final baseStyle = baseTextStyle ?? editorTheme['root'];
-
-    return ui.TextStyle(
-      color:
-          baseStyle?.color ??
-          editorTheme['root']?.color ??
-          const Color(0xFF000000),
-      fontSize: fontSize,
-      fontFamily: fontFamily,
-      fontFamilyFallback: baseTextStyle?.fontFamilyFallback,
-      fontWeight: baseStyle?.fontWeight,
-      fontStyle: baseStyle?.fontStyle,
-    );
-  }
+  ui.TextStyle _textStyleToUiStyle(TextStyle style) => ui.TextStyle(
+    color: style.color ?? editorTheme['root']?.color ?? const Color(0xFF000000),
+    fontSize: baseTextStyle?.fontSize ?? 14.0,
+    fontFamily: baseTextStyle?.fontFamily,
+    fontFamilyFallback: baseTextStyle?.fontFamilyFallback,
+    fontWeight: style.fontWeight,
+    fontStyle: style.fontStyle,
+  );
 
   /// A call while one runs joins it, leaving its own lines to the next paint.
   Future<void> preHighlightLines(

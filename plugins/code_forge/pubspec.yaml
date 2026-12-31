@@ -12,8 +12,8 @@ dependencies:
   flutter:
     sdk: flutter
   re_highlight: ^0.0.3
-  native:
-    path: ../native
+  bridge:
+    path: ../bridge
 
 dev_dependencies:
   flutter_test:

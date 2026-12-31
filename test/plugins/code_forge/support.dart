@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:bridge/bridge.dart' show RustLib, isRustLibInitialized;
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart';
@@ -10,11 +11,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:re_highlight/languages/yaml.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
-import 'package:native/native.dart' show RustLib, isRustLibInitialized;
+
 import '../../helpers/host_scaffold.dart';
 import '../../helpers/test_app.dart';
 
-const _libraryStem = 'native';
+const _libraryStem = 'bridge';
 
 String get _libraryFile {
   if (Platform.isWindows) return '$_libraryStem.dll';
@@ -38,23 +39,26 @@ Future<void> initEditorNative() {
   });
 }
 
-Future<void> _loadEditorNative() async {
+String get nativeLibraryPath {
   final overrideDir =
       Platform.environment['FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR'];
-  if (overrideDir != null) return RustLib.init();
-  final path = _libraryCandidates.firstWhere(
+  final candidates = overrideDir == null
+      ? _libraryCandidates
+      : ['$overrideDir/$_libraryFile'];
+  final path = candidates.firstWhere(
     (path) => File(path).existsSync(),
     orElse: () => throw StateError(
-      'Editor native library not found; tried ${_libraryCandidates.join(', ')}'
-      ' from ${Directory.current.path}. Keep the native build_assets'
-      ' user-define on, or set FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR'
+      'Native library not found; tried ${candidates.join(', ')}'
+      ' from ${Directory.current.path}. Unset'
+      ' CARGO_FLCLASH_SKIP_BRIDGE, or set FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR'
       ' to a directory holding the library.',
     ),
   );
-  await RustLib.init(
-    externalLibrary: ExternalLibrary.open(File(path).absolute.path),
-  );
+  return File(path).absolute.path;
 }
+
+Future<void> _loadEditorNative() =>
+    RustLib.init(externalLibrary: ExternalLibrary.open(nativeLibraryPath));
 
 Future<void> settle(WidgetTester tester, [int rounds = 6]) async {
   for (var i = 0; i < rounds; i++) {
@@ -87,6 +91,10 @@ Future<void> pumpEditor(
   Map<String, TextStyle> editorTheme = atomOneLightTheme,
   CodeSelectionStyle? selectionStyle,
   Size size = const Size(400, 600),
+  TextStyle textStyle = const TextStyle(
+    fontSize: 16,
+    height: editorLineHeight / 16,
+  ),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -100,7 +108,7 @@ Future<void> pumpEditor(
     language: langYaml,
     editorTheme: editorTheme,
     selectionStyle: selectionStyle,
-    textStyle: const TextStyle(fontSize: 16, height: editorLineHeight / 16),
+    textStyle: textStyle,
     innerPadding: const EdgeInsets.only(top: editorTopPadding),
     lineWrap: lineWrap,
     readOnly: readOnly,
@@ -319,4 +327,25 @@ MockClipboard mockClipboard(WidgetTester tester) {
     () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
   );
   return clipboard;
+}
+
+Future<List<(int, int)>> foldsOf(
+  WidgetTester tester,
+  String text,
+  int lines,
+) async {
+  final controller = CodeForgeController()..text = text;
+  await pumpEditor(tester, controller);
+  await tester.pump(const Duration(milliseconds: 400));
+  await settle(tester);
+  final folds = <(int, int)>[];
+  for (var line = 0; line < lines; line++) {
+    controller.toggleFold(line);
+    await tester.pump();
+    final fold = controller.foldings[line];
+    if (fold != null && fold.isFolded) folds.add((line, fold.endIndex));
+    controller.toggleFold(line);
+    await tester.pump();
+  }
+  return folds;
 }
