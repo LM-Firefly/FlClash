@@ -1,0 +1,7 @@
+{
+  "module": {
+    "name": "system",
+    "type": "har",
+    "deviceTypes": ["phone"]
+  }
+}

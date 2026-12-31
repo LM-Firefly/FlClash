@@ -1,0 +1,8 @@
+include: ../../lint_options.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - lib/src/generated/**
+    - android/**
+    - ios/**
