@@ -1,0 +1,126 @@
+[
+  {
+    "name": "a proxy of the profile joins those a group names",
+    "groups": [
+      {"name": "Pick", "type": "select", "proxies": ["Named"], "definition": {}},
+      {"name": "All", "type": "url-test", "definition": {"include-all-proxies": true, "filter": "HK"}}
+    ],
+    "proxies": ["Named", "Imported", "Elsewhere"],
+    "profile": [2, 9],
+    "dialers": {},
+    "named": ["Named", "Imported"],
+    "looping": []
+  },
+  {
+    "name": "include-all beside the profile's proxies",
+    "groups": [{"name": "All", "type": "select", "definition": {"include-all": true}}],
+    "proxies": ["Imported", "Elsewhere"],
+    "profile": [1],
+    "dialers": {},
+    "named": ["Imported"],
+    "looping": []
+  },
+  {
+    "name": "a proxy of the profile is declared with no group taking every proxy",
+    "groups": [
+      {"name": "Pick", "type": "select", "proxies": ["Named"], "definition": {"include-all-providers": true}}
+    ],
+    "proxies": ["Named", "Imported"],
+    "profile": [2],
+    "dialers": {},
+    "named": ["Named", "Imported"],
+    "looping": []
+  },
+  {
+    "name": "a profile with no proxies of its own",
+    "groups": [
+      {"name": "Pick", "type": "select", "proxies": ["Named"], "definition": {}},
+      {"name": "All", "type": "select", "definition": {"include-all-proxies": true}}
+    ],
+    "proxies": ["Named", "Elsewhere"],
+    "profile": [],
+    "dialers": {},
+    "named": ["Named"],
+    "looping": []
+  },
+  {
+    "name": "a proxy of the profile that dials through the group taking it in",
+    "groups": [{"name": "All", "type": "select", "definition": {"include-all-proxies": true}}],
+    "proxies": ["Imported", "Landing"],
+    "profile": [1, 2],
+    "dialers": {"1": "All"},
+    "named": ["Imported", "Landing"],
+    "looping": ["Imported"]
+  },
+  {
+    "name": "a proxy that stands in for an empty group",
+    "groups": [
+      {"name": "HK", "type": "select", "definition": {"include-all-proxies": true, "filter": "HK", "empty-fallback": "Spare"}}
+    ],
+    "proxies": ["Spare", "Elsewhere"],
+    "profile": [],
+    "dialers": {},
+    "named": ["Spare"],
+    "looping": []
+  },
+  {
+    "name": "a proxy only a rule goes to",
+    "groups": [{"name": "Pick", "type": "select", "proxies": ["DIRECT"], "definition": {}}],
+    "rules": ["Ruled", "Pick", "DIRECT"],
+    "proxies": ["Ruled", "Elsewhere"],
+    "profile": [],
+    "dialers": {},
+    "named": ["Ruled"],
+    "looping": []
+  },
+  {
+    "name": "a proxy only a dialer goes through, however far",
+    "groups": [{"name": "Pick", "type": "select", "proxies": ["DIRECT"], "definition": {}}],
+    "rules": ["Far"],
+    "proxies": ["Near", "Middle", "Far", "Elsewhere"],
+    "profile": [],
+    "dialers": {"3": "Middle", "2": "Near"},
+    "named": ["Near", "Middle", "Far"],
+    "looping": []
+  },
+  {
+    "name": "a proxy only a DNS server goes out through",
+    "groups": [{"name": "Pick", "type": "select", "proxies": ["DIRECT"], "definition": {}}],
+    "overrides": {"dns": {"enable": true, "nameserver": ["1.1.1.1#Way%201"]}, "dns-override-keys": ["enable", "nameserver"]},
+    "proxies": ["Way 1", "Elsewhere"],
+    "profile": [],
+    "dialers": {},
+    "named": ["Way 1"],
+    "looping": []
+  },
+  {
+    "name": "a proxy only the NTP goes out through",
+    "groups": [{"name": "Pick", "type": "select", "proxies": ["DIRECT"], "definition": {}}],
+    "overrides": {"ntp": {"enable": true, "dialer-proxy": "Way"}, "ntp-override-keys": ["enable", "dialer-proxy"]},
+    "proxies": ["Way", "Elsewhere"],
+    "profile": [],
+    "dialers": {},
+    "named": ["Way"],
+    "looping": []
+  },
+  {
+    "name": "a proxy only Tailscale goes out through",
+    "groups": [{"name": "Pick", "type": "select", "proxies": ["DIRECT"], "definition": {}}],
+    "overrides": {"tailscale-dialer-proxy": "Way"},
+    "proxies": ["Way", "Elsewhere"],
+    "profile": [],
+    "dialers": {},
+    "named": ["Way"],
+    "looping": []
+  },
+  {
+    "name": "a rule that goes to a group of a proxy's name",
+    "groups": [{"name": "Pick", "type": "select", "proxies": ["DIRECT"], "definition": {}}],
+    "rules": ["Pick"],
+    "proxies": ["Pick", "Elsewhere"],
+    "profile": [],
+    "dialers": {},
+    "named": [],
+    "looping": []
+  }
+]

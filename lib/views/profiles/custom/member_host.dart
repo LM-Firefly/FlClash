@@ -12,8 +12,9 @@ import 'package:riverpod/misc.dart' show ProviderListenable;
 /// `proxies` names a group's proxies, `use` its providers, `use-position` where
 /// those sit among the proxies, and `filter` what of the providers' proxies it
 /// takes. `exclude-filter` drops whatever matches it, named members too.
-/// The include-all keys take in only the local proxies and providers some group
-/// of the profile names, since the config declares no others.
+/// `include-all-proxies` takes in the local proxies the config declares, the
+/// profile's own and those some group names, and
+/// `include-all-providers` every provider the profile has added.
 enum MemberKind {
   proxy,
   provider,
