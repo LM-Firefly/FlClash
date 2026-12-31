@@ -35,6 +35,8 @@ struct Inner {
     outbox: Option<UnboundedSender<Vec<u8>>>,
     seen: Vec<(String, Json)>,
     next: HashMap<&'static str, VecDeque<Answer>>,
+    /// Before `next`, for a call with these params.
+    next_of: Vec<(&'static str, Json, Answer)>,
     /// Once `next` has no more.
     always: HashMap<&'static str, Json>,
     /// The last call of each method.
@@ -63,6 +65,11 @@ impl Script {
     pub fn next(&self, method: &'static str, answer: Answer) {
         let mut inner = lock(&self.0);
         inner.next.entry(method).or_default().push_back(answer);
+    }
+
+    /// For calls that may come in any order.
+    pub fn next_of(&self, method: &'static str, params: Json, answer: Answer) {
+        lock(&self.0).next_of.push((method, params, answer));
     }
 
     pub fn always(&self, method: &'static str, result: Json) {
@@ -141,8 +148,11 @@ impl Script {
         };
         inner.stream(id).credit = params["credit"].as_u64().unwrap_or(DEFAULT_CREDIT.into());
         inner.ids.insert(method.clone(), id);
-        let next = inner.next.get_mut(method.as_str());
-        let answer = next.and_then(VecDeque::pop_front).unwrap_or_else(|| {
+        let mut of = inner.next_of.iter();
+        let at = of.position(|(of, with, _)| *of == method && *with == params);
+        let next = at.map(|at| inner.next_of.remove(at).2);
+        let next = next.or_else(|| inner.next.get_mut(method.as_str())?.pop_front());
+        let answer = next.unwrap_or_else(|| {
             let always = inner.always.get(method.as_str()).cloned();
             Answer::Result(always.unwrap_or_else(|| usual(&method, id)))
         });

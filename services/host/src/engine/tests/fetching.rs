@@ -164,8 +164,11 @@ async fn those_that_failed_are_named() {
     let app = running(&rows()).await;
     let updating = ApiError::conflict("updating", "it is under way");
     let failed = ApiError::internal("no");
-    app.core.next("geo.update", Answer::Error(updating.clone()));
-    app.core.next("geo.update", Answer::Error(failed.clone()));
+    for (kind, error) in [("MMDB", &updating), ("ASN", &failed)] {
+        let answer = Answer::Error(error.clone());
+        app.core
+            .next_of("geo.update", json!({"type": kind}), answer);
+    }
     let failures = app.answer("resources.update_all", json!({})).await.unwrap();
     let data = serde_json::to_value(ErrorData::Internal).unwrap();
     let failure = json!({"item": "geo_resource_ASN", "message": "no", "data": data});
