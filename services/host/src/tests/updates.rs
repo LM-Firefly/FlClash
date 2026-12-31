@@ -32,6 +32,8 @@ use crate::updates::downloads::Mark;
 use crate::updates::{seconds, After, Due, Item, New, Now, Updates};
 use crate::worker::Worker;
 
+mod saved;
+
 const PLAIN: &str = "plain";
 const ICON: &str = "icon";
 const ENCRYPTED: &str = "-----BEGIN AGE ENCRYPTED FILE-----";
