@@ -102,6 +102,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String usageFirstShown(Object count) {
+    return 'Only the first $count are shown';
+  }
+
+  @override
+  String get usageRatio => 'Share';
+
+  @override
   String get usageAllApps => 'All apps';
 
   @override
@@ -135,7 +143,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get usageOffDesc =>
-      'Turn on to record usage by app, domain and node. The data stays on this device.';
+      'Turn on to record usage by domain, node and more. The data stays on this device.';
 
   @override
   String get usageNotRecording => 'Not recording';
@@ -150,13 +158,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trafficUsage => 'Traffic usage';
 
   @override
+  String get usageRecentDesc => 'Usage over the last 7 days';
+
+  @override
   String get networkSpeed => 'Network speed';
 
   @override
   String get outboundMode => 'Outbound mode';
 
   @override
-  String get noProfileDirect => 'No profile, all traffic goes direct';
+  String get proxyGroupsAfterProfile => 'Add a profile to see them here';
+
+  @override
+  String get proxyGroupsNotInDirect => 'Not used in Direct mode';
+
+  @override
+  String get shownAfterStart => 'Start to see them here';
+
+  @override
+  String get readFailed => 'Couldn\'t read';
 
   @override
   String get serviceStatus => 'Service status';
@@ -211,9 +231,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get expireTime => 'Expiration time';
-
-  @override
-  String get nullProfileDesc => 'Add a profile to get started';
 
   @override
   String get settings => 'Settings';
@@ -273,9 +290,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tailscale => 'Tailscale';
 
   @override
-  String get tunDesc => 'TUN works only in administrator mode.';
-
-  @override
   String get minimizeOnExit => 'Minimize on exit';
 
   @override
@@ -292,9 +306,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logcat => 'Logcat';
-
-  @override
-  String get logcatDesc => 'Turning off Logcat hides the logs entry.';
 
   @override
   String get autoCheckUpdate => 'Auto check for updates';
@@ -409,6 +420,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importFromLink => 'Import from link';
 
   @override
+  String get localImportPermissionDenied =>
+      'Accessing the local network needs the Nearby devices permission. Turn it on in the app\'s settings.';
+
+  @override
   String get sendFromPhone => 'Send from phone';
 
   @override
@@ -418,10 +433,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sendFromPhoneNoNetwork =>
       'This device is not connected to a local network';
-
-  @override
-  String get sendFromPhonePermissionDenied =>
-      'Receiving a link from your phone needs the Nearby devices permission, which lets FlClash reach the local network. Turn it on in the app\'s settings.';
 
   @override
   String get sendFromPhonePageTitle => 'Send a link to FlClash';
@@ -440,8 +451,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendFromPhoneConfirmTitle => 'Import the link from your phone?';
 
   @override
-  String get shareQrcodeTip =>
-      'Scan with FlClash on another device to import this profile.';
+  String get shareQrcodeTip => 'Scan with FlClash on another device to import.';
 
   @override
   String get qrcodeTooLongTip =>
@@ -453,6 +463,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String createProfileFromUrlTip(Object url) {
     return 'Do you want to create a profile from $url?';
+  }
+
+  @override
+  String addModuleFromUrlTip(Object url) {
+    return 'Do you want to add a module from $url?';
   }
 
   @override
@@ -497,6 +512,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String selectedCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get port => 'Port';
 
   @override
@@ -515,6 +540,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String systemProxyFailed(Object reason) {
     return 'Failed to set the system proxy: $reason';
   }
+
+  @override
+  String get systemProxyNeedsAdmin =>
+      'System proxy not changed: this Mac asks for an administrator password. Turn that option off in System Settings > Privacy & Security > Advanced.';
 
   @override
   String get developerNoSystemChanges => 'Does not change system settings';
@@ -561,6 +590,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to save the change; it has been rolled back';
 
   @override
+  String filesNotPutBack(Object details) {
+    return 'Some files could not be put back. An arrow points to where the original is kept.\n\n$details';
+  }
+
+  @override
   String get tip => 'Tip';
 
   @override
@@ -571,21 +605,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupSuccess => 'Backup successful';
-
-  @override
-  String get noInfo => 'No info';
-
-  @override
-  String get pleaseBindWebDAV => 'Please bind WebDAV';
-
-  @override
-  String get bind => 'Bind';
-
-  @override
-  String get connectivity => 'Connectivity: ';
-
-  @override
-  String get webDAVConfiguration => 'WebDAV configuration';
 
   @override
   String get address => 'Address';
@@ -619,9 +638,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unknown => 'Unknown';
 
   @override
-  String get country => 'Region';
-
-  @override
   String get search => 'Search';
 
   @override
@@ -643,9 +659,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get externalControllerCorsDesc =>
       'Web dashboards can connect from other sites.';
-
-  @override
-  String get ipv6Desc => 'IPv6 traffic is received only while IPv6 is on.';
 
   @override
   String get app => 'App';
@@ -675,16 +688,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureOverview => 'Capture overview';
 
   @override
-  String get captureSnapshot => 'HTTP snapshot';
-
-  @override
-  String get captureUnread => 'HTTP not read yet';
-
-  @override
   String get captureRecording => 'Capturing';
 
   @override
-  String get captureInactive => 'HTTP capture off';
+  String get captureNotReady => 'Not ready';
+
+  @override
+  String get captureNeedsCertificate =>
+      'Trust the certificate to decrypt HTTPS';
+
+  @override
+  String get captureNeedsHost => 'Add a host to start recording';
+
+  @override
+  String get captureNoHost => 'No host yet';
+
+  @override
+  String get captureTurnOn => 'Turn on HTTP capture';
+
+  @override
+  String get captureTurnOnTip =>
+      'HTTPS decryption will be turned on too. FlClash will be able to read everything sent to the decrypted hosts, cookies and passwords included.';
+
+  @override
+  String get captureTurnOff => 'Turn off HTTP capture';
+
+  @override
+  String captureTurnOffTip(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recorded HTTP requests',
+      one: '1 recorded HTTP request',
+    );
+    return '$_temp0 will be cleared.';
+  }
 
   @override
   String get captureLive => 'Live now';
@@ -773,7 +811,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count active connections will close.',
       one: '1 active connection will close.',
     );
-    return '$_temp0 Apps using them reconnect on their own, though downloads and calls in progress may drop.';
+    return '$_temp0 Downloads and calls in progress may drop.';
   }
 
   @override
@@ -787,6 +825,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionsDecrypted => 'Decrypted';
+
+  @override
+  String get connectionsUndecrypted => 'Not decrypted';
+
+  @override
+  String get connectionsDecryptionFailed => 'Decryption failed';
+
+  @override
+  String get connectionNoRequest => 'No request';
+
+  @override
+  String get mitmNoRequestTip =>
+      'The connection was decrypted, but it ended before the app sent a request. The app may have opened it ahead of time, or may not accept being decrypted. If the app misbehaves, try excluding this host.';
+
+  @override
+  String get undecryptedMemory =>
+      'Memory was short, so the connection was passed on without being decrypted.';
+
+  @override
+  String get undecryptedSessions =>
+      'As many connections as allowed were being decrypted, so this one was passed on without being decrypted.';
+
+  @override
+  String get undecryptedUntrusted =>
+      'No certificate this device trusts was in use, so the connection was not decrypted.';
+
+  @override
+  String get undecryptedSilent =>
+      'Not enough data arrived in time, so the connection was passed on without being decrypted.';
+
+  @override
+  String get undecryptedNotHttp =>
+      'No HTTPS or HTTP that can be decrypted was recognized, so the connection was passed on without being decrypted.';
+
+  @override
+  String get undecryptedProtocol =>
+      'The app asked only for protocols that cannot be decrypted, so the connection was passed on as it was.';
+
+  @override
+  String get undecryptedUnlisted =>
+      'The server name the app sent is not in the hostname list, so the connection was not decrypted.';
+
+  @override
+  String get undecryptedCut =>
+      'The handshake with the server did not complete, so the connection was passed on without being decrypted.';
+
+  @override
+  String get undecryptedUnaccepted =>
+      'The server’s certificate or TLS did not pass the check, so the connection was passed on without being decrypted.';
+
+  @override
+  String get undecryptedUnfinished =>
+      'The handshake with the app did not complete. The app may not accept the certificate, may have disconnected, or may not have answered in time. If the app misbehaves, try excluding this host.';
+
+  @override
+  String get undecryptedUnsigned =>
+      'No certificate could be made for this host, so the connection was closed.';
+
+  @override
+  String get undecryptedOther => 'The connection was not decrypted.';
 
   @override
   String get connectionRuleGlobal => 'Global mode';
@@ -842,6 +940,98 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lookup => 'Lookup';
+
+  @override
+  String get lookupHint => 'Domain, IP or URL';
+
+  @override
+  String lookupText(Object text) {
+    return 'Look up “$text”';
+  }
+
+  @override
+  String get lookupIdle => 'Look up a domain or IP';
+
+  @override
+  String get lookupIdleTip =>
+      'See the rule it matches, the proxy it goes through and the addresses it resolves to';
+
+  @override
+  String get lookupPaste => 'Paste and look up';
+
+  @override
+  String get lookupInvalid => 'Cannot look this up';
+
+  @override
+  String get lookupInvalidTip => 'Enter a domain, IP or URL';
+
+  @override
+  String get lookupStoppedTip => 'Start it to look things up';
+
+  @override
+  String get lookupPending => 'Looking up';
+
+  @override
+  String get lookupRuleFailed => 'Rule lookup failed';
+
+  @override
+  String get lookupNoRule => 'No rule matched';
+
+  @override
+  String get lookupRulePosition => 'Position';
+
+  @override
+  String get lookupJudgedBy => 'Address judged by';
+
+  @override
+  String get lookupRejected => 'Rejected';
+
+  @override
+  String lookupUnknown(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rules may match first',
+      one: '1 rule may match first',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String lookupUnknownNeeds(Object needs) {
+    return 'Depends on $needs';
+  }
+
+  @override
+  String get lookupUnknownRules => 'Rules that may match first';
+
+  @override
+  String get lookupUnknownTip =>
+      'These rules come earlier, but only a real connection can decide them. The result assumes none of them matches.';
+
+  @override
+  String get lookupNeedProcess => 'the app';
+
+  @override
+  String get lookupNeedSource => 'the source device';
+
+  @override
+  String get lookupNeedInbound => 'the inbound';
+
+  @override
+  String get lookupNeedHttp => 'the request content';
+
+  @override
+  String get lookupNeedScript => 'the script result';
+
+  @override
+  String get lookupNeedSeparator => ', ';
+
+  @override
+  String get lookupNoAddress => 'No addresses';
+
+  @override
   String get handshake => 'Handshake';
 
   @override
@@ -888,7 +1078,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get conditionTip =>
-      'Conditions on one field match any of them, on different fields all. Search takes the same form, as in host:github.com -app:chrome.';
+      'Search takes the same form, as in host:github.com -app:chrome.';
 
   @override
   String get conditionNotContains => 'Excludes';
@@ -919,20 +1109,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conditionOr => 'or';
 
   @override
-  String get selectConnection => 'Select a connection';
-
-  @override
-  String get selectConnectionHint =>
-      'Its timeline, HTTP requests and connection details appear here';
-
-  @override
-  String get selectDnsQuery => 'Select a query';
-
-  @override
-  String get selectDnsQueryHint =>
-      'Its answers, upstream and related connections appear here';
-
-  @override
   String get relatedConnections => 'Related connections';
 
   @override
@@ -945,10 +1121,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String dnsQueryAskedBy(String initiator) {
     return 'Asked by $initiator';
   }
-
-  @override
-  String get dnsConditionTip =>
-      'Conditions on one field match any of them, on different fields all.';
 
   @override
   String dnsConditionValuesIn(String field) {
@@ -1090,10 +1262,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backgroundBlur => 'Background blur';
 
   @override
-  String get listIcons => 'List icons';
+  String get filledIcons => 'Filled icons';
 
   @override
-  String get filledIcons => 'Filled icons';
+  String get dividedList => 'Dividers';
+
+  @override
+  String get spacedList => 'Spaced';
 
   @override
   String get liquidGlass => 'Liquid Glass';
@@ -1196,6 +1371,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleSetEmptyTip => 'The rule set has no usable entries';
 
   @override
+  String get downloadWithoutConfigTip =>
+      'The current profile isn\'t in effect, so nothing can be downloaded for now. Fix it or switch profiles first';
+
+  @override
   String get ruleSetInvalidTip => 'This file cannot be read as a rule set';
 
   @override
@@ -1233,7 +1412,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forceDomainDesc =>
-      'Force domains are sniffed too; other connections that already have a domain are left alone.';
+      'Of the connections that already have a domain, only those to force domains are sniffed.';
 
   @override
   String get skipDomain => 'Skip domains';
@@ -1267,8 +1446,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addSettingEntry => 'Add setting';
 
   @override
-  String get profileSettingsDesc =>
-      'Applies to this profile only; anything not added uses its default.';
+  String get profileSettingsDesc => 'Anything not added uses its default.';
 
   @override
   String get healthCheck => 'Health check';
@@ -1283,7 +1461,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get status => 'Status';
 
   @override
-  String get statusDesc => 'With DNS off, the system DNS is used.';
+  String get statusDesc =>
+      'While off, the built-in DNS settings are used and the settings below have no effect.';
 
   @override
   String get respectRules => 'Respect rules';
@@ -1484,7 +1663,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hotkeyDesc =>
-      'Global hotkeys work even while the window is hidden. Tap an action to record its key combination.';
+      'Tap an action to record its key combination. It works even while the window is hidden.';
 
   @override
   String get hotkeyNotSet => 'Not set';
@@ -1720,13 +1899,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryProcess => 'Process memory';
 
   @override
-  String get memoryTailscale => 'Tailscale (including Go runtime)';
-
-  @override
-  String get memoryGoNote =>
-      'The Go runtime reports this Tailscale value. The system measures memory differently.';
-
-  @override
   String get memoryBuffers => 'Idle shared buffers';
 
   @override
@@ -1748,56 +1920,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryScriptNetwork => 'Scripts and network';
 
   @override
-  String get memoryRx => 'Packets received';
-
-  @override
-  String get memoryDrop => 'Dropped packets';
-
-  @override
-  String get memoryTxErrors => 'Send errors';
-
-  @override
-  String get memoryHijack => 'DNS interceptions';
-
-  @override
-  String get memoryIcmp => 'ICMP echoes';
-
-  @override
-  String get memoryTcpActive => 'Active TCP connections';
-
-  @override
-  String get memoryTcpAccepted => 'TCP connections accepted';
-
-  @override
-  String get memoryTcpRefused => 'TCP connections refused';
-
-  @override
-  String get memoryUdpSessions => 'UDP sessions';
-
-  @override
-  String get memoryUdpPackets => 'UDP packets received';
-
-  @override
-  String get memoryUdpReplies => 'UDP replies';
-
-  @override
-  String get memoryUdpOversize => 'Oversized UDP packets';
-
-  @override
-  String get memoryRuntime => 'Tokio runtime';
-
-  @override
-  String get memoryWorkers => 'Worker threads';
-
-  @override
-  String get memoryTasks => 'Live tasks';
-
-  @override
-  String get memoryQueue => 'Global ready queue';
-
-  @override
   String get memoryEstimateDesc =>
-      'Estimated from process resident memory; it may differ from what the system reports.';
+      'Estimated; it may differ from what the system reports.';
 
   @override
   String get memoryReleased => 'Memory release requested';
@@ -1836,7 +1960,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportFile => 'Export file';
 
   @override
-  String get cacheCorrupt => 'The cache is corrupted. Clear it?';
+  String get settingsDamaged =>
+      'The settings are damaged. Resetting deletes all of them; profiles, rules and scripts are kept. Without a reset the app exits.';
+
+  @override
+  String get settingsDamagedWithProfiles =>
+      'The settings are damaged. Resetting deletes all of them and the profiles. Without a reset the app exits.';
+
+  @override
+  String get settingsNotSaved => 'The settings were not saved';
 
   @override
   String get detectionTip => 'Relies on a third-party API; for reference only';
@@ -1891,6 +2023,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get applied => 'Applied';
+
+  @override
+  String get cannotImport => 'Cannot be imported';
 
   @override
   String get cannotSave => 'Can\'t save';
@@ -1972,7 +2107,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String crashDetectedTip(Object name) {
-    return 'The app failed to finish launching twice in a row. To break the loop, the profile $name has been deselected and automatic setup was skipped. You can select it again at any time.';
+    return 'The app failed to finish launching twice in a row, so the profile $name has been deselected. You can select it again.';
   }
 
   @override
@@ -1980,7 +2115,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get launchInterruptedTip =>
-      'The app exited unexpectedly while it was starting up last time. Automatic setup was skipped for this launch; you can start it manually to retry.';
+      'The app exited unexpectedly during its last launch, so automatic setup was skipped. You can start it manually.';
 
   @override
   String get clearData => 'Clear data';
@@ -2002,15 +2137,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noNetworkApp => 'No-network apps';
-
-  @override
-  String get restoreStrategy => 'Restore strategy';
-
-  @override
-  String get restoreStrategyOverride => 'Override';
-
-  @override
-  String get restoreStrategyCompatible => 'Compatible';
 
   @override
   String get logsTest => 'Logs test';
@@ -2080,7 +2206,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteTip(Object label) {
-    return 'Are you sure you want to delete this $label?';
+    return 'Are you sure you want to delete this item ($label)?';
   }
 
   @override
@@ -2197,9 +2323,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dnsHijacking => 'DNS hijacking';
 
   @override
-  String get coreStatus => 'Core status';
-
-  @override
   String get appendSystemDns => 'Append system DNS';
 
   @override
@@ -2209,11 +2332,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addedRules => 'Added rules';
 
   @override
-  String get addedRulesAfterScript =>
-      'Inserted after the script runs, ahead of the profile\'s rules';
+  String get addedRulesAfterScript => 'Ahead of the profile\'s rules';
 
   @override
-  String get controlGlobalAddedRules => 'Control global added rules';
+  String get globalRules => 'Global rules';
 
   @override
   String get quickActions => 'Quick actions';
@@ -2241,15 +2363,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get extendScript => 'Extend script';
-
-  @override
-  String get goToConfigureScript => 'Go to script configuration';
-
-  @override
-  String get goToConfigureAddedRules => 'Go to added rules configuration';
-
-  @override
-  String get editGlobalRules => 'Edit global rules';
 
   @override
   String get confirmForceCrashCore =>
@@ -2413,6 +2526,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This backup comes from a newer version of the app. Update the app before restoring it';
 
   @override
+  String get backupUnreadable =>
+      'Some of this backup can\'t be read, so it can\'t be restored';
+
+  @override
   String get networkTimeoutError =>
       'The request timed out. Check your network or proxy, then try again';
 
@@ -2432,7 +2549,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Secure connection failed. The server\'s certificate may be invalid, or the connection is being intercepted';
 
   @override
-  String get networkCancelledError => 'The request was cancelled';
+  String get networkTlsUnsupportedError =>
+      'The server\'s encryption is too old for a secure connection';
 
   @override
   String networkAccessDeniedError(Object code) {
@@ -2467,6 +2585,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get invalidBackupFile => 'Invalid backup file';
 
   @override
+  String get backupFileUnreadable => 'This file can\'t be read';
+
+  @override
   String backupTooManyFiles(Object count) {
     return 'Backup exceeds the limit of $count files';
   }
@@ -2489,10 +2610,152 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreSuccess => 'Restore successful';
 
   @override
-  String get restoreOnlyConfig => 'Restore profiles only';
+  String get backupToFile => 'Back up to a file';
 
   @override
-  String get restoreAllData => 'Restore all data';
+  String get restoreFromFile => 'Restore from a file';
+
+  @override
+  String lastBackupTime(Object time) {
+    return 'Last backup: $time';
+  }
+
+  @override
+  String get backUpNow => 'Back up now';
+
+  @override
+  String get packingBackup => 'Packing';
+
+  @override
+  String get uploadingBackup => 'Uploading';
+
+  @override
+  String get backupDone => 'Backup complete';
+
+  @override
+  String get backupFailed => 'Backup failed';
+
+  @override
+  String get cannotConnect => 'Can\'t connect';
+
+  @override
+  String get backupsFromLastTime =>
+      'The list is from the last time it was read';
+
+  @override
+  String get noAccount => 'No account added';
+
+  @override
+  String get noWebDavAccount => 'No WebDAV account yet';
+
+  @override
+  String get noBackups => 'No backups yet';
+
+  @override
+  String get noBackupsDesc =>
+      'A backup holds your profiles and the app settings';
+
+  @override
+  String get addAccount => 'Add account';
+
+  @override
+  String get editAccount => 'Edit account';
+
+  @override
+  String get removeAccount => 'Remove account';
+
+  @override
+  String get removeAccountTip => 'The backups on the server are kept.';
+
+  @override
+  String get selectBackups => 'Select';
+
+  @override
+  String selectedBackups(num count) {
+    return '$count selected';
+  }
+
+  @override
+  String get refreshBackups => 'Refresh';
+
+  @override
+  String get refreshingBackups => 'Refreshing';
+
+  @override
+  String get thisMonth => 'This month';
+
+  @override
+  String get restoreBackup => 'Restore backup';
+
+  @override
+  String get restoreContent => 'What to restore';
+
+  @override
+  String get restoreAll => 'All data';
+
+  @override
+  String get restoreAllDesc => 'Profiles and app settings';
+
+  @override
+  String get restoreOnlyProfiles => 'Profiles only';
+
+  @override
+  String get restoreOnlyProfilesDesc => 'App settings stay as they are';
+
+  @override
+  String get restoreReplacesDesc =>
+      'The profiles, proxies, rules, scripts and modules here are replaced by those in the backup. What it doesn\'t have is deleted';
+
+  @override
+  String get restoreChangedNothing => 'Your current data is unchanged';
+
+  @override
+  String deleteBackups(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count backups',
+      one: '1 backup',
+    );
+    return 'Delete $_temp0?';
+  }
+
+  @override
+  String get deleteBackupsTip =>
+      'They are deleted from the server and can\'t be recovered.';
+
+  @override
+  String backupsLeft(num count, Object reason) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count backups were not deleted',
+      one: '1 backup was not deleted',
+    );
+    return '$_temp0: $reason';
+  }
+
+  @override
+  String get webDavWrongLogin => 'The account or password is incorrect';
+
+  @override
+  String get webDavWrongAddress =>
+      'There is nothing at this address. Check that it is right';
+
+  @override
+  String get webDavFull => 'The server is out of space';
+
+  @override
+  String get webDavUnsupported =>
+      'The server does not support WebDAV at this address';
+
+  @override
+  String get webDavNameTaken =>
+      'Another device backed up at the same moment. Try again';
+
+  @override
+  String get backupBusy =>
+      'Another backup or restore is still running. Try again once it is done';
 
   @override
   String get addProfile => 'Add profile';
@@ -2539,19 +2802,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'Helper service unavailable; TUN mode cannot be enabled. Reinstall FlClash to restore it.';
 
   @override
-  String get helperInsecureDirTip =>
-      'The folder the Helper is copied to (FlClashHelperService under Program Files) can be modified by other accounts, so the Helper service cannot be registered. Check that folder\'s permissions and try again.';
-
-  @override
   String get tunAuthorizationFailed =>
       'TUN could not be authorized, so it is not used in this run.';
+
+  @override
+  String get portableCopying =>
+      'Copying the data of the installed FlClash to the portable folder. This can take a few minutes.';
+
+  @override
+  String get portableInUse =>
+      'Another FlClash is running. Exit it, then start this one again.';
+
+  @override
+  String get portableNotCopied =>
+      'The data of the FlClash installed before couldn\'t be copied to the portable folder. The next start tries again.';
+
+  @override
+  String get portableNotWritable =>
+      'FlClash can\'t write to the portable folder beside the program. Move FlClash to a folder you can write to and start it again.';
+
+  @override
+  String get portableTunUnavailable =>
+      'TUN can\'t be used because the portable folder doesn\'t belong to your Windows account. Move FlClash to a local drive, or run it as administrator.';
 
   @override
   String get sudoPasswordTitle => 'Enter your password for sudo';
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows refused to run FlClashCore.exe (error $code). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow FlClash in that policy or turn it off, then try again.';
+    return 'Windows refused to run FlClashCore.exe (error $code). Allow FlClash in Smart App Control, AppLocker or a similar policy, then try again.';
   }
 
   @override
@@ -2568,8 +2847,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get disableUDP => 'Disable UDP';
 
   @override
-  String get confirmDeleteProxyGroup =>
-      'Are you sure you want to delete this proxy group?';
+  String confirmDeleteProxyGroup(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Delete the selected proxy groups? Whatever uses them will change too.',
+      one: 'Delete this proxy group? Whatever uses it will change too.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get ruleEmpty => 'Rule is empty';
@@ -2623,9 +2910,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get iconUrl => 'Icon URL';
 
   @override
-  String get iconRecords => 'Icon records';
-
-  @override
   String get custom => 'Custom';
 
   @override
@@ -2649,10 +2933,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ruleActionIpCidrDesc => 'Match an IP address range';
-
-  @override
-  String get ruleActionIpCidr6Desc =>
-      'Match an IP address range; IP-CIDR6 is just an alias';
 
   @override
   String get ruleActionIpSuffixDesc => 'Match an IP suffix range';
@@ -2731,8 +3011,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Match the DSCP mark (tproxy UDP inbound only)';
 
   @override
-  String get ruleActionRuleSetDesc =>
-      'Reference a rule set; requires rule-providers';
+  String get ruleActionUrlRegexDesc =>
+      'Match the URL of a request; HTTPS only where it is decrypted';
+
+  @override
+  String get ruleActionUserAgentDesc =>
+      'Match the User-Agent of a request with * and ?; HTTPS only where it is decrypted';
+
+  @override
+  String get ruleActionScriptDesc => 'Let the rule script of this name decide';
+
+  @override
+  String get ruleActionRuleSetDesc => 'Reference a rule set';
 
   @override
   String get ruleActionAndDesc => 'Logical rule AND';
@@ -2748,7 +3038,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Match into a sub-rule; mind the parentheses';
 
   @override
-  String get ruleActionMatchDesc => 'Match all requests, no conditions needed';
+  String get ruleActionMatchDesc => 'Match all requests';
 
   @override
   String get contentNotEmpty => 'Content cannot be empty';
@@ -2791,6 +3081,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invalidDscpContent => 'A DSCP mark cannot exceed 63';
+
+  @override
+  String get invalidUnquotedContent =>
+      'Content with a comma must be in double quotes';
 
   @override
   String vpnAddress(Object family) {
@@ -2837,53 +3131,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String locationPermissionGuide(Object appName) {
-    return '1. Open System Settings > Privacy & Security\n2. Choose Location Services\n3. Find and check $appName in the list\n\nWhen you are done, return to the app to continue. Thank you for your cooperation.';
+    return '1. Open System Settings > Privacy & Security\n2. Choose Location Services\n3. Find and check $appName in the list';
   }
-
-  @override
-  String get prerequisites => 'Prerequisites';
 
   @override
   String get ignoreBatteryOptimization => 'Ignore battery optimization';
 
   @override
-  String get locationPermission => 'Location permission';
-
-  @override
-  String get locationPermissionDesc =>
-      'The system requires location permission to read the Wi-Fi name. On Android choose \"Allow all the time\", otherwise the Wi-Fi name cannot be read while the app is in the background.';
-
-  @override
-  String get excludeSsids => 'Exclude SSIDs';
-
-  @override
-  String get excludeSsidsDesc =>
-      'When connected to Wi-Fi with an excluded SSID, the app\'s running state switches automatically.';
-
-  @override
-  String get ssidsEmpty => 'SSIDs are empty';
-
-  @override
   String get onDemand => 'On demand';
 
   @override
+  String get onDemandDesc => 'Runs or pauses by the network you are on.';
+
+  @override
+  String get onDemandRun => 'Run';
+
+  @override
+  String get onDemandPause => 'Pause';
+
+  @override
+  String get otherWifi => 'Other Wi-Fi';
+
+  @override
+  String get allWifi => 'All Wi-Fi';
+
+  @override
+  String get addWifi => 'Add Wi-Fi';
+
+  @override
+  String get wifiName => 'Wi-Fi name';
+
+  @override
+  String get cellularNetwork => 'Mobile network';
+
+  @override
+  String get wiredNetwork => 'Wired network';
+
+  @override
+  String get wifiNameUnknown => 'Cannot read the Wi-Fi name';
+
+  @override
+  String get wifiNameUnknownDesc =>
+      'The Wi-Fi networks you added take effect once location permission is granted.';
+
+  @override
+  String get wifiNameUnknownAlwaysDesc =>
+      'The Wi-Fi networks you added take effect once location permission is set to “Allow all the time”.';
+
+  @override
+  String pausedOn(Object network) {
+    return 'Paused on $network';
+  }
+
+  @override
+  String get resumesOnLeave => 'Runs again once you leave';
+
+  @override
+  String get keepRunning => 'Keep running';
+
+  @override
+  String get resumeHere => 'Keep running here';
+
+  @override
+  String get resumedOnce => 'Kept running this time';
+
+  @override
+  String get resumedUntilLeave => 'On demand again once you leave';
+
+  @override
   String get locationPermissionDeniedMessage =>
-      'Location permission was denied, so the current Wi-Fi name cannot be read. Please enable location permission manually in system settings.';
+      'Reading the Wi-Fi name needs location permission. Turn it on in system settings.';
 
   @override
-  String get addSsid => 'Add SSID';
-
-  @override
-  String get editSsid => 'Edit SSID';
-
-  @override
-  String get authorized => 'Authorized';
-
-  @override
-  String get tapToAuthorize => 'Tap to authorize';
-
-  @override
-  String get suspended => 'Suspended…';
+  String get suspended => 'Paused';
 
   @override
   String get resourceUpdateInterval => 'Auto-update interval';
@@ -3057,12 +3377,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get installedAppsPermissionRequired => 'App list permission required';
 
   @override
-  String get installedAppsPermissionDesc =>
-      'This system hides the installed app list until the permission is granted. Authorize it to configure the per-app proxy.';
-
-  @override
   String get installedAppsPermissionDeniedMessage =>
-      'The app list permission was denied, so installed apps cannot be listed. Please grant it manually in system settings.';
+      'The app list permission was denied. Turn it on in system settings.';
 
   @override
   String get outboundIp => 'Outbound IP';
@@ -3167,7 +3483,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cameraPermissionDesc =>
-      'Allow camera access in system settings to scan QR codes, or choose a QR code image from the album.';
+      'Allow camera access in system settings, or choose an image from the album.';
 
   @override
   String get cameraUnavailable => 'Camera unavailable';
@@ -3219,6 +3535,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ruleTextInvalid =>
       'The rule must start with a supported type, such as DOMAIN,example.com,DIRECT';
+
+  @override
+  String ruleOptionUnsupported(Object option) {
+    return 'The $option option is not supported';
+  }
 
   @override
   String get ruleListInvalid =>
@@ -3292,7 +3613,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customIssueNoProxySource =>
-      'No proxies or proxy providers are selected, so the core rejects this group';
+      'No proxies or proxy providers are selected';
 
   @override
   String customIssueGroupLoop(Object path) {
@@ -3325,6 +3646,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get memoryLowDisconnected =>
+      'Memory ran low, so open connections were closed. Retry anything that was interrupted.';
+
+  @override
   String scriptNotification(Object script, Object text) {
     return 'Script $script\n$text';
   }
@@ -3335,23 +3660,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String providerInUse(Object label, Object profiles) {
-    return '$label is still used by $profiles, which will not work properly once it is deleted. Are you sure you want to delete it?';
-  }
-
-  @override
-  String proxyGroupInUse(Object label) {
-    return '$label is still named by rules, proxy groups, dialer proxies, DNS or NTP in this profile, which stop working once it is deleted. Are you sure you want to delete it?';
-  }
+  String get providerInUse =>
+      'Other profiles use it and will not work properly once it is deleted. Delete it?';
 
   @override
   String proxiesRemovedTip(Object removed) {
-    return 'These proxies will be deleted: $removed. A line whose name changed counts as a new proxy, and custom profiles naming the deleted ones will flag them as missing. Apply anyway?';
-  }
-
-  @override
-  String proxiesReplacedTip(Object removed, Object added) {
-    return 'These proxies will be deleted: $removed. These will be added: $added. A line whose name changed counts as a new proxy, and custom profiles naming the deleted ones will flag them as missing. Apply anyway?';
+    return 'This deletes $removed, renamed ones included. Profiles that use them will be missing proxies. Apply anyway?';
   }
 
   @override
@@ -3427,7 +3741,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      'FlClash ran into an error while starting and can\'t continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again.';
+      'FlClash ran into an error while starting. If it keeps happening, clearing the data usually lets the app start again.';
+
+  @override
+  String get noSharedDirectory =>
+      'This app was signed without a usable App Group, so it cannot start. Sign the app and its extensions again with provisioning profiles that include App Groups and Network Extensions.';
 
   @override
   String get errorDetails => 'Error details';
@@ -3437,11 +3755,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearDataAndExitTip =>
-      'This deletes all profiles, settings, and local data, then closes the app. Open it again to start fresh.';
+      'This deletes all profiles, settings, and local data, then closes the app.';
 
   @override
   String clearDataFailed(Object detail) {
     return 'Couldn\'t clear the data: $detail';
+  }
+
+  @override
+  String resetSettingsFailed(Object detail) {
+    return 'Couldn\'t reset the settings: $detail';
+  }
+
+  @override
+  String settingsNotCleared(Object error) {
+    return 'Clearing the data was interrupted: $error\n\nClose other programs that may be using these settings, then start FlClash again. If that doesn\'t help, restart the computer.';
   }
 
   @override
@@ -3495,8 +3823,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Added entries replace every profile’s own setting.';
 
   @override
+  String get generalOverrideTitle => 'Override';
+
+  @override
   String get profileTunSettingsDesc =>
-      'For this profile only; wins over the TUN overrides in network settings.';
+      'Wins over the TUN overrides in network settings.';
 
   @override
   String settingsCount(num count) {
@@ -3634,9 +3965,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginPassword => 'Plugin password';
 
   @override
-  String get pluginCipher => 'Plugin cipher';
-
-  @override
   String get privateKey => 'Private key';
 
   @override
@@ -3647,9 +3975,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get preSharedKey => 'Pre-shared key';
-
-  @override
-  String get secretKey => 'Key';
 
   @override
   String get transport => 'Transport';
@@ -3821,9 +4146,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tcpOnly => 'TCP only';
 
   @override
-  String get statistics => 'Statistics';
-
-  @override
   String get quicVersions => 'QUIC versions';
 
   @override
@@ -3876,6 +4198,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ageSecretKeyRequiredTip =>
       'This profile is encrypted with age and needs an age secret key to decrypt';
+
+  @override
+  String get ageSecretKeyInvalid => 'The key format is not correct';
+
+  @override
+  String get ageUndecryptable =>
+      'Cannot decrypt with this key. Check the key or the file.';
 
   @override
   String get currentOutboundDesc =>
@@ -3975,19 +4304,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get proxyGroupsAfterStart =>
-      'Groups show up here once the core starts';
+  String get configInvalid => 'Config error';
 
   @override
-  String get usedShort => 'used';
+  String get providerNotDownloaded => 'Not downloaded';
+
+  @override
+  String get providerAwaitsStart => 'Updates after start';
 
   @override
   String get proxyGroupsShort => 'Groups';
-
-  @override
-  String profileUpdatedAt(Object time) {
-    return 'Updated $time';
-  }
 
   @override
   String profileExpiresIn(Object date, num days) {
@@ -4043,6 +4369,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryInfoDesc => 'Memory the app and the core use';
 
   @override
+  String get dashboardSwitchDesc => 'Switch';
+
+  @override
   String get done => 'Done';
 
   @override
@@ -4070,24 +4399,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String customImportSkipped(num count) {
+  String customImportSkipped(num count, Object items) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count settings',
-      one: '1 setting',
+      other: '$count items',
+      one: '1 item',
     );
-    return 'Skipped $_temp0 the editor does not support';
+    return 'Skipped $_temp0:\n$items';
   }
 
   @override
   String get autoInclude => 'Auto-include';
 
   @override
-  String get allReferencedProxies => 'All referenced proxies';
+  String get allProfileProxies => 'All proxies of this profile';
 
   @override
-  String get allReferencedProxyProviders => 'All referenced proxy providers';
+  String get allAddedProxyProviders => 'All added proxy providers';
 
   @override
   String get clearDnsCache => 'Clear DNS cache';
@@ -4134,9 +4463,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get httpCaptureLimit => 'Maximum records';
 
   @override
-  String get httpCaptureMemoryOnly => 'Kept in memory only';
-
-  @override
   String get httpRequests => 'HTTP requests';
 
   @override
@@ -4161,10 +4487,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noHttpRequests => 'No requests yet';
-
-  @override
-  String get noHttpRequestsHint =>
-      'This connection is decrypted, and the HTTP requests on it will appear here';
 
   @override
   String get httpRequestCleared => 'This request is no longer kept';
@@ -4237,7 +4559,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get httpBodyProtobufGuess =>
-      'Read as Protobuf without its schema: field numbers only, and the types are guesses.';
+      'Read without its schema, so the field types are guesses.';
 
   @override
   String get exportHar => 'Export HAR';
@@ -4275,7 +4597,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      'FlClash will be able to read everything sent to the decrypted hosts, cookies and passwords included. Turn this on only for hosts you mean to rewrite.';
+      'FlClash will be able to read everything sent to the decrypted hosts, cookies and passwords included.';
 
   @override
   String get generateCertificate => 'Generate certificate';
@@ -4285,7 +4607,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      'The new certificate replaces the current one, which FlClash takes out of this device\'s trusted roots where it can. Every other device that trusts the current one has to install the new one.';
+      'The new certificate replaces the current one. Every other device that trusts the current one has to install the new one.';
 
   @override
   String get exportCertificate => 'Export certificate';
@@ -4313,6 +4635,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmTrustNotInstalled => 'Not installed';
+
+  @override
+  String get mitmCertificateUntrusted => 'Certificate not trusted';
 
   @override
   String get mitmTrustChecking => 'Checking…';
@@ -4364,7 +4689,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmRootUntilReboot =>
-      'No Magisk, KernelSU or APatch was found to keep the certificate. Install it again after the device restarts.';
+      'Install the certificate again after the device restarts.';
 
   @override
   String get mitmRootPendingReboot =>
@@ -4372,11 +4697,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmInstallSystemCaTip =>
-      'Root was found, so the certificate goes into the system\'s trusted certificates as a FlClash MITM CA module for Magisk, KernelSU or APatch. Every app on this device will then trust it, and anyone holding its private key could decrypt this device\'s HTTPS traffic. To undo it, regenerate the certificate or remove the module in the root manager and restart. If root is denied, it is installed as a user certificate instead.';
+      'The certificate goes into the system\'s trusted certificates as the root module FlClash MITM CA. Anyone holding its private key could decrypt this device\'s HTTPS traffic.';
 
   @override
   String get mitmInstallUserCaTip =>
-      'No root was found, so the certificate can only be installed as a user certificate. Only apps that trust user certificates, mostly browsers, are decrypted; other apps fail on the hosts you list, so leave those hosts out. On Android 11 and later you finish the install yourself in system settings.';
+      'Without root it can only be a user certificate. Only apps that trust user certificates, mostly browsers, are decrypted; other apps fail on the hosts you list.';
 
   @override
   String mitmCertificateSavedTip(Object fileName) {
@@ -4416,7 +4741,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mitmRemoveUserCertificateTip(Object name) {
-    return 'Android doesn\'t let apps remove user certificates. Remove $name in Settings under Security › Encryption & credentials › Trusted credentials › User.';
+    return 'Remove $name in Settings under Security › Encryption & credentials › Trusted credentials › User.';
   }
 
   @override
@@ -4424,7 +4749,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      'The FlClash MITM CA root module added the certificate to the system. Allow FlClash root access in your root manager and try again, or remove the module there and restart.';
+      'Allow FlClash root access in your root manager and try again, or remove the FlClash MITM CA module there and restart.';
 
   @override
   String get mitmDecryptHost => 'Decrypt this host';
@@ -4436,14 +4761,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmClientRefusedCertificate =>
-      'The client refused the certificate. Install the CA, or exclude this host if the app pins its certificate.';
+      'The app refused the certificate. It may not be installed, or the app may accept only its own. Install the certificate, or exclude this host.';
 
   @override
   String get mitmExcludeHost => 'Exclude from decryption';
 
   @override
   String mitmExcludeHostTip(Object host) {
-    return 'Add -$host to the top of the hostname list? The host is then never decrypted.';
+    return 'Stop decrypting $host?';
   }
 
   @override
@@ -4509,8 +4834,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String mitmExitProfileNote(Object name) {
-    return 'This setting applies only to “$name”. Each profile has its own setting.';
+  String mitmModuleRequirementUnknownTip(Object requirement) {
+    return 'The module requires $requirement. Whether this device meets it cannot be told, so the module is not in effect.';
+  }
+
+  @override
+  String currentProfileOnly(Object name) {
+    return 'Applies only to the current profile “$name”';
   }
 
   @override
@@ -4618,7 +4948,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmSkipRequirementUnreadable =>
-      'This line’s requirement cannot be read';
+      'Whether this line’s requirement is met cannot be told';
 
   @override
   String get mitmSkipPolicy => 'This rule’s policy names nothing';
@@ -4676,6 +5006,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmNewModule => 'New module';
+
+  @override
+  String get mitmEditModuleUrl => 'Edit URL';
+
+  @override
+  String get mitmModuleUrl => 'Subscription URL';
+
+  @override
+  String updatedAgo(Object time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get mitmModuleUpdating => 'Updating…';
+
+  @override
+  String invalidCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count invalid',
+      one: '1 invalid',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mitmAllFiles => 'All files';
+
+  @override
+  String get mitmAllScripts => 'All scripts';
 
   @override
   String get mitmAttachments => 'Attachments';
@@ -4781,10 +5142,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateFailed => 'Update failed';
 
   @override
-  String get updateDownloadTest => 'Update download test';
+  String get configNotApplied => 'The configuration could not be applied';
 
   @override
-  String get liveStatusTest => 'Live status cards test';
+  String get stopFailed => 'Could not stop';
+
+  @override
+  String get actionFailed => 'The action failed';
+
+  @override
+  String get updateDownloadTest => 'Update download test';
 
   @override
   String get updateDownloadStarted =>
@@ -4803,9 +5170,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forceRestartCoreAsk => 'Force restart the core?';
 
   @override
-  String get forceRestartCoreAskDesc => 'Connections in progress will drop';
-
-  @override
   String get stopUpdateDownloadDesc => 'What has downloaded is deleted';
 
   @override
@@ -4820,7 +5184,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateInstallPermissionDesc =>
-      'FlClash is not allowed to install apps yet, so Android would block this update. Turn on \"Install unknown apps\" for FlClash in system settings, then come back and install the update.';
+      'Turn on \"Install unknown apps\" for FlClash in system settings, then come back and install the update.';
 
   @override
   String get updateNotVerified =>
@@ -4885,13 +5249,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveStatus => 'Live status';
 
   @override
-  String get coreDisconnected => 'Core disconnected';
-
-  @override
-  String get serviceStillRunning =>
-      'The service is still running. Reconnect to the core to manage it.';
-
-  @override
   String get coreStopped => 'Core stopped';
 
   @override
@@ -4903,8 +5260,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get coreOutdatedTip =>
+      'The core is not the version this app came with. Restart the core.';
+
+  @override
+  String get hostStopped =>
+      'FlClash’s background process stopped. Restart FlClash to continue';
+
+  @override
   String get coreUnavailableTip =>
       'The core is not running. Try again once it has started.';
+
+  @override
+  String storageFailed(Object error) {
+    return 'Couldn\'t read or save the app\'s data: $error';
+  }
 
   @override
   String mixedPortReset(Object value, Object port) {
@@ -4980,6 +5350,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dnsServer => 'DNS server';
 
   @override
+  String get skippedRules => 'Rules skipped';
+
+  @override
+  String get skippedRulesDesc =>
+      'The current config has no such rule set or sub-rule, so these rules you added have no effect. One that rejects blocks nothing, and the traffic goes on to the rules after it. They return once the config has it again.';
+
+  @override
+  String lacksRuleSet(Object name) {
+    return 'No rule set $name';
+  }
+
+  @override
+  String lacksSubRule(Object name) {
+    return 'No sub-rule $name';
+  }
+
+  @override
+  String get unloadedRuleSets => 'Rule sets not loaded';
+
+  @override
+  String unloadedRuleSetsDesc(Object names) {
+    return 'Rules that use $names have no effect.';
+  }
+
+  @override
   String get serviceFaults => 'Services not started';
 
   @override
@@ -5008,8 +5403,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'TUN could not start and will not be tried again in this run.';
 
   @override
+  String get tunnelPermissionNotGranted =>
+      'VPN permission was not granted, so the VPN did not start.';
+
+  @override
   String get vpnPermissionNotGranted =>
-      'VPN permission was not granted, so the VPN did not start. An always-on VPN set for another app also blocks it.';
+      'VPN permission was not granted. An always-on VPN set for another app also blocks it.';
 
   @override
   String get vpnServiceStartFailed => 'The VPN service could not start.';
@@ -5048,13 +5447,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get owningConnection => 'Connection';
 
   @override
-  String get selectHttpRequest => 'Select a request';
-
-  @override
-  String get selectHttpRequestHint =>
-      'Its request, response and timing appear here';
-
-  @override
   String httpConditionShows(String count) {
     return 'Requests shown: $count';
   }
@@ -5065,19 +5457,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get httpConditionTip =>
-      'Conditions on one field match any of them, on different fields all.';
-
-  @override
   String get enableTailscale => 'Enable Tailscale';
 
   @override
   String get tailnetProxy => 'Upstream proxy';
-
-  @override
-  String tailnetProxyNote(Object name) {
-    return 'Tailscale uses this proxy for its own connections. This setting applies only to “$name”. Each profile has its own setting.';
-  }
 
   @override
   String get tailnetProxyNoProfile => 'Select a profile to set a proxy.';
@@ -5092,10 +5475,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tailnetThisDevice => 'This device';
 
   @override
-  String get tailnetEnableHint =>
-      'Enable Tailscale to connect to devices on your network.';
-
-  @override
   String get tailnetWaiting => 'Waiting for service';
 
   @override
@@ -5106,15 +5485,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tailnetStartHint =>
-      'Tailscale will connect automatically when the FlClash service starts.';
+      'It connects automatically when FlClash starts.';
 
   @override
   String get tailnetSuspendedDesc =>
-      'Tailscale will connect automatically when FlClash is no longer suspended.';
-
-  @override
-  String get tailnetRetryHint =>
-      'Retrying checks the Tailscale status again without restarting the connection.';
+      'It connects automatically when FlClash is no longer paused.';
 
   @override
   String get tailnetFailureHint =>
@@ -5204,11 +5579,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tailnetJoinAgain =>
-      'Tailscale will restart the connection process. You may need to sign in or request approval again.';
+      'You may need to sign in or request approval again.';
 
   @override
-  String get tailnetStopTip =>
-      'Any active Tailscale connection will end. This device won’t reconnect automatically.';
+  String get tailnetStopTip => 'Any active Tailscale connection will end.';
 
   @override
   String get tailnetSignInAgain => 'You may need to sign in again.';
@@ -5260,6 +5634,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The exit node only carries traffic that rules or proxy groups send to TAILSCALE.';
 
   @override
+  String get meshNoExitNodeNote =>
+      'Rules and proxy groups can only pick TAILSCALE once an exit node is selected.';
+
+  @override
   String get deviceName => 'Device name';
 
   @override
@@ -5281,9 +5659,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ephemeralDevice => 'Ephemeral device';
 
   @override
-  String get exitNodeLanAccess => 'Allow LAN access with an exit node';
-
-  @override
   String get signOut => 'Sign out';
 
   @override
@@ -5291,8 +5666,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This device leaves the tailnet until you sign in again.';
 
   @override
-  String get signOutAuthKeyTip =>
-      'This node’s auth key won’t be used automatically again on this device.';
+  String get signOutTailscaleKeyKept => 'The auth key is kept.';
 
   @override
   String onlineDevices(Object count) {
@@ -5324,19 +5698,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pingViaPeer(Object via) {
-    return 'Relayed by peer $via';
-  }
-
-  @override
   String get tailnetConnectedTitle => 'Tailscale connected';
 
   @override
   String get tailnetConnectingTitle => 'Connecting to Tailscale';
-
-  @override
-  String get tailnetConnectingDesc =>
-      'Getting network details from the control server.';
 
   @override
   String get tailnetSignInTitle => 'Sign in to Tailscale';
@@ -5347,6 +5712,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tailnetSignInPending => 'Getting sign-in link…';
+
+  @override
+  String get tailnetSignInWithKey => 'Sign in with auth key';
 
   @override
   String get tailnetApprovalTitle => 'Waiting for admin approval';
@@ -5376,7 +5744,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trustSubscriptionDesc =>
-      'A trusted subscription keeps its inbounds, which may be open to your local network without authentication. Trust only your own config or a source you trust.';
+      'A trusted subscription keeps its inbounds, which may be open to your local network without authentication.';
 
   @override
   String ignoredInbounds(num count) {
@@ -5414,8 +5782,679 @@ class AppLocalizationsEn extends AppLocalizations {
       'Decrypting HTTPS needs a root certificate that FlClash generates on this device.';
 
   @override
+  String get mitmRunStaleTip =>
+      'The VPN may still be using the old certificate. Restart the VPN.';
+
+  @override
+  String get mitmIosInstallSteps =>
+      'A Safari page opens and asks whether to download a profile. Allow it, then close the page.';
+
+  @override
+  String mitmIosRemainingSteps(Object name) {
+    return '1. On the first page of Settings, tap Profile Downloaded and install $name within 8 minutes.\n2. In Settings › General › About › Certificate Trust Settings, turn on full trust for $name.\n\nWith Stolen Device Protection on, install it at a familiar location.';
+  }
+
+  @override
+  String get mitmIosSettingsBackNote =>
+      'If Settings opens at this app\'s page, go back to its first page.';
+
+  @override
+  String mitmIosRemoveSteps(Object name) {
+    return 'If you installed $name, open it in Settings › General › VPN & Device Management and remove it there.';
+  }
+
+  @override
+  String get mitmIosDownloadFailed =>
+      'The Safari page did not download the certificate. Try again, or export it and open the file in Files.';
+
+  @override
+  String mitmOhosInstallSteps(Object fileName) {
+    return '1. Save $fileName where you can find it.\n2. The system\'s certificate page opens. Tap CA certificate and confirm; if it asks for a file, pick that one.';
+  }
+
+  @override
+  String mitmOhosRemoveSteps(Object name) {
+    return 'Open the system\'s certificate page and delete $name there.';
+  }
+
+  @override
+  String mitmOhosPageFailed(Object fileName) {
+    return 'The system\'s certificate page did not open. Search for “certificate” in Settings and install $fileName from there.';
+  }
+
+  @override
+  String mitmOhosRemovePageFailed(Object name) {
+    return 'The system\'s certificate page did not open. Search for “certificate” in Settings and delete $name there.';
+  }
+
+  @override
   String get generate => 'Generate';
 
   @override
   String get mitmTrustNotGenerated => 'Not generated';
+
+  @override
+  String tunnelAddressRefused(Object address) {
+    return 'The VPN address “$address” in the settings cannot be used. Change it to a valid address and prefix.';
+  }
+
+  @override
+  String tunnelRoutesExceeded(int limit, int count) {
+    return 'The system takes at most $limit VPN routes, but the settings need $count';
+  }
+
+  @override
+  String get vpnStopTimedOut =>
+      'The VPN did not stop in time and is still running.';
+
+  @override
+  String get coreTitle => 'Core';
+
+  @override
+  String get inEffect => 'In effect';
+
+  @override
+  String get notInEffect => 'Not in effect';
+
+  @override
+  String get turningOn => 'Turning on';
+
+  @override
+  String get starting => 'Starting';
+
+  @override
+  String get stopped => 'Stopped';
+
+  @override
+  String get systemProxyDown => 'System proxy failed';
+
+  @override
+  String get tunDown => 'TUN not started';
+
+  @override
+  String get systemProxyOnDesc =>
+      'Apps that follow the system proxy go through FlClash';
+
+  @override
+  String get systemProxyOffDesc =>
+      'Once on, apps that follow the system proxy go through FlClash';
+
+  @override
+  String get systemProxyPendingDesc => 'Changing the system’s network settings';
+
+  @override
+  String get systemProxyAdminDesc =>
+      'This Mac asks for an administrator password to change network settings';
+
+  @override
+  String get tunOnDesc =>
+      'Traffic of every app on this computer goes through FlClash';
+
+  @override
+  String get tunOffDesc =>
+      'Once on, traffic of every app on this computer goes through FlClash';
+
+  @override
+  String get tunPendingDesc => 'Waiting for the system to authorize it';
+
+  @override
+  String get tunRefusedDesc =>
+      'Authorization was refused, so TUN is not used in this run';
+
+  @override
+  String get tunHelperMissingDesc =>
+      'The Helper service is unavailable. Reinstall FlClash.';
+
+  @override
+  String get tunNotOwnDataDesc =>
+      'The portable folder does not belong to this Windows account';
+
+  @override
+  String get authorizeAgain => 'Authorize again';
+
+  @override
+  String get onAfterStartDesc => 'On. Takes effect once started';
+
+  @override
+  String get onWhilePausedDesc => 'On. Paused on this network';
+
+  @override
+  String get onWithoutConfigDesc => 'On. Takes effect once the profile works';
+
+  @override
+  String coreMemoryUsed(Object size) {
+    return 'Using $size of memory';
+  }
+
+  @override
+  String get corePausedDesc =>
+      'This network is set to pause. Runs again once you leave';
+
+  @override
+  String get coreWithoutConfigDesc =>
+      'The profile cannot be used, so every connection is refused';
+
+  @override
+  String get currentWifi => 'Current Wi-Fi';
+
+  @override
+  String get currentNetwork => 'Current network';
+
+  @override
+  String get appsThrough => 'Apps';
+
+  @override
+  String forceRestartDrops(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count connections will drop',
+      one: '1 connection will drop',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get asnNotDownloaded =>
+      'Not downloaded. Downloaded by itself once a rule uses ASN';
+
+  @override
+  String get geoFileMissing =>
+      'File missing. Downloaded by itself once it is needed';
+
+  @override
+  String downloadFailedReason(Object reason) {
+    return 'Download failed: $reason';
+  }
+
+  @override
+  String updateFailedReason(Object reason) {
+    return 'Update failed: $reason';
+  }
+
+  @override
+  String get addProxyProvider => 'Add proxy provider';
+
+  @override
+  String get editProxyProvider => 'Edit proxy provider';
+
+  @override
+  String get selectProfile => 'Choose a profile';
+
+  @override
+  String get unused => 'Unused';
+
+  @override
+  String get unaddedProfiles => 'Profiles not added';
+
+  @override
+  String get noProfileToAddTip => 'Add a profile on the Profiles page first';
+
+  @override
+  String confirmDeleteProxyProvider(Object name) {
+    return 'Delete “$name”? Whatever uses it will change too.';
+  }
+
+  @override
+  String get providerSourceMissing => 'The source profile no longer exists';
+
+  @override
+  String get mcpAllowLan => 'Allow LAN access';
+
+  @override
+  String get mcpAllowTailscale => 'Allow Tailscale access';
+
+  @override
+  String get mcpLocalNote => 'Only apps on this device can connect.';
+
+  @override
+  String get mcpLanNote =>
+      'The connection is not encrypted, so turn this on only in networks you trust.';
+
+  @override
+  String get mcpNote =>
+      'While it is off, an assistant can still view access records, start and stop FlClash, and switch proxies, profiles and the mode.';
+
+  @override
+  String get mcpNoteTunnel =>
+      'While it is off, an assistant can still view access records, stop FlClash, and switch proxies, profiles and the mode.';
+
+  @override
+  String get trustedSource => 'Trusted source';
+
+  @override
+  String get trustedSourceDesc =>
+      'Can edit profiles, and view keys and HTTP captures';
+
+  @override
+  String get privacy => 'Privacy';
+
+  @override
+  String get hide => 'Hide';
+
+  @override
+  String get copyToken => 'Copy token';
+
+  @override
+  String get mcpNeedsVpn => 'It answers only while the VPN is on.';
+
+  @override
+  String get mcpLanRefused =>
+      'Allowing LAN access needs the Nearby devices permission. Turn it on in the app\'s settings.';
+
+  @override
+  String get mcpNoLanAddress =>
+      'There is no LAN address, so other devices cannot connect. Connect to Wi-Fi.';
+
+  @override
+  String get mcpTailscaleOff =>
+      'Tailscale is off, so other devices cannot connect through it.';
+
+  @override
+  String get mcpTailscaleNeedsLogin =>
+      'Tailscale needs you to log in, so other devices cannot connect through it.';
+
+  @override
+  String get mcpTailscaleNeedsApproval =>
+      'This device is waiting for approval by a Tailscale admin, so other devices cannot connect through it.';
+
+  @override
+  String get mcpTailscaleFailed =>
+      'Tailscale has failed, so other devices cannot connect through it.';
+
+  @override
+  String get mcpConnect => 'Connect a client';
+
+  @override
+  String get mcpLan => 'LAN';
+
+  @override
+  String get mcpComputer => 'Computer\'s system';
+
+  @override
+  String get mcpOpenUp =>
+      'Only apps on this device can connect. To use it from a computer, first turn on \"Allow LAN access\" or \"Allow Tailscale access\".';
+
+  @override
+  String get mcpSaveToken => '1. Save the token';
+
+  @override
+  String get mcpSaveTokenNote =>
+      'Run it in a terminal and paste the token once Token appears. Only you will be able to read the file it is saved in. Do this again after regenerating the token.';
+
+  @override
+  String get mcpSaveTokenNotePowerShell =>
+      'Run it in PowerShell and paste the token once Token appears. Do this again after regenerating the token.';
+
+  @override
+  String mcpAddTo(Object client) {
+    return '2. Add to $client';
+  }
+
+  @override
+  String mcpAddToNote(Object client) {
+    return 'Run it in a new terminal window, and start $client from such a window from now on.';
+  }
+
+  @override
+  String mcpAddToNotePowerShell(Object client) {
+    return 'Run it in a new PowerShell window, and start $client from such a window from now on.';
+  }
+
+  @override
+  String get mcpByHand => 'Enter by hand';
+
+  @override
+  String get mcpConfigFile => 'Write to a configuration file';
+
+  @override
+  String get mcpConfigFileNote =>
+      'First save the token as in step 1 for Claude Code or Codex. How a variable is written is up to the client, see its documentation.';
+
+  @override
+  String get mcpKeepsOn =>
+      'It still answers after the window is closed, and stops when you exit FlClash.';
+
+  @override
+  String get mcpNoLanAddressHere =>
+      'There is no LAN address, so other devices cannot connect. Check the network connection.';
+
+  @override
+  String get mcpCalls => 'Access statistics';
+
+  @override
+  String get mcpCallsTotal => 'Total calls';
+
+  @override
+  String mcpSucceeded(Object percent) {
+    return '$percent% succeeded';
+  }
+
+  @override
+  String mcpCallsToday(Object calls) {
+    return '$calls';
+  }
+
+  @override
+  String mcpCallsTodayFailed(Object calls, Object failures) {
+    return '$calls, $failures failed';
+  }
+
+  @override
+  String get mcpNoCallsToday => 'No calls';
+
+  @override
+  String get mcpClients => 'Clients';
+
+  @override
+  String get mcpClient => 'Client';
+
+  @override
+  String mcpAddresses(Object count) {
+    return 'Addresses: $count';
+  }
+
+  @override
+  String get mcpTopTools => 'Most used tools';
+
+  @override
+  String get mcpTools => 'Tools';
+
+  @override
+  String mcpFailed(Object count) {
+    return 'Failed: $count';
+  }
+
+  @override
+  String get mcpFailures => 'Why calls failed';
+
+  @override
+  String get mcpAverageTime => 'Average time';
+
+  @override
+  String get mcpLongestTime => 'Longest time';
+
+  @override
+  String get mcpNotTrusted => 'Source not trusted';
+
+  @override
+  String get mcpWrongArguments => 'Wrong arguments';
+
+  @override
+  String get mcpNotAccepted => 'Did not pass the check';
+
+  @override
+  String get mcpChangedMeanwhile => 'Changed in the meantime';
+
+  @override
+  String get mcpWrongToken => 'Wrong token';
+
+  @override
+  String get mcpWrongTokenNote =>
+      'Requests with a wrong token are refused and not counted as calls.';
+
+  @override
+  String get regenerateToken => 'Regenerate token';
+
+  @override
+  String get regenerateTokenTip =>
+      'The current token stops working at once. Every assistant that uses it needs the new one.';
+
+  @override
+  String portTaken(Object port) {
+    return 'Port $port is already in use. Choose another one.';
+  }
+
+  @override
+  String portNotOpened(Object port) {
+    return 'Port $port could not be opened. Choose another one.';
+  }
+
+  @override
+  String get mcpPermissionDenied =>
+      'Without the Nearby devices permission, other devices cannot connect.';
+
+  @override
+  String get profileProxiesSharedTip =>
+      'Removing one only affects this profile.';
+
+  @override
+  String get installed => 'Installed';
+
+  @override
+  String get notInstalled => 'Not installed';
+
+  @override
+  String get install => 'Install';
+
+  @override
+  String cliNameTaken(Object path) {
+    return '$path belongs to another program, so flc cannot be installed.';
+  }
+
+  @override
+  String cliInstallTip(Object path) {
+    return 'It is installed at $path. After that you can use flc in a terminal.';
+  }
+
+  @override
+  String cliRemoveTip(Object path) {
+    return 'Installed at $path. Remove it?';
+  }
+
+  @override
+  String cliPackaged(Object path) {
+    return 'Installed at $path with FlClash itself.';
+  }
+
+  @override
+  String get cliReopenTerminal => 'Open a new terminal to use it.';
+
+  @override
+  String get cliAddToPath =>
+      'If the terminal can\'t find flc, add this to the shell\'s configuration';
+
+  @override
+  String get addDnsServer => 'Add server';
+
+  @override
+  String get editDnsServer => 'Edit server';
+
+  @override
+  String get addDomain => 'Add domain';
+
+  @override
+  String get editDomain => 'Edit domain';
+
+  @override
+  String get systemDns => 'System DNS';
+
+  @override
+  String get usedDnsServers => 'Servers in use';
+
+  @override
+  String dnsServersCount(Object first, Object count) {
+    return '$first and others ($count)';
+  }
+
+  @override
+  String get dnsFollowRules => 'By rules';
+
+  @override
+  String get dnsExitUnusable =>
+      'The name contains & or =, which DNS can\'t use';
+
+  @override
+  String get dnsAddressDesc =>
+      'Addresses that start with https://, tls:// or quic:// work too.';
+
+  @override
+  String get dnsServerWholeDesc =>
+      'This can\'t be split into fields. It is saved as written.';
+
+  @override
+  String get dnsAddressInvalid =>
+      'Servers are separated by commas, spaces and semicolons here, so the address can\'t contain any';
+
+  @override
+  String dnsOpeningUnknown(Object opening) {
+    return 'The address can\'t start with $opening. Use tcp://, tls://, https:// or quic://, or just an IP address.';
+  }
+
+  @override
+  String get dnsServerIpOnly => 'Use an IP address';
+
+  @override
+  String get dnsParamsInvalid =>
+      'Write each parameter as name=value and join them with &';
+
+  @override
+  String get dnsSpecifiedDomains => 'Specified domains';
+
+  @override
+  String get dnsOtherDomains => 'Other domains';
+
+  @override
+  String get dnsSpecifiedSeparately => 'Set separately';
+
+  @override
+  String get dnsPolicyOrderDesc =>
+      'Matched from top to bottom. Among adjacent domains, the more specific one wins.';
+
+  @override
+  String get dnsParallelDesc =>
+      'All are asked at once and the first answer is used.';
+
+  @override
+  String get dnsNoServersDesc =>
+      'With none added, the core\'s own servers are used.';
+
+  @override
+  String get dnsNoServersKept => 'With none added, nothing is overridden.';
+
+  @override
+  String get dnsDirectDomains => 'Direct domains';
+
+  @override
+  String get dnsProxyServerDomains => 'Proxy server domains';
+
+  @override
+  String get dnsServerDomains => 'DNS server domains';
+
+  @override
+  String get dnsProxyServerLoopTip =>
+      'Nothing is set to resolve proxy server domains. They go through a proxy too, so nodes may fail to connect.';
+
+  @override
+  String get dnsProxyServerRequiredTip =>
+      'Nothing is set to resolve proxy server domains, so the profile can\'t be loaded.';
+
+  @override
+  String get dnsSpecify => 'Set';
+
+  @override
+  String get dnsFollowRulesDesc =>
+      'With Respect rules on, servers without an exit go by the rules.';
+
+  @override
+  String get advancedSettings => 'Advanced';
+
+  @override
+  String get otherSettings => 'Other settings';
+
+  @override
+  String get notSpecified => 'Not set';
+
+  @override
+  String get landing => 'Exit proxy';
+
+  @override
+  String get landingEmpty => 'Not set up yet';
+
+  @override
+  String landingRowLabel(Object via, Object exit) {
+    return 'Upstream $via, exit proxy $exit';
+  }
+
+  @override
+  String get landingLoop => 'Leads back to itself';
+
+  @override
+  String get landingDeleted => 'Deleted';
+
+  @override
+  String get landingGone => 'No longer in the subscription';
+
+  @override
+  String landingFrontBroken(Object name) {
+    return 'Upstream of $name is broken';
+  }
+
+  @override
+  String get landingRuleStuck => 'Rules cannot be rewritten';
+
+  @override
+  String landingNoUdp(Object name) {
+    return '$name does not support UDP';
+  }
+
+  @override
+  String get landingCannotFollow => 'Cannot go through another proxy';
+
+  @override
+  String get landingVia => 'Upstream';
+
+  @override
+  String landingPairedWith(Object name) {
+    return 'Paired with $name';
+  }
+
+  @override
+  String get landingNotWithProxy => 'Not together with a proxy';
+
+  @override
+  String get landingNotWithGroup => 'Not together with a group';
+
+  @override
+  String get landingNotLocal => 'Not with a local proxy';
+
+  @override
+  String get landingNotSelf => 'Cannot go through itself';
+
+  @override
+  String get landingHasFront => 'Exit proxy already has an upstream';
+
+  @override
+  String get landingIgnoresFront => 'Its own upstream is not used';
+
+  @override
+  String landingOwnFront(Object name) {
+    return 'Comes with upstream $name';
+  }
+
+  @override
+  String get landingFromProfile => 'From the subscription';
+
+  @override
+  String get landingRefused => 'Connections are refused, never sent direct';
+
+  @override
+  String get landingGlobalMode => 'Not used in Global mode';
+
+  @override
+  String get landingTest => 'Test';
+
+  @override
+  String get landingWholePath => 'Whole path';
+
+  @override
+  String get landingSite => 'Website';
+
+  @override
+  String get landingViewPath => 'View path';
+
+  @override
+  String landingNoneFor(Object name) {
+    return '$name, no exit proxy';
+  }
 }

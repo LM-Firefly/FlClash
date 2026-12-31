@@ -102,6 +102,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String usageFirstShown(Object count) {
+    return 'Seuls les $count premiers sont affichés';
+  }
+
+  @override
+  String get usageRatio => 'Part';
+
+  @override
   String get usageAllApps => 'Toutes les applications';
 
   @override
@@ -135,7 +143,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get usageOffDesc =>
-      'Activez-les pour suivre l’utilisation par application, domaine et nœud. Les données restent sur cet appareil.';
+      'Activez-les pour suivre l’utilisation par domaine, nœud, etc. Les données restent sur cet appareil.';
 
   @override
   String get usageNotRecording => 'Aucun enregistrement';
@@ -150,13 +158,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get trafficUsage => 'Trafic utilisé';
 
   @override
+  String get usageRecentDesc => 'Utilisation des 7 derniers jours';
+
+  @override
   String get networkSpeed => 'Débit réseau';
 
   @override
   String get outboundMode => 'Mode sortant';
 
   @override
-  String get noProfileDirect => 'Sans profil, tout le trafic passe en direct';
+  String get proxyGroupsAfterProfile => 'Ajoutez d’abord un profil';
+
+  @override
+  String get proxyGroupsNotInDirect => 'Inutilisés en mode Direct';
+
+  @override
+  String get shownAfterStart => 'Visibles après le démarrage';
+
+  @override
+  String get readFailed => 'Lecture impossible';
 
   @override
   String get serviceStatus => 'État des services';
@@ -211,9 +231,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get expireTime => 'Date d’expiration';
-
-  @override
-  String get nullProfileDesc => 'Ajoutez un profil pour commencer';
 
   @override
   String get settings => 'Paramètres';
@@ -273,9 +290,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tailscale => 'Tailscale';
 
   @override
-  String get tunDesc => 'TUN ne fonctionne qu’en mode administrateur.';
-
-  @override
   String get minimizeOnExit => 'Réduire à la fermeture';
 
   @override
@@ -293,9 +307,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get logcat => 'Logcat';
-
-  @override
-  String get logcatDesc => 'Désactiver Logcat masque l’entrée Journaux.';
 
   @override
   String get autoCheckUpdate => 'Rechercher les mises à jour automatiquement';
@@ -411,6 +422,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get importFromLink => 'Importer depuis un lien';
 
   @override
+  String get localImportPermissionDenied =>
+      'L\'accès au réseau local nécessite l\'autorisation Appareils à proximité. Activez-la dans les paramètres de l\'application.';
+
+  @override
   String get sendFromPhone => 'Envoyer depuis le téléphone';
 
   @override
@@ -420,10 +435,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get sendFromPhoneNoNetwork =>
       'Cet appareil n\'est connecté à aucun réseau local';
-
-  @override
-  String get sendFromPhonePermissionDenied =>
-      'Pour recevoir un lien depuis le téléphone, FlClash a besoin de l\'autorisation Appareils à proximité, qui lui donne accès au réseau local. Activez-la dans les paramètres de l\'application.';
 
   @override
   String get sendFromPhonePageTitle => 'Envoyer un lien à FlClash';
@@ -445,7 +456,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get shareQrcodeTip =>
-      'Scannez avec FlClash sur un autre appareil pour importer ce profil.';
+      'Scannez avec FlClash sur un autre appareil pour importer.';
 
   @override
   String get qrcodeTooLongTip =>
@@ -457,6 +468,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String createProfileFromUrlTip(Object url) {
     return 'Créer un profil à partir de $url ?';
+  }
+
+  @override
+  String addModuleFromUrlTip(Object url) {
+    return 'Ajouter un module à partir de $url ?';
   }
 
   @override
@@ -504,6 +520,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String selectedCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sélectionnés',
+      one: '$count sélectionné',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get port => 'Port';
 
   @override
@@ -522,6 +549,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String systemProxyFailed(Object reason) {
     return 'Échec de la configuration du proxy système : $reason';
   }
+
+  @override
+  String get systemProxyNeedsAdmin =>
+      'Proxy système non modifié : ce Mac exige un mot de passe administrateur. Désactivez cette option dans Réglages Système > Confidentialité et sécurité > Avancé.';
 
   @override
   String get developerNoSystemChanges =>
@@ -570,6 +601,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Échec de l’enregistrement de la modification ; elle a été annulée';
 
   @override
+  String filesNotPutBack(Object details) {
+    return 'Certains fichiers n’ont pas pu être remis en place. La flèche indique où l’original est conservé.\n\n$details';
+  }
+
+  @override
   String get tip => 'Astuce';
 
   @override
@@ -580,21 +616,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get backupSuccess => 'Sauvegarde réussie';
-
-  @override
-  String get noInfo => 'Aucune information';
-
-  @override
-  String get pleaseBindWebDAV => 'Veuillez lier un WebDAV';
-
-  @override
-  String get bind => 'Lier';
-
-  @override
-  String get connectivity => 'Connectivité : ';
-
-  @override
-  String get webDAVConfiguration => 'Configuration WebDAV';
 
   @override
   String get address => 'Adresse';
@@ -628,9 +649,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get unknown => 'Inconnu';
 
   @override
-  String get country => 'Région';
-
-  @override
   String get search => 'Rechercher';
 
   @override
@@ -652,9 +670,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get externalControllerCorsDesc =>
       'Les tableaux de bord web peuvent se connecter depuis d’autres sites.';
-
-  @override
-  String get ipv6Desc => 'Le trafic IPv6 n’est reçu que si IPv6 est activé.';
 
   @override
   String get app => 'App';
@@ -684,16 +699,40 @@ class AppLocalizationsFr extends AppLocalizations {
   String get captureOverview => 'Aperçu de la capture';
 
   @override
-  String get captureSnapshot => 'Instantané HTTP';
-
-  @override
-  String get captureUnread => 'HTTP non chargé';
-
-  @override
   String get captureRecording => 'En cours';
 
   @override
-  String get captureInactive => 'Capture HTTP désactivée';
+  String get captureNotReady => 'Pas prêt';
+
+  @override
+  String get captureNeedsCertificate => 'Approuvez le certificat pour HTTPS';
+
+  @override
+  String get captureNeedsHost => 'Ajoutez un hôte pour enregistrer';
+
+  @override
+  String get captureNoHost => 'Aucun hôte';
+
+  @override
+  String get captureTurnOn => 'Activer la capture HTTP';
+
+  @override
+  String get captureTurnOnTip =>
+      'Le déchiffrement HTTPS sera aussi activé. FlClash pourra lire tout ce qui est envoyé aux hôtes déchiffrés, cookies et mots de passe compris.';
+
+  @override
+  String get captureTurnOff => 'Désactiver la capture HTTP';
+
+  @override
+  String captureTurnOffTip(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Les $count requêtes HTTP enregistrées seront effacées.',
+      one: 'La requête HTTP enregistrée sera effacée.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get captureLive => 'Connexions actives';
@@ -779,12 +818,10 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Fermer les $count connexions actives ? Les applications qui les utilisent se reconnectent d\'elles-mêmes, mais les téléchargements et appels en cours peuvent être coupés.',
-      one:
-          'Fermer la connexion active ? L\'application qui l\'utilise se reconnecte d\'elle-même, mais un téléchargement ou un appel en cours peut être coupé.',
+      other: 'Fermer les $count connexions actives ?',
+      one: 'Fermer la connexion active ?',
     );
-    return '$_temp0';
+    return '$_temp0 Les téléchargements et appels en cours peuvent être coupés.';
   }
 
   @override
@@ -798,6 +835,66 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectionsDecrypted => 'Déchiffrées';
+
+  @override
+  String get connectionsUndecrypted => 'Non déchiffrées';
+
+  @override
+  String get connectionsDecryptionFailed => 'Échec du déchiffrement';
+
+  @override
+  String get connectionNoRequest => 'Aucune requête';
+
+  @override
+  String get mitmNoRequestTip =>
+      'La connexion a été déchiffrée, mais elle s’est terminée avant que l’application n’envoie de requête. L’application l’a peut-être ouverte à l’avance, ou n’accepte peut-être pas le déchiffrement. Si l’application fonctionne mal, essayez d’exclure cet hôte.';
+
+  @override
+  String get undecryptedMemory =>
+      'La mémoire manquait : la connexion a été transmise sans être déchiffrée.';
+
+  @override
+  String get undecryptedSessions =>
+      'Le nombre maximal de connexions déchiffrées était atteint : celle-ci a été transmise sans être déchiffrée.';
+
+  @override
+  String get undecryptedUntrusted =>
+      'Aucun certificat approuvé par cet appareil n’était utilisé : la connexion n’a pas été déchiffrée.';
+
+  @override
+  String get undecryptedSilent =>
+      'Trop peu de données sont arrivées à temps : la connexion a été transmise sans être déchiffrée.';
+
+  @override
+  String get undecryptedNotHttp =>
+      'Aucun HTTPS ou HTTP déchiffrable n’a été reconnu : la connexion a été transmise sans être déchiffrée.';
+
+  @override
+  String get undecryptedProtocol =>
+      'L’application n’a demandé que des protocoles impossibles à déchiffrer : la connexion a été transmise telle quelle.';
+
+  @override
+  String get undecryptedUnlisted =>
+      'Le nom de serveur envoyé par l’application ne figure pas dans la liste des hôtes : la connexion n’a pas été déchiffrée.';
+
+  @override
+  String get undecryptedCut =>
+      'La négociation avec le serveur n’a pas abouti : la connexion a été transmise sans être déchiffrée.';
+
+  @override
+  String get undecryptedUnaccepted =>
+      'Le certificat ou le TLS du serveur n’a pas passé la vérification : la connexion a été transmise sans être déchiffrée.';
+
+  @override
+  String get undecryptedUnfinished =>
+      'La négociation avec l’application n’a pas abouti. L’application n’accepte peut-être pas le certificat, s’est peut-être déconnectée ou n’a peut-être pas répondu à temps. Si l’application fonctionne mal, essayez d’exclure cet hôte.';
+
+  @override
+  String get undecryptedUnsigned =>
+      'Aucun certificat n’a pu être créé pour cet hôte : la connexion a été fermée.';
+
+  @override
+  String get undecryptedOther => 'La connexion n’a pas été déchiffrée.';
 
   @override
   String get connectionRuleGlobal => 'Mode global';
@@ -853,6 +950,98 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get lookup => 'Recherche';
+
+  @override
+  String get lookupHint => 'Domaine, IP ou URL';
+
+  @override
+  String lookupText(Object text) {
+    return 'Rechercher « $text »';
+  }
+
+  @override
+  String get lookupIdle => 'Rechercher un domaine ou une IP';
+
+  @override
+  String get lookupIdleTip =>
+      'Voyez la règle appliquée, le proxy emprunté et les adresses obtenues';
+
+  @override
+  String get lookupPaste => 'Coller et rechercher';
+
+  @override
+  String get lookupInvalid => 'Recherche impossible';
+
+  @override
+  String get lookupInvalidTip => 'Saisissez un domaine, une IP ou une URL';
+
+  @override
+  String get lookupStoppedTip => 'Démarrez-le pour lancer une recherche';
+
+  @override
+  String get lookupPending => 'Recherche en cours';
+
+  @override
+  String get lookupRuleFailed => 'Échec de la recherche de règle';
+
+  @override
+  String get lookupNoRule => 'Aucune règle ne correspond';
+
+  @override
+  String get lookupRulePosition => 'Position';
+
+  @override
+  String get lookupJudgedBy => 'Adresse utilisée pour décider';
+
+  @override
+  String get lookupRejected => 'Rejeté';
+
+  @override
+  String lookupUnknown(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count règles peuvent s’appliquer avant',
+      one: '1 règle peut s’appliquer avant',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String lookupUnknownNeeds(Object needs) {
+    return 'Dépend de : $needs';
+  }
+
+  @override
+  String get lookupUnknownRules => 'Règles pouvant s’appliquer avant';
+
+  @override
+  String get lookupUnknownTip =>
+      'Ces règles sont placées avant, mais seule une vraie connexion permet de les évaluer. Le résultat suppose qu’aucune ne correspond.';
+
+  @override
+  String get lookupNeedProcess => 'l’application';
+
+  @override
+  String get lookupNeedSource => 'l’appareil source';
+
+  @override
+  String get lookupNeedInbound => 'l’entrée';
+
+  @override
+  String get lookupNeedHttp => 'le contenu de la requête';
+
+  @override
+  String get lookupNeedScript => 'le résultat du script';
+
+  @override
+  String get lookupNeedSeparator => ', ';
+
+  @override
+  String get lookupNoAddress => 'Aucune adresse';
+
+  @override
   String get handshake => 'Négociation';
 
   @override
@@ -899,7 +1088,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get conditionTip =>
-      'Les conditions d’un même champ en demandent une seule, celles de champs différents toutes. La recherche accepte la même forme, par exemple host:github.com -app:chrome.';
+      'La recherche accepte la même forme, par exemple host:github.com -app:chrome.';
 
   @override
   String get conditionNotContains => 'Ne contient pas';
@@ -930,20 +1119,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get conditionOr => 'ou';
 
   @override
-  String get selectConnection => 'Sélectionnez une connexion';
-
-  @override
-  String get selectConnectionHint =>
-      'Sa chronologie, ses requêtes HTTP et les détails de la connexion s’affichent ici';
-
-  @override
-  String get selectDnsQuery => 'Sélectionnez une requête DNS';
-
-  @override
-  String get selectDnsQueryHint =>
-      'Ses réponses, son serveur amont et les connexions liées s’affichent ici';
-
-  @override
   String get relatedConnections => 'Connexions liées';
 
   @override
@@ -956,10 +1131,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String dnsQueryAskedBy(String initiator) {
     return 'Demandée par $initiator';
   }
-
-  @override
-  String get dnsConditionTip =>
-      'Les conditions d’un même champ en demandent une seule, celles de champs différents toutes.';
 
   @override
   String dnsConditionValuesIn(String field) {
@@ -1102,10 +1273,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backgroundBlur => 'Flou d’arrière-plan';
 
   @override
-  String get listIcons => 'Icônes de liste';
+  String get filledIcons => 'Icônes remplies';
 
   @override
-  String get filledIcons => 'Icônes remplies';
+  String get dividedList => 'Séparateurs';
+
+  @override
+  String get spacedList => 'Espacée';
 
   @override
   String get liquidGlass => 'Liquid Glass';
@@ -1210,6 +1384,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le jeu de règles ne contient aucune entrée exploitable';
 
   @override
+  String get downloadWithoutConfigTip =>
+      'Le profil actuel n\'est pas appliqué, aucun téléchargement n\'est possible pour l\'instant. Corrigez-le ou changez d\'abord de profil';
+
+  @override
   String get ruleSetInvalidTip =>
       'Ce fichier est illisible comme jeu de règles';
 
@@ -1249,7 +1427,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get forceDomainDesc =>
-      'Les domaines forcés sont aussi analysés ; les autres connexions qui ont déjà un domaine sont laissées telles quelles.';
+      'Parmi les connexions qui ont déjà un domaine, seules celles des domaines forcés sont analysées.';
 
   @override
   String get skipDomain => 'Domaines ignorés';
@@ -1284,7 +1462,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get profileSettingsDesc =>
-      'S’applique uniquement à ce profil ; tout ce qui n’est pas ajouté utilise la valeur par défaut.';
+      'Tout ce qui n’est pas ajouté utilise la valeur par défaut.';
 
   @override
   String get healthCheck => 'Contrôle d’état';
@@ -1300,7 +1478,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get statusDesc =>
-      'Si DNS est désactivé, le DNS du système est utilisé.';
+      'Si désactivé, les réglages DNS intégrés sont utilisés et ceux ci-dessous sont sans effet.';
 
   @override
   String get respectRules => 'Respecter les règles';
@@ -1501,7 +1679,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get hotkeyDesc =>
-      'Les raccourcis globaux fonctionnent même lorsque la fenêtre est masquée. Appuyez sur une action pour enregistrer sa combinaison de touches.';
+      'Appuyez sur une action pour enregistrer sa combinaison de touches. Elle fonctionne même lorsque la fenêtre est masquée.';
 
   @override
   String get hotkeyNotSet => 'Non défini';
@@ -1739,13 +1917,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get memoryProcess => 'Mémoire du processus';
 
   @override
-  String get memoryTailscale => 'Tailscale (runtime Go inclus)';
-
-  @override
-  String get memoryGoNote =>
-      'Le runtime Go fournit cette valeur pour Tailscale. Le système mesure la mémoire différemment.';
-
-  @override
   String get memoryBuffers => 'Tampons partagés libres';
 
   @override
@@ -1767,56 +1938,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get memoryScriptNetwork => 'Scripts et réseau';
 
   @override
-  String get memoryRx => 'Paquets reçus';
-
-  @override
-  String get memoryDrop => 'Paquets rejetés';
-
-  @override
-  String get memoryTxErrors => 'Erreurs d’envoi';
-
-  @override
-  String get memoryHijack => 'Interceptions DNS';
-
-  @override
-  String get memoryIcmp => 'Échos ICMP';
-
-  @override
-  String get memoryTcpActive => 'Connexions TCP actives';
-
-  @override
-  String get memoryTcpAccepted => 'Connexions TCP acceptées';
-
-  @override
-  String get memoryTcpRefused => 'Connexions TCP refusées';
-
-  @override
-  String get memoryUdpSessions => 'Sessions UDP';
-
-  @override
-  String get memoryUdpPackets => 'Paquets UDP reçus';
-
-  @override
-  String get memoryUdpReplies => 'Réponses UDP';
-
-  @override
-  String get memoryUdpOversize => 'Paquets UDP trop grands';
-
-  @override
-  String get memoryRuntime => 'Environnement Tokio';
-
-  @override
-  String get memoryWorkers => 'Threads de travail';
-
-  @override
-  String get memoryTasks => 'Tâches en cours';
-
-  @override
-  String get memoryQueue => 'File globale des tâches prêtes';
-
-  @override
   String get memoryEstimateDesc =>
-      'Estimation d’après la mémoire résidente du processus ; elle peut différer de ce qu’indique le système.';
+      'Estimation ; elle peut différer de ce qu’indique le système.';
 
   @override
   String get memoryReleased => 'Libération de mémoire demandée';
@@ -1856,7 +1979,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exportFile => 'Exporter le fichier';
 
   @override
-  String get cacheCorrupt => 'Le cache est corrompu. Le vider ?';
+  String get settingsDamaged =>
+      'Les paramètres sont endommagés. La réinitialisation les supprime tous ; les profils, les règles et les scripts sont conservés. Sans réinitialisation, l’application se ferme.';
+
+  @override
+  String get settingsDamagedWithProfiles =>
+      'Les paramètres sont endommagés. La réinitialisation les supprime tous, ainsi que les profils. Sans réinitialisation, l’application se ferme.';
+
+  @override
+  String get settingsNotSaved => 'Les paramètres n’ont pas été enregistrés';
 
   @override
   String get detectionTip =>
@@ -1908,10 +2039,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get saveChanges => 'Enregistrer les modifications ?';
 
   @override
-  String get applyNow => 'Appliquer maintenant';
+  String get applyNow => 'Appliquer';
 
   @override
   String get applied => 'Appliqué';
+
+  @override
+  String get cannotImport => 'Importation impossible';
 
   @override
   String get cannotSave => 'Enregistrement impossible';
@@ -1993,7 +2127,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String crashDetectedTip(Object name) {
-    return 'L’app n’a pas réussi à finir de démarrer deux fois de suite. Pour sortir de cette boucle, le profil $name a été désélectionné et la configuration automatique a été ignorée. Vous pouvez le sélectionner de nouveau à tout moment.';
+    return 'L’app n’a pas réussi à finir de démarrer deux fois de suite ; le profil $name a été désélectionné. Vous pouvez le sélectionner de nouveau.';
   }
 
   @override
@@ -2001,7 +2135,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get launchInterruptedTip =>
-      'L’app s’est arrêtée de façon inattendue lors de son dernier démarrage. La configuration automatique a été ignorée pour ce lancement ; vous pouvez la démarrer manuellement pour réessayer.';
+      'L’app s’est arrêtée de façon inattendue lors de son dernier démarrage ; la configuration automatique a été ignorée. Vous pouvez la démarrer manuellement.';
 
   @override
   String get clearData => 'Effacer les données';
@@ -2023,15 +2157,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get noNetworkApp => 'Apps sans réseau';
-
-  @override
-  String get restoreStrategy => 'Stratégie de restauration';
-
-  @override
-  String get restoreStrategyOverride => 'Écraser';
-
-  @override
-  String get restoreStrategyCompatible => 'Compatible';
 
   @override
   String get logsTest => 'Test des journaux';
@@ -2219,9 +2344,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dnsHijacking => 'Détournement DNS';
 
   @override
-  String get coreStatus => 'État du cœur';
-
-  @override
   String get appendSystemDns => 'Ajouter le DNS du système';
 
   @override
@@ -2231,11 +2353,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get addedRules => 'Règles ajoutées';
 
   @override
-  String get addedRulesAfterScript =>
-      'Insérées après l\'exécution du script, avant les règles du profil';
+  String get addedRulesAfterScript => 'Avant les règles du profil';
 
   @override
-  String get controlGlobalAddedRules => 'Gérer les règles ajoutées globales';
+  String get globalRules => 'Règles globales';
 
   @override
   String get quickActions => 'Actions rapides';
@@ -2263,16 +2384,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get extendScript => 'Script d’extension';
-
-  @override
-  String get goToConfigureScript => 'Aller à la configuration du script';
-
-  @override
-  String get goToConfigureAddedRules =>
-      'Aller à la configuration des règles ajoutées';
-
-  @override
-  String get editGlobalRules => 'Modifier les règles globales';
 
   @override
   String get confirmForceCrashCore =>
@@ -2438,6 +2549,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette sauvegarde provient d’une version plus récente de l’app. Mettez l’app à jour avant de la restaurer';
 
   @override
+  String get backupUnreadable =>
+      'Une partie de cette sauvegarde est illisible, elle ne peut pas être restaurée';
+
+  @override
   String get networkTimeoutError =>
       'La requête a expiré. Vérifiez votre réseau ou votre proxy, puis réessayez';
 
@@ -2457,7 +2572,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Échec de la connexion sécurisée. Le certificat du serveur est peut-être invalide, ou la connexion est interceptée';
 
   @override
-  String get networkCancelledError => 'La requête a été annulée';
+  String get networkTlsUnsupportedError =>
+      'Le chiffrement du serveur est trop ancien pour une connexion sécurisée';
 
   @override
   String networkAccessDeniedError(Object code) {
@@ -2492,6 +2608,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get invalidBackupFile => 'Fichier de sauvegarde non valide';
 
   @override
+  String get backupFileUnreadable => 'Impossible de lire ce fichier';
+
+  @override
   String backupTooManyFiles(Object count) {
     return 'La sauvegarde dépasse la limite de $count fichiers';
   }
@@ -2514,10 +2633,158 @@ class AppLocalizationsFr extends AppLocalizations {
   String get restoreSuccess => 'Restauration réussie';
 
   @override
-  String get restoreOnlyConfig => 'Restaurer uniquement les profils';
+  String get backupToFile => 'Sauvegarder dans un fichier';
 
   @override
-  String get restoreAllData => 'Restaurer toutes les données';
+  String get restoreFromFile => 'Restaurer depuis un fichier';
+
+  @override
+  String lastBackupTime(Object time) {
+    return 'Dernière sauvegarde : $time';
+  }
+
+  @override
+  String get backUpNow => 'Sauvegarder maintenant';
+
+  @override
+  String get packingBackup => 'Préparation';
+
+  @override
+  String get uploadingBackup => 'Envoi en cours';
+
+  @override
+  String get backupDone => 'Sauvegarde terminée';
+
+  @override
+  String get backupFailed => 'Échec de la sauvegarde';
+
+  @override
+  String get cannotConnect => 'Connexion impossible';
+
+  @override
+  String get backupsFromLastTime => 'La liste date de la dernière lecture';
+
+  @override
+  String get noAccount => 'Aucun compte ajouté';
+
+  @override
+  String get noWebDavAccount => 'Pas encore de compte WebDAV';
+
+  @override
+  String get noBackups => 'Aucune sauvegarde pour l’instant';
+
+  @override
+  String get noBackupsDesc =>
+      'Une sauvegarde contient vos profils et les réglages de l’application';
+
+  @override
+  String get addAccount => 'Ajouter un compte';
+
+  @override
+  String get editAccount => 'Modifier le compte';
+
+  @override
+  String get removeAccount => 'Retirer le compte';
+
+  @override
+  String get removeAccountTip =>
+      'Les sauvegardes sur le serveur sont conservées.';
+
+  @override
+  String get selectBackups => 'Sélectionner';
+
+  @override
+  String selectedBackups(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sélectionnées',
+      one: '$count sélectionnée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get refreshBackups => 'Actualiser';
+
+  @override
+  String get refreshingBackups => 'Actualisation';
+
+  @override
+  String get thisMonth => 'Ce mois-ci';
+
+  @override
+  String get restoreBackup => 'Restaurer la sauvegarde';
+
+  @override
+  String get restoreContent => 'Éléments à restaurer';
+
+  @override
+  String get restoreAll => 'Toutes les données';
+
+  @override
+  String get restoreAllDesc => 'Profils et réglages de l’application';
+
+  @override
+  String get restoreOnlyProfiles => 'Profils uniquement';
+
+  @override
+  String get restoreOnlyProfilesDesc =>
+      'Les réglages de l’application ne changent pas';
+
+  @override
+  String get restoreReplacesDesc =>
+      'Les profils, proxys, règles, scripts et modules de cet appareil seront remplacés par ceux de la sauvegarde. Ce qu’elle ne contient pas sera supprimé';
+
+  @override
+  String get restoreChangedNothing => 'Vos données actuelles sont inchangées';
+
+  @override
+  String deleteBackups(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Supprimer $count sauvegardes ?',
+      one: 'Supprimer cette sauvegarde ?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deleteBackupsTip =>
+      'La suppression sur le serveur est définitive.';
+
+  @override
+  String backupsLeft(num count, Object reason) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sauvegardes non supprimées',
+      one: '1 sauvegarde non supprimée',
+    );
+    return '$_temp0 : $reason';
+  }
+
+  @override
+  String get webDavWrongLogin => 'Compte ou mot de passe incorrect';
+
+  @override
+  String get webDavWrongAddress => 'Il n’y a rien à cette adresse. Vérifiez-la';
+
+  @override
+  String get webDavFull => 'Le serveur n’a plus d’espace';
+
+  @override
+  String get webDavUnsupported =>
+      'Le serveur ne prend pas en charge WebDAV à cette adresse';
+
+  @override
+  String get webDavNameTaken =>
+      'Un autre appareil a sauvegardé au même moment. Réessayez';
+
+  @override
+  String get backupBusy =>
+      'Une autre sauvegarde ou restauration est en cours. Réessayez une fois qu\'elle est terminée';
 
   @override
   String get addProfile => 'Ajouter un profil';
@@ -2564,19 +2831,35 @@ class AppLocalizationsFr extends AppLocalizations {
       'Service Helper indisponible ; le mode TUN ne peut pas être activé. Réinstallez FlClash pour le rétablir.';
 
   @override
-  String get helperInsecureDirTip =>
-      'Le dossier où le Helper est copié (FlClashHelperService dans Program Files) peut être modifié par d\'autres comptes, le service Helper ne peut donc pas être enregistré. Vérifiez les autorisations de ce dossier puis réessayez.';
-
-  @override
   String get tunAuthorizationFailed =>
       'Le TUN n\'a pas pu être autorisé, il n\'est pas utilisé pendant cette exécution.';
+
+  @override
+  String get portableCopying =>
+      'Copie des données du FlClash installé dans le dossier portable. Cela peut prendre quelques minutes.';
+
+  @override
+  String get portableInUse =>
+      'Un autre FlClash est en cours d\'exécution. Quittez-le, puis relancez celui-ci.';
+
+  @override
+  String get portableNotCopied =>
+      'Les données précédentes de FlClash n\'ont pas pu être copiées dans le dossier portable. Une nouvelle tentative aura lieu au prochain démarrage.';
+
+  @override
+  String get portableNotWritable =>
+      'FlClash ne peut pas écrire dans le dossier portable situé à côté du programme. Déplacez FlClash dans un dossier accessible en écriture, puis relancez-le.';
+
+  @override
+  String get portableTunUnavailable =>
+      'TUN est indisponible, car le dossier portable n\'appartient pas à votre compte Windows. Déplacez FlClash sur un disque local ou exécutez-le en tant qu\'administrateur.';
 
   @override
   String get sudoPasswordTitle => 'Saisissez votre mot de passe pour sudo';
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows a refusé d’exécuter FlClashCore.exe (erreur $code). Une stratégie de contrôle des applications, telle que Smart App Control ou AppLocker, bloque les programmes non signés ; autorisez FlClash dans cette stratégie ou désactivez-la, puis réessayez.';
+    return 'Windows a refusé d’exécuter FlClashCore.exe (erreur $code). Autorisez FlClash dans Smart App Control, AppLocker ou une stratégie similaire, puis réessayez.';
   }
 
   @override
@@ -2593,8 +2876,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get disableUDP => 'Désactiver UDP';
 
   @override
-  String get confirmDeleteProxyGroup =>
-      'Voulez-vous vraiment supprimer ce groupe de proxys ?';
+  String confirmDeleteProxyGroup(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Supprimer les groupes de proxys sélectionnés ? Ce qui les utilise changera aussi.',
+      one: 'Supprimer ce groupe de proxys ? Ce qui l’utilise changera aussi.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get ruleEmpty => 'La règle est vide';
@@ -2649,9 +2940,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get iconUrl => 'URL de l’icône';
 
   @override
-  String get iconRecords => 'Historique des icônes';
-
-  @override
   String get custom => 'Personnalisé';
 
   @override
@@ -2676,10 +2964,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ruleActionIpCidrDesc => 'Correspond à une plage d’adresses IP';
-
-  @override
-  String get ruleActionIpCidr6Desc =>
-      'Correspond à une plage d’adresses IP ; IP-CIDR6 n’est qu’un alias';
 
   @override
   String get ruleActionIpSuffixDesc =>
@@ -2764,8 +3048,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'Correspond à la marque DSCP (entrant UDP tproxy uniquement)';
 
   @override
-  String get ruleActionRuleSetDesc =>
-      'Référence un jeu de règles ; nécessite rule-providers';
+  String get ruleActionUrlRegexDesc =>
+      'Correspond à l’URL d’une requête ; en HTTPS, seulement si elle est déchiffrée';
+
+  @override
+  String get ruleActionUserAgentDesc =>
+      'Correspond au User-Agent d’une requête avec * et ? ; en HTTPS, seulement si elle est déchiffrée';
+
+  @override
+  String get ruleActionScriptDesc => 'Le script de règle de ce nom décide';
+
+  @override
+  String get ruleActionRuleSetDesc => 'Référence un jeu de règles';
 
   @override
   String get ruleActionAndDesc => 'Règle logique ET';
@@ -2781,8 +3075,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Correspond vers une sous-règle ; attention aux parenthèses';
 
   @override
-  String get ruleActionMatchDesc =>
-      'Correspond à toutes les requêtes, sans condition';
+  String get ruleActionMatchDesc => 'Correspond à toutes les requêtes';
 
   @override
   String get contentNotEmpty => 'Le contenu ne peut pas être vide';
@@ -2826,6 +3119,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get invalidDscpContent => 'Une marque DSCP ne peut pas dépasser 63';
+
+  @override
+  String get invalidUnquotedContent =>
+      'Un contenu avec une virgule doit être entre guillemets doubles';
 
   @override
   String vpnAddress(Object family) {
@@ -2873,54 +3170,81 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String locationPermissionGuide(Object appName) {
-    return '1. Ouvrez Réglages système > Confidentialité et sécurité\n2. Choisissez Service de localisation\n3. Trouvez $appName dans la liste et cochez-le\n\nUne fois terminé, revenez dans l’app pour continuer. Merci de votre coopération.';
+    return '1. Ouvrez Réglages système > Confidentialité et sécurité\n2. Choisissez Service de localisation\n3. Trouvez $appName dans la liste et cochez-le';
   }
-
-  @override
-  String get prerequisites => 'Prérequis';
 
   @override
   String get ignoreBatteryOptimization =>
       'Ignorer l’optimisation de la batterie';
 
   @override
-  String get locationPermission => 'Autorisation de localisation';
-
-  @override
-  String get locationPermissionDesc =>
-      'Le système exige l’autorisation de localisation pour lire le nom du Wi-Fi. Sur Android, choisissez « Toujours autoriser », sinon le nom du Wi-Fi ne peut pas être lu lorsque l’app est en arrière-plan.';
-
-  @override
-  String get excludeSsids => 'SSID exclus';
-
-  @override
-  String get excludeSsidsDesc =>
-      'Lorsque vous êtes connecté à un Wi-Fi dont le SSID est exclu, l’état d’exécution de l’app change automatiquement.';
-
-  @override
-  String get ssidsEmpty => 'Les SSID sont vides';
-
-  @override
   String get onDemand => 'À la demande';
 
   @override
+  String get onDemandDesc =>
+      'S’exécute ou se met en pause selon le réseau utilisé.';
+
+  @override
+  String get onDemandRun => 'Exécuter';
+
+  @override
+  String get onDemandPause => 'Mettre en pause';
+
+  @override
+  String get otherWifi => 'Autres Wi-Fi';
+
+  @override
+  String get allWifi => 'Tous les Wi-Fi';
+
+  @override
+  String get addWifi => 'Ajouter un Wi-Fi';
+
+  @override
+  String get wifiName => 'Nom du Wi-Fi';
+
+  @override
+  String get cellularNetwork => 'Réseau mobile';
+
+  @override
+  String get wiredNetwork => 'Réseau filaire';
+
+  @override
+  String get wifiNameUnknown => 'Nom du Wi-Fi illisible';
+
+  @override
+  String get wifiNameUnknownDesc =>
+      'Les Wi-Fi ajoutés prendront effet une fois l’accès à la position accordé.';
+
+  @override
+  String get wifiNameUnknownAlwaysDesc =>
+      'Les Wi-Fi ajoutés prendront effet une fois l’accès à la position réglé sur « Toujours autoriser ».';
+
+  @override
+  String pausedOn(Object network) {
+    return 'En pause sur $network';
+  }
+
+  @override
+  String get resumesOnLeave => 'Reprend dès votre départ';
+
+  @override
+  String get keepRunning => 'Continuer';
+
+  @override
+  String get resumeHere => 'Continuer ici';
+
+  @override
+  String get resumedOnce => 'Maintenu cette fois';
+
+  @override
+  String get resumedUntilLeave => 'À la demande dès votre départ';
+
+  @override
   String get locationPermissionDeniedMessage =>
-      'L’autorisation de localisation a été refusée ; le nom du Wi-Fi actuel ne peut donc pas être lu. Veuillez l’activer manuellement dans les réglages du système.';
+      'La lecture du nom du Wi-Fi nécessite l’autorisation de localisation. Activez-la dans les réglages du système.';
 
   @override
-  String get addSsid => 'Ajouter un SSID';
-
-  @override
-  String get editSsid => 'Modifier le SSID';
-
-  @override
-  String get authorized => 'Autorisé';
-
-  @override
-  String get tapToAuthorize => 'Appuyez pour autoriser';
-
-  @override
-  String get suspended => 'Suspendu…';
+  String get suspended => 'En pause';
 
   @override
   String get resourceUpdateInterval => 'Intervalle de mise à jour automatique';
@@ -3095,12 +3419,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Autorisation de la liste des apps requise';
 
   @override
-  String get installedAppsPermissionDesc =>
-      'Ce système masque la liste des apps installées tant que l’autorisation n’est pas accordée. Accordez-la pour configurer le proxy par app.';
-
-  @override
   String get installedAppsPermissionDeniedMessage =>
-      'L’autorisation de la liste des apps a été refusée ; les apps installées ne peuvent donc pas être listées. Veuillez l’accorder manuellement dans les réglages du système.';
+      'L’autorisation de la liste des apps a été refusée. Activez-la dans les réglages du système.';
 
   @override
   String get outboundIp => 'IP sortante';
@@ -3206,7 +3526,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get cameraPermissionDesc =>
-      'Autorisez l’accès à l’appareil photo dans les réglages du système pour scanner des codes QR, ou choisissez une image de code QR dans l’album.';
+      'Autorisez l’accès à l’appareil photo dans les réglages du système, ou choisissez une image dans l’album.';
 
   @override
   String get cameraUnavailable => 'Appareil photo indisponible';
@@ -3259,6 +3579,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get ruleTextInvalid =>
       'La règle doit commencer par un type pris en charge, par exemple DOMAIN,example.com,DIRECT';
+
+  @override
+  String ruleOptionUnsupported(Object option) {
+    return 'L’option $option n’est pas prise en charge';
+  }
 
   @override
   String get ruleListInvalid =>
@@ -3332,7 +3657,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get customIssueNoProxySource =>
-      'Aucun proxy ni fournisseur de proxys n’est sélectionné ; le cœur rejette donc ce groupe';
+      'Aucun proxy ni fournisseur de proxys n’est sélectionné';
 
   @override
   String customIssueGroupLoop(Object path) {
@@ -3365,6 +3690,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get memoryLowDisconnected =>
+      'Mémoire insuffisante : les connexions ouvertes ont été fermées. Réessayez ce qui a été interrompu.';
+
+  @override
   String scriptNotification(Object script, Object text) {
     return 'Script $script\n$text';
   }
@@ -3375,23 +3704,12 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String providerInUse(Object label, Object profiles) {
-    return '$label est encore utilisé par $profiles, qui ne fonctionneront plus correctement s’il est supprimé. Voulez-vous vraiment le supprimer ?';
-  }
-
-  @override
-  String proxyGroupInUse(Object label) {
-    return '$label est encore nommé par des règles, des groupes de proxys, des proxys de connexion, le DNS ou le NTP de ce profil, qui cesseront de fonctionner s’il est supprimé. Voulez-vous vraiment le supprimer ?';
-  }
+  String get providerInUse =>
+      'D’autres profils l’utilisent et ne fonctionneront plus correctement après la suppression. Le supprimer ?';
 
   @override
   String proxiesRemovedTip(Object removed) {
-    return 'Ces proxys seront supprimés : $removed. Une ligne dont le nom a changé compte comme un nouveau proxy, et les profils personnalisés qui nomment les proxys supprimés les signaleront comme manquants. Appliquer quand même ?';
-  }
-
-  @override
-  String proxiesReplacedTip(Object removed, Object added) {
-    return 'Ces proxys seront supprimés : $removed. Ceux-ci seront ajoutés : $added. Une ligne dont le nom a changé compte comme un nouveau proxy, et les profils personnalisés qui nomment les proxys supprimés les signaleront comme manquants. Appliquer quand même ?';
+    return 'Suppression de $removed, proxys renommés compris. Il manquera des proxys aux profils qui les utilisent. Appliquer quand même ?';
   }
 
   @override
@@ -3467,7 +3785,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      'FlClash a rencontré une erreur au démarrage et ne peut pas continuer. Copiez les détails pour signaler le problème. Si cela se reproduit, effacer les données permet généralement de relancer l’app.';
+      'FlClash a rencontré une erreur au démarrage. Si cela se reproduit, effacer les données permet généralement de relancer l’app.';
+
+  @override
+  String get noSharedDirectory =>
+      'L’app a été signée sans App Group utilisable et ne peut pas démarrer. Signez de nouveau l’app et ses extensions avec des profils d’approvisionnement incluant App Groups et Network Extensions.';
 
   @override
   String get errorDetails => 'Détails de l’erreur';
@@ -3477,11 +3799,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get clearDataAndExitTip =>
-      'Cela supprime tous les profils, réglages et données locales, puis ferme l’app. Rouvrez-la pour repartir de zéro.';
+      'Cela supprime tous les profils, réglages et données locales, puis ferme l’app.';
 
   @override
   String clearDataFailed(Object detail) {
     return 'Impossible d’effacer les données : $detail';
+  }
+
+  @override
+  String resetSettingsFailed(Object detail) {
+    return 'Impossible de réinitialiser les réglages : $detail';
+  }
+
+  @override
+  String settingsNotCleared(Object error) {
+    return 'L’effacement des données a été interrompu : $error\n\nFermez les autres programmes susceptibles d’utiliser ces paramètres, puis relancez FlClash. Si cela ne suffit pas, redémarrez l’ordinateur.';
   }
 
   @override
@@ -3535,8 +3867,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les entrées ajoutées remplacent le réglage de chaque profil.';
 
   @override
+  String get generalOverrideTitle => 'Remplacement';
+
+  @override
   String get profileTunSettingsDesc =>
-      'Pour ce profil seulement ; prime sur les remplacements TUN des réglages réseau.';
+      'Prime sur les remplacements TUN des réglages réseau.';
 
   @override
   String settingsCount(num count) {
@@ -3674,9 +4009,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pluginPassword => 'Mot de passe du plugin';
 
   @override
-  String get pluginCipher => 'Chiffrement du plugin';
-
-  @override
   String get privateKey => 'Clé privée';
 
   @override
@@ -3687,9 +4019,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get preSharedKey => 'Clé prépartagée';
-
-  @override
-  String get secretKey => 'Clé';
 
   @override
   String get transport => 'Transport';
@@ -3862,9 +4191,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tcpOnly => 'TCP uniquement';
 
   @override
-  String get statistics => 'Statistiques';
-
-  @override
   String get quicVersions => 'Versions de QUIC';
 
   @override
@@ -3917,6 +4243,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get ageSecretKeyRequiredTip =>
       'Ce profil est chiffré avec age et nécessite une clé secrète age pour être déchiffré';
+
+  @override
+  String get ageSecretKeyInvalid => 'Le format de la clé est incorrect';
+
+  @override
+  String get ageUndecryptable =>
+      'Impossible de déchiffrer avec cette clé. Vérifiez la clé ou le fichier';
 
   @override
   String get currentOutboundDesc =>
@@ -4016,19 +4349,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get proxyGroupsAfterStart =>
-      'Les groupes s’affichent ici une fois le cœur démarré';
+  String get configInvalid => 'Erreur de configuration';
 
   @override
-  String get usedShort => 'utilisé';
+  String get providerNotDownloaded => 'Non téléchargé';
+
+  @override
+  String get providerAwaitsStart => 'Mise à jour après le démarrage';
 
   @override
   String get proxyGroupsShort => 'Groupes';
-
-  @override
-  String profileUpdatedAt(Object time) {
-    return 'Mis à jour $time';
-  }
 
   @override
   String profileExpiresIn(Object date, num days) {
@@ -4084,6 +4414,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get memoryInfoDesc => 'Mémoire utilisée par l’app et le cœur';
 
   @override
+  String get dashboardSwitchDesc => 'Interrupteur';
+
+  @override
   String get done => 'Terminé';
 
   @override
@@ -4111,25 +4444,25 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String customImportSkipped(num count) {
+  String customImportSkipped(num count, Object items) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count réglages non pris en charge par l’éditeur ont été ignorés',
-      one: '1 réglage non pris en charge par l’éditeur a été ignoré',
+      other: '$count éléments ignorés :',
+      one: '1 élément ignoré :',
     );
-    return '$_temp0';
+    return '$_temp0\n$items';
   }
 
   @override
   String get autoInclude => 'Inclure automatiquement';
 
   @override
-  String get allReferencedProxies => 'Tous les proxys référencés';
+  String get allProfileProxies => 'Tous les proxys de ce profil';
 
   @override
-  String get allReferencedProxyProviders =>
-      'Tous les fournisseurs de proxys référencés';
+  String get allAddedProxyProviders =>
+      'Tous les fournisseurs de proxys ajoutés';
 
   @override
   String get clearDnsCache => 'Vider le cache DNS';
@@ -4176,9 +4509,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get httpCaptureLimit => 'Nombre maximal d’enregistrements';
 
   @override
-  String get httpCaptureMemoryOnly => 'Gardé en mémoire uniquement';
-
-  @override
   String get httpRequests => 'Requêtes HTTP';
 
   @override
@@ -4203,10 +4533,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get noHttpRequests => 'Aucune requête pour l’instant';
-
-  @override
-  String get noHttpRequestsHint =>
-      'Cette connexion est déchiffrée, et ses requêtes HTTP s’afficheront ici';
 
   @override
   String get httpRequestCleared =>
@@ -4280,7 +4606,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get httpBodyProtobufGuess =>
-      'Lu comme Protobuf sans schéma : numéros de champ uniquement, types supposés.';
+      'Lu sans schéma : les types des champs sont supposés.';
 
   @override
   String get exportHar => 'Exporter en HAR';
@@ -4318,7 +4644,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      'FlClash pourra lire tout ce qui est envoyé aux hôtes déchiffrés, cookies et mots de passe compris. N’activez cette option que pour les hôtes à réécrire.';
+      'FlClash pourra lire tout ce qui est envoyé aux hôtes déchiffrés, cookies et mots de passe compris.';
 
   @override
   String get generateCertificate => 'Générer le certificat';
@@ -4328,7 +4654,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      'Le nouveau certificat remplace l’actuel, que FlClash retire des racines de confiance de cet appareil quand il le peut. Chaque autre appareil qui fait confiance à l’actuel doit installer le nouveau.';
+      'Le nouveau certificat remplace l’actuel. Les autres appareils qui font confiance à l’actuel doivent installer le nouveau.';
 
   @override
   String get exportCertificate => 'Exporter le certificat';
@@ -4356,6 +4682,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmTrustNotInstalled => 'Non installé';
+
+  @override
+  String get mitmCertificateUntrusted => 'Certificat non approuvé';
 
   @override
   String get mitmTrustChecking => 'Vérification…';
@@ -4409,7 +4738,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmRootUntilReboot =>
-      'Aucun Magisk, KernelSU ou APatch n’a été trouvé pour conserver le certificat. Installez-le de nouveau après le redémarrage de l’appareil.';
+      'Installez de nouveau le certificat après le redémarrage de l’appareil.';
 
   @override
   String get mitmRootPendingReboot =>
@@ -4417,11 +4746,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmInstallSystemCaTip =>
-      'Root a été détecté : le certificat sera ajouté aux certificats de confiance du système sous forme de module Magisk, KernelSU ou APatch « FlClash MITM CA ». Toutes les applications de l’appareil lui feront alors confiance, et quiconque détient sa clé privée pourra déchiffrer le trafic HTTPS de l’appareil. Pour annuler, régénérez le certificat ou supprimez le module dans le gestionnaire root, puis redémarrez. Si root est refusé, il sera installé comme certificat utilisateur.';
+      'Le certificat sera ajouté aux certificats de confiance du système sous forme de module root « FlClash MITM CA ». Quiconque détient sa clé privée pourra déchiffrer le trafic HTTPS de l’appareil.';
 
   @override
   String get mitmInstallUserCaTip =>
-      'Root n’a pas été détecté : le certificat ne peut être installé que comme certificat utilisateur. Seules les applications qui font confiance aux certificats utilisateur, surtout les navigateurs, sont déchiffrées ; les autres échouent sur les hôtes listés, ne listez donc pas leurs hôtes. À partir d’Android 11, vous terminez l’installation vous-même dans les paramètres système.';
+      'Sans root, ce ne peut être qu’un certificat utilisateur. Seules les applications qui font confiance aux certificats utilisateur, surtout les navigateurs, sont déchiffrées ; les autres échouent sur les hôtes listés.';
 
   @override
   String mitmCertificateSavedTip(Object fileName) {
@@ -4461,7 +4790,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String mitmRemoveUserCertificateTip(Object name) {
-    return 'Android ne permet pas aux applications de supprimer les certificats utilisateur. Supprimez $name dans Paramètres › Sécurité › Chiffrement et identifiants › Identifiants de confiance › Utilisateur.';
+    return 'Supprimez $name dans Paramètres › Sécurité › Chiffrement et identifiants › Identifiants de confiance › Utilisateur.';
   }
 
   @override
@@ -4469,7 +4798,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      'Le module root « FlClash MITM CA » a ajouté le certificat au système. Autorisez l’accès root à FlClash dans votre gestionnaire root puis réessayez, ou supprimez-y le module et redémarrez.';
+      'Autorisez l’accès root à FlClash dans votre gestionnaire root puis réessayez, ou supprimez-y le module « FlClash MITM CA » et redémarrez.';
 
   @override
   String get mitmDecryptHost => 'Déchiffrer cet hôte';
@@ -4481,14 +4810,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmClientRefusedCertificate =>
-      'Le client a refusé le certificat. Installez l’AC, ou excluez cet hôte si l’application épingle son certificat.';
+      'L’application a refusé le certificat. Il n’est peut-être pas installé, ou l’application n’accepte peut-être que le sien. Installez le certificat, ou excluez cet hôte.';
 
   @override
   String get mitmExcludeHost => 'Exclure du déchiffrement';
 
   @override
   String mitmExcludeHostTip(Object host) {
-    return 'Ajouter -$host en tête de la liste des noms d’hôte ? L’hôte ne sera alors plus jamais déchiffré.';
+    return 'Ne plus déchiffrer $host ?';
   }
 
   @override
@@ -4554,8 +4883,13 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String mitmExitProfileNote(Object name) {
-    return 'Ce réglage concerne uniquement « $name ». Chaque profil a son propre réglage.';
+  String mitmModuleRequirementUnknownTip(Object requirement) {
+    return 'Le module exige $requirement. Impossible de déterminer si cet appareil remplit cette condition ; le module est donc inactif.';
+  }
+
+  @override
+  String currentProfileOnly(Object name) {
+    return 'S’applique uniquement au profil actuel « $name »';
   }
 
   @override
@@ -4664,7 +4998,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmSkipRequirementUnreadable =>
-      'La condition requise de cette ligne est illisible';
+      'Impossible de déterminer si la condition de cette ligne est remplie';
 
   @override
   String get mitmSkipPolicy => 'La stratégie de cette règle ne désigne rien';
@@ -4724,6 +5058,37 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmNewModule => 'Nouveau module';
+
+  @override
+  String get mitmEditModuleUrl => 'Modifier l’URL';
+
+  @override
+  String get mitmModuleUrl => 'URL d’abonnement';
+
+  @override
+  String updatedAgo(Object time) {
+    return 'Mis à jour $time';
+  }
+
+  @override
+  String get mitmModuleUpdating => 'Mise à jour…';
+
+  @override
+  String invalidCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count invalides',
+      one: '1 invalide',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mitmAllFiles => 'Tous les fichiers';
+
+  @override
+  String get mitmAllScripts => 'Tous les scripts';
 
   @override
   String get mitmAttachments => 'Pièces jointes';
@@ -4831,10 +5196,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get updateFailed => 'Échec de la mise à jour';
 
   @override
-  String get updateDownloadTest => 'Test de téléchargement de mise à jour';
+  String get configNotApplied => 'La configuration n’a pas pu être appliquée';
 
   @override
-  String get liveStatusTest => 'Test des cartes d’état en direct';
+  String get stopFailed => 'Échec de l’arrêt';
+
+  @override
+  String get actionFailed => 'L’action a échoué';
+
+  @override
+  String get updateDownloadTest => 'Test de téléchargement de mise à jour';
 
   @override
   String get updateDownloadStarted =>
@@ -4855,10 +5226,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get forceRestartCoreAsk => 'Forcer le redémarrage du cœur ?';
 
   @override
-  String get forceRestartCoreAskDesc =>
-      'Les connexions en cours seront coupées';
-
-  @override
   String get stopUpdateDownloadDesc =>
       'Ce qui est déjà téléchargé est supprimé';
 
@@ -4874,7 +5241,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get updateInstallPermissionDesc =>
-      'FlClash n’est pas encore autorisé à installer des applications, Android bloquerait donc cette mise à jour. Activez « Installer des applis inconnues » pour FlClash dans les réglages système, puis revenez installer la mise à jour.';
+      'Activez « Installer des applis inconnues » pour FlClash dans les réglages système, puis revenez installer la mise à jour.';
 
   @override
   String get updateNotVerified =>
@@ -4940,13 +5307,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get liveStatus => 'État en direct';
 
   @override
-  String get coreDisconnected => 'Connexion au cœur interrompue';
-
-  @override
-  String get serviceStillRunning =>
-      'Le service fonctionne toujours. Vous pouvez vous reconnecter au cœur.';
-
-  @override
   String get coreStopped => 'Cœur arrêté';
 
   @override
@@ -4958,8 +5318,21 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get coreOutdatedTip =>
+      'La version du cœur ne correspond pas à celle de l’application. Redémarrez le cœur.';
+
+  @override
+  String get hostStopped =>
+      'Le processus d’arrière-plan de FlClash s’est arrêté. Redémarrez FlClash pour continuer';
+
+  @override
   String get coreUnavailableTip =>
       'Le cœur n’est pas en marche. Réessayez une fois qu’il aura démarré.';
+
+  @override
+  String storageFailed(Object error) {
+    return 'Impossible de lire ou d’enregistrer les données de l’app : $error';
+  }
 
   @override
   String mixedPortReset(Object value, Object port) {
@@ -5035,6 +5408,31 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dnsServer => 'Serveur DNS';
 
   @override
+  String get skippedRules => 'Règles ignorées';
+
+  @override
+  String get skippedRulesDesc =>
+      'La configuration actuelle n\'a pas ces jeux de règles ou sous-règles : ces règles que vous avez ajoutées sont sans effet, et celles qui rejettent ne bloquent rien : le trafic passe aux règles suivantes. Elles reviendront dès que la configuration les aura de nouveau.';
+
+  @override
+  String lacksRuleSet(Object name) {
+    return 'Aucun jeu de règles $name';
+  }
+
+  @override
+  String lacksSubRule(Object name) {
+    return 'Aucune sous-règle $name';
+  }
+
+  @override
+  String get unloadedRuleSets => 'Fournisseurs de règles non chargés';
+
+  @override
+  String unloadedRuleSetsDesc(Object names) {
+    return 'Les règles qui utilisent $names sont sans effet.';
+  }
+
+  @override
   String get serviceFaults => 'Services non démarrés';
 
   @override
@@ -5063,8 +5461,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le TUN n\'a pas pu démarrer et ne sera plus essayé pendant cette exécution.';
 
   @override
+  String get tunnelPermissionNotGranted =>
+      'L\'autorisation VPN n\'a pas été accordée, le VPN n\'a donc pas démarré.';
+
+  @override
   String get vpnPermissionNotGranted =>
-      'L\'autorisation VPN n\'a pas été accordée, le VPN n\'a donc pas démarré. Un VPN permanent défini pour une autre application l\'empêche aussi.';
+      'L\'autorisation VPN n\'a pas été accordée. Un VPN permanent défini pour une autre application l\'empêche aussi.';
 
   @override
   String get vpnServiceStartFailed => 'Le service VPN n\'a pas pu démarrer.';
@@ -5103,13 +5505,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get owningConnection => 'Connexion';
 
   @override
-  String get selectHttpRequest => 'Sélectionnez une requête';
-
-  @override
-  String get selectHttpRequestHint =>
-      'Sa requête, sa réponse et ses temps s’affichent ici';
-
-  @override
   String httpConditionShows(String count) {
     return 'Requêtes affichées : $count';
   }
@@ -5120,19 +5515,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get httpConditionTip =>
-      'Les conditions d’un même champ en demandent une seule, celles de champs différents toutes.';
-
-  @override
   String get enableTailscale => 'Activer Tailscale';
 
   @override
   String get tailnetProxy => 'Proxy en amont';
-
-  @override
-  String tailnetProxyNote(Object name) {
-    return 'Tailscale utilise ce proxy pour ses propres connexions. Ce réglage concerne uniquement « $name ». Chaque profil a son propre réglage.';
-  }
 
   @override
   String get tailnetProxyNoProfile =>
@@ -5148,10 +5534,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tailnetThisDevice => 'Cet appareil';
 
   @override
-  String get tailnetEnableHint =>
-      'Activez Tailscale pour vous connecter aux appareils de votre réseau.';
-
-  @override
   String get tailnetWaiting => 'En attente du service';
 
   @override
@@ -5162,15 +5544,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tailnetStartHint =>
-      'Tailscale se connectera automatiquement au démarrage du service FlClash.';
+      'La connexion est automatique au démarrage de FlClash.';
 
   @override
   String get tailnetSuspendedDesc =>
-      'Tailscale se connectera automatiquement à la fin de la suspension de FlClash.';
-
-  @override
-  String get tailnetRetryHint =>
-      'Réessayer vérifie à nouveau l’état de Tailscale sans relancer la connexion.';
+      'La connexion est automatique quand FlClash n’est plus en pause.';
 
   @override
   String get tailnetFailureHint =>
@@ -5262,11 +5640,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tailnetJoinAgain =>
-      'Tailscale relancera la connexion. Vous devrez peut-être vous reconnecter ou demander une nouvelle approbation.';
+      'Vous devrez peut-être vous reconnecter ou demander une nouvelle approbation.';
 
   @override
   String get tailnetStopTip =>
-      'Toute connexion Tailscale active sera interrompue. Cet appareil ne se reconnectera plus automatiquement.';
+      'Toute connexion Tailscale active sera interrompue.';
 
   @override
   String get tailnetSignInAgain => 'Vous devrez peut-être vous reconnecter.';
@@ -5318,6 +5696,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le nœud de sortie ne sert qu’au trafic que les règles ou groupes envoient vers TAILSCALE.';
 
   @override
+  String get meshNoExitNodeNote =>
+      'TAILSCALE ne peut être choisi dans les règles et les groupes qu’une fois un nœud de sortie sélectionné.';
+
+  @override
   String get deviceName => 'Nom de l’appareil';
 
   @override
@@ -5339,9 +5721,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ephemeralDevice => 'Appareil éphémère';
 
   @override
-  String get exitNodeLanAccess => 'Autoriser le LAN avec un nœud de sortie';
-
-  @override
   String get signOut => 'Se déconnecter';
 
   @override
@@ -5349,8 +5728,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cet appareil quitte le tailnet jusqu’à la prochaine connexion.';
 
   @override
-  String get signOutAuthKeyTip =>
-      'Le nœud actuel de cet appareil n’utilisera plus automatiquement cette clé d’authentification.';
+  String get signOutTailscaleKeyKept =>
+      'La clé d’authentification est conservée.';
 
   @override
   String onlineDevices(Object count) {
@@ -5382,19 +5761,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String pingViaPeer(Object via) {
-    return 'Relayé par le pair $via';
-  }
-
-  @override
   String get tailnetConnectedTitle => 'Tailscale connecté';
 
   @override
   String get tailnetConnectingTitle => 'Connexion à Tailscale';
-
-  @override
-  String get tailnetConnectingDesc =>
-      'Récupération des informations auprès du serveur de contrôle.';
 
   @override
   String get tailnetSignInTitle => 'Connectez-vous à Tailscale';
@@ -5405,6 +5775,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tailnetSignInPending => 'Obtention du lien de connexion…';
+
+  @override
+  String get tailnetSignInWithKey => 'Se connecter avec la clé';
 
   @override
   String get tailnetApprovalTitle => 'En attente de l’administrateur';
@@ -5434,7 +5807,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get trustSubscriptionDesc =>
-      'Un abonnement approuvé conserve ses entrées, qui peuvent être ouvertes sur le réseau local sans authentification. N’approuvez que votre propre configuration ou une source fiable.';
+      'Un abonnement approuvé conserve ses entrées, qui peuvent être ouvertes sur le réseau local sans authentification.';
 
   @override
   String ignoredInbounds(num count) {
@@ -5472,8 +5845,683 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le déchiffrement HTTPS nécessite un certificat racine que FlClash génère sur cet appareil.';
 
   @override
+  String get mitmRunStaleTip =>
+      'Le VPN utilise peut-être encore l\'ancien certificat. Redémarrez le VPN.';
+
+  @override
+  String get mitmIosInstallSteps =>
+      'Une page Safari s’ouvre et demande s’il faut télécharger un profil. Autorisez, puis fermez la page.';
+
+  @override
+  String mitmIosRemainingSteps(Object name) {
+    return '1. Sur le premier écran de Réglages, touchez Profil téléchargé et installez $name dans les 8 minutes.\n2. Dans Réglages › Général › Informations › Réglages de confiance des certificats, activez la confiance totale pour $name.\n\nSi la protection en cas de vol de l’appareil est activée, installez-le dans un lieu familier.';
+  }
+
+  @override
+  String get mitmIosSettingsBackNote =>
+      'Si Réglages s’ouvre sur la page de cette app, revenez au premier écran.';
+
+  @override
+  String mitmIosRemoveSteps(Object name) {
+    return 'Si vous avez installé $name, ouvrez-le dans Réglages › Général › VPN et gestion de l\'appareil et supprimez-le.';
+  }
+
+  @override
+  String get mitmIosDownloadFailed =>
+      'La page Safari n\'a pas téléchargé le certificat. Réessayez, ou exportez-le et ouvrez le fichier dans Fichiers.';
+
+  @override
+  String mitmOhosInstallSteps(Object fileName) {
+    return '1. Enregistrez $fileName à un endroit facile à retrouver.\n2. La page des certificats du système s\'ouvre. Touchez Certificat CA et confirmez ; si un fichier est demandé, choisissez celui-là.';
+  }
+
+  @override
+  String mitmOhosRemoveSteps(Object name) {
+    return 'Ouvrez la page des certificats du système et supprimez-y $name.';
+  }
+
+  @override
+  String mitmOhosPageFailed(Object fileName) {
+    return 'La page des certificats du système ne s\'est pas ouverte. Cherchez « certificat » dans les réglages et installez-y $fileName.';
+  }
+
+  @override
+  String mitmOhosRemovePageFailed(Object name) {
+    return 'La page des certificats du système ne s\'est pas ouverte. Cherchez « certificat » dans les réglages et supprimez-y $name.';
+  }
+
+  @override
   String get generate => 'Générer';
 
   @override
   String get mitmTrustNotGenerated => 'Non généré';
+
+  @override
+  String tunnelAddressRefused(Object address) {
+    return 'L’adresse VPN « $address » des réglages est inutilisable. Saisissez une adresse et un préfixe valides.';
+  }
+
+  @override
+  String tunnelRoutesExceeded(int limit, int count) {
+    return 'Le système accepte au plus $limit routes VPN, mais les réglages en demandent $count';
+  }
+
+  @override
+  String get vpnStopTimedOut =>
+      'Le VPN ne s\'est pas arrêté à temps et fonctionne toujours.';
+
+  @override
+  String get coreTitle => 'Cœur';
+
+  @override
+  String get inEffect => 'Actif';
+
+  @override
+  String get notInEffect => 'Inactif';
+
+  @override
+  String get turningOn => 'Activation';
+
+  @override
+  String get starting => 'Démarrage';
+
+  @override
+  String get stopped => 'Arrêté';
+
+  @override
+  String get systemProxyDown => 'Proxy système inactif';
+
+  @override
+  String get tunDown => 'TUN non démarré';
+
+  @override
+  String get systemProxyOnDesc =>
+      'Les apps qui suivent le proxy système passent par FlClash';
+
+  @override
+  String get systemProxyOffDesc =>
+      'Une fois activé, les apps qui suivent le proxy système passent par FlClash';
+
+  @override
+  String get systemProxyPendingDesc =>
+      'Modification des réglages réseau du système';
+
+  @override
+  String get systemProxyAdminDesc =>
+      'Ce Mac exige un mot de passe administrateur pour modifier le réseau';
+
+  @override
+  String get tunOnDesc =>
+      'Le trafic de toutes les apps de cet ordinateur passe par FlClash';
+
+  @override
+  String get tunOffDesc =>
+      'Une fois activé, le trafic de toutes les apps passe par FlClash';
+
+  @override
+  String get tunPendingDesc => 'En attente de l’autorisation du système';
+
+  @override
+  String get tunRefusedDesc =>
+      'Autorisation refusée : le TUN n’est pas utilisé pendant cette exécution';
+
+  @override
+  String get tunHelperMissingDesc =>
+      'Service Helper indisponible. Réinstallez FlClash.';
+
+  @override
+  String get tunNotOwnDataDesc =>
+      'Le dossier portable n’appartient pas à ce compte Windows';
+
+  @override
+  String get authorizeAgain => 'Autoriser à nouveau';
+
+  @override
+  String get onAfterStartDesc => 'Activé, prend effet au démarrage';
+
+  @override
+  String get onWhilePausedDesc => 'Activé, en pause sur ce réseau';
+
+  @override
+  String get onWithoutConfigDesc =>
+      'Activé, prend effet avec une configuration valide';
+
+  @override
+  String coreMemoryUsed(Object size) {
+    return '$size de mémoire utilisés';
+  }
+
+  @override
+  String get corePausedDesc =>
+      'Ce réseau est réglé sur pause. Reprend dès votre départ';
+
+  @override
+  String get coreWithoutConfigDesc =>
+      'Configuration inutilisable : toutes les connexions sont refusées';
+
+  @override
+  String get currentWifi => 'Wi-Fi actuel';
+
+  @override
+  String get currentNetwork => 'Réseau actuel';
+
+  @override
+  String get appsThrough => 'Apps';
+
+  @override
+  String forceRestartDrops(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count connexions seront coupées',
+      one: '1 connexion sera coupée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get asnNotDownloaded =>
+      'Non téléchargé. Téléchargé automatiquement dès qu’une règle utilise l’ASN';
+
+  @override
+  String get geoFileMissing =>
+      'Fichier absent. Téléchargé automatiquement dès qu’il est nécessaire';
+
+  @override
+  String downloadFailedReason(Object reason) {
+    return 'Échec du téléchargement : $reason';
+  }
+
+  @override
+  String updateFailedReason(Object reason) {
+    return 'Échec de la mise à jour : $reason';
+  }
+
+  @override
+  String get addProxyProvider => 'Ajouter un fournisseur de proxys';
+
+  @override
+  String get editProxyProvider => 'Modifier le fournisseur de proxys';
+
+  @override
+  String get selectProfile => 'Choisir un profil';
+
+  @override
+  String get unused => 'Inutilisé';
+
+  @override
+  String get unaddedProfiles => 'Profils non ajoutés';
+
+  @override
+  String get noProfileToAddTip =>
+      'Ajoutez d’abord un profil sur la page Profils';
+
+  @override
+  String confirmDeleteProxyProvider(Object name) {
+    return 'Supprimer « $name » ? Ce qui l’utilise changera aussi.';
+  }
+
+  @override
+  String get providerSourceMissing => 'Le profil source n’existe plus';
+
+  @override
+  String get mcpAllowLan => 'Autoriser l\'accès depuis le LAN';
+
+  @override
+  String get mcpAllowTailscale => 'Autoriser l\'accès depuis Tailscale';
+
+  @override
+  String get mcpLocalNote =>
+      'Seules les applications de cet appareil peuvent se connecter.';
+
+  @override
+  String get mcpLanNote =>
+      'La connexion n\'est pas chiffrée : ne l\'activez que sur des réseaux de confiance.';
+
+  @override
+  String get mcpNote =>
+      'Même désactivé, un assistant peut consulter l\'activité, démarrer et arrêter FlClash et changer de nœud, de profil et de mode.';
+
+  @override
+  String get mcpNoteTunnel =>
+      'Même désactivé, un assistant peut consulter l\'activité, arrêter FlClash et changer de nœud, de profil et de mode.';
+
+  @override
+  String get trustedSource => 'Source de confiance';
+
+  @override
+  String get trustedSourceDesc =>
+      'Peut modifier les profils, voir les clés et le contenu capturé';
+
+  @override
+  String get privacy => 'Confidentialité';
+
+  @override
+  String get hide => 'Masquer';
+
+  @override
+  String get copyToken => 'Copier le jeton';
+
+  @override
+  String get mcpNeedsVpn => 'Ne fonctionne que lorsque le VPN est activé.';
+
+  @override
+  String get mcpLanRefused =>
+      'L\'accès depuis le LAN nécessite l\'autorisation Appareils à proximité. Activez-la dans les paramètres de l\'application.';
+
+  @override
+  String get mcpNoLanAddress =>
+      'Aucune adresse LAN : les autres appareils ne peuvent pas se connecter. Connectez-vous au Wi-Fi.';
+
+  @override
+  String get mcpTailscaleOff =>
+      'Tailscale est désactivé : les autres appareils ne peuvent pas se connecter par ce biais.';
+
+  @override
+  String get mcpTailscaleNeedsLogin =>
+      'Tailscale demande une connexion à votre compte : les autres appareils ne peuvent pas se connecter par ce biais.';
+
+  @override
+  String get mcpTailscaleNeedsApproval =>
+      'Cet appareil attend l\'approbation d\'un administrateur Tailscale : les autres appareils ne peuvent pas se connecter par ce biais.';
+
+  @override
+  String get mcpTailscaleFailed =>
+      'Tailscale a rencontré une erreur : les autres appareils ne peuvent pas se connecter par ce biais.';
+
+  @override
+  String get mcpConnect => 'Connecter un client';
+
+  @override
+  String get mcpLan => 'LAN';
+
+  @override
+  String get mcpComputer => 'Système de l\'ordinateur';
+
+  @override
+  String get mcpOpenUp =>
+      'Seules les applications de cet appareil peuvent se connecter. Pour l\'utiliser depuis un ordinateur, activez d\'abord « Autoriser l\'accès depuis le LAN » ou « Autoriser l\'accès depuis Tailscale ».';
+
+  @override
+  String get mcpSaveToken => '1. Enregistrer le jeton';
+
+  @override
+  String get mcpSaveTokenNote =>
+      'Exécutez-la dans un terminal et collez le jeton quand Token apparaît. Vous seul pourrez lire le fichier où il est enregistré. Recommencez après avoir régénéré le jeton.';
+
+  @override
+  String get mcpSaveTokenNotePowerShell =>
+      'Exécutez-la dans PowerShell et collez le jeton quand Token apparaît. Recommencez après avoir régénéré le jeton.';
+
+  @override
+  String mcpAddTo(Object client) {
+    return '2. Ajouter à $client';
+  }
+
+  @override
+  String mcpAddToNote(Object client) {
+    return 'Exécutez-la dans une nouvelle fenêtre de terminal, et lancez désormais $client depuis une telle fenêtre.';
+  }
+
+  @override
+  String mcpAddToNotePowerShell(Object client) {
+    return 'Exécutez-la dans une nouvelle fenêtre PowerShell, et lancez désormais $client depuis une telle fenêtre.';
+  }
+
+  @override
+  String get mcpByHand => 'Saisir directement';
+
+  @override
+  String get mcpConfigFile => 'Écrire dans un fichier de configuration';
+
+  @override
+  String get mcpConfigFileNote =>
+      'Enregistrez d\'abord le jeton comme à l\'étape 1 de Claude Code ou de Codex. La façon d\'écrire une variable dépend du client, voir sa documentation.';
+
+  @override
+  String get mcpKeepsOn =>
+      'Fonctionne encore une fois la fenêtre fermée, et s\'arrête quand vous quittez FlClash.';
+
+  @override
+  String get mcpNoLanAddressHere =>
+      'Aucune adresse LAN : les autres appareils ne peuvent pas se connecter. Vérifiez la connexion réseau.';
+
+  @override
+  String get mcpCalls => 'Accès';
+
+  @override
+  String get mcpCallsTotal => 'Total des appels';
+
+  @override
+  String mcpSucceeded(Object percent) {
+    return '$percent % réussis';
+  }
+
+  @override
+  String mcpCallsToday(Object calls) {
+    return '$calls';
+  }
+
+  @override
+  String mcpCallsTodayFailed(Object calls, Object failures) {
+    return '$calls, $failures en échec';
+  }
+
+  @override
+  String get mcpNoCallsToday => 'Aucun appel';
+
+  @override
+  String get mcpClients => 'Clients';
+
+  @override
+  String get mcpClient => 'Client';
+
+  @override
+  String mcpAddresses(Object count) {
+    return 'Adresses : $count';
+  }
+
+  @override
+  String get mcpTopTools => 'Outils les plus utilisés';
+
+  @override
+  String get mcpTools => 'Outils';
+
+  @override
+  String mcpFailed(Object count) {
+    return 'Échecs : $count';
+  }
+
+  @override
+  String get mcpFailures => 'Causes des échecs';
+
+  @override
+  String get mcpAverageTime => 'Durée moyenne';
+
+  @override
+  String get mcpLongestTime => 'Durée maximale';
+
+  @override
+  String get mcpNotTrusted => 'Source non approuvée';
+
+  @override
+  String get mcpWrongArguments => 'Arguments incorrects';
+
+  @override
+  String get mcpNotAccepted => 'Vérification non passée';
+
+  @override
+  String get mcpChangedMeanwhile => 'Contenu déjà modifié';
+
+  @override
+  String get mcpWrongToken => 'Jeton incorrect';
+
+  @override
+  String get mcpWrongTokenNote =>
+      'Les requêtes avec un jeton incorrect sont refusées et ne comptent pas comme des appels.';
+
+  @override
+  String get regenerateToken => 'Régénérer le jeton';
+
+  @override
+  String get regenerateTokenTip =>
+      'Le jeton actuel cesse aussitôt de fonctionner. Chaque assistant qui l\'utilise aura besoin du nouveau.';
+
+  @override
+  String portTaken(Object port) {
+    return 'Le port $port est déjà utilisé. Choisissez-en un autre.';
+  }
+
+  @override
+  String portNotOpened(Object port) {
+    return 'Impossible d\'ouvrir le port $port. Choisissez-en un autre.';
+  }
+
+  @override
+  String get mcpPermissionDenied =>
+      'Sans l\'autorisation Appareils à proximité, les autres appareils ne peuvent pas se connecter.';
+
+  @override
+  String get profileProxiesSharedTip => 'Le retrait ne concerne que ce profil.';
+
+  @override
+  String get installed => 'Installé';
+
+  @override
+  String get notInstalled => 'Non installé';
+
+  @override
+  String get install => 'Installer';
+
+  @override
+  String cliNameTaken(Object path) {
+    return '$path appartient à un autre programme : flc ne peut pas être installé.';
+  }
+
+  @override
+  String cliInstallTip(Object path) {
+    return 'Il sera installé dans $path. Vous pourrez ensuite utiliser flc dans un terminal.';
+  }
+
+  @override
+  String cliRemoveTip(Object path) {
+    return 'Installé dans $path. Le retirer ?';
+  }
+
+  @override
+  String cliPackaged(Object path) {
+    return 'Installé dans $path avec FlClash.';
+  }
+
+  @override
+  String get cliReopenTerminal =>
+      'Ouvrez un nouveau terminal pour l\'utiliser.';
+
+  @override
+  String get cliAddToPath =>
+      'Si le terminal ne trouve pas flc, ajoutez cette ligne à la configuration du shell';
+
+  @override
+  String get addDnsServer => 'Ajouter un serveur';
+
+  @override
+  String get editDnsServer => 'Modifier le serveur';
+
+  @override
+  String get addDomain => 'Ajouter un domaine';
+
+  @override
+  String get editDomain => 'Modifier le domaine';
+
+  @override
+  String get systemDns => 'DNS du système';
+
+  @override
+  String get usedDnsServers => 'Serveurs utilisés';
+
+  @override
+  String dnsServersCount(Object first, Object count) {
+    return '$first et autres ($count)';
+  }
+
+  @override
+  String get dnsFollowRules => 'Selon les règles';
+
+  @override
+  String get dnsExitUnusable =>
+      'Le nom contient & ou =, inutilisable dans le DNS';
+
+  @override
+  String get dnsAddressDesc =>
+      'Les adresses commençant par https://, tls:// ou quic:// conviennent aussi.';
+
+  @override
+  String get dnsServerWholeDesc =>
+      'Cette écriture ne peut pas être répartie en champs. Elle est enregistrée telle quelle.';
+
+  @override
+  String get dnsAddressInvalid =>
+      'Ici, les virgules, espaces et points-virgules séparent les serveurs ; l’adresse ne peut pas en contenir';
+
+  @override
+  String dnsOpeningUnknown(Object opening) {
+    return 'L’adresse ne peut pas commencer par $opening. Utilisez tcp://, tls://, https:// ou quic://, ou une simple adresse IP.';
+  }
+
+  @override
+  String get dnsServerIpOnly => 'Indiquez une adresse IP';
+
+  @override
+  String get dnsParamsInvalid =>
+      'Écrivez chaque paramètre sous la forme nom=valeur, reliés par &';
+
+  @override
+  String get dnsSpecifiedDomains => 'Domaines spécifiés';
+
+  @override
+  String get dnsOtherDomains => 'Autres domaines';
+
+  @override
+  String get dnsSpecifiedSeparately => 'Réglés à part';
+
+  @override
+  String get dnsPolicyOrderDesc =>
+      'Comparés de haut en bas. Entre domaines voisins, le plus précis l’emporte.';
+
+  @override
+  String get dnsParallelDesc =>
+      'Tous sont interrogés en même temps, la première réponse est retenue.';
+
+  @override
+  String get dnsNoServersDesc =>
+      'Sans ajout, les serveurs propres au cœur sont utilisés.';
+
+  @override
+  String get dnsNoServersKept => 'Sans ajout, rien n’est remplacé.';
+
+  @override
+  String get dnsDirectDomains => 'Domaines directs';
+
+  @override
+  String get dnsProxyServerDomains => 'Domaines des serveurs proxy';
+
+  @override
+  String get dnsServerDomains => 'Domaines des serveurs DNS';
+
+  @override
+  String get dnsProxyServerLoopTip =>
+      'Aucun serveur n’est défini pour résoudre les domaines des serveurs proxy. Ils passent aussi par un proxy, et les nœuds peuvent être injoignables.';
+
+  @override
+  String get dnsProxyServerRequiredTip =>
+      'Aucun serveur n’est défini pour résoudre les domaines des serveurs proxy : le profil ne peut pas être chargé.';
+
+  @override
+  String get dnsSpecify => 'Définir';
+
+  @override
+  String get dnsFollowRulesDesc =>
+      'Avec « Respecter les règles », les serveurs sans sortie suivent les règles.';
+
+  @override
+  String get advancedSettings => 'Avancé';
+
+  @override
+  String get otherSettings => 'Autres réglages';
+
+  @override
+  String get notSpecified => 'Non défini';
+
+  @override
+  String get landing => 'Proxy de sortie';
+
+  @override
+  String get landingEmpty => 'Rien de configuré';
+
+  @override
+  String landingRowLabel(Object via, Object exit) {
+    return 'Amont $via, proxy de sortie $exit';
+  }
+
+  @override
+  String get landingLoop => 'Revient à lui-même';
+
+  @override
+  String get landingDeleted => 'Supprimé';
+
+  @override
+  String get landingGone => 'Absent de l’abonnement';
+
+  @override
+  String landingFrontBroken(Object name) {
+    return 'L’amont de $name est rompu';
+  }
+
+  @override
+  String get landingRuleStuck => 'Règles impossibles à réécrire';
+
+  @override
+  String landingNoUdp(Object name) {
+    return '$name ne prend pas en charge l’UDP';
+  }
+
+  @override
+  String get landingCannotFollow => 'Ne peut pas passer par un autre proxy';
+
+  @override
+  String get landingVia => 'Amont';
+
+  @override
+  String landingPairedWith(Object name) {
+    return 'Déjà associé à $name';
+  }
+
+  @override
+  String get landingNotWithProxy => 'Pas avec un proxy';
+
+  @override
+  String get landingNotWithGroup => 'Pas avec un groupe';
+
+  @override
+  String get landingNotLocal => 'Pas avec un proxy local';
+
+  @override
+  String get landingNotSelf => 'Ne peut pas passer par lui-même';
+
+  @override
+  String get landingHasFront => 'Le proxy de sortie a déjà un amont';
+
+  @override
+  String get landingIgnoresFront => 'Son propre amont n’est pas utilisé';
+
+  @override
+  String landingOwnFront(Object name) {
+    return 'Amont d’origine : $name';
+  }
+
+  @override
+  String get landingFromProfile => 'De l’abonnement';
+
+  @override
+  String get landingRefused => 'Connexions refusées, jamais en direct';
+
+  @override
+  String get landingGlobalMode => 'Sans effet en mode global';
+
+  @override
+  String get landingTest => 'Tester';
+
+  @override
+  String get landingWholePath => 'Trajet complet';
+
+  @override
+  String get landingSite => 'Site web';
+
+  @override
+  String get landingViewPath => 'Voir le trajet';
+
+  @override
+  String landingNoneFor(Object name) {
+    return '$name, sans proxy de sortie';
+  }
 }
