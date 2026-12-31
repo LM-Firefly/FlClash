@@ -1,12 +1,13 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/api/errors.dart';
+import 'package:fl_clash/core/error_message.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/host/run.dart' show OutboundRef, ProfilePreview;
 import 'package:fl_clash/models/clash_config.dart';
+import 'package:fl_clash/models/config.dart' show tailscaleOutbound;
 import 'package:fl_clash/models/profile.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/views/config/rules.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +20,7 @@ class AddedRulesContent extends ConsumerStatefulWidget {
 }
 
 class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
-  final _key = uniqueId;
+  var _selected = <int>{};
   late int _profileId;
 
   Future<OutboundPick?> _pickTarget(
@@ -75,10 +76,8 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
   }
 
   void _handleSelected(int ruleId) {
-    ref.read(itemsProvider(_key).notifier).update((selectedRules) {
-      final newSelectedRules = Set<int>.from(selectedRules)
-        ..addOrRemove(ruleId);
-      return newSelectedRules;
+    setState(() {
+      _selected = {..._selected}..addOrRemove(ruleId);
     });
   }
 
@@ -89,30 +88,24 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
             .value
             ?.map((item) => item.id)
             .toSet() ??
-        {};
-    ref.read(itemsProvider(_key).notifier).update((selected) {
-      return selected.containsAll(ids) ? {} : ids;
+        const <int>{};
+    setState(() {
+      _selected = _selected.containsAll(ids) ? {} : ids;
     });
   }
 
   Future<void> _handleDelete() async {
     final appLocalizations = context.appLocalizations;
-    final res = await dialogs.showMessage(
-      title: appLocalizations.tip,
-      message: TextSpan(
-        text: appLocalizations.deleteMultipTip(appLocalizations.rule),
-      ),
-      destructive: true,
-      confirmText: appLocalizations.delete,
+    final confirmed = await dialogs.confirmDelete(
+      appLocalizations.deleteMultipTip(appLocalizations.rule),
     );
-    if (res != true) {
+    if (!confirmed || !mounted) {
       return;
     }
-    final selectedRules = ref.read(itemsProvider(_key));
-    ref
-        .read(profileRulesProvider(_profileId).notifier)
-        .delAll(selectedRules.cast<int>());
-    ref.read(itemsProvider(_key).notifier).value = {};
+    ref.read(profileRulesProvider(_profileId).notifier).delAll(_selected);
+    setState(() {
+      _selected = {};
+    });
   }
 
   @override
@@ -124,7 +117,6 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
   Widget _buildRuleItem(
     List<Rule> rules,
     int index,
-    Set<dynamic> selected,
     List<String> meshOutbounds,
     Set<String>? names,
   ) {
@@ -137,10 +129,9 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
         child: Container(
           margin: context.listInsets.page(),
           child: RuleItem(
-            isEditing: selected.isNotEmpty,
-            isSelected: selected.contains(rule.id),
+            isEditing: _selected.isNotEmpty,
+            isSelected: _selected.contains(rule.id),
             rule: rule,
-            meshOutbounds: meshOutbounds,
             invalidMessageOf: (rule) =>
                 names == null ||
                     rule.customExit ||
@@ -168,15 +159,16 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
     final appLocalizations = context.appLocalizations;
     _profileId = ProfileIdProvider.of(context)!.profileId;
     final addedRules = ref.watch(profileRulesProvider(_profileId)).value ?? [];
-    final selectedRules = ref.watch(itemsProvider(_key));
     final meshOutbounds = ref.watch(meshOutboundsProvider);
     final outbounds = _watchOutbounds(ref, _profileId);
     final names = outbounds == null ? null : _namesOf(outbounds);
     return PopGuard(
-      onPop: selectedRules.isEmpty
+      onPop: _selected.isEmpty
           ? null
           : (_) {
-              ref.read(itemsProvider(_key).notifier).value = {};
+              setState(() {
+                _selected = {};
+              });
               return false;
             },
       child: SliverMainAxisGroup(
@@ -188,7 +180,7 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
                 title: appLocalizations.addedRules,
                 caption: appLocalizations.addedRulesAfterScript,
                 actions: [
-                  if (selectedRules.isNotEmpty) ...[
+                  if (_selected.isNotEmpty) ...[
                     IconButtonData(
                       glyph: AppGlyphs.delete,
                       tooltip: appLocalizations.delete,
@@ -217,41 +209,30 @@ class _AddedRulesContentState extends ConsumerState<AddedRulesContent> {
           ),
           SliverPrismReorderableList(
             itemCount: addedRules.length,
-            itemBuilder: (_, index) => _buildRuleItem(
-              addedRules,
-              index,
-              selectedRules,
-              meshOutbounds,
-              names,
-            ),
+            itemBuilder: (_, index) =>
+                _buildRuleItem(addedRules, index, meshOutbounds, names),
             proxyDecorator: (child, index, animation) => commonProxyDecorator(
-              _buildRuleItem(
-                addedRules,
-                index,
-                selectedRules,
-                meshOutbounds,
-                names,
-              ),
+              _buildRuleItem(addedRules, index, meshOutbounds, names),
               index,
               animation,
             ),
-            itemExtent: ruleItemHeight,
+            prototypeItem: ruleRowPrototype,
             onReorderItem: ref
                 .read(profileRulesProvider(_profileId).notifier)
                 .order,
           ),
-          if (addedRules.isNotEmpty)
-            const SliverToBoxAdapter(child: ListSectionGap()),
-          SliverPadding(
-            padding: context.listInsets.page(),
-            sliver: SliverToBoxAdapter(
-              child: generateGroup([_GlobalAddedRulesItem(_profileId)]),
+          if (addedRules.isEmpty)
+            SliverPadding(
+              padding: context.listInsets.page(),
+              sliver: SliverToBoxAdapter(
+                child: generateGroup([
+                  ListItem(
+                    title: Text(appLocalizations.addRule),
+                    onTap: _handleAddOrUpdate,
+                  ),
+                ]),
+              ),
             ),
-          ),
-          SliverPadding(
-            padding: context.listInsets.page(),
-            sliver: SliverToBoxAdapter(child: ExitsSection(_profileId)),
-          ),
         ],
       ),
     );
@@ -263,32 +244,29 @@ bool _runsScript(Profile? profile) =>
 
 /// A custom profile has no profile file: its own groups, the app proxies they
 /// name and its own rules stand in.
-ClashConfig? _watchOutbounds(WidgetRef ref, int profileId) {
+ProfilePreview? _watchOutbounds(WidgetRef ref, int profileId) {
   if (ref.watch(
     profileProvider(
       profileId,
     ).select((state) => state?.type == ProfileType.custom),
   )) {
     final data = ref.watch(customProfileDataProvider(profileId));
-    final proxies = ref.watch(customProxiesProvider).value;
-    final rules = ref.watch(profileRulesProvider(profileId)).value;
-    if (data == null || proxies == null || rules == null) {
+    final proxies = ref.watch(customNamedProxiesProvider(profileId));
+    if (data == null || proxies == null) {
       return null;
     }
-    return ClashConfig(
-      proxyGroups: data.proxyGroups,
-      rules: rules,
+    return ProfilePreview(
+      proxyGroups: [
+        for (final group in data.proxyGroups)
+          OutboundRef(name: group.name, type: group.type.value),
+      ],
       proxies: [
         for (final proxy in proxies)
-          if (proxy.definition case {
-            'name': final String name,
-            'type': final String type,
-          } when data.namedProxies.contains(name))
-            Proxy(name: name, type: type),
+          OutboundRef(name: proxy.name, type: proxy.type),
       ],
     );
   }
-  return ref.watch(clashConfigProvider(profileId)).value;
+  return ref.watch(sourcePreviewProvider(profileId)).value;
 }
 
 String? _watchFallback(WidgetRef ref, int profileId) =>
@@ -297,12 +275,14 @@ String? _watchFallback(WidgetRef ref, int profileId) =>
         profileId,
       ).select((state) => state?.type == ProfileType.custom),
     )
-    ? matchTargetOf(_watchOutbounds(ref, profileId)?.rules ?? const [])
+    ? matchTargetOf(
+        ref.watch(profileRulesProvider(profileId)).value ?? const [],
+      )
     : ref.watch(profileMatchTargetProvider(profileId)).value;
 
-Set<String> _namesOf(ClashConfig config) => {
-  for (final item in config.proxyGroups) item.name,
-  for (final item in config.proxies) item.name,
+Set<String> _namesOf(ProfilePreview outbounds) => {
+  for (final item in outbounds.proxyGroups) item.name,
+  for (final item in outbounds.proxies) item.name,
 };
 
 class _OutboundSheet extends ConsumerWidget {
@@ -328,17 +308,14 @@ class _OutboundSheet extends ConsumerWidget {
     final exit = this.exit;
     const defaultPick = (name: '', exit: false);
     final outbounds = ref.watch(profileProvider(profileId).select(_runsScript))
-        ? ref.watch(clashConfigProvider(profileId))
-        : const AsyncData(ClashConfig());
+        ? ref.watch(sourcePreviewProvider(profileId))
+        : const AsyncData<ProfilePreview?>(null);
     if (outbounds case AsyncError(:final error)) {
       return Scaffold(
         title: title,
         body: NullStatus(
           label: appLocalizations.scriptFailed,
-          description: switch (error) {
-            CoreMethodException(:final rejection) => rejection,
-            _ => '$error',
-          },
+          description: userFacingErrorMessage(error, appLocalizations),
           illustration: NullStatusIllustration.error,
           action: exit == null
               ? null
@@ -350,15 +327,23 @@ class _OutboundSheet extends ConsumerWidget {
         ),
       );
     }
-    final clashConfig = _watchOutbounds(ref, profileId);
+    final preview = _watchOutbounds(ref, profileId);
     final fallback = _watchFallback(ref, profileId);
-    final groups = clashConfig?.proxyGroups ?? const [];
-    final proxies = clashConfig?.proxies ?? const [];
-    final groupTypes = {for (final item in groups) item.name: item.type.name};
+    final groups = preview?.proxyGroups ?? const [];
+    final proxies = preview?.proxies ?? const [];
+    final groupTypes = {
+      for (final item in groups) item.name: GroupType.nameOf(item.type),
+    };
     final proxyTypes = {for (final item in proxies) item.name: item.type};
     OutboundPick outbound(String name) => (name: name, exit: false);
+    final offered = ref.watch(
+      offeredMeshOutboundsProvider(
+        picked: selectedOf(ref) == outbound(tailscaleOutbound),
+      ),
+    );
     return SelectionSheet<OutboundPick>(
       title: title,
+      foldsSections: true,
       sections: [
         if (exit != null)
           SelectionSection(
@@ -373,7 +358,7 @@ class _OutboundSheet extends ConsumerWidget {
           items: [
             for (final name in RuleTarget.ruleTargetNames)
               if (!groupTypes.containsKey(name)) outbound(name),
-            ...ref.watch(meshOutboundsProvider).map(outbound),
+            ...offered.map(outbound),
           ],
         ),
         SelectionSection(
@@ -403,6 +388,20 @@ class _OutboundSheet extends ConsumerWidget {
   }
 }
 
+/// The custom exits of the rules a profile runs.
+Set<String> watchExits(WidgetRef ref, int profileId) {
+  final own = ref.watch(profileRulesProvider(profileId)).value ?? const [];
+  final global = ref.watch(globalRulesProvider).value ?? const [];
+  final disabled =
+      (ref.watch(profileDisabledRuleIdsProvider(profileId)).value ??
+              const <int>[])
+          .toSet();
+  return customExitsOf([
+    ...own,
+    ...global.where((rule) => !disabled.contains(rule.id)),
+  ]);
+}
+
 class ExitsSection extends ConsumerWidget {
   final int? profileId;
   final Set<String>? policies;
@@ -414,23 +413,6 @@ class ExitsSection extends ConsumerWidget {
     super.key,
     required Set<String> this.policies,
   });
-
-  List<String> _watchExits(WidgetRef ref) {
-    if (policies case final policies?) {
-      return policies.toList();
-    }
-    final profileId = this.profileId!;
-    final own = ref.watch(profileRulesProvider(profileId)).value ?? const [];
-    final global = ref.watch(globalRulesProvider).value ?? const [];
-    final disabled =
-        (ref.watch(profileDisabledRuleIdsProvider(profileId)).value ??
-                const <int>[])
-            .toSet();
-    return customExitsOf([
-      ...own,
-      ...global.where((rule) => !disabled.contains(rule.id)),
-    ]).toList();
-  }
 
   Future<void> _handleSelect(
     BuildContext context,
@@ -464,11 +446,9 @@ class ExitsSection extends ConsumerWidget {
         exitTargets: res.isEmpty ? exitTargets : {...exitTargets, exit: res},
       );
     });
-    // The added rules page has its own apply button; a module's page has none.
+    // The extension page has its own apply button; a module's page has none.
     if (policies != null) {
-      ref
-          .read(setupActionProvider.notifier)
-          .applyProfileDebounce(silence: true);
+      ref.read(setupActionProvider.notifier).applyProfileLater();
     }
   }
 
@@ -544,7 +524,7 @@ class ExitsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final exits = _watchExits(ref);
+    final exits = policies ?? watchExits(ref, this.profileId!);
     if (exits.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -564,7 +544,7 @@ class ExitsSection extends ConsumerWidget {
           ? null
           : profile == null
           ? appLocalizations.tailnetProxyNoProfile
-          : appLocalizations.mitmExitProfileNote(profile.realLabel),
+          : appLocalizations.currentProfileOnly(profile.realLabel),
       items: [
         for (final exit in exits)
           _buildExit(
@@ -581,144 +561,54 @@ class ExitsSection extends ConsumerWidget {
   }
 }
 
-class _GlobalAddedRulesItem extends ConsumerWidget {
-  final int profileId;
-
-  const _GlobalAddedRulesItem(this.profileId);
+class GlobalRulesContent extends ConsumerWidget {
+  const GlobalRulesContent({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final profileId = ProfileIdProvider.of(context)!.profileId;
     final rules = ref.watch(globalRulesProvider).value ?? const <Rule>[];
     final disabled =
         (ref.watch(profileDisabledRuleIdsProvider(profileId)).value ??
                 const <int>[])
             .toSet();
-    final enabled = rules.where((rule) => !disabled.contains(rule.id)).length;
-    return ListItem.open(
-      title: Text(context.appLocalizations.controlGlobalAddedRules),
-      trailing: rules.isEmpty
-          ? null
-          : Row(
-              spacing: 2,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('$enabled/${rules.length}'),
-                const GlyphIcon(AppGlyphs.chevronForward),
-              ],
-            ),
-      widget: _EditGlobalAddedRules(profileId),
-    );
-  }
-}
-
-class _EditGlobalAddedRules extends ConsumerStatefulWidget {
-  final int profileId;
-
-  const _EditGlobalAddedRules(this.profileId);
-
-  @override
-  ConsumerState<_EditGlobalAddedRules> createState() =>
-      _EditGlobalAddedRulesState();
-}
-
-class _EditGlobalAddedRulesState extends ConsumerState<_EditGlobalAddedRules> {
-  var _query = SearchQuery('');
-  final _searchTexts = Expando<String>();
-
-  int get profileId => widget.profileId;
-
-  void _handleChange(bool status, int ruleId) {
-    if (status) {
-      ref.read(profileDisabledRuleIdsProvider(profileId).notifier).put(ruleId);
-    } else {
-      ref.read(profileDisabledRuleIdsProvider(profileId).notifier).del(ruleId);
+    void handleEnabled(int ruleId, bool enabled) {
+      final notifier = ref.read(
+        profileDisabledRuleIdsProvider(profileId).notifier,
+      );
+      if (enabled) {
+        notifier.del(ruleId);
+      } else {
+        notifier.put(ruleId);
+      }
     }
-  }
 
-  void _handleSearch(String query) {
-    setState(() {
-      _query = SearchQuery(query);
-    });
-  }
-
-  void _handleToAddedRules() {
-    showNestedSheet<void>(context, builder: (_) => const AddedRulesView());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    final disabledRuleIdsState = ref.watch(
-      profileDisabledRuleIdsProvider(profileId),
-    );
-    final disabledRuleIds = (disabledRuleIdsState.value ?? const <int>[])
-        .toSet();
-    final rulesState = ref.watch(globalRulesProvider);
-    final rules = (rulesState.value ?? [])
-        .whereMatches(_query, (rule) => rule.searchFields, texts: _searchTexts)
-        .toList();
-    return Scaffold(
-      title: appLocalizations.editGlobalRules,
-      searchState: AppBarSearchState(onSearch: _handleSearch),
-      body: NullStatusSwitcher(
-        isLoading: rulesState.isLoading || disabledRuleIdsState.isLoading,
-        isEmpty: rules.isEmpty,
-        isSearching: _query.isNotEmpty,
-        nullStatus: NullStatus(
-          label: appLocalizations.nullTip(appLocalizations.rule),
-          illustration: NullStatusIllustration.rules,
-          action: TonalButton(
-            size: TonalButtonSize.bar,
-            label: appLocalizations.goToConfigureAddedRules,
-            onPressed: _handleToAddedRules,
+    return SliverPadding(
+      padding: context.listInsets.page(),
+      sliver: SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(
+            child: ListHeader(title: context.appLocalizations.globalRules),
           ),
-        ),
-        child: ScrollConfiguration(
-          behavior: const ShowBarScrollBehavior(),
-          child: Builder(
-            builder: (context) => CustomScrollView(
-              slivers: [
-                SliverSections(
-                  bottom: 16,
-                  slivers: [
-                    if (_query.isEmpty)
-                      SliverToBoxAdapter(
-                        child: generateSection(
-                          items: [
-                            ListItem.open(
-                              title: Text(
-                                appLocalizations.goToConfigureAddedRules,
-                              ),
-                              widget: const AddedRulesView(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SliverToBoxAdapter(child: ListSectionGap()),
-                    SliverFixedExtentList.builder(
-                      itemExtent: ruleItemHeight,
-                      itemBuilder: (context, index) {
-                        final rule = rules[index];
-                        final position = ItemPosition.get(index, rules.length);
-                        return ItemPositionProvider(
-                          position: position,
-                          child: RuleStatusItem(
-                            status: !disabledRuleIds.contains(rule.id),
-                            rule: rule,
-                            onChange: (status) {
-                              _handleChange(!status, rule.id);
-                            },
-                          ),
-                        );
-                      },
-                      itemCount: rules.length,
-                    ),
-                  ],
+          SliverPrismList(
+            prototypeItem: ruleRowPrototype,
+            itemCount: rules.length,
+            itemBuilder: (_, index) {
+              final rule = rules[index];
+              return ItemPositionProvider(
+                key: ValueKey(rule.id),
+                position: ItemPosition.get(index, rules.length),
+                child: RuleItem(
+                  rule: rule,
+                  toggle: (
+                    value: !disabled.contains(rule.id),
+                    onChanged: (enabled) => handleEnabled(rule.id, enabled),
+                  ),
                 ),
-              ],
-            ),
+              );
+            },
           ),
-        ),
+        ],
       ),
     );
   }
