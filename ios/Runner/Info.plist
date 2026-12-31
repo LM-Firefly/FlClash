@@ -43,6 +43,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>$(APP_NAME) uses the camera to scan QR codes of subscriptions.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>$(APP_NAME) connects to addresses on your local network that you give it, such as a subscription link or a WebDAV server.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>$(APP_NAME) reads the pictures you pick to find QR codes in them.</string>
 	<key>UIApplicationSceneManifest</key>
