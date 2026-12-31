@@ -27,16 +27,27 @@ class CoreMethodException implements Exception {
     );
   }
 
-  bool get isCoreUnavailable => const {
-    'transport_disconnected',
-    'transport_error',
-    'core_unavailable',
-    'session_superseded',
-  }.contains(code);
+  bool get isCoreUnavailable =>
+      const {
+        'transport_disconnected',
+        'transport_error',
+        'core_unavailable',
+      }.contains(code) ||
+      switch (details) {
+        {'kind': 'unavailable', 'target': 'core'} ||
+        {'kind': 'conflict', 'state': 'session_ended'} => true,
+        _ => false,
+      };
 
   String get kind => switch (details) {
     {'kind': final String kind} => kind,
     _ => code,
+  };
+
+  /// Of the HTTP answer that was refused.
+  int? get status => switch (details) {
+    {'status': final int status} => status,
+    _ => null,
   };
 
   /// The message with where in the profile or recipe its issues are, which
@@ -56,13 +67,6 @@ class CoreMethodException implements Exception {
   @override
   String toString() => 'CoreMethodException($code, $message, $details)';
 }
-
-/// A Core that never answered, as opposed to one that answered with an error.
-bool isUnansweredCoreError(Object? error) => switch (error) {
-  TimeoutException() => true,
-  CoreMethodException(:final isCoreUnavailable) => isCoreUnavailable,
-  _ => false,
-};
 
 LogLevel coreFailureLogLevel(Object? error) {
   if (error is TimeoutException) {

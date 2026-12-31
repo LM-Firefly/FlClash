@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:fl_clash/core/api/core_client.dart';
 import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/core/api/errors.dart';
-import 'package:fl_clash/core/api/frame_channel.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,32 +37,6 @@ Future<void> _runMicrotasks() async {
   }
 }
 
-/// A channel that cannot write to one connection in particular, as the Android ones cannot.
-class _Plain implements FrameChannel {
-  _Plain(this.inner);
-
-  final FakeFrameChannel inner;
-
-  @override
-  Stream<Uint8List> get frames => inner.frames;
-
-  @override
-  Stream<ChannelEvent> get events => inner.events;
-
-  @override
-  int? get generation => inner.generation;
-
-  @override
-  Future<int> waitUntilConnected(Duration timeout) =>
-      inner.waitUntilConnected(timeout);
-
-  @override
-  void send(List<int> frame) => inner.send(frame);
-
-  @override
-  Future<void> close() => inner.close();
-}
-
 void main() {
   late FakeFrameChannel channel;
   late CoreClient client;
@@ -78,14 +51,8 @@ void main() {
     await channel.close();
   });
 
-  Future<void> connect() async {
-    channel.connect();
-    await settle();
-  }
-
   group('hello', () {
     test('says hello once per session with the protocol range', () async {
-      await connect();
       final first = client.ready();
       await settle();
       final hello = channel.lastCall('core.hello');
@@ -94,86 +61,19 @@ void main() {
         'client': {'name': 'flclash', 'version': '1.2.3'},
       });
       channel.answerHello();
-      expect((await first).implementation, 'concord');
+      expect((await first).version, '1.0.0');
       await client.ready();
       expect(channel.calls('core.hello'), hasLength(1));
       expect(client.session?.version, '1.0.0');
     });
-
-    test('asks for the debug capability only when built to', () async {
-      final debugClient = CoreClient(channel, debug: true);
-      await connect();
-      final ready = debugClient.ready();
-      await settle();
-      expect(
-        channel.lastCall('core.hello')['params'],
-        containsPair('capabilities', ['debug']),
-      );
-      channel.answerHello();
-      await ready;
-      await debugClient.close();
-    });
-
-    test('says hello again after the session changes', () async {
-      await connect();
-      final first = client.ready();
-      await settle();
-      channel.answerHello();
-      await first;
-      channel
-        ..disconnect()
-        ..connect();
-      await settle();
-      expect(client.session, isNull);
-      final second = client.ready();
-      await settle();
-      expect(channel.calls('core.hello'), hasLength(2));
-      channel.answerHello();
-      await second;
-    });
-
-    test('keeps an unclassified disconnect as a transport error', () async {
-      await connect();
-      final hello = client.ready();
-      await settle();
-      channel.disconnect(error: StateError('pipe closed'));
-      await expectLater(
-        hello,
-        throwsA(
-          isA<CoreMethodException>()
-              .having((e) => e.code, 'code', 'transport_error')
-              .having((e) => e.details, 'details', 'Bad state: pipe closed'),
-        ),
-      );
-    });
-
-    test('reports a Core that never connects as unavailable', () async {
-      final slow = CoreClient(channel, connectTimeout: Duration.zero);
-      await expectLater(
-        slow.ready(),
-        throwsA(
-          isA<CoreMethodException>().having(
-            (error) => error.code,
-            'code',
-            'core_unavailable',
-          ),
-        ),
-      );
-      await slow.close();
-    });
   });
 
   group('call', () {
-    Future<Future<Object?>> callStatus({
-      Duration? timeout,
-      Future<void>? abort,
-    }) async {
-      await connect();
+    Future<Future<Object?>> callStatus({Duration? timeout}) async {
       final result = client.call<Object?>(
         'engine.state',
         decode: (result) => _object(result)['state'] as String,
         timeout: timeout,
-        abort: abort,
       );
       await settle();
       channel.answerHello();
@@ -210,56 +110,6 @@ void main() {
       },
     );
 
-    test('cancels the call in the Core when the caller aborts it', () async {
-      final abort = Completer<void>();
-      final result = await callStatus(abort: abort.future);
-      final id = channel.lastCall('engine.state')['id'];
-      final failed = expectLater(
-        result,
-        throwsA(
-          isA<CoreMethodException>().having(
-            (error) => error.code,
-            'code',
-            'cancelled',
-          ),
-        ),
-      );
-
-      abort.complete();
-      await failed;
-
-      expect(channel.lastCall(r'$/cancel')['params'], {'id': id});
-      channel.answer(id, {'state': 'late'});
-      await settle();
-      expect(client.pendingCount, 0);
-    });
-
-    test('sends nothing for a call aborted before it is ready', () async {
-      final fresh = FakeFrameChannel();
-      final waiting = CoreClient(fresh, clientVersion: '1.2.3');
-      addTearDown(() async {
-        await waiting.close();
-        await fresh.close();
-      });
-      final abort = Completer<void>();
-      final result = waiting.call<void>(
-        'engine.state',
-        decode: (_) {},
-        timeout: const Duration(seconds: 1),
-        abort: abort.future,
-      );
-      final failed = expectLater(result, throwsA(isA<CoreMethodException>()));
-
-      abort.complete();
-      await settle();
-      fresh.connect();
-      await settle();
-      fresh.answerHello();
-      await failed;
-
-      expect(fresh.calls('engine.state'), isEmpty);
-    });
-
     test('cancels the call in the Core when it times out', () async {
       final result = await callStatus(
         timeout: const Duration(milliseconds: 40),
@@ -269,38 +119,11 @@ void main() {
       expect(channel.lastCall(r'$/cancel')['params'], {'id': id});
       channel.answer(id, {'state': 'late'});
       await settle();
-      expect(client.pendingCount, 0);
-    });
-
-    test('a call for a connection that was replaced fails unsent', () async {
-      await connect();
-      channel.disconnect();
-      channel.connect();
-
-      final result = client.call<Object?>(
-        'config.patch',
-        decode: (result) => result,
-        generation: 1,
-      );
-      await settle();
-      channel.answerHello();
-
-      await expectLater(
-        result,
-        throwsA(
-          isA<CoreMethodException>().having(
-            (error) => error.code,
-            'code',
-            'session_superseded',
-          ),
-        ),
-      );
-      expect(channel.sent.where((m) => m['method'] == 'config.patch'), isEmpty);
     });
 
     test('fails calls in flight when the session is lost', () async {
       final result = await callStatus();
-      channel.disconnect();
+      unawaited(channel.close());
       await expectLater(
         result,
         throwsA(
@@ -311,7 +134,6 @@ void main() {
           ),
         ),
       );
-      expect(client.pendingCount, 0);
     });
 
     test('reports a result the decoder cannot read as invalid', () async {
@@ -331,7 +153,6 @@ void main() {
     });
 
     test('decodes a large response off the UI isolate', () async {
-      await connect();
       final result = client.call<(int, String?)>(
         'connection.list',
         decode: (result) => (
@@ -359,7 +180,6 @@ void main() {
     });
 
     test('a large response it fails to decode is not decoded again', () async {
-      await connect();
       final result = client.call<Object?>(
         'connection.list',
         decode: (_) => throw StateError('${Isolate.current.debugName}'),
@@ -395,7 +215,6 @@ void main() {
     });
 
     test('sends a large request after the encoding and in order', () async {
-      await connect();
       final ready = client.ready();
       await settle();
       channel.answerHello();
@@ -433,7 +252,6 @@ void main() {
     });
 
     test('drops a large request the session lost while encoding', () async {
-      await connect();
       final first = client.ready();
       await settle();
       channel.answerHello();
@@ -445,44 +263,14 @@ void main() {
       );
       final failed = expectLater(large, throwsA(isA<CoreMethodException>()));
       await _runMicrotasks();
-      channel.disconnect();
+      unawaited(channel.close());
       await failed;
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(channel.calls('mitm.readModule'), isEmpty);
     });
 
-    test('a large call for a connection replaced while it was encoded fails '
-        'unsent', () async {
-      await connect();
-      final first = client.ready();
-      await settle();
-      channel.answerHello();
-      await first;
-      final large = client.call<Object?>(
-        'mitm.readModule',
-        params: {'text': 'x' * coreOffloadBytes},
-        decode: (result) => result,
-        generation: 1,
-      );
-      await _runMicrotasks();
-      channel.replaceSilently();
-
-      await expectLater(
-        large,
-        throwsA(
-          isA<CoreMethodException>().having(
-            (error) => error.code,
-            'code',
-            'session_superseded',
-          ),
-        ),
-      );
-      expect(channel.calls('mitm.readModule'), isEmpty);
-    });
-
     test('fails a call above the session limit at once and sends nothing, '
         'and the session goes on', () async {
-      await connect();
       final ready = client.ready();
       await settle();
       channel.answerHello(extra: _limits(200));
@@ -508,7 +296,6 @@ void main() {
 
     test('fails a large call above the session limit once it is encoded '
         'and sends nothing', () async {
-      await connect();
       final ready = client.ready();
       await settle();
       channel.answerHello(extra: _limits(coreOffloadBytes + 100));
@@ -530,7 +317,6 @@ void main() {
       final original = debugPrint;
       debugPrint = (message, {wrapWidth}) => logs.add(message ?? '');
       addTearDown(() => debugPrint = original);
-      await connect();
       channel.push({
         'jsonrpc': '2.0',
         'id': null,
@@ -544,7 +330,6 @@ void main() {
     });
 
     test('decodes a small response on the calling isolate', () async {
-      await connect();
       final result = client.call<String?>(
         'engine.state',
         decode: (_) => Isolate.current.debugName,
@@ -560,16 +345,13 @@ void main() {
   group('watch', () {
     Future<(Stream<WatchFrame<JsonMap, int>>, int)> open({
       Map<String, Object?>? params,
-      bool Function(int event)? isLast,
       int? maxBatchMs,
     }) async {
-      await connect();
       final stream = client.watch<JsonMap, int>(
         'traffic.watch',
         params: params,
         decodeSnapshot: _object,
         decodeEvent: (event) => event['n'] as int,
-        isLast: isLast,
         maxBatchMs: maxBatchMs,
       );
       return (stream, 0);
@@ -654,11 +436,9 @@ void main() {
       channel.event(7, [
         {'n': 1},
       ]);
-      expect(client.watchCount, 0);
     });
 
     test('reads a large snapshot off the UI isolate', () async {
-      await connect();
       final stream = client.watch<(int, String?), int>(
         'connection.watch',
         decodeSnapshot: (snapshot) => (
@@ -760,46 +540,7 @@ void main() {
       await subscription.cancel();
     });
 
-    test('a large event of an ended connection reaches no later '
-        'subscription', () async {
-      final (stream, _) = await open();
-      final errors = <Object>[];
-      final old = stream.listen((_) {}, onError: errors.add);
-      await answerOpen();
-      channel.event(7, [
-        {'n': 1, 'padding': padding},
-      ]);
-      channel.disconnect();
-      channel.connect();
-      final frames = <WatchFrame<JsonMap, int>>[];
-      final subscription = client
-          .watch<JsonMap, int>(
-            'traffic.watch',
-            decodeSnapshot: _object,
-            decodeEvent: (event) => event['n'] as int,
-          )
-          .listen(frames.add);
-      await _runMicrotasks();
-      channel.answerHello();
-      await _runMicrotasks();
-      expect(channel.calls('traffic.watch'), hasLength(1));
-      await until(() => channel.calls('traffic.watch').length == 2);
-      channel.answer(channel.lastCall('traffic.watch')['id'], {'sub': 7});
-      await until(() => frames.isNotEmpty);
-      channel.event(7, [
-        {'n': 2},
-      ]);
-
-      expect(errors, hasLength(1));
-      expect(eventsOf(frames), [
-        [2],
-      ]);
-      await old.cancel();
-      await subscription.cancel();
-    });
-
     test('runs decodeEvent off the UI isolate for a large event', () async {
-      await connect();
       final frames = <WatchFrame<JsonMap, (int, String?)>>[];
       final subscription = client
           .watch<JsonMap, (int, String?)>(
@@ -838,7 +579,6 @@ void main() {
     test(
       'falls back when a large event decoder cannot cross isolates',
       () async {
-        await connect();
         final unsendable = ReceivePort();
         addTearDown(unsendable.close);
         final frames = <WatchFrame<JsonMap, int>>[];
@@ -948,7 +688,6 @@ void main() {
     group('encoded', () {
       Future<(List<WatchFrame<EncodedSnapshot, int>>, List<Object>, int)>
       listen() async {
-        await connect();
         final frames = <WatchFrame<EncodedSnapshot, int>>[];
         final errors = <Object>[];
         final subscription = client
@@ -1010,7 +749,6 @@ void main() {
 
         expect((errors.single as CoreMethodException).code, 'invalid_response');
         expect(frames, isEmpty);
-        expect(client.watchCount, 0);
         expect(channel.calls(r'$/cancel').map((call) => call['params']), [
           {'id': id},
         ]);
@@ -1050,24 +788,9 @@ void main() {
       final done = Completer<void>();
       stream.listen((_) {}, onError: errors.add, onDone: done.complete);
       await answerOpen();
-      channel.disconnect();
+      unawaited(channel.close());
       await done.future;
       expect(errors.single, isA<CoreMethodException>());
-      expect(client.watchCount, 0);
-    });
-
-    test('closes after the event that ends it', () async {
-      final (stream, _) = await open(isLast: (event) => event == 0);
-      final frames = <WatchFrame<JsonMap, int>>[];
-      final done = Completer<void>();
-      stream.listen(frames.add, onDone: done.complete);
-      await answerOpen();
-      channel.event(7, [
-        {'n': 3},
-        {'n': 0},
-      ]);
-      await done.future;
-      expect(frames.last.events, [3, 0]);
     });
 
     test(
@@ -1084,7 +807,6 @@ void main() {
           'payload_too_large',
         );
         expect(channel.calls('traffic.watch'), isEmpty);
-        expect(client.watchCount, 0);
       },
     );
 
@@ -1107,7 +829,6 @@ void main() {
         expect(channel.calls(r'$/cancel').map((call) => call['params']), [
           {'id': id},
         ]);
-        expect(client.watchCount, 0);
       });
     }
 
@@ -1125,7 +846,6 @@ void main() {
       });
       await settle();
       expect((errors.single as CoreMethodException).code, 'unsupported');
-      expect(client.watchCount, 0);
     });
 
     test('ends with an error when the session is lost while it waits to '
@@ -1139,10 +859,9 @@ void main() {
         'method': r'$/event',
         'params': {'sub': 7, 'resync': true},
       });
-      channel.disconnect();
+      unawaited(channel.close());
       await settle();
       expect(errors.single, isA<CoreMethodException>());
-      expect(client.watchCount, 0);
 
       await Future<void>.delayed(const Duration(milliseconds: 120));
       expect(channel.calls('traffic.watch'), hasLength(1));
@@ -1162,184 +881,6 @@ void main() {
       await settle();
 
       expect(errors.single, isA<CoreMethodException>());
-      expect(client.watchCount, 0);
-    });
-
-    group('after a connection that ended', () {
-      Stream<WatchFrame<JsonMap, int>> listen() => client.watch<JsonMap, int>(
-        'traffic.watch',
-        decodeSnapshot: _object,
-        decodeEvent: (event) => event['n'] as int,
-      );
-
-      Future<void> hello() async {
-        await settle();
-        channel.answerHello();
-        await settle();
-      }
-
-      Future<void> opened(int sub) async {
-        await hello();
-        channel.answer(channel.lastCall('traffic.watch')['id'], {
-          'sub': sub,
-          'snapshot': {'total': 1},
-        });
-        await settle();
-      }
-
-      test(
-        'a replacement seen first ends the old stream, and the new one '
-        'with the same sub keeps its events when the old is cancelled',
-        () async {
-          await connect();
-          final aFrames = <WatchFrame<JsonMap, int>>[];
-          final aErrors = <Object>[];
-          final a = listen().listen(aFrames.add, onError: aErrors.add);
-          await opened(1);
-          channel.replaceSilently();
-          final bFrames = <WatchFrame<JsonMap, int>>[];
-          final b = listen().listen(bFrames.add);
-          await opened(1);
-
-          expect(aErrors.single, isA<CoreMethodException>());
-          channel.event(1, [
-            {'n': 5},
-          ]);
-          await a.cancel();
-          channel.event(1, [
-            {'n': 6},
-          ]);
-
-          expect(aFrames, hasLength(1));
-          expect(bFrames.map((frame) => frame.events).skip(1), [
-            [5],
-            [6],
-          ]);
-          expect(client.watchCount, 1);
-          await b.cancel();
-        },
-      );
-
-      test('a cancel made before the replacement is seen leaves the new '
-          'stream its events', () async {
-        await connect();
-        final a = listen().listen((_) {});
-        await opened(1);
-        await a.cancel();
-        channel.replaceSilently();
-        final bFrames = <WatchFrame<JsonMap, int>>[];
-        final b = listen().listen(bFrames.add);
-        await opened(1);
-        channel.event(1, [
-          {'n': 8},
-        ]);
-
-        expect(bFrames.last.events, [8]);
-        await b.cancel();
-      });
-
-      test('an open still waiting for its answer fails, and its late answer '
-          'takes no sub', () async {
-        await connect();
-        final aErrors = <Object>[];
-        final aFrames = <WatchFrame<JsonMap, int>>[];
-        listen().listen(aFrames.add, onError: aErrors.add);
-        await hello();
-        final late = channel.lastCall('traffic.watch')['id'];
-        channel.replaceSilently();
-        final bFrames = <WatchFrame<JsonMap, int>>[];
-        final b = listen().listen(bFrames.add);
-        await settle();
-        channel.answer(late, {
-          'sub': 1,
-          'snapshot': {'total': 1},
-        });
-        await opened(1);
-        channel.event(1, [
-          {'n': 3},
-        ]);
-
-        expect(aErrors.single, isA<CoreMethodException>());
-        expect(aFrames, isEmpty);
-        expect(bFrames.last.events, [3]);
-        await b.cancel();
-      });
-
-      for (final (size, text) in [
-        ('small', 'x'),
-        ('large', 'x' * coreOffloadBytes),
-      ]) {
-        test('an open answered but not yet taken in when its connection ends '
-            'ends with it, whatever the $size answer', () async {
-          await connect();
-          final aFrames = <WatchFrame<JsonMap, int>>[];
-          final aErrors = <Object>[];
-          final a = listen().listen(aFrames.add, onError: aErrors.add);
-          await hello();
-          channel.answer(channel.lastCall('traffic.watch')['id'], {
-            'sub': 1,
-            'snapshot': {'text': text},
-          });
-          channel.disconnect();
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-          channel.connect();
-          final bFrames = <WatchFrame<JsonMap, int>>[];
-          final b = listen().listen(bFrames.add);
-          await opened(1);
-          await a.cancel();
-          channel.event(1, [
-            {'n': 4},
-          ]);
-
-          expect(aErrors, hasLength(1));
-          expect(aFrames, isEmpty);
-          expect(bFrames.last.events, [4]);
-          await b.cancel();
-        });
-      }
-
-      test('a stream waiting to open again after a resync ends and does not '
-          'open on the next connection', () async {
-        await connect();
-        final errors = <Object>[];
-        listen().listen((_) {}, onError: errors.add);
-        await opened(7);
-        channel.push({
-          'jsonrpc': '2.0',
-          'method': r'$/event',
-          'params': {'sub': 7, 'resync': true},
-        });
-        channel.replaceSilently();
-        final second = client.ready();
-        await hello();
-        await second;
-        await Future<void>.delayed(const Duration(milliseconds: 120));
-
-        expect(errors.single, isA<CoreMethodException>());
-        expect(channel.calls('traffic.watch'), hasLength(1));
-        expect(client.watchCount, 0);
-      });
-
-      test('a listener still waiting for a connection is not ended by the '
-          'end of the one before, and opens on the next', () async {
-        await connect();
-        final aErrors = <Object>[];
-        listen().listen((_) {}, onError: aErrors.add);
-        await opened(1);
-        channel.disconnect();
-        final bErrors = <Object>[];
-        final b = listen().listen((_) {}, onError: bErrors.add);
-        await settle();
-        expect(aErrors, hasLength(1));
-        expect(bErrors, isEmpty);
-
-        channel.connect();
-        await opened(1);
-
-        expect(bErrors, isEmpty);
-        expect(channel.calls('traffic.watch'), hasLength(2));
-        await b.cancel();
-      });
     });
 
     test('skips an event it cannot read and still gives the credit '
@@ -1363,187 +904,5 @@ void main() {
       expect(channel.lastCall(r'$/credit')['params'], {'sub': 7, 'n': 2});
       await subscription.cancel();
     });
-  });
-
-  group('snapshot', () {
-    test('reads the snapshot and unsubscribes at once', () async {
-      await connect();
-      final result = client.snapshot<int>(
-        'proxy.watch',
-        decode: (snapshot) => _object(snapshot)['n'] as int,
-      );
-      await settle();
-      channel.answerHello();
-      await settle();
-      final id = channel.lastCall('proxy.watch')['id'];
-      channel.answer(id, {
-        'sub': 3,
-        'snapshot': {'n': 42},
-      });
-      expect(await result, 42);
-      expect(channel.lastCall(r'$/cancel')['params'], {'id': id});
-    });
-
-    test('fails unsent, as a call for that connection does, when the '
-        'connection it said hello to is replaced', () async {
-      await connect();
-      channel.sentListener = (message) {
-        switch (message['method']) {
-          case 'core.hello':
-            channel.answerHello();
-            if (channel.calls('core.hello').length == 1) {
-              channel.replaceSilently();
-            }
-          case 'proxy.watch':
-            channel.answer(message['id'], {'sub': 3, 'snapshot': 42});
-          case 'config.patch':
-            channel.answer(message['id'], null);
-        }
-      };
-      final superseded = throwsA(
-        isA<CoreMethodException>().having(
-          (error) => error.code,
-          'code',
-          'session_superseded',
-        ),
-      );
-
-      await expectLater(
-        client.snapshot<Object?>('proxy.watch', decode: (s) => s),
-        superseded,
-      );
-      expect(channel.calls('core.hello'), hasLength(1));
-      await expectLater(
-        client.call<Object?>(
-          'config.patch',
-          decode: (result) => result,
-          generation: 1,
-        ),
-        superseded,
-      );
-      expect(channel.calls('proxy.watch'), isEmpty);
-      expect(channel.calls('config.patch'), isEmpty);
-    });
-  });
-
-  group('a call for the session that is ready', () {
-    Future<void> hello(CoreClient from) async {
-      final ready = from.ready();
-      await settle();
-      channel.answerHello();
-      await ready;
-    }
-
-    test(
-      'fails unsent where no connection is, and does not wait for one',
-      () async {
-        final result = client.callReady<Object?>(
-          'usage.take',
-          decode: (result) => result,
-        );
-        channel.connect();
-
-        await expectLater(result, throwsA(isA<CoreMethodException>()));
-        await settle();
-        expect(channel.sent, isEmpty);
-      },
-    );
-
-    test(
-      'fails unsent where the hello is not done, and does not start it',
-      () async {
-        await connect();
-        final pending = client.ready();
-        await settle();
-
-        final result = client.callReady<Object?>(
-          'usage.take',
-          decode: (result) => result,
-        );
-        final failed = expectLater(result, throwsA(isA<CoreMethodException>()));
-        channel.answerHello();
-        await pending;
-
-        await failed;
-        expect(channel.calls('usage.take'), isEmpty);
-        expect(client.readyGeneration, 1);
-      },
-    );
-
-    test('is not ready on a connection replaced without notice until its own '
-        'hello is answered', () async {
-      await connect();
-      await hello(client);
-      expect(client.readyGeneration, 1);
-      channel.replaceSilently();
-      final second = client.ready();
-      await settle();
-
-      expect(client.readyGeneration, isNull);
-      expect(client.session, isNull);
-      await expectLater(
-        client.callReady<Object?>('usage.take', decode: (result) => result),
-        throwsA(isA<CoreMethodException>()),
-      );
-      expect(channel.calls('usage.take'), isEmpty);
-      channel.answerHello();
-      await second;
-
-      expect(client.readyGeneration, 2);
-      expect(client.session, isNotNull);
-    });
-
-    test('is sent to the session that is ready', () async {
-      await connect();
-      await hello(client);
-
-      final result = client.callReady<Object?>(
-        'usage.take',
-        decode: (result) => result,
-      );
-      await settle();
-      channel.answer(channel.lastCall('usage.take')['id'], 'batch');
-
-      expect(await result, 'batch');
-    });
-
-    for (final targeted in [true, false]) {
-      test(
-        '${targeted ? 'a targeted' : 'a plain'} channel does not write a '
-        'call that waited to be encoded to the connection that came after',
-        () async {
-          final used = targeted ? channel : _Plain(channel);
-          final plain = CoreClient(used);
-          addTearDown(plain.close);
-          await connect();
-          await hello(plain);
-          final large = plain.call<Object?>(
-            'mitm.readModule',
-            params: {'text': 'x' * coreOffloadBytes},
-            decode: (result) => result,
-          );
-          await _runMicrotasks();
-          final take = plain.callReady<Object?>(
-            'usage.take',
-            decode: (result) => result,
-          );
-          await _runMicrotasks();
-          channel.replaceSilently();
-
-          await expectLater(
-            take,
-            throwsA(
-              isA<CoreMethodException>().having(
-                (error) => error.code,
-                'code',
-                'session_superseded',
-              ),
-            ),
-          );
-          unawaited(large.then((_) {}, onError: (_) {}));
-          expect(channel.calls('usage.take'), isEmpty);
-        },
-      );
-    }
   });
 }

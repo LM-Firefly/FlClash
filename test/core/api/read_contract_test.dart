@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:fl_clash/core/api/dto.dart';
-import 'package:fl_clash/core/api/mapping.dart';
 import 'package:fl_clash/core/api/model_api.dart';
 import 'package:fl_clash/core/api/rpc_core_api.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -40,57 +39,47 @@ _Vocabulary _enum<T extends Enum>(
 /// its name in `$defs`.
 final Map<String, _Vocabulary> _vocabularies = {
   'StatsView': _enum(StatsView.values),
-  'EngineState': _enum(
-    EngineState.values,
-    parse: EngineState.parse,
-    fallback: EngineState.unknown,
-  ),
-  'FaultService': _enum(
-    FaultService.values,
-    parse: FaultService.parse,
-    fallback: FaultService.unknown,
-  ),
-  'FaultReason': _enum(
-    FaultReason.values,
-    parse: FaultReason.parse,
-    wire: (reason) => reason.wire,
-  ),
   'LogLevel': _enum(
     LogLevel.values,
     parse: (name) => logOf(LogEntry(level: name, time: 0, text: '')).logLevel,
   ),
-  'ProviderKind': _enum(ProviderKindDto.values, parse: ProviderKindDto.parse),
+  'ProviderKind': (
+    known: {'proxy', 'rule'},
+    read: (name) => providerOf({
+      'name': '',
+      'type': name,
+      'vehicleType': '',
+      'count': 0,
+      'path': '',
+    }).type.toLowerCase(),
+  ),
   'TunnelMode': _enum(Mode.values),
   'ConnectionFailureKind': _enum(ConnectionFailureKind.values),
   'ConnectionEndReason': _enum(ConnectionEndReason.values),
+  'DecryptionOutcome': _enum(DecryptionOutcome.values),
   'ResourceKind': _enum(ResourceKind.values),
   'ResourcePhase': _enum(ResourcePhase.values),
-  'ChangeOrigin': _enum(ChangeOrigin.values),
+  'MeshState': _enum(MeshState.values),
+  'MeshPath': _enum(MeshPath.values, parse: MeshPath.parse),
   'MitmResourceState': _enum(
     MitmResourceState.values,
     parse: MitmResourceState.parse,
   ),
-  'MitmStatus': _enum(
-    MitmStatus.values,
-    parse: MitmStatus.parse,
-    wire: (status) => status.wire,
-    fallback: MitmStatus.unknown,
+  'RuleNeed': _enum(
+    RuleNeed.values,
+    parse: (name) => NamedRule.fromJson({
+      'rule': '',
+      'needs': [name],
+    }).needs.single,
   ),
-  'MitmKind': _enum(MitmKind.values, parse: MitmKind.parse),
 };
 
 /// Each union of the schema whose branches Dart tells apart, and whether it
 /// read a branch as the one it is.
 final Map<String, bool Function(Json branch)> _unions = {
-  'CoreEvent': (branch) => CoreEventDto.fromJson(branch) is! UnknownCoreEvent,
-  'StateChangeKind': (branch) => switch (StateChangedEvent.fromJson({
-    'seq': 1,
-    'origin': 'host',
-    'change': branch,
-  })) {
-    StateChangedEvent(:final change) => change is! UnknownStateChange,
-    _ => false,
-  },
+  'CoreEvent': (branch) =>
+      branch['type'] == 'stateChanged' ||
+      CoreEventDto.fromJson(branch) is! UnknownCoreEvent,
   'MitmLineView': (branch) {
     try {
       MitmLineView.fromJson(branch);
@@ -128,11 +117,16 @@ const _argumentTypes = {
 /// Closed sets and unions Dart keeps as the wire's own string or never reads:
 /// a value it does not know reaches the views as text, not as a decode.
 const _keptAsText = {
-  'DelayRunEvent',
+  'FaultService',
+  'FaultReason',
+  'MitmStatus',
+  'MitmKind',
+  'EngineState',
+  'ChangeOrigin',
+  'StateChangeKind',
   'FindProcessMode',
   'Network',
-  'MeshState',
-  'MeshPath',
+  'MeshLoginBy',
   'MitmIssueKind',
   'MitmUrlAction',
   'MitmPhase',
@@ -241,10 +235,6 @@ Json _moduleReadJson(MitmModuleRead read, MitmCheck check) => {
   'meta': {
     'name': read.meta.name,
     'desc': read.meta.desc,
-    'author': read.meta.author,
-    'icon': read.meta.icon,
-    'homepage': read.meta.homepage,
-    'category': read.meta.category,
     'system': read.meta.system,
     'requirement': read.meta.requirement,
     'argumentsDesc': read.meta.argumentsDesc,
@@ -279,7 +269,6 @@ Json _moduleReadJson(MitmModuleRead read, MitmCheck check) => {
         'rule': rule.rule,
         'policy': {rule.policy.builtin ? 'builtin' : 'named': rule.policy.name},
         'noResolve': rule.noResolve,
-        'extendedMatching': rule.extendedMatching,
         'requiresResolve': rule.requiresResolve,
       },
   ],
@@ -316,11 +305,6 @@ Json _moduleReadJson(MitmModuleRead read, MitmCheck check) => {
 
 Json _moduleStatusJson(MitmModuleStatus status) => {
   'name': status.name,
-  'inForce': status.inForce,
-  'problem': status.problem == null
-      ? null
-      : {'reason': status.problem, 'detail': ?status.problemDetail},
-  'off': status.off == null ? null : {'reason': status.off},
   'resources': [
     for (final resource in status.resources)
       {
@@ -343,7 +327,6 @@ Json _moduleStatusJson(MitmModuleStatus status) => {
     for (final rule in status.refusedRules)
       {'line': rule.line, 'detail': rule.detail},
   ],
-  'hostNetwork': status.hostNetwork,
 };
 
 typedef _ModelRead = ({
@@ -359,11 +342,6 @@ final List<_ModelRead> _modelReads = [
   (
     method: 'mitm.certificate',
     call: (api) async => _wire(await api.getMitmCertificate()),
-    answerOf: (answer) => (answer! as Map)['certificate'],
-  ),
-  (
-    method: 'mitm.generateCertificate',
-    call: (api) async => _wire(await api.createMitmCertificate()),
     answerOf: (answer) => (answer! as Map)['certificate'],
   ),
   (
@@ -409,7 +387,7 @@ final List<_ModelRead> _modelReads = [
   ),
   (
     method: 'mitm.query',
-    call: (api) async => _wire(await api.queryMitmExchanges(limit: 1)),
+    call: (api) async => _wire(await api.mitmQuery(limit: 1)),
     answerOf: (answer) => answer,
   ),
 ];

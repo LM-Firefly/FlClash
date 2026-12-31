@@ -101,146 +101,81 @@ class _Pending {
   _Pending(this.decode, this.read);
 }
 
-typedef _FrameWriter = void Function(List<int>);
-
 typedef _Opened<S> = ({int sub, S? snapshot});
 
-/// One JSON-RPC session with a Core: ids, hello, timeouts that cancel,
-/// subscriptions with credit. It knows no process and no transport.
-final class CoreClient {
+/// One JSON-RPC session: ids, hello, timeouts that cancel, subscriptions with
+/// credit. It knows no process and no transport.
+base class RpcClient<H extends SessionHello> {
   final FrameChannel _channel;
-  final String clientVersion;
-  final bool debug;
+  final String _helloMethod;
+  final String _clientVersion;
+  final H Function(JsonMap json) _readHello;
   final Duration connectTimeout;
   late final StreamSubscription<Uint8List> _frameSubscription;
-  late final StreamSubscription<ChannelEvent> _eventSubscription;
   final Map<int, _Pending> _pending = {};
   final Set<_Watch<Object?, Object?>> _watches = {};
   final Map<int, _Watch<Object?, Object?>> _watchesBySub = {};
   int _nextId = 0;
-  int? _helloGeneration;
-  Future<HelloResult>? _hello;
-  HelloResult? _session;
-  bool _closed = false;
+  Future<H>? _hello;
+  H? _session;
+  CoreMethodException? _ended;
   Future<void>? _sendTail;
 
-  CoreClient(
+  RpcClient(
     this._channel, {
-    this.clientVersion = '',
-    this.debug = false,
+    required String hello,
+    required String clientVersion,
+    required H Function(JsonMap json) readHello,
     this.connectTimeout = _connectTimeout,
-  }) {
+  }) : _helloMethod = hello,
+       _clientVersion = clientVersion,
+       _readHello = readHello {
     _frameSubscription = _channel.frames.listen(
       _onFrame,
       onError: (Object error) => commonPrint.log(
-        'Core frame stream error: $error',
+        'RPC frame stream error: $error',
         logLevel: LogLevel.debug,
       ),
+      onDone: () => _end(_unavailable('The connection ended')),
     );
-    _eventSubscription = _channel.events.listen(_onChannelEvent);
   }
 
-  int get pendingCount => _pending.length;
+  /// The answer to the hello, null before it.
+  H? get session => _session;
 
-  int get watchCount => _watches.length;
+  Future<H> ready() async => _hello ??= _sayHello();
 
-  /// The last hello of the live session, null while there is none.
-  HelloResult? get session => _session;
-
-  Future<HelloResult> ready([Duration? timeout]) async =>
-      (await _ready(timeout)).hello;
-
-  Future<({int generation, HelloResult hello})> _ready(
-    Duration? timeout,
-  ) async {
-    if (_closed) {
-      throw _unavailable('Core client is closed', 'transport_disconnected');
-    }
-    final int generation;
-    try {
-      generation = await _channel.waitUntilConnected(timeout ?? connectTimeout);
-    } on TimeoutException {
-      throw _unavailable('Core is not connected', 'core_unavailable');
-    } on CoreMethodException {
-      rethrow;
-    } catch (error) {
-      throw CoreMethodException(
-        code: 'transport_error',
-        message: 'Core transport failed',
-        details: error.toString(),
-      );
-    }
-    if (_helloGeneration != generation || _hello == null) {
-      if (_helloGeneration != null && _helloGeneration != generation) {
-        _retire(_unavailable('Core connection $_helloGeneration was replaced'));
-      }
-      _helloGeneration = generation;
-      _hello = _sayHello(generation);
-    }
-    return (generation: generation, hello: await _hello!);
-  }
-
-  Future<HelloResult> _sayHello(int generation) async {
+  Future<H> _sayHello() async {
     final timer = Stopwatch()..start();
     try {
-      final call = _begin<HelloResult>(
-        'core.hello',
+      final readHello = _readHello;
+      final call = _begin<H>(
+        _helloMethod,
         {
           'protocol': {'min': 1, 'max': 1},
-          'client': {'name': 'flclash', 'version': clientVersion},
-          if (debug) 'capabilities': ['debug'],
+          'client': {'name': 'flclash', 'version': _clientVersion},
         },
-        (result) => HelloResult.fromJson(result as JsonMap),
+        (result) => readHello(result as JsonMap),
         connectTimeout,
       );
-      final hello = await call.result;
-      if (_helloGeneration == generation) {
-        _session = hello;
-      }
-      return hello;
+      return _session = await call.result;
     } catch (_) {
-      if (_helloGeneration == generation) {
-        _hello = null;
-      }
+      _hello = null;
       rethrow;
     } finally {
-      commonPrint.log('Core RPC core.hello ${timer.elapsedMicroseconds} us');
+      commonPrint.log('RPC $_helloMethod ${timer.elapsedMicroseconds} us');
     }
   }
 
-  /// With [generation], a call the connection has moved past fails unsent.
-  /// Once [abort] completes, the call fails and the Core drops its work.
   Future<T> call<T>(
     String method, {
     Object? params,
     required Decoder<T> decode,
     Duration? timeout,
-    int? generation,
-    Future<void>? abort,
   }) async {
-    var aborted = false;
-    int? sent;
-    unawaited(
-      abort?.then((_) {
-        aborted = true;
-        if (sent case final id?) {
-          _abandon(id, _cancelled(method));
-        }
-      }),
-    );
-    final write = generation == null ? null : _targetedWriter(generation);
-    final wait = timeout ?? _defaultTimeout;
-    await ready(wait < connectTimeout ? wait : connectTimeout);
-    if (aborted) {
-      throw _cancelled(method);
-    }
-    final call = _begin<T>(method, params, decode, wait, write: write);
-    sent = call.id;
-    return call.result;
+    await ready();
+    return _begin<T>(method, params, decode, timeout ?? _defaultTimeout).result;
   }
-
-  static CoreMethodException _cancelled(String method) =>
-      CoreMethodException(code: 'cancelled', message: '$method was cancelled');
 
   void _abandon(int id, Object error) {
     final pending = _pending.remove(id);
@@ -252,88 +187,6 @@ final class CoreClient {
     pending.completer.completeError(error);
   }
 
-  int? get readyGeneration {
-    final generation = _channel.generation;
-    return !_closed &&
-            generation != null &&
-            _helloGeneration == generation &&
-            _session != null
-        ? generation
-        : null;
-  }
-
-  Future<T> callReady<T>(String method, {required Decoder<T> decode}) {
-    final generation = readyGeneration;
-    if (generation == null) {
-      return Future.error(
-        _unavailable('Core is not ready', 'core_unavailable'),
-      );
-    }
-    return _begin<T>(
-      method,
-      null,
-      decode,
-      _defaultTimeout,
-      write: _targetedWriter(generation),
-    ).result;
-  }
-
-  _FrameWriter _targetedWriter(int generation) {
-    final channel = _channel;
-    return (frame) {
-      if (channel is TargetedFrameChannel) {
-        if (channel.sendTo(frame, generation)) {
-          return;
-        }
-      } else if (channel.generation == generation) {
-        channel.send(frame);
-        return;
-      }
-      throw _unavailable(
-        'Core connection $generation was replaced',
-        'session_superseded',
-      );
-    };
-  }
-
-  /// Reads a stream's snapshot and unsubscribes at once.
-  Future<S> snapshot<S>(
-    String method, {
-    Object? params,
-    required Decoder<S> decode,
-    Duration? timeout,
-  }) async {
-    final wait = timeout ?? _defaultTimeout;
-    final (:generation, hello: _) = await _ready(
-      wait < connectTimeout ? wait : connectTimeout,
-    );
-    final send = _targetedWriter(generation);
-    Stopwatch? timer;
-    final call = _begin<_Opened<S>>(
-      method,
-      params,
-      (result) {
-        final body = result as JsonMap;
-        return (sub: body['sub'] as int, snapshot: decode(body['snapshot']));
-      },
-      wait,
-      write: (frame) {
-        send(frame);
-        timer = Stopwatch()..start();
-      },
-    );
-    try {
-      final opened = await call.result;
-      return opened.snapshot as S;
-    } finally {
-      final elapsed = timer?.elapsedMicroseconds;
-      _notify('\$/cancel', {'id': call.id});
-      if (elapsed != null) {
-        commonPrint.log('Core RPC $method $elapsed us');
-      }
-    }
-  }
-
   /// A stream that opens on listen, gives credit back as batches are consumed,
   /// holds it back while paused, and unsubscribes on cancel. A resync reopens
   /// it by itself; a lost session ends it with an error.
@@ -342,9 +195,8 @@ final class CoreClient {
     Object? params,
     Decoder<S>? decodeSnapshot,
     required E Function(JsonMap event) decodeEvent,
-    bool Function(E event)? isLast,
     int? maxBatchMs,
-    int? maxBatchBytes,
+    int credit = _initialCredit,
   }) {
     final watch = _Watch<S, E>(
       this,
@@ -353,11 +205,10 @@ final class CoreClient {
         ...?(params as Map<String, Object?>?),
         'credit': 0,
         'maxBatchMs': ?maxBatchMs,
-        'maxBatchBytes': ?maxBatchBytes,
       },
       _Watch._openedDecoder(decodeSnapshot),
       decodeEvent,
-      isLast,
+      credit: credit,
     );
     return watch.stream;
   }
@@ -371,7 +222,6 @@ final class CoreClient {
     {'credit': 0},
     _refuseUnreadOpen,
     decodeEvent,
-    null,
     readOpened: _readEncodedOpen,
   ).stream;
 
@@ -380,22 +230,16 @@ final class CoreClient {
     Object? params,
     Decoder<T> decode,
     Duration timeout, {
-    _FrameWriter? write,
     _FrameReader? read,
   }) {
-    if (_closed) {
-      return (
-        id: 0,
-        result: Future<T>.error(
-          _unavailable('Core client is closed', 'transport_disconnected'),
-        ),
-      );
+    if (_ended case final error?) {
+      return (id: 0, result: Future<T>.error(error));
     }
     final id = ++_nextId;
     final pending = _Pending(decode, read);
     _pending[id] = pending;
     pending.timer = Timer(timeout, () {
-      _abandon(id, TimeoutException('Core method $method timed out', timeout));
+      _abandon(id, TimeoutException('$method timed out', timeout));
     });
     void failed(Object error) {
       if (_pending.remove(id) == null) {
@@ -407,7 +251,7 @@ final class CoreClient {
             ? error
             : CoreMethodException(
                 code: 'transport_error',
-                message: 'Unable to send $method to Core',
+                message: 'Unable to send $method',
                 details: error.toString(),
               ),
       );
@@ -418,7 +262,6 @@ final class CoreClient {
         {'jsonrpc': '2.0', 'id': id, 'method': method, 'params': ?params},
         isWanted: () => _pending.containsKey(id),
         failed: failed,
-        write: write,
       );
     } catch (error) {
       failed(error);
@@ -436,7 +279,6 @@ final class CoreClient {
     Map<String, Object?> message, {
     bool Function()? isWanted,
     void Function(Object error)? failed,
-    _FrameWriter? write,
   }) {
     void deliver(List<int> frame) {
       final limit = _session?.maxMessage;
@@ -445,10 +287,10 @@ final class CoreClient {
           code: 'payload_too_large',
           message:
               '${message['method']} is ${frame.length} bytes, more than the '
-              '$limit the Core takes',
+              '$limit the other side takes',
         );
       }
-      (write ?? _channel.send)(frame);
+      _channel.send(frame);
     }
 
     final queued = _sendTail;
@@ -463,7 +305,7 @@ final class CoreClient {
           final frame = large
               ? await _encodeOffIsolate(message)
               : _encoder.convert(message);
-          if (_closed || !(isWanted?.call() ?? true)) {
+          if (_ended != null || !(isWanted?.call() ?? true)) {
             return;
           }
           deliver(frame);
@@ -482,7 +324,7 @@ final class CoreClient {
       Isolate.run(() => _encoder.convert(message));
 
   void _notify(String method, Map<String, Object?> params) {
-    if (_closed) {
+    if (_ended != null) {
       return;
     }
     try {
@@ -552,7 +394,7 @@ final class CoreClient {
       Isolate.run(() => _decoder.convert(frame));
 
   static void _unreadable(Object error) => commonPrint.log(
-    'Unable to parse a Core frame: $error',
+    'Unable to parse an RPC frame: $error',
     logLevel: LogLevel.error,
   );
 
@@ -583,15 +425,12 @@ final class CoreClient {
     } catch (_) {
       try {
         final decoded = await _decodeOffIsolate(frame);
-        if (!_closed && identical(_watchesBySub[sub], watch)) {
+        if (identical(_watchesBySub[sub], watch)) {
           _dispatch(decoded);
         }
       } catch (error) {
         _unreadable(error);
       }
-      return;
-    }
-    if (_closed) {
       return;
     }
     if (outcome is _Failed) {
@@ -615,7 +454,7 @@ final class CoreClient {
       outcome = await Isolate.run(() => _settleResponse(frame, decode));
     } catch (error) {
       commonPrint.log(
-        'Core response $id decoded on the UI isolate: $error',
+        'RPC response $id decoded on the UI isolate: $error',
         logLevel: LogLevel.warning,
       );
       outcome = _settleResponse(frame, decode);
@@ -638,7 +477,7 @@ final class CoreClient {
     if (id is! int) {
       if (error is Map) {
         commonPrint.log(
-          'The Core refused a message it could not tie to a call: '
+          'A message was refused that could not be tied to a call: '
           '${error['message']}',
           logLevel: LogLevel.warning,
         );
@@ -672,70 +511,34 @@ final class CoreClient {
     watch.receive(params);
   }
 
-  void _onChannelEvent(ChannelEvent event) {
-    switch (event) {
-      case ChannelConnected():
-        break;
-      case ChannelDisconnected(:final generation, :final error):
-        if (generation != _helloGeneration) {
-          return;
-        }
-        _retire(switch (error) {
-          null => _unavailable('Core transport disconnected'),
-          CoreMethodException() => error,
-          _ => CoreMethodException(
-            code: 'transport_error',
-            message: 'Core transport failed',
-            details: error.toString(),
-          ),
-        });
+  void _end(CoreMethodException error) {
+    if (_ended != null) {
+      return;
     }
-  }
-
-  /// What belongs to the connection that ended ends with it; a listener still
-  /// waiting for its first hello belongs to none and waits on.
-  void _retire(CoreMethodException error) {
-    _helloGeneration = null;
-    _hello = null;
-    _session = null;
+    _ended = error;
     final pending = List.of(_pending.values);
     _pending.clear();
     for (final entry in pending) {
       entry.timer?.cancel();
-      if (!entry.completer.isCompleted) {
-        entry.completer.completeError(error);
-      }
+      entry.completer.completeError(error);
     }
     for (final watch in List.of(_watches)) {
-      if (watch._bound) {
-        watch.fail(error);
-      }
+      watch.fail(error);
     }
   }
 
   Future<void> close() async {
-    if (_closed) {
-      return;
-    }
-    _closed = true;
-    final error = _unavailable('Core client is closed');
-    _retire(error);
-    for (final watch in List.of(_watches)) {
-      watch.fail(error);
-    }
+    _end(_unavailable('The client is closed'));
     await _frameSubscription.cancel();
-    await _eventSubscription.cancel();
   }
 }
 
-CoreMethodException _unavailable(
-  String message, [
-  String code = 'transport_disconnected',
-]) => CoreMethodException(code: code, message: message);
+CoreMethodException _unavailable(String message) =>
+    CoreMethodException(code: 'transport_disconnected', message: message);
 
 CoreMethodException _invalidResponse(Object error) => CoreMethodException(
   code: 'invalid_response',
-  message: 'Unable to read the Core response',
+  message: 'Unable to read the response',
   details: error.toString(),
 );
 

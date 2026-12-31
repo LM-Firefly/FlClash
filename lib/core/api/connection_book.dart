@@ -1,9 +1,10 @@
+import 'dart:math';
+
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 
 import 'core_api.dart';
 import 'dto.dart';
-import 'mapping.dart';
 
 typedef ConnectionChange = ({
   List<TrackerInfo> opened,
@@ -35,11 +36,37 @@ class ConnectionBook {
   /// Each hash taken as the connection opened; only its counters move after.
   final _open = <int, ({TrackerInfo tracker, int detail})>{};
 
+  /// Counts of connections the slower feed has yet to tell of.
+  final _early = <int, RequestTraffic>{};
+
   final demand = CounterDemand();
 
   int get count => _open.length;
 
-  void clear() => _open.clear();
+  Iterable<TrackerInfo> get open => _open.values.map((it) => it.tracker);
+
+  void clear() {
+    _open.clear();
+    _early.clear();
+  }
+
+  /// A count made here stays, as [open] may be from before it.
+  void replace(List<TrackerInfo> open) {
+    final previous = Map.of(_open);
+    _open.clear();
+    for (final tracker in open) {
+      final known = previous[tracker.id]?.tracker;
+      _opened(
+        known == null || known.start != tracker.start
+            ? tracker
+            : tracker.copyWith(
+                upload: max(tracker.upload, known.upload),
+                download: max(tracker.download, known.download),
+              ),
+        [],
+      );
+    }
+  }
 
   /// A snapshot replaces the set; only the connections new to the book are
   /// reported as opened, so a resync does not repeat the ones already seen,
@@ -63,7 +90,7 @@ class ConnectionBook {
             counters[info.id] = (upload: info.upload, download: info.download);
             continue;
           }
-          _opened(trackerOf(info), opened);
+          _opened(info, opened);
         }
         final closed = [
           for (final id in previous.keys)
@@ -83,7 +110,7 @@ class ConnectionBook {
   ConnectionChange _change(ConnectionDelta delta) {
     final opened = <TrackerInfo>[];
     for (final info in delta.opened) {
-      _opened(trackerOf(info), opened);
+      _opened(info, opened);
     }
     final counters = <int, RequestTraffic>{};
     for (final counter in delta.counters) {
@@ -103,7 +130,7 @@ class ConnectionBook {
       opened: opened,
       counters: counters,
       closed: delta.closed,
-      ended: {for (final end in delta.ended) end.id: connectionEndOf(end)},
+      ended: delta.ended,
     );
   }
 
@@ -112,9 +139,12 @@ class ConnectionBook {
     final counters = <int, RequestTraffic>{};
     void take(int id, int upload, int download) {
       final known = _open[id];
-      if (known == null ||
-          known.tracker.upload == upload &&
-              known.tracker.download == download) {
+      if (known == null) {
+        _early[id] = (upload: upload, download: download);
+        return;
+      }
+      if (known.tracker.upload == upload &&
+          known.tracker.download == download) {
         return;
       }
       _count(known, upload, download);
@@ -123,18 +153,29 @@ class ConnectionBook {
 
     switch (update) {
       case ConnectionsReset(:final snapshot):
+        _early.clear();
         for (final info in snapshot.connections) {
           take(info.id, info.upload, info.download);
         }
       case ConnectionsChanged(:final delta):
+        for (final info in delta.opened) {
+          take(info.id, info.upload, info.download);
+        }
         for (final counter in delta.counters) {
           take(counter.id, counter.upload, counter.download);
         }
+        delta.closed.forEach(_early.remove);
     }
     return counters;
   }
 
   void _opened(TrackerInfo tracker, List<TrackerInfo> opened) {
+    if (_early.remove(tracker.id) case final early?) {
+      tracker = tracker.copyWith(
+        upload: max(tracker.upload, early.upload),
+        download: max(tracker.download, early.download),
+      );
+    }
     _open[tracker.id] = (tracker: tracker, detail: trackerDetailHash(tracker));
     opened.add(tracker);
   }

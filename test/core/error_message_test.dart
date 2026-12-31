@@ -1,15 +1,17 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:fl_clash/common/app_localizations.dart';
-import 'package:fl_clash/common/webdav.dart';
-import 'package:fl_clash/core/desktop/helper_client.dart';
-import 'package:fl_clash/core/desktop/launch_policy.dart';
 import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/core/smart_app_control.dart';
+import 'package:fl_clash/host/run.dart';
+import 'package:fl_clash/host/run_labels.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/trust_sample.dart';
 
 void main() {
   late AppLocalizations appLocalizations;
@@ -18,93 +20,20 @@ void main() {
     appLocalizations = loadAppLocalizations(const Locale('en'));
   });
 
-  DioException dioError(
-    DioExceptionType type, {
-    int? statusCode,
-    Object? cause,
-  }) {
-    final options = RequestOptions(path: '/');
-    return DioException(
-      requestOptions: options,
-      type: type,
-      error: cause,
-      response: statusCode == null
-          ? null
-          : Response<void>(requestOptions: options, statusCode: statusCode),
-    );
-  }
-
-  group('Dio failures name their cause', () {
-    final cases = <String, (DioException, String Function(AppLocalizations))>{
-      'timeout': (
-        dioError(DioExceptionType.receiveTimeout),
-        (l) => l.networkTimeoutError,
-      ),
-      'host lookup': (
-        dioError(
-          DioExceptionType.connectionError,
-          cause: const SocketException("Failed host lookup: 'sub.example'"),
-        ),
-        (l) => l.networkHostLookupError,
-      ),
-      'refused connection': (
-        dioError(
-          DioExceptionType.connectionError,
-          cause: const SocketException('Connection refused'),
-        ),
-        (l) => l.networkConnectionError,
-      ),
-      'TLS handshake': (
-        dioError(
-          DioExceptionType.unknown,
-          cause: const HandshakeException('CERTIFICATE_VERIFY_FAILED'),
-        ),
-        (l) => l.networkTlsError,
-      ),
-      'bad certificate': (
-        dioError(DioExceptionType.badCertificate),
-        (l) => l.networkTlsError,
-      ),
-      'HTTP 403': (
-        dioError(DioExceptionType.badResponse, statusCode: 403),
-        (l) => l.networkAccessDeniedError(403),
-      ),
-      'HTTP 404': (
-        dioError(DioExceptionType.badResponse, statusCode: 404),
-        (l) => l.networkNotFoundError(404),
-      ),
-      'HTTP 429': (
-        dioError(DioExceptionType.badResponse, statusCode: 429),
-        (l) => l.networkRateLimitedError,
-      ),
-      'HTTP 502': (
-        dioError(DioExceptionType.badResponse, statusCode: 502),
-        (l) => l.networkServerError(502),
-      ),
-      'HTTP 400': (
-        dioError(DioExceptionType.badResponse, statusCode: 400),
-        (l) => l.networkBadResponseError(400),
-      ),
-    };
-    for (final MapEntry(key: name, value: (error, expected)) in cases.entries) {
-      test(name, () {
-        expect(
-          networkErrorMessage(error, appLocalizations),
-          expected(appLocalizations),
-        );
-      });
-    }
+  test('names the backup limits the host keeps to', () {
+    final host = File('services/host/src/backup/mod.rs').readAsStringSync();
+    expect(host, contains('MAX_FILES: usize = $maxBackupFiles;'));
+    expect(host, contains('MAX_BYTES: u64 = $maxBackupMegabytes << 20;'));
   });
 
-  test('keeps the detail of an unclassified Dio failure', () {
-    final error = DioException(
-      requestOptions: RequestOptions(path: '/'),
-      error: const FormatException('bad body'),
-      message: 'bad body',
-    );
+  test('knows the line the Core logs when it runs short of memory', () {
+    final sampler = File('concord/crates/engine/src/oom/sampler.rs');
+    final logged = RegExp(
+      r'"(\[OOM\] [^"]*; closed connections[^"]*)"',
+    ).firstMatch(sampler.readAsStringSync())![1]!;
     expect(
-      networkErrorMessage(error, appLocalizations),
-      appLocalizations.networkRequestFailed('bad body'),
+      coreLogMessage(logged, appLocalizations),
+      appLocalizations.memoryLowDisconnected,
     );
   });
 
@@ -123,20 +52,24 @@ void main() {
   test('maps WebDAV status failures like any HTTP response', () {
     expect(
       networkErrorMessage(
-        const DAVException(method: 'PUT', path: '/a', statusCode: 401),
+        const CoreMethodException(
+          code: 'request_bad_response',
+          message: '401 for PUT',
+          details: {'status': 401},
+        ),
         appLocalizations,
       ),
       appLocalizations.networkAccessDeniedError(401),
     );
   });
 
-  test('maps Core request failures by their reason and status', () {
+  test('maps Core request failures by their code and status', () {
     expect(
       networkErrorMessage(
         const CoreMethodException(
           code: 'request_bad_response',
           message: '403 Forbidden',
-          details: {'providerName': 'sub', 'statusCode': 403},
+          details: {'status': 403},
         ),
         appLocalizations,
       ),
@@ -147,6 +80,7 @@ void main() {
         const CoreMethodException(
           code: 'request_bad_response',
           message: '503 Service Unavailable',
+          details: {'status': 503},
         ),
         appLocalizations,
       ),
@@ -155,9 +89,8 @@ void main() {
     expect(
       networkErrorMessage(
         const CoreMethodException(
-          code: 'request_error',
-          message: 'context deadline exceeded',
-          details: {'reason': 'timeout'},
+          code: 'request_timeout',
+          message: 'no whole answer in time',
         ),
         appLocalizations,
       ),
@@ -169,6 +102,43 @@ void main() {
         appLocalizations,
       ),
       appLocalizations.networkRequestFailed('odd'),
+    );
+  });
+
+  test('names why a request of the host failed', () {
+    final texts = {
+      'request_timeout': appLocalizations.networkTimeoutError,
+      'request_dns': appLocalizations.networkHostLookupError,
+      'request_tls': appLocalizations.networkTlsError,
+      'request_tls_unsupported': appLocalizations.networkTlsUnsupportedError,
+      'request_connection': appLocalizations.networkConnectionError,
+    };
+    for (final MapEntry(key: code, value: text) in texts.entries) {
+      final error = CoreMethodException(code: code, message: 'why');
+      expect(networkErrorMessage(error, appLocalizations), text, reason: code);
+    }
+  });
+
+  test('says why the host could not have a CA trusted', () {
+    final sample = readTrustSample()['errors']! as Map;
+    String text(String name) => userFacingErrorMessage(
+      CoreMethodException(code: sample[name] as String, message: 'why'),
+      appLocalizations,
+    );
+
+    expect(text('failed'), 'why');
+    expect(text('not_taken'), appLocalizations.mitmSystemStoreFailed);
+    expect(
+      text('certutil_missing'),
+      appLocalizations.mitmCertutilMissing('why'),
+    );
+  });
+
+  test('says why a DNS exit cannot take a name', () {
+    const error = CoreMethodException(code: 'dns_exit_unusable', message: '-');
+    expect(
+      userFacingErrorMessage(error, appLocalizations),
+      appLocalizations.dnsExitUnusable,
     );
   });
 
@@ -209,29 +179,23 @@ void main() {
     );
   });
 
+  test('says in every language that the Core is outdated or has no rules', () {
+    const raw = 'said by the Core';
+    for (final state in ['core_outdated', 'no_rules']) {
+      final error = CoreMethodException.fromError({
+        'message': raw,
+        'data': {'kind': 'conflict', 'state': state},
+      });
+      final told = {
+        for (final locale in AppLocalizations.supportedLocales)
+          locale: userFacingErrorMessage(error, lookupAppLocalizations(locale)),
+      };
+      expect(told.values, isNot(contains(contains(raw))));
+      expect(told.values.toSet(), hasLength(told.length));
+    }
+  });
+
   group('a Core start that fails', () {
-    DesktopCoreFailure wrapped(Object cause) => DesktopCoreFailure(
-      code: 'start_failed',
-      phase: DesktopCorePhase.starting,
-      revision: 1,
-      cause: cause,
-    );
-
-    test('says what its cause would say', () {
-      const unavailable = CoreMethodException(
-        code: 'core_unavailable',
-        message: 'Core is not connected',
-      );
-      const refused = CoreMethodException(code: 'io', message: 'pipe reset');
-
-      for (final cause in [unavailable, refused]) {
-        expect(
-          userFacingErrorMessage(wrapped(cause), appLocalizations),
-          userFacingErrorMessage(cause, appLocalizations),
-        );
-      }
-    });
-
     test('calls a Core that never answers unavailable', () {
       final silent = TimeoutException('Core method core.hello timed out');
 
@@ -239,78 +203,27 @@ void main() {
         userFacingErrorMessage(silent, appLocalizations),
         appLocalizations.coreUnavailableTip,
       );
-      expect(
-        userFacingErrorMessage(wrapped(silent), appLocalizations),
-        appLocalizations.coreUnavailableTip,
-      );
     });
   });
 
-  group('a lost Core session', () {
-    test('says the connection is gone when it has no cause', () {
-      expect(
-        coreSessionLostMessage(null, appLocalizations),
-        'The app lost its connection to the core',
-      );
-      expect(
-        coreSessionLostMessage(
-          null,
-          lookupAppLocalizations(const Locale('zh')),
-        ),
-        '应用与核心的连接已断开',
-      );
-    });
-
-    test('adds the cause in the words used for any error', () {
-      expect(
-        coreSessionLostMessage(
-          const CoreMethodException(code: 'io', message: 'pipe reset'),
-          appLocalizations,
-        ),
-        'The app lost its connection to the core: pipe reset [io]',
-      );
-    });
+  test('words a pause that did not reach the VPN', () {
+    expect(
+      userFacingErrorMessage(
+        PlatformException(code: 'unsent', message: 'raw'),
+        appLocalizations,
+      ),
+      appLocalizations.coreUnavailableTip,
+    );
   });
 
-  test('classifies wrapped desktop handshake failures', () {
-    String reason(Object cause) => coreStopReason(
-      DesktopCoreFailure(
+  group('a Core launch the system forbade', () {
+    String reason(String message, {int? policyError}) => runFailureMessage(
+      RunFailure(
         code: 'start_failed',
-        phase: DesktopCorePhase.starting,
-        revision: 1,
-        cause: cause,
+        message: message,
+        policyError: policyError,
       ),
       appLocalizations,
-    );
-
-    final tip = appLocalizations.coreUnavailableTip;
-    final unsupported = CoreMethodException.fromError({
-      'message': 'this core speaks protocol 1, the client 2..2',
-      'data': {'kind': 'unsupported', 'capability': 'protocol'},
-    });
-    for (final (error, expected) in [
-      (unsupported, '${unsupported.message} [unsupported]'),
-      (TimeoutException('hello'), '$tip [timeout]'),
-      (
-        const CoreMethodException(code: 'transport_error', message: 'closed'),
-        '$tip [transport_error]',
-      ),
-    ]) {
-      expect(reason(error), expected);
-      expect(coreStopReason(error, appLocalizations), expected);
-    }
-  });
-
-  group('policy-blocked Core launch', () {
-    const blocked = DesktopCoreFailure(
-      code: 'start_failed',
-      phase: DesktopCorePhase.starting,
-      revision: 1,
-      cause: HelperException(
-        code: 'processLaunchFailed',
-        message: 'spawn failed',
-        details: {'osError': 577},
-      ),
     );
 
     tearDown(() {
@@ -321,7 +234,7 @@ void main() {
       smartAppControlStateReader = () => SmartAppControlState.on;
 
       expect(
-        coreStopReason(blocked, appLocalizations),
+        reason('it failed', policyError: 577),
         appLocalizations.coreBlockedBySmartAppControlTip,
       );
     });
@@ -330,26 +243,17 @@ void main() {
       smartAppControlStateReader = () => SmartAppControlState.off;
 
       expect(
-        userFacingErrorMessage(blocked, appLocalizations),
-        appLocalizations.coreBlockedByPolicyTip(577),
+        reason('it failed', policyError: 577),
+        appLocalizations.coreBlockedByPolicyTip('577'),
       );
     });
 
     test('leaves other start failures on the raw description', () {
       smartAppControlStateReader = () => SmartAppControlState.on;
-      const timedOut = DesktopCoreFailure(
-        code: 'start_failed',
-        phase: DesktopCorePhase.starting,
-        revision: 1,
-        cause: HelperException(
-          code: 'transportError',
-          message: 'Helper start request failed',
-        ),
-      );
 
       expect(
-        userFacingErrorMessage(timedOut, appLocalizations),
-        timedOut.toString(),
+        reason('no answer (os error 2)'),
+        'no answer (os error 2) [start_failed]',
       );
     });
   });

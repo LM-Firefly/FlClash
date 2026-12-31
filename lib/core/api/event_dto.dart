@@ -6,11 +6,10 @@ sealed class CoreEventDto {
 
   factory CoreEventDto.fromJson(JsonMap json) => switch (json['type']) {
     'resourceUpdate' => ResourceUpdateEvent.fromJson(json),
-    'stateChanged' => StateChangedEvent.fromJson(json),
     'dialerLoop' => DialerLoopEvent(json['name'] as String),
     'scriptNotification' => ScriptNotificationEvent.fromJson(json),
     'delay' => DelayEvent(
-      DelayResult(
+      Delay(
         name: json['name'] as String,
         url: json['url'] as String,
         value: json['value'] as int,
@@ -54,115 +53,6 @@ final class ResourceUpdateEvent extends CoreEventDto {
   }
 }
 
-enum ChangeOrigin { host, controller, core }
-
-final class StateChangedEvent extends CoreEventDto {
-  final int seq;
-  final ChangeOrigin origin;
-  final StateChange change;
-
-  const StateChangedEvent({
-    required this.seq,
-    required this.origin,
-    required this.change,
-  });
-
-  static CoreEventDto fromJson(JsonMap json) {
-    final origin = ChangeOrigin.values.asNameMap()[json['origin']];
-    final change = _map(json['change']);
-    return StateChangedEvent(
-      seq: json['seq'] as int,
-      origin: origin ?? ChangeOrigin.controller,
-      change: switch (change['type']) {
-        'selected' => SelectedChange(
-          group: change['group'] as String,
-          proxy: change['proxy'] as String,
-        ),
-        'general' => GeneralStateDto.fromJson(change),
-        'applied' => const AppliedChange(),
-        _ => const UnknownStateChange(),
-      },
-    );
-  }
-}
-
-@immutable
-sealed class StateChange {
-  const StateChange();
-}
-
-final class SelectedChange extends StateChange {
-  final String group;
-  final String proxy;
-
-  const SelectedChange({required this.group, required this.proxy});
-}
-
-/// Only the settings a dashboard can change; the rest are the host's own.
-@immutable
-class GeneralSettings {
-  final String mode;
-  final String logLevel;
-  final bool allowLan;
-  final bool ipv6;
-  final int mixedPort;
-  final bool tcpConcurrent;
-  final String findProcessMode;
-
-  const GeneralSettings({
-    required this.mode,
-    required this.logLevel,
-    required this.allowLan,
-    required this.ipv6,
-    required this.mixedPort,
-    required this.tcpConcurrent,
-    required this.findProcessMode,
-  });
-
-  factory GeneralSettings.fromJson(JsonMap json) => GeneralSettings(
-    mode: json['mode'] as String,
-    logLevel: json['logLevel'] as String,
-    allowLan: json['allowLan'] as bool,
-    ipv6: json['ipv6'] as bool,
-    mixedPort: json['mixedPort'] as int,
-    tcpConcurrent: json['tcpConcurrent'] as bool,
-    findProcessMode: json['findProcessMode'] as String,
-  );
-}
-
-final class AppliedChange extends StateChange {
-  const AppliedChange();
-}
-
-final class UnknownStateChange extends StateChange {
-  const UnknownStateChange();
-}
-
-/// The answer of `config.general`, which a general change carries too.
-final class GeneralStateDto extends StateChange {
-  final int seq;
-  final GeneralSettings general;
-  final Map<String, String> selections;
-  final bool fellBack;
-
-  const GeneralStateDto({
-    required this.seq,
-    required this.general,
-    required this.selections,
-    this.fellBack = false,
-  });
-
-  factory GeneralStateDto.fromJson(JsonMap json) => GeneralStateDto(
-    seq: json['seq'] as int,
-    general: GeneralSettings.fromJson(json),
-    selections: {
-      for (final MapEntry(:key, :value) in _map(json['selections']).entries)
-        key: value as String,
-    },
-    fellBack: json['fellBack'] as bool? ?? false,
-  );
-}
-
 final class DialerLoopEvent extends CoreEventDto {
   final String name;
 
@@ -199,9 +89,9 @@ final class ScriptNotificationEvent extends CoreEventDto {
 }
 
 final class DelayEvent extends CoreEventDto {
-  final DelayResult result;
+  final Delay delay;
 
-  const DelayEvent(this.result);
+  const DelayEvent(this.delay);
 }
 
 final class UnknownCoreEvent extends CoreEventDto {

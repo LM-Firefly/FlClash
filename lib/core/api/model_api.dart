@@ -3,71 +3,12 @@ import 'package:fl_clash/models/models.dart';
 
 import 'core_api.dart';
 import 'dto.dart';
-import 'mapping.dart';
 
-/// [CoreApi] answers in wire types; these read them as the app's models.
-extension ModelApi on CoreApi {
-  Future<CoreCapabilities> getCapabilities() async =>
-      capabilitiesOf(await capabilities());
-
-  Future<CoreMemoryStats> getMemoryStats({StatsView? view}) async =>
-      memoryOf(await stats(view: view));
-
-  Future<List<ExternalProvider>> getExternalProviders() async => [
-    for (final info in await providers()) providerOf(info),
-  ];
-
-  Future<ExternalProvider?> getExternalProvider(String name) async {
-    final info = await provider(name);
-    return info == null ? null : providerOf(info);
-  }
-
-  Future<RuleSetInfo> inspectRules(String name, {String? url}) async {
-    final info = await inspectRuleSet(name, url: url);
-    return (
-      behavior: RuleProviderBehavior.values.byName(info.behavior),
-      format: RuleProviderFormat.values.byName(info.format),
-    );
-  }
-
-  Future<String> dumpRules(String profilePath) async =>
-      (await dumpRuleSet(profilePath)).text ?? '';
-
-  Future<RuleTable> getRules() async => RuleTable.fromJson(await ruleList());
-
-  Future<OutboundIpResult> probeOutboundIp(
-    OutboundIpParams params, {
-    Duration? guard,
-  }) async => outboundIpResultOf(
-    await outboundIp(
-      params.proxyName,
-      params.urls,
-      reuse: params.reuse,
-      timeout: params.timeout,
-      guard: guard,
-    ),
-  );
-
-  Future<List<ServiceCheckItem>> probeServices(
-    ServiceCheckParams params, {
-    Duration? guard,
-  }) async => [
-    for (final item in await checkServices(
-      params.proxyName,
-      params.names,
-      timeout: params.timeout,
-      guard: guard,
-    ))
-      serviceCheckItemOf(item),
-  ];
-
+extension ModelTools on CoreApi {
   Future<MitmCertificate?> getMitmCertificate() async {
     final certificate = await mitmCertificate();
     return certificate == null ? null : MitmCertificate.fromJson(certificate);
   }
-
-  Future<MitmCertificate> createMitmCertificate() async =>
-      MitmCertificate.fromJson(await generateMitmCertificate());
 
   Future<MitmCheck> checkMitmRules(MitmRules rules) async =>
       mitmCheckOf(await validateMitm(rules.toJson()));
@@ -79,12 +20,14 @@ extension ModelApi on CoreApi {
     Map<String, String> arguments = const {},
     Map<String, String> attachments = const {},
     String language = '',
+    String systemVersion = '',
     required T Function(MitmModuleRead read, MitmCheck check) map,
   }) => readMitmModule(
     text,
     arguments: arguments,
     attachments: attachments,
     language: language,
+    systemVersion: systemVersion,
     read: _moduleReader(map),
   );
 
@@ -92,14 +35,6 @@ extension ModelApi on CoreApi {
     T Function(MitmModuleRead read, MitmCheck check) map,
   ) =>
       (answer) => map(MitmModuleRead.fromJson(answer), mitmCheckOf(answer));
-
-  Future<List<MitmModuleStatus>> getMitmModuleStatus() async {
-    final status = await mitmModuleStatus();
-    return [
-      for (final module in status['modules'] as List? ?? const [])
-        MitmModuleStatus.fromJson(Map<String, Object?>.from(module as Map)),
-    ];
-  }
 
   static MitmCheck mitmCheckOf(Map<String, Object?> result) {
     Map<MitmList, Map<int, T>> byLine<T>(
@@ -138,19 +73,23 @@ extension ModelApi on CoreApi {
       return null;
     }
   }
+}
+
+extension ModelApi on CoreApi {
+  Future<RuleTable> getRules() async => RuleTable.fromJson(await ruleList());
+
+  Future<List<MitmModuleStatus>> getMitmModuleStatus() async {
+    final status = await mitmModuleStatus();
+    return [
+      for (final module in status['modules'] as List? ?? const [])
+        MitmModuleStatus.fromJson(Map<String, Object?>.from(module as Map)),
+    ];
+  }
 
   Future<MitmExchangeList> getMitmExchanges(int connectionId) async =>
       MitmExchangeList.fromJson(
         Map<String, Object?>.from(await mitmExchanges(connectionId) as Map),
       );
-
-  Future<MitmQueryPage> queryMitmExchanges({
-    int? before,
-    int? since,
-    required int limit,
-  }) async => mitmQueryPageOf(
-    await mitmQuery(before: before, since: since, limit: limit),
-  );
 
   /// Null once the Core no longer keeps the request.
   Future<MitmExchange?> getMitmExchange(int id) async {

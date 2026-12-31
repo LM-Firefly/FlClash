@@ -121,7 +121,7 @@ void main() {
     expect(read.rules[1].noResolve, isTrue);
     expect(read.ruleSets.single.rules, ['DOMAIN,b.test']);
     expect(read.ignored.single.reason, 'appOnly');
-    final check = ModelApi.mitmCheckOf(_read);
+    final check = ModelTools.mitmCheckOf(_read);
     expect(check.issues[MitmList.urlRewrite], {12: 'bad pattern'});
     expect(check.views[MitmList.urlRewrite]?[11], isA<MitmUrlRewriteView>());
   });
@@ -155,13 +155,6 @@ void main() {
     expect(status.resources.first.error?.status, 404);
     expect(status.resources.last.file, 'abc.js');
     expect(status.refusedRules.single.line, 3);
-    expect(
-      MitmModuleStatus.fromJson({
-        'name': 'gone',
-        'problem': {'reason': 'unreadable', 'detail': 'no such file'},
-      }).problemDetail,
-      'no such file',
-    );
   });
 
   test('a module fetch is a resource update of its own kind', () {
