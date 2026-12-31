@@ -39,7 +39,7 @@ Future<List<String>> _ohosMissing(String root) async {
   final flutter = Platform.environment['FLUTTER_OHOS'];
   final sdk = Platform.environment['HOS_SDK_HOME'];
   final native = p.join(sdk ?? '', 'default', 'openharmony', 'native');
-  final doctor = _outputOf(flutter ?? 'flutter', ['doctor', '-v']);
+  final tools = _harmonyToolsMissing(flutter);
   final java = _outputOf('java', ['-version']);
   final rust = _rustTargetMissing(root, 'aarch64-unknown-linux-ohos');
   return [
@@ -48,19 +48,31 @@ Future<List<String>> _ohosMissing(String root) async {
           "DevEco Studio's command line tools"
     else if (!Directory(native).existsSync())
       'HOS_SDK_HOME: it names $sdk, which has no default/openharmony/native',
-    ?harmonyToolsMissing(await doctor, flutter: flutter),
+    ?await tools,
     if (await java == null)
       'java: put a JDK on PATH, which hvigor packs the HAP with',
     ?await rust,
   ];
 }
 
+Future<String?> _harmonyToolsMissing(String? flutter) async {
+  try {
+    final doctor = await capture(flutter ?? 'flutter', ['doctor', '-v']);
+    return harmonyToolsMissing(doctor, flutter: flutter);
+  } on ProcessException catch (error) {
+    return 'FLUTTER_OHOS: ${flutter ?? 'the flutter on PATH'} cannot be run: '
+        '${error.message}';
+  } on PackageError catch (error) {
+    return 'FLUTTER_OHOS: $error';
+  }
+}
+
 /// Flutter's HarmonyOS port looks for the tools where its build will.
-String? harmonyToolsMissing(String? doctor, {required String? flutter}) {
+String? harmonyToolsMissing(String doctor, {required String? flutter}) {
   final section = RegExp(
     r'^\[(.)\] HarmonyOS toolchain.*\n((?: .*\n?)*)',
     multiLine: true,
-  ).firstMatch(doctor ?? '');
+  ).firstMatch(doctor);
   if (section == null) {
     return 'FLUTTER_OHOS: set it to `bin/flutter` of the HarmonyOS port; '
         '${flutter ?? 'the flutter on PATH'} is not it';

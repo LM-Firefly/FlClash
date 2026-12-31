@@ -392,6 +392,7 @@ jobs:
     needs: version
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - platform: android
@@ -400,7 +401,7 @@ jobs:
             os: macos-latest
             arch: arm64
           - platform: ohos
-            os: macos-latest
+            os: ubuntu-latest
             arch: arm64
           - platform: windows
             os: Windows-2022
@@ -510,6 +511,18 @@ jobs:
           rustup toolchain install
           rustup target add aarch64-apple-ios
 
+      # The runner promises 14 GB of disk, less than the SDK, the port and the build take.
+      - name: Make room for the HarmonyOS SDK and install what it needs
+        if: matrix.platform == 'ohos'
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android
+          df -h /
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+
       - name: Setup the HarmonyOS SDK
         if: matrix.platform == 'ohos'
         uses: ErBWs/setup-ohos@v2
@@ -519,8 +532,8 @@ jobs:
       - name: Setup the HarmonyOS port of Flutter and the Rust target
         if: matrix.platform == 'ohos'
         run: |
-          # The runner promises 14 GB of disk, and the action leaves its 2.7 GB archive behind.
-          rm -f "$HOME"/ohos-sdk/ohos-sdk-*.zip
+          # The action leaves its archive behind.
+          rm -f "$HOME"/ohos-sdk/ohos-sdk-*.tar.gz
           port="$RUNNER_TEMP/flutter-ohos"
           git init -q "$port"
           git -C "$port" remote add origin https://gitcode.com/CPF-Flutter/flutter_flutter.git
@@ -531,6 +544,20 @@ jobs:
           for workspace in concord plugins/bridge/rust services/tunnel; do
             (cd "$workspace" && rustup toolchain install && rustup target add aarch64-unknown-linux-ohos)
           done
+
+      # The port's first run downloads its Dart SDK and builds its tool, both from servers in China.
+      - name: Start the HarmonyOS port of Flutter
+        if: matrix.platform == 'ohos'
+        run: |
+          for attempt in 1 2 3; do
+            df -h "$RUNNER_TEMP"
+            if "$FLUTTER_OHOS" precache --ohos && "$FLUTTER_OHOS" doctor -v; then
+              exit 0
+            fi
+            echo "::warning::The HarmonyOS port did not start, attempt $attempt of 3"
+            sleep 15
+          done
+          exit 1
 
       # See .agents/flutter-upgrade.md before bumping FLUTTER_VERSION.
       - name: Disable Impeller on Intel macOS

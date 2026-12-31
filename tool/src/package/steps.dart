@@ -93,7 +93,7 @@ Future<String> capture(
   if (result.exitCode != 0) {
     throw PackageError(
       '$executable ${arguments.join(' ')} exited with ${result.exitCode}: '
-      '${result.stderr}',
+      '${result.stderr}${result.stdout}',
     );
   }
   return (result.stdout as String).trim();
