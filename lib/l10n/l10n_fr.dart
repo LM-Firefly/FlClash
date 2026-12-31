@@ -3269,11 +3269,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String geoUpdated(Object name) {
-    return '$name mis à jour';
-  }
-
-  @override
   String secondsCount(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3937,8 +3932,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String failedCount(Object count) {
-    return '$count éléments en échec. Appuyez pour afficher';
+  String failedCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count éléments en échec. Appuyez pour afficher',
+      one: '1 élément en échec. Appuyez pour afficher',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6029,14 +6030,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Fichier absent. Téléchargé automatiquement dès qu’il est nécessaire';
 
   @override
-  String downloadFailedReason(Object reason) {
-    return 'Échec du téléchargement : $reason';
-  }
-
-  @override
-  String updateFailedReason(Object reason) {
-    return 'Échec de la mise à jour : $reason';
-  }
+  String get updateFailedTap =>
+      'Échec de la mise à jour. Appuyez pour afficher';
 
   @override
   String get addProxyProvider => 'Ajouter un fournisseur de proxys';

@@ -6,6 +6,8 @@ use crate::names::RULE_SET;
 use crate::record::{self, Create, Delete, Record, Update};
 use crate::references::Rename;
 use crate::schema::CLASH_PROVIDERS;
+use crate::state::State;
+use crate::updates::Item;
 use crate::Result;
 
 pub(crate) fn create(tx: &Connection, files: &mut Changes, set: Create) -> Result<()> {
@@ -52,11 +54,15 @@ pub(crate) fn update(tx: &Connection, files: &mut Changes, update: Update) -> Re
     Ok(true)
 }
 
-pub(crate) fn delete(tx: &Connection, files: &mut Changes, set: Delete) -> Result<()> {
-    if let Some(url) = source(tx, set.id)? {
-        files.drop_rule_set(&rule_set_name(set.id, &url));
-    }
-    record::delete(tx, &CLASH_PROVIDERS, set.id)
+pub(crate) fn delete(state: &mut State, Delete { id }: Delete) -> Result<()> {
+    state.write(|tx, files| {
+        if let Some(url) = source(tx, id)? {
+            files.drop_rule_set(&rule_set_name(id, &url));
+        }
+        record::delete(tx, &CLASH_PROVIDERS, id)
+    })?;
+    state.downloads.end_deleted(Item::RuleSet(id));
+    Ok(())
 }
 
 fn source(tx: &Connection, id: i64) -> Result<Option<String>> {

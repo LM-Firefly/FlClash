@@ -361,6 +361,17 @@ final class FakeRun {
     'updating': [...keys],
   });
 
+  void showUpdateFailures(Map<String, String> reasons) => _publish({
+    'update_failures': [
+      for (final MapEntry(:key, :value) in reasons.entries)
+        {
+          'item': key,
+          'message': value,
+          'data': {'kind': 'internal'},
+        },
+    ],
+  });
+
   void showWebDav(JsonMap changes) => _publish({
     'web_dav': {...idleWebDav, ...changes},
   });

@@ -3226,11 +3226,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String geoUpdated(Object name) {
-    return '$name: обновлено';
-  }
-
-  @override
   String secondsCount(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3902,7 +3897,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String failedCount(Object count) {
+  String failedCount(num count) {
     return 'Ошибок: $count. Нажмите, чтобы посмотреть';
   }
 
@@ -5954,14 +5949,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Файл отсутствует. Загрузится сам, когда понадобится';
 
   @override
-  String downloadFailedReason(Object reason) {
-    return 'Ошибка загрузки: $reason';
-  }
-
-  @override
-  String updateFailedReason(Object reason) {
-    return 'Ошибка обновления: $reason';
-  }
+  String get updateFailedTap => 'Ошибка обновления. Нажмите, чтобы посмотреть';
 
   @override
   String get addProxyProvider => 'Добавить набор прокси';

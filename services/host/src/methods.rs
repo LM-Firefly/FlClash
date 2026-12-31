@@ -72,7 +72,7 @@ methods! {
     "groups.names" => query(queries::group_names),
     "groups.update" => write(groups::update),
     "groups.users" => query(queries::provider_users),
-    "icon_sets.delete" => write(icons::delete),
+    "icon_sets.delete" => command(icons::delete),
     "icon_sets.list" => query(queries::all(&ICON_SETS)),
     "icon_sets.reorder" => reorder(&ICON_SETS),
     "icon_sets.update" => write(icons::update),
@@ -104,7 +104,7 @@ methods! {
     "rule_sets.create" => write_with_files(|tx, files, set: Create| {
         rule_sets::create(tx, files, Create { file: None, ..set })
     }),
-    "rule_sets.delete" => write_with_files(rule_sets::delete),
+    "rule_sets.delete" => command(rule_sets::delete),
     "rule_sets.list" => query(queries::all(&CLASH_PROVIDERS)),
     "rule_sets.reorder" => reorder(&CLASH_PROVIDERS),
     "rule_sets.update" => write_with_files(|tx, files, set: Update| {

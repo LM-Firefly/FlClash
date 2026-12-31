@@ -72,6 +72,7 @@ export 'generated/host_api.dart'
         passwordTopic,
         rememberedTopic,
         runTopic,
+        updateFailuresTopic,
         updatingTopic;
 
 const _untilUserAnswers = Duration(days: 1);
@@ -197,6 +198,7 @@ final runTopics = <HostTopic<Object?>>[
   vpnOptionsTopic,
   noticesTopic,
   updatingTopic,
+  updateFailuresTopic,
   passwordTopic,
   networkTopic,
   autostartTopic,

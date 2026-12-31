@@ -653,7 +653,7 @@ mod tests {
     use crate::passwords::PASSWORD;
     use crate::remembered::REMEMBERED;
     use crate::run::status;
-    use crate::updates::downloads::UPDATING;
+    use crate::updates::downloads::{UPDATE_FAILURES, UPDATING};
 
     #[test]
     fn the_app_knows_the_interface() {
@@ -680,7 +680,8 @@ mod tests {
             probes::topics(),
             running::topics(),
             status::topics(),
-            vec![PASSWORD.spec(), REMEMBERED.spec(), UPDATING.spec()],
+            vec![PASSWORD.spec(), REMEMBERED.spec()],
+            vec![UPDATING.spec(), UPDATE_FAILURES.spec()],
         ];
         let streams = [app::streams(), delays::streams()];
         let written = dart(&commands.concat(), &topics.concat(), &streams.concat());

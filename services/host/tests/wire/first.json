@@ -430,6 +430,7 @@
       "systemFontFamily": null
     },
     "unsaved": null,
+    "update_failures": [],
     "updating": [],
     "usage": 0,
     "vpn_options": null,

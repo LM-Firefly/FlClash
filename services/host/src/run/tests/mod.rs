@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use concord_common::sync::lock;
-use concord_proto::types::{GeneralState, Picks, ServiceFault, UsageBatch, Warning};
+use concord_proto::types::{GeneralState, Picks, ResourcePhase, ServiceFault, UsageBatch, Warning};
 use concord_proto::ApiError;
 use futures_util::future::{BoxFuture, FutureExt};
 use serde_json::{json, Value as Json};
@@ -186,6 +186,8 @@ impl Inputs for Settings {
         }
         Ok(())
     }
+
+    fn note_geo(&self, _: Option<(String, ResourcePhase, String)>) {}
 
     async fn record_rule_sets(&self) {
         self.recorded.fetch_add(1, Ordering::Relaxed);

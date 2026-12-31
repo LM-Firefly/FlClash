@@ -27,7 +27,7 @@ use crate::settings::pending::{self, Pending};
 use crate::settings::store::{Log, SettingsStore};
 use crate::settings::Settings;
 use crate::topics::Topics;
-use crate::updates::downloads::{Downloads, UPDATING};
+use crate::updates::downloads::{Downloads, UPDATE_FAILURES, UPDATING};
 use crate::worker::{Owned, Worker};
 use crate::{collected, remembered, Database, Error, Home, Result};
 
@@ -180,6 +180,7 @@ impl State {
         let mut changes = BTreeMap::from([
             ("tables", text(&self.writes)),
             UPDATING.showing(&self.downloads.keys()),
+            UPDATE_FAILURES.showing(&self.downloads.failures()),
         ]);
         changes.extend(
             self.unshown_profiles
@@ -216,9 +217,8 @@ impl State {
 
     /// Answers what the change asks for and does none of it.
     pub fn edit(&mut self, edits: Edits) -> std::result::Result<Effects, ApiError> {
-        let held = self.held()?;
-        let (settings, effects) = held.edit(&edits)?;
-        held.replace(settings);
+        let (settings, effects) = self.held()?.edit(&edits)?;
+        self.replace(settings)?;
         self.show();
         Ok(effects)
     }
@@ -298,9 +298,18 @@ impl State {
     ) -> Result<(R, Effects)> {
         let (settings, effects) = self.held()?.edit(&edits)?;
         let result = self.write(change)?;
-        self.held()?.replace(settings);
+        self.replace(settings)?;
         self.show();
         Ok((result, effects))
+    }
+
+    fn replace(&mut self, settings: Settings) -> std::result::Result<(), ApiError> {
+        let held = self.held()?;
+        let links = |settings: &Settings| settings.patch()["geox-url"].clone();
+        let (former, now) = (links(&held.settings), links(&settings));
+        held.replace(settings);
+        self.downloads.forget_moved(&former, &now);
+        Ok(())
     }
 }
 

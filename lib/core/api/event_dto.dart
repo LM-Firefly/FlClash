@@ -23,8 +23,6 @@ enum ResourceKind { proxyProvider, ruleProvider, geo, mitmModule }
 
 enum ResourcePhase { updating, updated, unchanged, failed }
 
-const resourceSuperseded = 'superseded';
-
 final class ResourceUpdateEvent extends CoreEventDto {
   final ResourceKind kind;
   final String name;

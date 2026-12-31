@@ -6,6 +6,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/resources.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -15,6 +16,8 @@ import 'package:path/path.dart' hide context;
 import 'package:prism_ui/prism_ui.dart';
 
 import '../helpers/app_paths.dart';
+import '../helpers/glyph_finders.dart';
+import '../helpers/host.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_database_providers.dart';
 
@@ -29,7 +32,7 @@ void main() {
     }
   }
 
-  testWidgets('a geo file tells whether it is missing, on its way or failed', (
+  hostWidgets('a geo file tells whether it is missing, on its way or failed', (
     tester,
   ) async {
     final home = Directory.systemTemp.createTempSync('flclash-geo-');
@@ -59,29 +62,29 @@ void main() {
     );
     Finder inAsn(String text) =>
         find.descendant(of: asn, matching: find.text(text));
-    Finder sync() =>
-        find.descendant(of: asn, matching: find.byKey(const ValueKey('sync')));
+    Finder offers(String key) =>
+        find.descendant(of: asn, matching: find.byKey(ValueKey(key)));
 
     await settle(tester);
-    expect(sync(), findsOneWidget);
+    expect(offers('download'), findsOneWidget);
     expect(find.text(l10n.geoFileMissing), findsNWidgets(2));
 
     final updating = container.read(updatingKeysProvider.notifier);
     final operation = updating.start(GeoResource.ASN.updatingKey);
     await settle(tester);
-    expect(inAsn(l10n.mitmResourceFetching), findsOneWidget);
-    expect(sync(), findsNothing);
+    expect(inAsn(l10n.mitmModuleUpdating), findsOneWidget);
+    expect(offers('download'), findsNothing);
 
     updating.stop(GeoResource.ASN.updatingKey, operation);
-    container
-        .read(geoFailuresProvider.notifier)
-        .put(GeoResource.ASN, 'refused');
+    widgetStore.run.showUpdateFailures({
+      GeoResource.ASN.updatingKey: 'refused',
+    });
     await settle(tester);
-    expect(inAsn(l10n.downloadFailedReason('refused')), findsOneWidget);
-    expect(sync(), findsOneWidget);
+    expect(inAsn(l10n.updateFailedTap), findsOneWidget);
+    expect(offers('retry'), findsOneWidget);
 
     file.writeAsBytesSync([1]);
-    container.read(geoFailuresProvider.notifier).clear(GeoResource.ASN);
+    widgetStore.run.showUpdateFailures(const {});
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -92,7 +95,117 @@ void main() {
     await settle(tester);
     expect(asn, findsOneWidget);
     expect(inAsn(l10n.asnNotDownloaded), findsNothing);
-    expect(sync(), findsNothing);
+    expect(offers('download'), findsNothing);
+  });
+
+  Future<void> pumpPage(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final home = Directory.systemTemp.createTempSync('flclash-geo-');
+    addTearDown(() => home.deleteSync(recursive: true));
+    await useAppPaths(home);
+    File(join(home.path, MMDB)).writeAsBytesSync([0]);
+    final container = ProviderContainer(
+      overrides: [
+        iconSetsProvider.overrideWith(() => TestIconSets(const [])),
+        clashProvidersProvider.overrideWith(() => TestClashProviders(const [])),
+        scriptsProvider.overrideWith(() => TestScripts(const [])),
+        mitmModulesProvider.overrideWith(() => TestMitmModules(const [])),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
+          homeBuilder: (child) =>
+              BannerHost(stacked: false, topInset: 0, child: child),
+          child: const ResourcesView(),
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  hostWidgets('a row keeps its height as it updates and fails, and tells why', (
+    tester,
+  ) async {
+    final key = GeoResource.MMDB.updatingKey;
+    final asked = <Object?>[];
+    final run = widgetStore.run;
+    run.answers['resources.update'] = (params) async {
+      asked.add(params);
+      return null;
+    };
+    await pumpPage(tester);
+    final l10n = currentAppLocalizations;
+    final item = find.ancestor(
+      of: find.text('MMDB'),
+      matching: find.byType(DecorationListItem),
+    );
+    Finder inItem(String text) =>
+        find.descendant(of: item, matching: find.text(text));
+    final height = tester.getSize(item).height;
+    Future<void> shows(String text) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(tester.getSize(item).height, height, reason: text);
+      }
+      await settle(tester);
+      expect(tester.getSize(item).height, height, reason: text);
+      expect(inItem(text), findsOneWidget);
+    }
+
+    run.showUpdating({key});
+    await shows(l10n.mitmModuleUpdating);
+    run.showUpdateFailures({key: 'no such host'});
+    run.showUpdating({});
+    await shows(l10n.updateFailedTap);
+
+    await tester.tap(inItem(l10n.updateFailedTap));
+    await tester.pumpAndSettle();
+    expect(find.text('no such host'), findsOneWidget);
+    run.showUpdateFailures({});
+    await tester.tap(find.text(l10n.retry));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(inItem(l10n.mitmModuleUpdating), findsOneWidget);
+    await settle(tester);
+    await settle(tester);
+    expect(asked, [
+      {'kind': 'geo', 'id': 'MMDB'},
+    ]);
+    expect(inItem(l10n.mitmModuleUpdating), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  hostWidgets('an update of all tells once how many failed, and which', (
+    tester,
+  ) async {
+    widgetStore.run.answers['resources.update_all'] = (_) => const [
+      {
+        'item': 'geo_resource_ASN',
+        'message': 'no such host',
+        'data': {'kind': 'internal'},
+      },
+    ];
+    await pumpPage(tester);
+    final l10n = currentAppLocalizations;
+    await tester.tap(find.byGlyph(AppGlyphs.sync));
+    final banner = find.text(l10n.failedCount(1));
+    await settle(tester);
+    expect(banner, findsOneWidget);
+    expect(find.text('no such host'), findsNothing);
+
+    await tester.tap(banner);
+    await tester.pumpAndSettle();
+    expect(find.text('no such host'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets(

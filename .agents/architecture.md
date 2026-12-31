@@ -2068,7 +2068,8 @@ import.
 
 `UpdatingKeys` in `lib/providers/app.dart` owns every per-entity updating flag; `isUpdatingProvider(key)` is the
 read-only view widgets watch. What the host downloads it shows itself in the topic `updating`, and those keys survive a
-Core restart. A key started here is of something the Core does: callers pair `start(key)` with `stop(key, operation)`
+Core restart, but for the geo files: the Core downloads these, and the host shows what its events tell. Why the last
+download of each failed is in the topic `update_failures`, in memory only, until the next one begins. A key started here is of something the Core does: callers pair `start(key)` with `stop(key, operation)`
 using the returned token, so overlapping operations on one key are reference counted and a late `stop` from a
 superseded operation cannot clear a newer one. `UpdatingKeys` discards these itself when `coreStatusProvider` leaves
 `connected` — that is the state's own invariant, not a policy, and it must stay inside the notifier where no warm-up

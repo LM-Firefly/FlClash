@@ -7,6 +7,7 @@ file-exempt lib/features/editor/clash_schema.dart
 file-exempt lib/models/clash_config.dart
 file-exempt lib/ui/icons/app_glyphs.dart
 file-exempt test/providers/custom_import_test.dart
+file-lines lib/views/resources.dart 858
 file-lines lib/views/theme_preview.dart 860
 file-lines plugins/prism_ui/test/widgets/drag_back_test.dart 1142
 file-lines plugins/prism_ui/test/widgets/liquid_glass_host_test.dart 1319
@@ -24,7 +25,7 @@ file-lines test/features/custom_profile_views_test.dart 2065
 file-lines test/features/custom_quick_edit_test.dart 1323
 file-lines test/features/list_editor_page_test.dart 701
 file-lines test/features/profile_views_test.dart 696
-file-lines test/manager/core_manager_test.dart 1682
+file-lines test/manager/core_manager_test.dart 1606
 file-lines test/manager/window_header_test.dart 791
 file-lines test/manager/window_manager_test.dart 720
 file-lines test/models/config_test.dart 810
@@ -55,7 +56,7 @@ file-lines test/views/proxy_providers_view_test.dart 924
 file-lines test/views/requests_dns_test.dart 1120
 file-lines test/views/requests_http_test.dart 763
 file-lines test/views/requests_test.dart 2836
-file-lines test/views/resources_view_test.dart 681
+file-lines test/views/resources_view_test.dart 678
 file-lines test/views/theme_test.dart 739
 file-lines test/views/usage_view_test.dart 753
 file-lines test/widgets/appbar_actions_test.dart 638

@@ -3061,11 +3061,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String geoUpdated(Object name) {
-    return '$name を更新しました';
-  }
-
-  @override
   String secondsCount(num count) {
     return '$count 秒';
   }
@@ -3697,7 +3692,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String failedCount(Object count) {
+  String failedCount(num count) {
     return '$count 件が失敗しました。タップして表示';
   }
 
@@ -5648,14 +5643,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get geoFileMissing => 'ファイルがありません。必要になると自動でダウンロードします';
 
   @override
-  String downloadFailedReason(Object reason) {
-    return 'ダウンロード失敗：$reason';
-  }
-
-  @override
-  String updateFailedReason(Object reason) {
-    return '更新失敗：$reason';
-  }
+  String get updateFailedTap => '更新に失敗しました。タップして表示';
 
   @override
   String get addProxyProvider => 'プロキシプロバイダーを追加';

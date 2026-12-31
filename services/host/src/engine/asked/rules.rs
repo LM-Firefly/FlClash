@@ -21,7 +21,7 @@ use super::writing::{applied, basis, expected, not_current, rules_version, write
 use super::writing::{Of, Over, Saved, WhyNot, Write};
 use super::{internal, name_taken, no, Answer, Asker};
 use crate::engine::control::Engine;
-use crate::engine::fetching::{conflicts, rule_set_named};
+use crate::engine::fetching::rule_set_named;
 use crate::engine::previews;
 use crate::making::Lacking;
 use crate::profiles::shown;
@@ -32,7 +32,7 @@ use crate::rules;
 use crate::schema::{CLASH_PROVIDERS, PROFILES};
 use crate::settings::legacy::fresh_id;
 use crate::state::State;
-use crate::updates::Item;
+use crate::updates::{conflicts, Item};
 use crate::Result;
 
 const TAKES_NO_GLOBAL: &str = "A custom profile takes no global rules.";

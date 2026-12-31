@@ -3030,11 +3030,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String geoUpdated(Object name) {
-    return '$name 已更新';
-  }
-
-  @override
   String secondsCount(num count) {
     return '$count 秒';
   }
@@ -3655,7 +3650,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String failedCount(Object count) {
+  String failedCount(num count) {
     return '$count 项失败，点击查看';
   }
 
@@ -5582,14 +5577,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get geoFileMissing => '文件缺失，用到时会自动下载';
 
   @override
-  String downloadFailedReason(Object reason) {
-    return '下载失败：$reason';
-  }
-
-  @override
-  String updateFailedReason(Object reason) {
-    return '更新失败：$reason';
-  }
+  String get updateFailedTap => '更新失败，点击查看';
 
   @override
   String get addProxyProvider => '添加代理集';

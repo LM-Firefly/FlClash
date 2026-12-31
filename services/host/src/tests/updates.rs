@@ -29,7 +29,7 @@ use crate::schema::{self, CLASH_PROVIDERS, ICON_SETS, MITM_MODULES, PROFILES};
 use crate::settings::Settings;
 use crate::state::State;
 use crate::updates::downloads::Mark;
-use crate::updates::{seconds, After, Due, Item, New, Now, Updates};
+use crate::updates::{seconds, After, Due, Item, New, Now, Router, Updates};
 use crate::worker::Worker;
 
 mod saved;
@@ -381,8 +381,12 @@ impl Now for Site {
         self.core.lock().unwrap().clone()
     }
 
-    fn router(&self) -> Option<FakeCore> {
-        self.core()
+    fn router(&self) -> Option<Router<FakeCore>> {
+        let core = self.core()?;
+        Some(Router {
+            core,
+            is_followed: false,
+        })
     }
 
     fn is_tunnel_up(&self) -> bool {
@@ -521,8 +525,12 @@ fn restoring(app: &App) {
 }
 
 fn updating(app: &App) -> Json {
+    topic(app, "updating")
+}
+
+fn topic(app: &App, name: &str) -> Json {
     let shown: Json = serde_json::from_slice(&app.topics.watch().0).unwrap();
-    shown["topics"]["updating"].clone()
+    shown["topics"][name].clone()
 }
 
 #[tokio::test]
@@ -1737,6 +1745,46 @@ async fn an_icon_set_keeps_what_changed_during_its_download() {
     assert!(is_superseded(&ended));
     let restored = ("Icons".into(), url("icons1"), vec![]);
     assert_eq!(icon_sets(&app).await, [restored]);
+}
+
+#[tokio::test]
+async fn a_failure_is_told_until_the_next_download_or_the_deletion() {
+    let rule_sets = ("rule_sets.update", "rule_sets.delete");
+    let icon_sets = ("icon_sets.update", "icon_sets.delete");
+    for (item, key, (update, delete), body) in [
+        (Item::RuleSet(1), "rule_provider_1", rule_sets, "rules1"),
+        (Item::IconSet(1), "icon_set_1", icon_sets, "icons1"),
+    ] {
+        let edit = |app: &App, body| {
+            command(app, update, json!({"id": 1, "set": {"url": url(body)}}));
+        };
+        let failed = |app: &App| {
+            let failures = topic(app, "update_failures");
+            let failures = failures.as_array().unwrap().iter();
+            Json::from_iter(failures.map(|failure| failure["item"].clone()))
+        };
+        let delete = move |app: &App| command(app, delete, json!({"id": 1}));
+
+        let (app, site, _) = seeded(|_, _| ());
+        let updates = Updates::new(site);
+        edit(&app, "refused");
+        updates.update(item).await.unwrap_err();
+        assert_eq!(failed(&app), json!([key]));
+        edit(&app, body);
+        updates.update(item).await.unwrap();
+        assert_eq!(failed(&app), json!([]), "{key} landed");
+        edit(&app, "refused");
+        updates.update(item).await.unwrap_err();
+        delete(&app);
+        app.rows(&PROFILES).await;
+        assert_eq!(failed(&app), json!([]), "{key} deleted");
+
+        let (app, site, _) = seeded(move |app, _| delete(app));
+        edit(&app, "refused");
+        Updates::new(site).update(item).await.unwrap_err();
+        app.rows(&PROFILES).await;
+        assert_eq!(failed(&app), json!([]), "{key} deleted meanwhile");
+    }
 }
 
 #[tokio::test]

@@ -194,7 +194,7 @@ async fn a_download_goes_by_the_core_that_has_the_rules() {
         serving.push(attach(port, core).await);
     }
     let asks = async |expected: &Arc<Script>| {
-        let core = bench.sources.router().unwrap();
+        let core = bench.sources.router().unwrap().core;
         Core::call(&core, "asked", json!({})).await.unwrap();
         assert_eq!(expected.seen(), ["asked"]);
     };

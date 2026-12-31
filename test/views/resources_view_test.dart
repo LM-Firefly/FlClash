@@ -321,7 +321,7 @@ void main() {
 
     file.writeAsBytesSync(List.filled(2048, 0));
     await settle(tester, rounds: 5);
-    expect(find.text(l10n.daysAgo(3)), findsOneWidget);
+    expect(find.text(l10n.mitmModuleUpdating), findsOneWidget);
 
     updatingKeys.stop(key, operation);
     await pumpUntilFound(tester, find.text(2048.traffic.show));
@@ -509,10 +509,7 @@ void main() {
       findsOneWidget,
     );
     expect(iconCount, findsNothing);
-    expect(
-      find.descendant(of: iconSetItem, matching: find.text(l10n.justNow)),
-      findsOneWidget,
-    );
+    expect(find.text(l10n.mitmModuleUpdating), findsOneWidget);
     expect(find.byGlyph(AppGlyphs.sync), findsNothing);
     expect(tester.takeException(), null);
 

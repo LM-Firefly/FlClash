@@ -762,7 +762,7 @@ final class GeoResourceActionProvider
   }
 }
 
-String _$geoResourceActionHash() => r'8ad6e8992f13e0d86bf22c6c2eb4de26df29e4ae';
+String _$geoResourceActionHash() => r'000e0269960c875350471fd21fe95122c59add7a';
 
 abstract class _$GeoResourceAction extends $Notifier<void> {
   void build();
@@ -814,7 +814,7 @@ final class ResourcesActionProvider
   }
 }
 
-String _$resourcesActionHash() => r'77d2affaa67da7adaf62f1093fa990690893ffbb';
+String _$resourcesActionHash() => r'f701daefe0717ccee5123a1074ad59779ace0bfe';
 
 abstract class _$ResourcesAction extends $Notifier<void> {
   void build();

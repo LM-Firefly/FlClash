@@ -35,10 +35,14 @@ async fn changes<I: Inputs>(core: &Caller, shared: &Shared<I>) {
     loop {
         let opened = core.call("events.watch", r#"{"state":true}"#);
         match opened.opened::<Json>().await {
-            Ok((_, events)) => take_in(core, shared, events).await,
+            Ok((_, events)) => {
+                shared.inputs.note_geo(None);
+                take_in(core, shared, events).await;
+            }
             Err(error) => shared.shown.log(&format!("events.watch: {error}")),
         }
         if !core.may_reopen(REOPEN_AFTER).await {
+            shared.inputs.note_geo(None);
             return;
         }
     }
@@ -51,17 +55,26 @@ async fn take_in<I: Inputs>(core: &Caller, shared: &Shared<I>, mut events: Watch
     let mut unloaded_at = Some(Instant::now() + LOADED_AFTER);
     loop {
         tokio::select! {
-            events = events.next::<CoreEvent>() => {
-                let Some(events) = events else {
+            events = events.next_counted::<CoreEvent>() => {
+                let Some((events, dropped)) = events else {
                     warnings(core, shared).await;
                     return;
                 };
+                if dropped > 0 {
+                    shared.inputs.note_geo(None);
+                }
                 let mut changes = vec![];
                 for event in events {
                     match event {
                         CoreEvent::StateChanged { seq, origin, change } => {
                             changes.push(Change { seq, origin, kind: change });
                         }
+                        CoreEvent::ResourceUpdate {
+                            kind: ResourceKind::Geo,
+                            name,
+                            phase,
+                            error,
+                        } => shared.inputs.note_geo(Some((name, phase, error))),
                         CoreEvent::ResourceUpdate {
                             kind,
                             phase: ResourcePhase::Updated,

@@ -1532,45 +1532,6 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  testWidgets('geo events are forwarded to the geo resource action', (
-    tester,
-  ) async {
-    final harness = _harness();
-    final container = await _pumpConnected(tester, harness);
-    final key = GeoResource.MMDB.updatingKey;
-    final subscription = container.listen<bool>(
-      isUpdatingProvider(key),
-      (_, _) {},
-    );
-    addTearDown(subscription.close);
-
-    harness.feeds.events.add(const [
-      ResourceUpdateEvent(
-        kind: ResourceKind.geo,
-        name: 'MMDB',
-        phase: ResourcePhase.updating,
-      ),
-    ]);
-    await tester.pump();
-
-    expect(container.read(isUpdatingProvider(key)), isTrue);
-
-    harness.feeds.events.add(const [
-      ResourceUpdateEvent(
-        kind: ResourceKind.geo,
-        name: 'MMDB',
-        phase: ResourcePhase.failed,
-        error: 'background failure',
-      ),
-    ]);
-    await tester.pump();
-
-    expect(container.read(isUpdatingProvider(key)), isFalse);
-    expect(find.text('background failure'), findsNothing);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   testWidgets('a module is read again once the Core stores its files', (
     tester,
   ) async {
@@ -1617,43 +1578,6 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(reads, 2);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('a geo update whose end the events lost stops showing as '
-      'updating', (tester) async {
-    final harness = _harness();
-    final container = await _pumpConnected(
-      tester,
-      harness,
-      overrides: [
-        proxiesActionProvider.overrideWith(_RecordingProxiesAction.new),
-      ],
-    );
-    final key = GeoResource.MMDB.updatingKey;
-    final subscription = container.listen<bool>(
-      isUpdatingProvider(key),
-      (_, _) {},
-    );
-    addTearDown(subscription.close);
-    when(() => harness.mocks.api.providers()).thenAnswer((_) async => const []);
-
-    harness.feeds.events.add(const [
-      ResourceUpdateEvent(
-        kind: ResourceKind.geo,
-        name: 'MMDB',
-        phase: ResourcePhase.updating,
-      ),
-    ]);
-    await tester.pump();
-    expect(container.read(isUpdatingProvider(key)), isTrue);
-
-    harness.feeds.events.add(const [EventsResynced()]);
-    await tester.pump();
-    await tester.pump();
-
-    expect(container.read(isUpdatingProvider(key)), isFalse);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

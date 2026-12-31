@@ -1,11 +1,16 @@
 //! The downloads under way. A later one of the same item, and a change of the
 //! user's that replaces its file, or everything, end one: it lands on nothing.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use concord_common::event::SUPERSEDED;
+use concord_proto::types::ResourcePhase;
 use concord_proto::ApiError;
+use serde::Serialize;
+use serde_json::{json, Value as Json};
+use tokio::sync::oneshot;
 
 use crate::api::Topic;
 use crate::files::{module_entry, profile_entries, script_entry, Changes};
@@ -55,10 +60,35 @@ impl Item {
 /// is updated.
 pub(crate) const UPDATING: Topic<BTreeSet<String>> = Topic::new("updating");
 
+/// Why the last download of each failed, until its next one begins. Not of a subscription.
+pub(crate) const UPDATE_FAILURES: Topic<Vec<Failure>> = Topic::new("update_failures");
+
+/// One of many, under the key it has in the topic `updating`.
+#[derive(Clone, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "UpdateFailure"))]
+pub(crate) struct Failure {
+    item: String,
+    message: String,
+    /// As an error of the Core has it.
+    data: Json,
+}
+
+impl Failure {
+    pub fn of(item: Item, ApiError { message, data }: ApiError) -> Self {
+        Failure {
+            item: item.key(),
+            message,
+            data: json!(data),
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Downloads {
     items: BTreeSet<(Item, u64)>,
     waiting: BTreeSet<(Item, u64)>,
+    failures: BTreeMap<Item, Failure>,
+    geo_ends: BTreeMap<Item, oneshot::Sender<ApiError>>,
     pub all_profiles: bool,
 }
 
@@ -76,6 +106,7 @@ impl Downloads {
         let is_free = !self.is_any_for(download.0);
         if is_free {
             self.waiting.retain(|(item, _)| *item != download.0);
+            self.failures.remove(&download.0);
             self.items.insert(download);
         }
         is_free
@@ -90,17 +121,71 @@ impl Downloads {
         for downloads in [&mut self.items, &mut self.waiting] {
             downloads.retain(|(item, _)| !replaced(*item));
         }
+        self.failures.retain(|item, _| !replaced(*item));
     }
 
     pub fn end_all(&mut self) {
         self.items.clear();
         self.waiting.clear();
+        self.failures.clear();
+        self.geo_ends.clear();
+    }
+
+    pub fn end_deleted(&mut self, item: Item) {
+        for downloads in [&mut self.items, &mut self.waiting] {
+            downloads.retain(|(other, _)| *other != item);
+        }
+        self.failures.remove(&item);
+    }
+
+    /// Gets why it failed, or closes.
+    pub fn geo_end(&mut self, item: Item) -> oneshot::Receiver<ApiError> {
+        let (told, ended) = oneshot::channel();
+        self.geo_ends.insert(item, told);
+        ended
+    }
+
+    pub fn take_geo(&mut self, item: Item, phase: ResourcePhase, error: String) {
+        if phase == ResourcePhase::Updating {
+            self.begin((item, next()));
+            return;
+        }
+        self.items.retain(|(under_way, _)| *under_way != item);
+        self.failures.remove(&item);
+        let told = self.geo_ends.remove(&item);
+        if phase == ResourcePhase::Failed && error != SUPERSEDED {
+            let error = ApiError::internal(error);
+            if let Some(told) = told {
+                let _ = told.send(error.clone());
+            }
+            self.failures.insert(item, Failure::of(item, error));
+        }
+    }
+
+    pub fn forget_geo(&mut self) {
+        let is_geo = |item: &Item| matches!(item, Item::Geo(_));
+        self.items.retain(|(item, _)| !is_geo(item));
+        self.failures.retain(|item, _| !is_geo(item));
+        self.geo_ends.clear();
+    }
+
+    pub fn forget_moved(&mut self, former_links: &Json, links: &Json) {
+        self.failures.retain(|item, _| match item {
+            Item::Geo(kind) => {
+                let kind = kind.to_lowercase();
+                former_links[&kind] == links[&kind]
+            }
+            _ => true,
+        });
+    }
+
+    pub fn failures(&self) -> Vec<Failure> {
+        self.failures.values().cloned().collect()
     }
 
     pub fn keys(&self) -> BTreeSet<String> {
         let all = self.all_profiles.then(|| "profiles".to_owned());
         let items = self.items.iter().map(|(item, _)| item);
-        let items = items.filter(|item| !matches!(item, Item::Geo(_)));
         let items = items.map(|item| item.key());
         items.chain(all).collect()
     }
@@ -150,19 +235,30 @@ impl<'a> Mark<'a> {
         Ok(started.await?.then_some(mark))
     }
 
-    /// Has it tried again once a config applies, unless something ends it before.
-    pub async fn wait(self) -> Result<(), ApiError> {
+    pub fn leave_to_core(self) {
+        mem::forget(self);
+    }
+
+    pub async fn fail(self, error: ApiError, waits_for_config: bool) -> Result<(), ApiError> {
         let download = self.download;
-        let waits = self.state.change(move |state| {
+        let failed = self.state.change(move |state| {
             let downloads = &mut state.downloads;
-            if downloads.items.remove(&download) {
+            downloads.geo_ends.remove(&download.0);
+            if !downloads.items.remove(&download) {
+                return Ok(());
+            }
+            if waits_for_config {
                 downloads.waiting.insert(download);
+            }
+            if !matches!(download.0, Item::Profile(_)) {
+                let failure = Failure::of(download.0, error);
+                downloads.failures.insert(download.0, failure);
             }
             Ok(())
         });
         // Its end would come after a retry that began meanwhile, and end that.
         mem::forget(self);
-        waits.await
+        failed.await
     }
 
     pub async fn resume(

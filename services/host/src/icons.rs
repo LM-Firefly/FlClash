@@ -11,6 +11,8 @@ use crate::label::trim;
 use crate::record::{self, Delete, Record, Update};
 use crate::rows::{self, Rows};
 use crate::schema::{ICON_RECORDS, ICON_SETS};
+use crate::state::State;
+use crate::updates::Item;
 use crate::Result;
 
 const RECENT: i64 = 1000;
@@ -75,8 +77,10 @@ pub(crate) fn update(tx: &Connection, update: Update) -> Result<bool> {
     Ok(true)
 }
 
-pub(crate) fn delete(tx: &Connection, set: Delete) -> Result<()> {
-    record::delete(tx, &ICON_SETS, set.id)
+pub(crate) fn delete(state: &mut State, Delete { id }: Delete) -> Result<()> {
+    state.write(|tx, _| record::delete(tx, &ICON_SETS, id))?;
+    state.downloads.end_deleted(Item::IconSet(id));
+    Ok(())
 }
 
 /// Keeps an icon among the ones offered again.

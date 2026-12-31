@@ -3228,11 +3228,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String geoUpdated(Object name) {
-    return '$name updated';
-  }
-
-  @override
   String secondsCount(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3893,8 +3888,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String failedCount(Object count) {
-    return '$count items failed. Tap to view';
+  String failedCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items failed. Tap to view',
+      one: '1 item failed. Tap to view',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5964,14 +5965,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'File missing. Downloaded by itself once it is needed';
 
   @override
-  String downloadFailedReason(Object reason) {
-    return 'Download failed: $reason';
-  }
-
-  @override
-  String updateFailedReason(Object reason) {
-    return 'Update failed: $reason';
-  }
+  String get updateFailedTap => 'Update failed. Tap to view';
 
   @override
   String get addProxyProvider => 'Add proxy provider';

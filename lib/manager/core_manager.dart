@@ -298,11 +298,10 @@ class _CoreContainerState extends ConsumerState<CoreManager>
           kind: ResourceKind.geo,
           :final name,
           :final phase,
-          :final error,
         ):
           ref
               .read(geoResourceActionProvider.notifier)
-              .handleCoreUpdate(name, phase, error);
+              .handleCoreUpdate(name, phase);
         case ResourceUpdateEvent(
           kind: ResourceKind.mitmModule,
           :final name,

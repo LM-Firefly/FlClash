@@ -7,8 +7,8 @@ use concord_proto::types::{
     MitmCertificate, MitmFetchModuleParams, ProviderKind, ProviderNameParams,
     ProviderSideLoadParams,
 };
-use concord_proto::{ApiError, ErrorData};
-use serde::{Deserialize, Serialize};
+use concord_proto::ApiError;
+use serde::Deserialize;
 use serde_json::Map;
 use serde_json::{json, Value as Json};
 use tokio::time::{sleep, timeout};
@@ -23,8 +23,8 @@ use crate::making::{config_of, is_config, on_parse_stack};
 use crate::queries::Empty;
 use crate::recipe::{Core, Setup};
 use crate::run::status::{Applied, Shown};
-use crate::updates::Still;
-use crate::updates::{no_core, After, Due, Item, New, Now, GEO_FILES};
+use crate::updates::downloads::{Failure, Mark};
+use crate::updates::{conflicts, no_core, After, Due, Item, New, Now, Still, GEO_FILES};
 
 type Answer<T> = Result<T, ApiError>;
 
@@ -108,16 +108,6 @@ struct Address {
     url: String,
 }
 
-/// One of many, under the key it has in the topic `updating`.
-#[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "UpdateFailure"))]
-pub(super) struct Failure {
-    item: String,
-    message: String,
-    /// As an error of the Core has it.
-    data: Json,
-}
-
 commands! {
     "icons.get": Icon => Cached = |engine, Icon { url }| engine.icons.clone().get(url);
     "icons.refresh": Icon => Option<PathBuf> = |engine, Icon { url }| engine.icons.clone().refresh(url);
@@ -146,10 +136,6 @@ pub(super) fn rule_set_named(name: &str) -> ProviderNameParams {
         name: name.to_owned(),
         kind: Some(ProviderKind::Rule),
     }
-}
-
-pub(super) fn conflicts(error: &ApiError, with: &str) -> bool {
-    matches!(&error.data, ErrorData::Conflict { state: Some(state) } if state == with)
 }
 
 impl Engine {
@@ -228,10 +214,19 @@ impl Engine {
     pub(super) async fn update(self: Arc<Self>, item: Named) -> Answer<()> {
         let item = item.item()?;
         if let Item::Geo(name) = item {
-            // The Core that routes tells the app how it ended, another one does not.
+            let started = Mark::start_if(&self.sources.state, item, |_| Ok(true));
+            let Some(mark) = started.await? else {
+                return Ok(());
+            };
             return match self.ask_core("geo.update", json!({"type": name})).await {
-                Err(error) if conflicts(&error, "updating") => Ok(()),
-                asked => asked,
+                Err(error) if !conflicts(&error, "updating") => {
+                    mark.fail(error.clone(), false).await?;
+                    Err(error)
+                }
+                _ => {
+                    mark.leave_to_core();
+                    Ok(())
+                }
             };
         }
         match self.updates.update(item).await {
@@ -292,11 +287,7 @@ impl Engine {
                 if ["updating", "superseded"]
                     .iter()
                     .any(|with| conflicts(&error, with)) => {}
-            Err(ApiError { message, data }) => lock(failures).push(Failure {
-                item: item.key(),
-                message,
-                data: json!(data),
-            }),
+            Err(error) => lock(failures).push(Failure::of(item, error)),
         }
     }
 

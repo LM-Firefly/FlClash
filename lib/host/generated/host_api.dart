@@ -41,6 +41,8 @@ final rememberedTopic = HostTopic<Map<String, String>>('remembered', (json) => (
 
 final updatingTopic = HostTopic<List<String>>('updating', (json) => [for (final it in json as List) it as String]);
 
+final updateFailuresTopic = HostTopic<List<UpdateFailure>>('update_failures', (json) => [for (final it in json as List) UpdateFailure.fromJson(it)]);
+
 final HostStream<void, WindowRequest> uiWatch =
     (method: 'ui.watch', snapshot: (_) {}, event: WindowRequest.fromJson);
 

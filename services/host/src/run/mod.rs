@@ -13,7 +13,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
 use concord_config::mitm::module::ListEdit;
-use concord_proto::types::{ServiceFault, UsageBatch};
+use concord_proto::types::{ResourcePhase, ServiceFault, UsageBatch};
 use concord_proto::{ApiError, ErrorData};
 use futures_util::future::BoxFuture;
 use serde_json::Value as Json;
@@ -76,6 +76,9 @@ pub(crate) trait Inputs: Send + Sync + 'static {
 
     /// What a notice says to the user.
     fn words(&self, kind: NoticeKind, detail: &Json) -> String;
+
+    /// None where what the Core told before may be outdated.
+    fn note_geo(&self, told: Option<(String, ResourcePhase, String)>);
 
     /// Of those the Core downloaded by itself, only the files tell the kind.
     fn record_rule_sets(&self) -> impl Future<Output = ()> + Send;

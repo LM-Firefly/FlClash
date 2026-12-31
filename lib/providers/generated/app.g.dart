@@ -2537,62 +2537,62 @@ final class KeptScrollsProvider
 
 String _$keptScrollsHash() => r'135b3b4dc1798c4c50f18688ad71d783013de6cd';
 
-/// Why the last download of each geo file failed, until another starts or the
-/// Core goes.
+/// Under the `updatingKey` of each.
 
-@ProviderFor(GeoFailures)
-final geoFailuresProvider = GeoFailuresProvider._();
+@ProviderFor(UpdateFailures)
+final updateFailuresProvider = UpdateFailuresProvider._();
 
-/// Why the last download of each geo file failed, until another starts or the
-/// Core goes.
-final class GeoFailuresProvider
-    extends $NotifierProvider<GeoFailures, Map<GeoResource, String>> {
-  /// Why the last download of each geo file failed, until another starts or the
-  /// Core goes.
-  GeoFailuresProvider._()
+/// Under the `updatingKey` of each.
+final class UpdateFailuresProvider
+    extends $NotifierProvider<UpdateFailures, Map<String, UpdateFailure>> {
+  /// Under the `updatingKey` of each.
+  UpdateFailuresProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'geoFailuresProvider',
+        name: r'updateFailuresProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$geoFailuresHash();
+  String debugGetCreateSourceHash() => _$updateFailuresHash();
 
   @$internal
   @override
-  GeoFailures create() => GeoFailures();
+  UpdateFailures create() => UpdateFailures();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(Map<GeoResource, String> value) {
+  Override overrideWithValue(Map<String, UpdateFailure> value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<Map<GeoResource, String>>(value),
+      providerOverride: $SyncValueProvider<Map<String, UpdateFailure>>(value),
     );
   }
 }
 
-String _$geoFailuresHash() => r'0696ee0e00a38e0cb40ae42699809d1ea1434656';
+String _$updateFailuresHash() => r'f9375e5cdac22a74294efa9efda39aeee514935d';
 
-/// Why the last download of each geo file failed, until another starts or the
-/// Core goes.
+/// Under the `updatingKey` of each.
 
-abstract class _$GeoFailures extends $Notifier<Map<GeoResource, String>> {
-  Map<GeoResource, String> build();
+abstract class _$UpdateFailures extends $Notifier<Map<String, UpdateFailure>> {
+  Map<String, UpdateFailure> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
     final ref =
-        this.ref as $Ref<Map<GeoResource, String>, Map<GeoResource, String>>;
+        this.ref
+            as $Ref<Map<String, UpdateFailure>, Map<String, UpdateFailure>>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<Map<GeoResource, String>, Map<GeoResource, String>>,
-              Map<GeoResource, String>,
+              AnyNotifier<
+                Map<String, UpdateFailure>,
+                Map<String, UpdateFailure>
+              >,
+              Map<String, UpdateFailure>,
               Object?,
               Object?
             >;

@@ -6,7 +6,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
-import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/host/run.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -47,6 +47,10 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
   var _loading = false;
   var _fileInfos = <String, FileInfo?>{};
 
+  /// Of an update that ended, whose rows wait to show what it brought.
+  final _reading = <String>{};
+  var _isSeen = true;
+
   @override
   void initState() {
     super.initState();
@@ -57,9 +61,26 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     // An update can rewrite a file and leave its row as it was.
     ref.listenManual(updatingKeysProvider, (previous, next) {
       final ended = previous?.difference(next) ?? const {};
-      _readFiles((key, _) => ended.contains(key));
+      if (ended.isEmpty) {
+        return;
+      }
+      setState(
+        () => _readFiles((key, _) {
+          final isStale = ended.contains(key);
+          if (isStale) {
+            _reading.add(key);
+          }
+          return isStale;
+        }),
+      );
     });
     _refreshResources();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isSeen = TickerMode.valuesOf(context).enabled;
   }
 
   /// Not by their futures, which a failed read holds until its retries end.
@@ -113,7 +134,10 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
   Future<void> _readFile(String key, Future<FileInfo?> reading) async {
     final fileInfo = await reading.catchError((Object _) => null);
     if (mounted) {
-      setState(() => _fileInfos[key] = fileInfo);
+      setState(() {
+        _fileInfos[key] = fileInfo;
+        _reading.remove(key);
+      });
     }
   }
 
@@ -162,7 +186,26 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     final failures = await globalState.safeRun(
       ref.read(resourcesActionProvider.notifier).updateAll,
     );
-    dialogs.showFailures(failures ?? []);
+    if (failures != null && failures.isNotEmpty) {
+      dialogs.showFailureCount(failures);
+    }
+  }
+
+  /// A failure shows in the row, and in a banner once the page is out of sight.
+  Future<void> _update(
+    String key,
+    String label,
+    Future<void> Function() ask,
+  ) async {
+    final action = ref.read(resourcesActionProvider.notifier);
+    final failures = await globalState.safeRun(
+      () => action.failuresOf(key, label, ask),
+      title: label,
+      silence: false,
+    );
+    if (!mounted || !_isSeen) {
+      dialogs.showFailures(failures ?? []);
+    }
   }
 
   Future<void> _updateInterval() async {
@@ -282,7 +325,11 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                     title: appLocalizations.geoResources,
                     items: [
                       for (final geoResource in GeoResource.values)
-                        _GeoResourceItem(geoResource, fileInfos: _fileInfos),
+                        _GeoResourceItem(
+                          geoResource,
+                          fileInfos: _fileInfos,
+                          reading: _reading,
+                        ),
                     ],
                   ),
                 ),
@@ -298,6 +345,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                   itemBuilder: (provider) => _RuleProviderItem(
                     provider,
                     fileInfos: _fileInfos,
+                    reading: _reading,
                     key: ValueKey(provider.id),
                   ),
                 ),
@@ -307,6 +355,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                   itemBuilder: (script) => _ScriptItem(
                     script,
                     fileInfos: _fileInfos,
+                    reading: _reading,
                     key: ValueKey(script.id),
                   ),
                 ),
@@ -325,56 +374,110 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
   }
 }
 
-class _ResourceItem extends StatelessWidget {
+class _ResourceItem extends ConsumerStatefulWidget {
+  final String updatingKey;
   final String title;
   final String? url;
   final String? chip;
   final DateTime? lastUpdateTime;
 
-  /// Shown in place of when the resource was updated.
-  final String? note;
-  final bool failed;
-
-  /// Offers the download at the end of the row, in place of [chip].
-  final bool missing;
+  /// Why there is no file, whose download the row offers in place of [chip].
+  final String? missing;
   final bool pending;
   final bool isUpdating;
   final Future<void> Function() onSync;
   final VoidCallback? onEdit;
 
   const _ResourceItem({
+    required this.updatingKey,
     required this.title,
     required this.url,
     required this.chip,
     required this.lastUpdateTime,
-    this.note,
-    this.failed = false,
-    this.missing = false,
+    this.missing,
     this.pending = false,
     required this.isUpdating,
     required this.onSync,
     this.onEdit,
   });
 
-  void _sync() {
-    globalState.safeRun<void>(onSync, title: title, silence: false);
+  @override
+  ConsumerState<_ResourceItem> createState() => _ResourceItemState();
+}
+
+class _ResourceItemState extends ConsumerState<_ResourceItem> {
+  /// An update that ends at once would only flash.
+  static const _leastUpdating = Duration(milliseconds: 600);
+
+  Timer? _least;
+
+  bool get _isUpdating => widget.isUpdating || _least != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isUpdating) {
+      _holdUpdating();
+    }
   }
 
-  List<PopupMenuItem> _menuItems(BuildContext context) {
+  @override
+  void didUpdateWidget(_ResourceItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isUpdating && !oldWidget.isUpdating) {
+      _holdUpdating();
+    }
+  }
+
+  void _holdUpdating() {
+    _least?.cancel();
+    _least = Timer(_leastUpdating, () => setState(() => _least = null));
+  }
+
+  @override
+  void dispose() {
+    _least?.cancel();
+    super.dispose();
+  }
+
+  void _sync() {
+    setState(_holdUpdating);
+    final page = context.findAncestorStateOfType<_ResourcesViewState>();
+    page?._update(widget.updatingKey, widget.title, widget.onSync);
+  }
+
+  Future<void> _showFailure(UpdateFailure failure) async {
     final appLocalizations = context.appLocalizations;
-    final url = this.url;
+    final retries = await dialogs.showMessage(
+      title: widget.title,
+      message: TextSpan(
+        text: userFacingErrorMessage(
+          resourceError(failure.error),
+          appLocalizations,
+        ),
+      ),
+      confirmText: appLocalizations.retry,
+    );
+    if (retries == true && mounted) {
+      _sync();
+    }
+  }
+
+  List<PopupMenuItem> _menuItems() {
+    final appLocalizations = context.appLocalizations;
+    final url = widget.url;
     return [
-      if (!isUpdating)
+      if (!_isUpdating)
         PopupMenuItem(
           glyph: AppGlyphs.sync,
           label: appLocalizations.sync,
           onPressed: _sync,
         ),
-      if (onEdit != null)
+      if (widget.onEdit != null)
         PopupMenuItem(
           glyph: AppGlyphs.edit,
           label: appLocalizations.edit,
-          onPressed: onEdit,
+          onPressed: widget.onEdit,
         ),
       if (url != null)
         PopupMenuItem(
@@ -387,23 +490,36 @@ class _ResourceItem extends StatelessWidget {
     ];
   }
 
-  bool get _offersSync => !isUpdating && (missing || failed);
-
-  Widget _buildTrailing(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    final chip = this.chip;
-    final colorScheme = context.colorScheme;
+  Widget _switched(AlignmentDirectional alignment, Widget child) {
     return AnimatedSwitcher(
-      duration: context.motionDuration(commonDuration),
+      duration: context.motionDuration(midDuration),
       layoutBuilder: (currentChild, previousChildren) => Stack(
-        alignment: AlignmentDirectional.centerEnd,
+        alignment: alignment,
         children: [...previousChildren, ?currentChild],
       ),
-      child: isUpdating
-          ? const ActivityIndicator(key: ValueKey('updating'), size: 24)
-          : _offersSync
+      child: child,
+    );
+  }
+
+  Widget _buildTrailing({required bool failed}) {
+    final appLocalizations = context.appLocalizations;
+    final chip = widget.chip;
+    final colorScheme = context.colorScheme;
+    // The row ends where the button does, so nothing moves as it comes and goes.
+    final inset = EdgeInsetsDirectional.only(
+      end: IconButton.edgeInsetOf(context),
+    );
+    return _switched(
+      AlignmentDirectional.centerEnd,
+      _isUpdating
+          ? Padding(
+              key: const ValueKey('updating'),
+              padding: inset,
+              child: const ActivityIndicator(size: 24),
+            )
+          : failed || widget.missing != null
           ? IconButton(
-              key: const ValueKey('sync'),
+              key: ValueKey(failed ? 'retry' : 'download'),
               tooltip: failed
                   ? appLocalizations.retry
                   : appLocalizations.download,
@@ -415,45 +531,64 @@ class _ResourceItem extends StatelessWidget {
             )
           : chip == null
           ? const SizedBox.shrink()
-          : TonalChip(
+          : Padding(
               key: const ValueKey('chip'),
-              label: chip,
-              color: context.raisedSurfaceLevel.colorOf(colorScheme),
-              foregroundColor: colorScheme.onSurfaceVariant,
+              padding: inset,
+              child: TonalChip(
+                label: chip,
+                color: context.raisedSurfaceLevel.colorOf(colorScheme),
+                foregroundColor: colorScheme.onSurfaceVariant,
+              ),
             ),
+    );
+  }
+
+  Widget _buildSubtitle({required bool failed}) {
+    final appLocalizations = context.appLocalizations;
+    final style = context.listCaptionStyle;
+    final lastUpdateTime = widget.lastUpdateTime;
+    final (key, text) = _isUpdating
+        ? ('updating', appLocalizations.mitmModuleUpdating)
+        : failed
+        ? ('failed', appLocalizations.updateFailedTap)
+        : ('at rest', widget.missing);
+    return _switched(
+      AlignmentDirectional.centerStart,
+      DefaultTextStyle.merge(
+        key: ValueKey(key),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        child: text == null && (lastUpdateTime != null || widget.pending)
+            ? LastUpdateTimeText(lastUpdateDate: lastUpdateTime, style: style)
+            : Text(
+                text ?? appLocalizations.unknown,
+                style: failed && !_isUpdating
+                    ? style.copyWith(color: context.colorScheme.error)
+                    : style,
+              ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final subtitleStyle = context.listCaptionStyle;
+    final failure = ref.watch(
+      updateFailuresProvider.select((failures) => failures[widget.updatingKey]),
+    );
     final insets = context.listInsets;
-    final note = this.note;
     return ContextMenuRegion(
-      menuItems: _menuItems(context),
+      menuItems: _menuItems(),
       child: DecorationListItem(
-        onPressed: onEdit,
-        contentPadding: _offersSync
-            ? EdgeInsetsDirectional.only(
-                start: insets.leading,
-                end: insets.trailing - IconButton.edgeInsetOf(context),
-              )
-            : null,
-        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: note != null
-            ? Text(
-                note,
-                style: failed
-                    ? subtitleStyle.copyWith(color: context.colorScheme.error)
-                    : subtitleStyle,
-              )
-            : lastUpdateTime != null || pending
-            ? LastUpdateTimeText(
-                lastUpdateDate: lastUpdateTime,
-                style: subtitleStyle,
-              )
-            : Text(context.appLocalizations.unknown, style: subtitleStyle),
-        trailing: _buildTrailing(context),
+        onPressed: failure == null || _isUpdating
+            ? widget.onEdit
+            : () => _showFailure(failure),
+        contentPadding: EdgeInsetsDirectional.only(
+          start: insets.leading,
+          end: insets.trailing - IconButton.edgeInsetOf(context),
+        ),
+        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: _buildSubtitle(failed: failure != null),
+        trailing: _buildTrailing(failed: failure != null),
       ),
     );
   }
@@ -524,8 +659,13 @@ List<FileInfo?> _readFileInfos(_FileInfoQuery query) {
 class _GeoResourceItem extends ConsumerWidget {
   final GeoResource type;
   final Map<String, FileInfo?> fileInfos;
+  final Set<String> reading;
 
-  const _GeoResourceItem(this.type, {required this.fileInfos});
+  const _GeoResourceItem(
+    this.type, {
+    required this.fileInfos,
+    required this.reading,
+  });
 
   Future<void> _updateUrl(
     BuildContext context,
@@ -546,57 +686,29 @@ class _GeoResourceItem extends ConsumerWidget {
     }
   }
 
-  String? _note(
-    AppLocalizations appLocalizations, {
-    required bool missing,
-    required bool isUpdating,
-    required String? failure,
-  }) {
-    if (failure != null) {
-      return missing
-          ? appLocalizations.downloadFailedReason(failure)
-          : appLocalizations.updateFailedReason(failure);
-    }
-    if (!missing) {
-      return null;
-    }
-    if (isUpdating) {
-      return appLocalizations.mitmResourceFetching;
-    }
-    return switch (type) {
-      GeoResource.ASN => appLocalizations.asnNotDownloaded,
-      GeoResource.MMDB ||
-      GeoResource.GEOSITE => appLocalizations.geoFileMissing,
-    };
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isUpdating = ref.watch(isUpdatingProvider(type.updatingKey));
-    final failure = ref.watch(
-      geoFailuresProvider.select((failures) => failures[type]),
-    );
+    final appLocalizations = context.appLocalizations;
+    final key = type.updatingKey;
+    final isUpdating = ref.watch(isUpdatingProvider(key));
     final url = ref.watch(
       patchClashConfigProvider.select((state) => state.geoXUrl[type]),
     );
-    final fileInfo = fileInfos[type.updatingKey];
-    final pending = !fileInfos.containsKey(type.updatingKey);
-    final missing = fileInfo == null && !pending;
+    final fileInfo = fileInfos[key];
+    final pending = !fileInfos.containsKey(key);
     return _ResourceItem(
+      updatingKey: key,
       title: type.name,
       url: url,
       chip: fileInfo?.size.traffic.show,
       lastUpdateTime: fileInfo?.lastModified,
-      note: _note(
-        context.appLocalizations,
-        missing: missing,
-        isUpdating: isUpdating,
-        failure: failure,
-      ),
-      failed: failure != null,
-      missing: missing,
+      missing: fileInfo != null || pending
+          ? null
+          : type == GeoResource.ASN
+          ? appLocalizations.asnNotDownloaded
+          : appLocalizations.geoFileMissing,
       pending: pending,
-      isUpdating: isUpdating,
+      isUpdating: isUpdating || reading.contains(key),
       onSync: () =>
           ref.read(geoResourceActionProvider.notifier).updateGeoResource(type),
       onEdit: url == null ? null : () => _updateUrl(context, ref, url),
@@ -612,6 +724,7 @@ class _IconSetItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _ResourceItem(
+      updatingKey: iconSet.updatingKey,
       title: iconSet.name,
       url: iconSet.url,
       chip: iconSet.icons.length.compact,
@@ -625,20 +738,28 @@ class _IconSetItem extends ConsumerWidget {
 class _RuleProviderItem extends ConsumerWidget {
   final ClashProvider provider;
   final Map<String, FileInfo?> fileInfos;
+  final Set<String> reading;
 
-  const _RuleProviderItem(this.provider, {required this.fileInfos, super.key});
+  const _RuleProviderItem(
+    this.provider, {
+    required this.fileInfos,
+    required this.reading,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isUpdating = ref.watch(isUpdatingProvider(provider.updatingKey));
-    final fileInfo = fileInfos[provider.updatingKey];
+    final key = provider.updatingKey;
+    final isUpdating = ref.watch(isUpdatingProvider(key));
+    final fileInfo = fileInfos[key];
     return _ResourceItem(
+      updatingKey: key,
       title: provider.label,
       url: provider.url,
       chip: fileInfo?.size.traffic.show,
       lastUpdateTime: fileInfo?.lastModified,
-      pending: !fileInfos.containsKey(provider.updatingKey),
-      isUpdating: isUpdating,
+      pending: !fileInfos.containsKey(key),
+      isUpdating: isUpdating || reading.contains(key),
       onSync: () => ref
           .read(resourcesActionProvider.notifier)
           .updateRuleProvider(provider),
@@ -649,18 +770,26 @@ class _RuleProviderItem extends ConsumerWidget {
 class _ScriptItem extends ConsumerWidget {
   final Script script;
   final Map<String, FileInfo?> fileInfos;
+  final Set<String> reading;
 
-  const _ScriptItem(this.script, {required this.fileInfos, super.key});
+  const _ScriptItem(
+    this.script, {
+    required this.fileInfos,
+    required this.reading,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isUpdating = ref.watch(isUpdatingProvider(script.updatingKey));
+    final key = script.updatingKey;
+    final isUpdating = ref.watch(isUpdatingProvider(key));
     return _ResourceItem(
+      updatingKey: key,
       title: script.label,
       url: script.url,
-      chip: fileInfos[script.updatingKey]?.size.traffic.show,
+      chip: fileInfos[key]?.size.traffic.show,
       lastUpdateTime: script.lastUpdateTime,
-      isUpdating: isUpdating,
+      isUpdating: isUpdating || reading.contains(key),
       onSync: () =>
           ref.read(scriptsActionProvider.notifier).updateScript(script),
     );
@@ -675,6 +804,7 @@ class _ModuleItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _ResourceItem(
+      updatingKey: module.updatingKey,
       title: module.name,
       url: module.url,
       chip: null,

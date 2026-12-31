@@ -72,12 +72,8 @@ class ResourcesAction extends _$ResourcesAction {
   Future<void> updateRuleProvider(ClashProvider provider) =>
       _landed(host.client.updateResource(ResourceRuleSet(id: provider.id)));
 
-  /// A geo file fails here only when the Core turns the request down; a
-  /// download that fails later reaches the user from [GeoResourceAction].
   Future<List<UpdatingMessage>> updateAll() async {
-    final failures = await ref
-        .read(geoResourceActionProvider.notifier)
-        .quietly(host.client.updateResources);
+    final failures = await host.client.updateResources();
     return _failuresOf(failures, {
       for (final geo in GeoResource.values) geo.updatingKey: geo.name,
       for (final ruleSet in await host.client.ruleSets())
@@ -89,5 +85,37 @@ class ResourcesAction extends _$ResourcesAction {
       for (final iconSet in await host.client.iconSets())
         iconSet.updatingKey: iconSet.name,
     });
+  }
+
+  /// Throws only what no row shows.
+  Future<List<UpdatingMessage>> failuresOf(
+    String key,
+    String label,
+    Future<void> Function() ask,
+  ) async {
+    try {
+      await ask();
+    } catch (_) {
+      if (!ref.read(updateFailuresProvider).containsKey(key)) {
+        rethrow;
+      }
+    }
+    await _ended(key);
+    final failure = ref.read(updateFailuresProvider)[key];
+    return _failuresOf([?failure], {key: label});
+  }
+
+  Future<void> _ended(String key) async {
+    final ended = Completer<void>();
+    final updating = ref.listen(updatingKeysProvider, (_, next) {
+      if (!ended.isCompleted && !next.contains(key)) {
+        ended.complete();
+      }
+    }, fireImmediately: true);
+    try {
+      await ended.future;
+    } finally {
+      updating.close();
+    }
   }
 }

@@ -297,15 +297,17 @@ class Dialogs {
           level: BannerLevel.error,
         );
       default:
-        showBanner(
-          appLocalizations.failedCount(failures.length),
-          level: BannerLevel.error,
-          onTap: () {
-            unawaited(showFailureDetails(failures));
-          },
-        );
+        showFailureCount(failures);
     }
   }
+
+  void showFailureCount(List<UpdatingMessage> failures) => showBanner(
+    currentAppLocalizations.failedCount(failures.length),
+    level: BannerLevel.error,
+    onTap: () {
+      unawaited(showFailureDetails(failures));
+    },
+  );
 
   /// For what the user is to find again, so it stays until they close it.
   void showKept(String text) {

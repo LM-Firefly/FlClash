@@ -711,23 +711,22 @@ class UpdatingKeys extends _$UpdatingKeys {
 @Riverpod(keepAlive: true)
 KeptScrolls keptScrolls(Ref ref) => KeptScrolls();
 
-/// Why the last download of each geo file failed, until another starts or the
-/// Core goes.
+/// Under the `updatingKey` of each.
 @Riverpod(keepAlive: true)
-class GeoFailures extends _$GeoFailures {
+class UpdateFailures extends _$UpdateFailures {
   @override
-  Map<GeoResource, String> build() => const {};
+  Map<String, UpdateFailure> build() => _byKey(
+    followTopic(
+      ref,
+      updateFailuresTopic,
+      usual: const <UpdateFailure>[],
+      show: (failures) => state = _byKey(failures),
+    ),
+  );
 
-  void put(GeoResource geoResource, String reason) =>
-      state = {...state, geoResource: reason};
-
-  void clear(GeoResource geoResource) {
-    if (state.containsKey(geoResource)) {
-      state = {...state}..remove(geoResource);
-    }
-  }
-
-  void clearAll() => state = const {};
+  Map<String, UpdateFailure> _byKey(List<UpdateFailure> failures) => {
+    for (final failure in failures) failure.item: failure,
+  };
 }
 
 @riverpod

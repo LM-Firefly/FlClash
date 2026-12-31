@@ -54,6 +54,7 @@ void main() {
     store.run.answers['resources.update_all'] = (_) => [
       _failure(GeoResource.ASN.updatingKey, 'one'),
       _failure(script.updatingKey, 'two'),
+      _failure('icon_set_9', 'three'),
     ];
 
     final failures = await container
@@ -66,6 +67,7 @@ void main() {
       [
         ('ASN', l10n.networkRequestFailed('one')),
         ('Mine', l10n.networkRequestFailed('two')),
+        ('icon_set_9', l10n.networkRequestFailed('three')),
       ],
     );
   });

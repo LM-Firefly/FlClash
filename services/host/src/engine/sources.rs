@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use concord_common::sync::lock;
 use concord_config::mitm::module::ListEdit;
-use concord_proto::types::UsageBatch;
+use concord_proto::types::{ResourcePhase, UsageBatch};
 use concord_proto::ApiError;
 use futures_util::future::BoxFuture;
 #[cfg(any(test, extension))]
@@ -31,7 +31,7 @@ use crate::run::status::{self, unreachable_port, NoticeKind, Requests};
 use crate::run::{Composed, Inputs, Saved, Syncing, Write};
 use crate::settings::Settings;
 use crate::state::{Shown, State};
-use crate::updates::Now;
+use crate::updates::{Item, Now, Router, GEO_FILES};
 use crate::usage::Usage;
 use crate::worker::Worker;
 
@@ -224,11 +224,16 @@ impl Now for Sources {
         self.reader.as_ref().unwrap_or(&self.relay).caller()
     }
 
-    fn router(&self) -> Option<Caller> {
-        match self.status().takes_requests() {
+    fn router(&self) -> Option<Router<Caller>> {
+        let takes_requests = self.status().takes_requests();
+        let core = match takes_requests {
             true => self.relay.caller(),
             false => self.core(),
-        }
+        };
+        Some(Router {
+            core: core?,
+            is_followed: takes_requests || self.reader.is_none(),
+        })
     }
 
     fn is_tunnel_up(&self) -> bool {
@@ -334,6 +339,20 @@ impl Inputs for Sources {
         let (settings, _) = self.latest();
         let port = &settings.patch()["mixed-port"];
         self.texts(&settings).notice(kind, detail, port)
+    }
+
+    fn note_geo(&self, told: Option<(String, ResourcePhase, String)>) {
+        drop(self.state.change(|state| {
+            let downloads = &mut state.downloads;
+            let Some((name, phase, error)) = told else {
+                downloads.forget_geo();
+                return Ok(());
+            };
+            if let Some(name) = GEO_FILES.into_iter().find(|known| *known == name) {
+                downloads.take_geo(Item::Geo(name), phase, error);
+            }
+            Ok(())
+        }));
     }
 
     async fn record_rule_sets(&self) {
