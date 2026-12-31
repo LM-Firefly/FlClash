@@ -35,15 +35,26 @@ class DnsQueryDetailSheet extends StatelessWidget {
 }
 
 String dnsFailureTitle(AppLocalizations appLocalizations, DnsQuery dnsQuery) {
-  final error = dnsQuery.error;
-  // A rule answers through mihomo's rcode:// upstream; the rest is Go's wording.
+  // A rule answers through mihomo's rcode:// upstream.
   if (dnsQuery.upstream.startsWith('rcode://')) {
     return appLocalizations.dnsBlockedByRule;
   }
-  if (error.contains('i/o timeout') || error.contains('deadline exceeded')) {
+  return dnsFailureText(
+    appLocalizations,
+    rcode: dnsQuery.rcode,
+    timedOut: dnsQuery.timedOut,
+  );
+}
+
+String dnsFailureText(
+  AppLocalizations appLocalizations, {
+  String rcode = '',
+  bool timedOut = false,
+}) {
+  if (timedOut) {
     return appLocalizations.dnsTimedOut;
   }
-  return switch (dnsQuery.rcode) {
+  return switch (rcode) {
     'NXDOMAIN' => appLocalizations.dnsNoSuchDomain,
     'SERVFAIL' => appLocalizations.dnsServerFailure,
     'REFUSED' => appLocalizations.dnsRefused,
