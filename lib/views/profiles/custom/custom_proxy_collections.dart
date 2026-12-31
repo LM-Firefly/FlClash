@@ -31,7 +31,7 @@ class ProxyListFieldRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final items = proxy.stringsOf(path);
-    return ProxyPickerFieldRow(
+    return PickerFormRow(
       title: title,
       value: items.isEmpty
           ? emptyText ?? appLocalizations.none
@@ -68,7 +68,7 @@ class ProxyMapFieldRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final entries = proxy.stringMapOf(field);
-    return ProxyPickerFieldRow(
+    return PickerFormRow(
       title: title,
       value: entries.isEmpty
           ? appLocalizations.none

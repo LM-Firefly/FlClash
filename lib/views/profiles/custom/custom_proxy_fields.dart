@@ -2,8 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/models/proxy_values.dart';
 import 'package:flutter/widgets.dart';
 
 /// Names a protocol gives its own settings, the same in every language.
@@ -25,17 +24,12 @@ const _protocolTerms = {
   ProxyField.grpcServiceName: 'gRPC Service Name',
   ProxyField.xhttpPath: 'XHTTP Path',
   ProxyField.xhttpHost: 'XHTTP Host',
-  ProxyField.mkcpSeed: 'mKCP Seed',
-  ProxyField.mkcpHeader: 'mKCP Header',
-  ProxyField.mekyaUrl: 'Mekya URL',
   ProxyField.tls: 'TLS',
   ProxyField.sni: 'SNI',
   ProxyField.servername: 'SNI',
   ProxyField.alpn: 'ALPN',
   ProxyField.realityPublicKey: 'Reality Public Key',
   ProxyField.realityShortId: 'Reality Short ID',
-  ProxyField.pluginVersionHint: 'TLS Version',
-  ProxyField.pluginRestlsScript: 'Restls Script',
   ProxyField.pluginTls: 'TLS',
   ProxyField.pluginMux: 'Mux',
   ProxyField.udpOverTcp: 'UDP over TCP',
@@ -71,6 +65,7 @@ const _protocolTerms = {
   ProxyField.xhttpUplinkChunkSize: 'Uplink Chunk Size',
   ProxyField.xhttpReuse: 'XHTTP Reuse Settings',
   ProxyField.masqueUri: 'URI',
+  ProxyField.masquePath: 'HTTP Path',
   ProxyField.realityMlkem: 'Reality X25519MLKEM768',
   ProxyField.ech: 'ECH',
   ProxyField.pluginEch: 'ECH',
@@ -158,7 +153,6 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.password => l.password,
     ProxyField.psk || ProxyField.preSharedKey => l.preSharedKey,
     ProxyField.authStr => l.password,
-    ProxyField.key => l.secretKey,
     ProxyField.privateKey || ProxyField.sshPrivateKey => l.privateKey,
     ProxyField.ca => l.caCertificate,
     ProxyField.publicKey => l.publicKey,
@@ -182,8 +176,6 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.pluginUsername => l.pluginUsername,
     ProxyField.pluginPassword => l.pluginPassword,
     ProxyField.pluginVersion => l.protocolVersion,
-    ProxyField.pluginKey => l.secretKey,
-    ProxyField.pluginCrypt => l.pluginCipher,
     ProxyField.pluginSkipCertVerify => l.skipCertVerify,
     ProxyField.protocolParam => l.protocolParam,
     ProxyField.obfsParam => l.obfsParam,
@@ -225,7 +217,7 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.obfsOptsPassword => l.obfsPassword,
     ProxyField.obfsOptsVersion => '${l.obfs}: ${l.protocolVersion}',
     ProxyField.obfsOptsSkipCertVerify => l.skipCertVerify,
-    ProxyField.snellMode => l.mode,
+    ProxyField.snellMode || ProxyField.masqueMode => l.mode,
     ProxyField.udpOverStreamVersion => 'UDP over Stream: ${l.protocolVersion}',
     ProxyField.serverIp => l.serverIp,
     ProxyField.realmToken => 'Realm: ${l.token}',
@@ -266,8 +258,16 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.obfsProtocol => '${l.obfs}: ${l.protocol}',
     ProxyField.smuxPadding => 'smux: ${l.padding}',
     ProxyField.smuxOnlyTcp => 'smux: ${l.tcpOnly}',
-    ProxyField.smuxStatistic => 'smux: ${l.statistics}',
     _ => throw StateError('$name has no label'),
+  };
+
+  String choiceLabel(AppLocalizations l, String choice) => switch (this) {
+    ProxyField.masqueMode => switch (choice) {
+      '' => 'Cloudflare WARP',
+      connectIpProtocol => l.standard,
+      _ => choice,
+    },
+    _ => choice,
   };
 
   bool get isCredential => switch (this) {
@@ -275,7 +275,6 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.password ||
     ProxyField.uuid ||
     ProxyField.psk ||
-    ProxyField.key ||
     ProxyField.privateKey ||
     ProxyField.sshPrivateKey ||
     ProxyField.publicKey ||
@@ -322,9 +321,7 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.h2Path ||
     ProxyField.masqueNetwork ||
     ProxyField.masqueUri ||
-    ProxyField.mkcpSeed ||
-    ProxyField.mkcpHeader ||
-    ProxyField.mekyaUrl => ProxyOptionSection.transport,
+    ProxyField.masquePath => ProxyOptionSection.transport,
     ProxyField.tls ||
     ProxyField.sni ||
     ProxyField.servername ||
@@ -364,7 +361,7 @@ extension CustomProxyFieldPresentation on ProxyField {
     ProxyField.httpPath ||
     ProxyField.h2Path ||
     ProxyField.xhttpPath ||
-    ProxyField.mekyaUrl ||
+    ProxyField.masquePath ||
     ProxyField.pluginPath => TextInputLimits.url,
     _ => switch (kind) {
       ProxyFieldKind.number => TextInputLimits.number,
@@ -447,70 +444,6 @@ class ProxyTextFieldRow extends StatelessWidget {
           onChanged(digitsOnly ? int.tryParse(value) : value);
         },
         hintText: hintText ?? context.appLocalizations.optional,
-      ),
-    );
-  }
-}
-
-class ProxySwitchFieldRow extends StatelessWidget {
-  final String title;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final Widget? leading;
-
-  const ProxySwitchFieldRow({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.onChanged,
-    this.leading,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FormRow(
-      title: title,
-      leading: leading,
-      onPressed: () => onChanged(!value),
-      trailing: Switch(value: value, onChanged: onChanged),
-    );
-  }
-}
-
-class ProxyPickerFieldRow extends StatelessWidget {
-  final String title;
-  final String value;
-  final VoidCallback onPressed;
-  final Widget? leading;
-
-  const ProxyPickerFieldRow({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.onPressed,
-    this.leading,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FormRow(
-      title: title,
-      leading: leading,
-      onPressed: onPressed,
-      trailing: Row(
-        spacing: 4,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              value,
-              style: context.listTitleStyle.copyWith(
-                color: context.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const GlyphIcon(AppGlyphs.chevronForward),
-        ],
       ),
     );
   }

@@ -7,6 +7,7 @@ import 'package:fl_clash/models/custom_profile_issues.dart';
 import 'package:fl_clash/models/models.dart' hide FileInfo;
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/scheduler.dart';
@@ -19,7 +20,8 @@ import 'members.dart';
 
 Future<bool> _handleSaveProxyGroup(BuildContext context, WidgetRef ref) async {
   final appLocalizations = context.appLocalizations;
-  final proxyGroup = ref.read(proxyGroupProvider);
+  final typed = ref.read(proxyGroupProvider);
+  final proxyGroup = typed.copyWith(name: typed.name.trim());
   final profileId = ProfileIdProvider.of(context)!.profileId;
   final profileData = ref.read(customProfileDataProvider(profileId));
   if (profileData == null) {
@@ -32,7 +34,7 @@ Future<bool> _handleSaveProxyGroup(BuildContext context, WidgetRef ref) async {
     return false;
   }
   // The form stays editable while the core checks the filters.
-  if (!identical(ref.read(proxyGroupProvider), proxyGroup)) {
+  if (!identical(ref.read(proxyGroupProvider), typed)) {
     return _handleSaveProxyGroup(context, ref);
   }
   if (filterErrors != null) {
@@ -48,20 +50,23 @@ Future<bool> _handleSaveProxyGroup(BuildContext context, WidgetRef ref) async {
   } else {
     newProxyGroup = proxyGroup;
   }
-  final isRepeat = ref
-      .read(proxyGroupsProvider(profileId).notifier)
-      .put(newProxyGroup);
-  if (isRepeat == false) {
+  final groups = ref.read(proxyGroupsProvider(profileId).notifier);
+  if (groups.isNameTaken(newProxyGroup)) {
     await showSaveBlocked(
       context,
       CustomIssue.duplicateName(newProxyGroup.name).getMessage(context),
     );
     return false;
   }
+  final saving = groups.put(newProxyGroup);
   // The closing form would otherwise take its stored copy for another group
   // with its name.
   ref.read(proxyGroupProvider.notifier).value = newProxyGroup;
-  return true;
+  final saved = await globalState.safeRun(() async {
+    await saving;
+    return true;
+  });
+  return saved ?? false;
 }
 
 class EditProxyGroupView extends ConsumerStatefulWidget {
@@ -200,23 +205,10 @@ class _EditProxyGroupViewState extends ConsumerState<EditProxyGroupView> {
   Future<void> _handleDelete(int profileId) async {
     final appLocalizations = context.appLocalizations;
     final id = ref.read(proxyGroupProvider).id;
-    final inUse = await ref.read(profilesActionProvider.notifier).groupsInUse(
-      profileId,
-      {id},
+    final confirmed = await dialogs.confirmDelete(
+      appLocalizations.confirmDeleteProxyGroup(1),
     );
-    if (!mounted) {
-      return;
-    }
-    final res = await dialogs.showMessage(
-      message: TextSpan(
-        text: inUse.isEmpty
-            ? appLocalizations.confirmDeleteProxyGroup
-            : appLocalizations.proxyGroupInUse(inUse.join(', ')),
-      ),
-      destructive: true,
-      confirmText: appLocalizations.delete,
-    );
-    if (res == true && mounted) {
+    if (confirmed && mounted) {
       ref.read(proxyGroupsProvider(profileId).notifier).delAll([id]);
       context.safeNestedPop();
     }
@@ -272,31 +264,6 @@ class _EditProxyGroupViewState extends ConsumerState<EditProxyGroupView> {
       if (option.isSetIn(group)) option,
   };
 
-  void _handleAddOption(List<ProxyGroupOption> options) {
-    final appLocalizations = context.appLocalizations;
-    final sections = <String, List<ProxyGroupOption>>{};
-    for (final option in options) {
-      sections
-          .putIfAbsent(option.section(appLocalizations), () => [])
-          .add(option);
-    }
-    Navigator.of(context).push(
-      PagedSheetRoute(
-        builder: (_) => SelectionSheet<ProxyGroupOption>(
-          title: appLocalizations.addSettingEntry,
-          sections: [
-            for (final MapEntry(:key, :value) in sections.entries)
-              SelectionSection(label: key, items: value),
-          ],
-          labelBuilder: (option) => option.label(appLocalizations),
-          selectedOf: (_) => null,
-          removeOnSelect: true,
-          onSelected: _handleAddedOption,
-        ),
-      ),
-    );
-  }
-
   void _handleAddedOption(ProxyGroupOption option) {
     if (!mounted) {
       return;
@@ -329,12 +296,12 @@ class _EditProxyGroupViewState extends ConsumerState<EditProxyGroupView> {
   }) => _optionField(
     option,
     selector,
-    (value) => GroupNumberFieldRow(
+    (value) => NumberFormRow(
       title: title,
       value: value,
       leading: leading,
       suffix: suffix,
-      apply: apply,
+      onChanged: (value) => _updateGroup((state) => apply(state, value)),
     ),
   );
 
@@ -347,31 +314,32 @@ class _EditProxyGroupViewState extends ConsumerState<EditProxyGroupView> {
   }) => _optionField(
     option,
     selector,
-    (enabled) => GroupSwitchFieldRow(
+    (enabled) => SwitchFormRow(
       title: title,
       value: enabled,
       leading: leading,
-      onToggle: () => _updateGroup((state) => apply(state, !enabled)),
+      onChanged: (next) => _updateGroup((state) => apply(state, next)),
     ),
   );
 
   Widget _buildOption(
-    ProxyGroupOption option, {
+    ProxyGroupOption option,
+    Widget leading, {
     required List<CustomIssue> emptyFallbackIssues,
   }) {
     final appLocalizations = context.appLocalizations;
-    final leading = EntryButton.remove(
-      onPressed: () => _handleRemoveOption(option),
-    );
     return switch (option) {
       ProxyGroupOption.emptyFallback => _optionField(
         option,
         emptyFallbackOf,
-        (value) => GroupPickerFieldRow(
+        (value) => PickerFormRow(
           title: appLocalizations.emptyFallback,
           value: value,
           leading: leading,
-          issues: emptyFallbackIssues,
+          invalid: emptyFallbackIssues.isNotEmpty,
+          message: emptyFallbackIssues.isEmpty
+              ? null
+              : emptyFallbackIssues.getMessage(context),
           onPressed: () => showGroupEmptyFallbackOptions(context, ref),
         ),
       ),
@@ -430,7 +398,7 @@ class _EditProxyGroupViewState extends ConsumerState<EditProxyGroupView> {
       ProxyGroupOption.defaultSelected => _optionField(
         option,
         (state) => state.defaultSelected,
-        (value) => GroupPickerFieldRow(
+        (value) => PickerFormRow(
           title: appLocalizations.defaultSelected,
           value: value == null || value.isEmpty
               ? appLocalizations.defaultText
@@ -442,7 +410,7 @@ class _EditProxyGroupViewState extends ConsumerState<EditProxyGroupView> {
       ProxyGroupOption.strategy => _optionField(
         option,
         (state) => state.strategy,
-        (value) => GroupPickerFieldRow(
+        (value) => PickerFormRow(
           title: appLocalizations.strategy,
           value: (value ?? LoadBalanceStrategy.consistentHashing).value,
           leading: leading,
@@ -479,36 +447,21 @@ class _EditProxyGroupViewState extends ConsumerState<EditProxyGroupView> {
     final (type, strategy) = ref.watch(
       proxyGroupProvider.select((state) => (state.type, state.strategy)),
     );
-    final applicable = [
-      for (final option in ProxyGroupOption.values)
-        if (option.appliesTo(type, strategy)) option,
-    ];
-    final shown = applicable.where(_shown.contains).toList();
-    final remaining = [
-      for (final option in applicable)
-        if (!_shown.contains(option)) option,
-    ];
-    void handleAdd() => _handleAddOption(remaining);
-    return generateAnimatedSection(
-      title: appLocalizations.options,
-      items: [
-        for (final option in shown)
-          KeyedSubtree(
-            key: ValueKey(option),
-            child: _buildOption(
-              option,
-              emptyFallbackIssues: emptyFallbackIssues,
-            ),
-          ),
-        if (remaining.isNotEmpty)
-          FormRow(
-            key: const ValueKey(#add),
-            leading: EntryButton.add(onPressed: handleAdd),
-            title: appLocalizations.addSettingEntry,
-            titleStyle: TextStyle(color: context.colorScheme.primary),
-            onPressed: handleAdd,
-          ),
+    return OptionalRows(
+      options: [
+        for (final option in ProxyGroupOption.values)
+          if (option.appliesTo(type, strategy)) option,
       ],
+      shown: _shown,
+      labelOf: (option) => option.label(appLocalizations),
+      sectionOf: (option) => option.section(appLocalizations),
+      rowBuilder: (option, leading) => _buildOption(
+        option,
+        leading,
+        emptyFallbackIssues: emptyFallbackIssues,
+      ),
+      onAdded: _handleAddedOption,
+      onRemoved: _handleRemoveOption,
     );
   }
 
@@ -521,12 +474,7 @@ class _EditProxyGroupViewState extends ConsumerState<EditProxyGroupView> {
       ..._groupIssues,
       ...proxyGroupFilterIssues(appLocalizations, _filterErrors),
     ].where((issue) => showIncomplete || !issue.isIncomplete).toList();
-    final nameInvalid = issues.any(
-      (issue) =>
-          issue is EmptyNameIssue ||
-          issue is ReservedNameIssue ||
-          issue is DuplicateNameIssue,
-    );
+    final nameInvalid = issues.any((issue) => issue.isAboutName);
     final emptyFallbackIssues = issues
         .whereType<InvalidEmptyFallbackIssue>()
         .toList();
@@ -559,8 +507,9 @@ class _EditProxyGroupViewState extends ConsumerState<EditProxyGroupView> {
                         ),
                         _field(
                           (state) => state.type,
-                          (value) => GroupTypeFieldRow(
-                            type: value,
+                          (value) => PickerFormRow(
+                            title: appLocalizations.proxyType,
+                            value: value.name,
                             onPressed: () => showGroupTypeOptions(context, ref),
                           ),
                         ),

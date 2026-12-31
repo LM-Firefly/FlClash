@@ -93,7 +93,7 @@ class _ShareLinkDialogState extends State<ShareLinkDialog> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _error = compactError(error);
+          _error = userFacingErrorMessage(error, context.appLocalizations);
         });
       }
     } finally {

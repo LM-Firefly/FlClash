@@ -151,8 +151,8 @@ class _MembersSliverState<M> extends ConsumerState<_MembersSliver<M>>
       final name = member.name;
       final position = _transitions.positionOf(member);
       final title = switch (member.kind) {
-        MemberKind.allProxies => appLocalizations.allReferencedProxies,
-        MemberKind.allProviders => appLocalizations.allReferencedProxyProviders,
+        MemberKind.allProxies => appLocalizations.allProfileProxies,
+        MemberKind.allProviders => appLocalizations.allAddedProxyProviders,
         MemberKind.filter || MemberKind.excludeFilter => presets[name] ?? name,
         MemberKind.proxy || MemberKind.provider => name,
       };
@@ -207,10 +207,8 @@ class _MembersSliverState<M> extends ConsumerState<_MembersSliver<M>>
         SliverToBoxAdapter(
           child: ItemPositionProvider(
             position: ItemPosition.get(members.length, count),
-            child: FormRow(
-              leading: EntryButton.add(onPressed: _handleToPicker),
+            child: AddEntryRow(
               title: _host.addLabel(appLocalizations),
-              titleStyle: TextStyle(color: context.colorScheme.primary),
               onPressed: _handleToPicker,
             ),
           ),
@@ -254,21 +252,13 @@ class _MemberRow extends ConsumerWidget {
       ),
       subtitle: subtitle == null
           ? null
-          : Padding(
-              padding: const EdgeInsets.only(
-                top: recordLabelLineGap,
-                bottom: 2,
-              ),
-              child: Row(
-                children: [
-                  Flexible(
-                    child: TonalChip(
-                      label: subtitle,
-                      color: chipColor,
-                      foregroundColor: chipForeground,
-                    ),
-                  ),
-                ],
+          : Align(
+              alignment: AlignmentDirectional.centerStart,
+              heightFactor: 1,
+              child: TonalChip(
+                label: subtitle,
+                color: chipColor,
+                foregroundColor: chipForeground,
               ),
             ),
       trailing: Row(

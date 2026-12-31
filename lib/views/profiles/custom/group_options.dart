@@ -61,16 +61,16 @@ enum ProxyGroupOption {
     disableUDP => l.other,
   };
 
-  bool appliesTo(GroupType type, LoadBalanceStrategy? strategy) =>
-      switch (this) {
-        tolerance => type == GroupType.URLTest || type == GroupType.Smart,
-        defaultSelected => type == GroupType.Selector,
-        ProxyGroupOption.strategy => type == GroupType.LoadBalance,
-        hashKey =>
-          type == GroupType.LoadBalance &&
-              strategy != LoadBalanceStrategy.roundRobin,
-        _ => true,
-      };
+  bool appliesTo(GroupType type, LoadBalanceStrategy? strategy) {
+    final key = switch (this) {
+      tolerance => 'tolerance',
+      defaultSelected => 'default-selected',
+      ProxyGroupOption.strategy => 'strategy',
+      hashKey => 'hash-key',
+      _ => null,
+    };
+    return key == null || groupReads(key, type.value, strategy?.value);
+  }
 
   bool isSetIn(ProxyGroup group) => switch (this) {
     emptyFallback => group.emptyFallback != null,

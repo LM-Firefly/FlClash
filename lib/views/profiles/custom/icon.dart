@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/generated/host_api.dart';
+import 'package:fl_clash/host/state_queries.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -39,13 +41,8 @@ class _IconSource {
   final List<IconSetIcon> icons;
 }
 
-IconSetIcon _recordIcon(IconRecord record) {
-  final url = record.url;
-  return IconSetIcon(
-    name: url.startsWith('data:') ? '' : url.urlFileName,
-    url: url,
-  );
-}
+IconSetIcon _recordIcon(String url) =>
+    IconSetIcon(name: url.startsWith('data:') ? '' : url.urlFileName, url: url);
 
 String _iconLabel(BuildContext context, IconSetIcon icon) {
   return icon.name.isEmpty ? context.appLocalizations.localImage : icon.label;
@@ -64,7 +61,7 @@ class IconPickerView extends ConsumerStatefulWidget {
 }
 
 class _IconPickerViewState extends ConsumerState<IconPickerView> {
-  List<IconRecord>? _records;
+  List<String>? _records;
   Object? _matchesKey;
   List<ScoredIcon>? _setMatches;
   Object? _sourceKey;
@@ -81,7 +78,7 @@ class _IconPickerViewState extends ConsumerState<IconPickerView> {
   }
 
   Future<void> _loadRecords() async {
-    final records = await database.iconRecordsDao.query('');
+    final records = await host.client.usedIcons('');
     if (mounted) {
       setState(() {
         _records = records;
@@ -138,7 +135,7 @@ class _IconPickerViewState extends ConsumerState<IconPickerView> {
       return _sources;
     }
     _sourcesKey = key;
-    final recent = (_records ?? const <IconRecord>[]).map(_recordIcon).toList();
+    final recent = (_records ?? const <String>[]).map(_recordIcon).toList();
     final recommended = rankIconMatches([
       ...?setMatches,
       ...recent.scoreFor(widget.groupName),
@@ -193,25 +190,20 @@ class _IconPickerViewState extends ConsumerState<IconPickerView> {
   }
 
   Future<void> _handleDeleteRecord(IconSetIcon icon) async {
-    if (!(_records?.any((record) => record.url == icon.url) ?? false)) {
+    if (!(_records?.contains(icon.url) ?? false)) {
       return;
     }
     final appLocalizations = context.appLocalizations;
-    final res = await dialogs.showMessage(
-      title: appLocalizations.tip,
-      message: TextSpan(
-        text: appLocalizations.deleteTip(_iconLabel(context, icon)),
-      ),
-      destructive: true,
-      confirmText: appLocalizations.delete,
+    final confirmed = await dialogs.confirmDelete(
+      appLocalizations.deleteTip(_iconLabel(context, icon)),
     );
-    if (res != true) {
+    if (!confirmed) {
       return;
     }
-    await database.iconRecordsDao.del(icon.url);
+    await host.client.send(HostApi.iconsForget(url: icon.url));
     if (mounted) {
       setState(() {
-        _records = _records?.where((item) => item.url != icon.url).toList();
+        _records = _records?.where((url) => url != icon.url).toList();
       });
     }
   }
@@ -236,9 +228,11 @@ class _IconPickerViewState extends ConsumerState<IconPickerView> {
         },
       ),
     );
-    if (url != null && mounted) {
-      Navigator.of(context).pop(url.trim());
-    }
+    if (url == null || !mounted) return;
+    final link = url.trim();
+    final systemAction = ref.read(systemActionProvider.notifier);
+    if (!await systemAction.allowsLocalNetwork([link]) || !mounted) return;
+    Navigator.of(context).pop(link);
   }
 
   List<Widget> _buildSearchSlivers(List<_IconSource> sources) {

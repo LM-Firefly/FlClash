@@ -26,6 +26,7 @@ Future<void> syncProfile(WidgetRef ref, Profile profile) async {
   );
 }
 
+/// Places the reveal before the rows are laid out; they stand by their content.
 double get _profileItemHeight {
   final measure = globalState.measure;
   return listRowExtent(
@@ -45,8 +46,9 @@ class ProfilesView extends ConsumerStatefulWidget {
 }
 
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
-  Future<void> _update() =>
-      ref.read(profilesActionProvider.notifier).updateProfiles();
+  Future<void> _update() => globalState.safeRun(
+    ref.read(profilesActionProvider.notifier).updateProfiles,
+  );
 
   List<IconButtonData> _buildActions(List<Profile> profiles, bool mobile) {
     final resources = IconButtonData(
@@ -98,17 +100,18 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
       builder: (context, ref, _) {
         final appLocalizations = context.appLocalizations;
         final isLoading = ref.watch(loadingProvider(LoadingTag.profiles));
-        final state = ref.watch(profilesStateProvider);
+        final currentProfileId = ref.watch(currentProfileIdProvider);
+        final profiles = ref.watch(profilesProvider);
         final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
         final picker = widget.picker;
         final isMobile =
             getViewMode(MediaQuery.sizeOf(context).width) == ViewMode.mobile;
-        final refresh = !picker && state.profiles.isNotEmpty;
+        final refresh = !picker && profiles.isNotEmpty;
         final refreshing =
             refresh && ref.watch(loadingProvider(LoadingTag.profilesRefresh));
         final grid = _ProfilesGrid(
-          profiles: state.profiles,
-          currentProfileId: state.currentProfileId,
+          profiles: profiles,
+          currentProfileId: currentProfileId,
           spacing: spacing,
           picker: picker,
           refreshing: refreshing,
@@ -117,17 +120,12 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         return Scaffold(
           isLoading: isLoading || (!isMobile && refreshing),
           title: appLocalizations.profiles,
-          iconActions: picker
-              ? const []
-              : _buildActions(state.profiles, isMobile),
-          actions: state.profiles.isEmpty || picker
-              ? null
-              : [_addButton(isMobile)],
+          iconActions: picker ? const [] : _buildActions(profiles, isMobile),
+          actions: profiles.isEmpty || picker ? null : [_addButton(isMobile)],
           body: NullStatusSwitcher(
-            isEmpty: state.profiles.isEmpty,
+            isEmpty: profiles.isEmpty,
             nullStatus: NullStatus(
               label: appLocalizations.nullTip(appLocalizations.profiles),
-              description: appLocalizations.nullProfileDesc,
               illustration: NullStatusIllustration.profile,
               action: AddProfileMenu(
                 builder: (open) => TonalButton(
@@ -255,7 +253,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   @override
   Widget build(BuildContext context) {
     final profiles = widget.profiles;
-    final children = SliverChildBuilderDelegate((context, index) {
+    Widget itemAt(int index) {
       final profile = profiles[index];
       return ProfileItem(
         key: ValueKey(profile.id),
@@ -265,32 +263,47 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
           ref.read(currentProfileIdProvider.notifier).value = profileId;
         },
       );
-    }, childCount: profiles.length);
+    }
+
     final grid = WidthBuilder(
-      builder: (_, width) => ArrivalCacheExtentBuilder(
-        builder: (cacheExtent) => RefreshScrollView(
-          key: profilesStoreKey,
-          controller: _controller!,
-          bounces: !widget.picker,
-          label: context.appLocalizations.update,
-          refreshingLabel: context.appLocalizations.updatingProfiles,
-          onArmed: HapticFeedback.selectionClick,
-          onRefresh: widget.onRefresh,
-          refreshing: widget.refreshing,
-          padding: _padding,
-          scrollCacheExtent: cacheExtent,
-          semanticChildCount: profiles.length,
-          sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: _columnsFor(width),
-              mainAxisSpacing: widget.spacing,
-              crossAxisSpacing: widget.spacing,
-              mainAxisExtent: _profileItemHeight,
-            ),
-            delegate: children,
+      builder: (_, width) {
+        final columns = _columnsFor(width);
+        // Outside the builder below, so that opening the cache rebuilds no card.
+        final sliver = SliverPrismList(
+          key: ValueKey(columns),
+          itemCount: (profiles.length / columns).ceil(),
+          gap: widget.spacing,
+          estimatedItemExtent: _profileItemHeight,
+          addSemanticIndexes: false,
+          itemBuilder: (_, row) => Row(
+            spacing: widget.spacing,
+            children: [
+              for (var i = row * columns; i < (row + 1) * columns; i++)
+                Expanded(
+                  child: i < profiles.length
+                      ? IndexedSemantics(index: i, child: itemAt(i))
+                      : const SizedBox.shrink(),
+                ),
+            ],
           ),
-        ),
-      ),
+        );
+        return ArrivalCacheExtentBuilder(
+          builder: (cacheExtent) => RefreshScrollView(
+            key: profilesStoreKey,
+            controller: _controller!,
+            bounces: !widget.picker,
+            label: context.appLocalizations.update,
+            refreshingLabel: context.appLocalizations.updatingProfiles,
+            onArmed: HapticFeedback.selectionClick,
+            onRefresh: widget.onRefresh,
+            refreshing: widget.refreshing,
+            padding: _padding,
+            scrollCacheExtent: cacheExtent,
+            semanticChildCount: profiles.length,
+            sliver: sliver,
+          ),
+        );
+      },
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -328,20 +341,12 @@ class ProfileItem extends ConsumerWidget {
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final appLocalizations = context.appLocalizations;
     final users = await profilesAction.providerUsers(profile);
-    final res = await dialogs.showMessage(
-      title: appLocalizations.tip,
-      message: TextSpan(
-        text: users.isEmpty
-            ? appLocalizations.deleteTip(appLocalizations.profile)
-            : appLocalizations.providerInUse(
-                profile.realLabel,
-                users.map((item) => item.realLabel).join(', '),
-              ),
-      ),
-      destructive: true,
-      confirmText: appLocalizations.delete,
+    final confirmed = await dialogs.confirmDelete(
+      users.isEmpty
+          ? appLocalizations.deleteTip(profile.realLabel)
+          : appLocalizations.providerInUse,
     );
-    if (res != true) {
+    if (!confirmed) {
       return;
     }
     await profilesAction.deleteProfile(profile.id);
@@ -359,8 +364,7 @@ class ProfileItem extends ConsumerWidget {
   String _subtitle(BuildContext context) {
     final info = _subscriptionInfo;
     if (info != null && info.usage != null) {
-      final used = info.upload + info.download;
-      return '${used.traffic.show} / ${info.total.traffic.show}';
+      return '${info.used.traffic.show} / ${info.total.traffic.show}';
     }
     final appLocalizations = context.appLocalizations;
     return switch (profile.type) {
@@ -388,23 +392,13 @@ class ProfileItem extends ConsumerWidget {
     );
   }
 
-  Future<void> _handleCopyLink(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: profile.url));
-    if (context.mounted) {
-      dialogs.showBanner(
-        context.appLocalizations.copySuccess,
-        level: BannerLevel.success,
-      );
-    }
-  }
-
   Future<void> _handleExportFile(BuildContext context) async {
     final appLocalizations = context.appLocalizations;
     final res = await globalState.safeRun<bool>(() async {
       final mFile = await profile.file;
       final value = await picker.saveFile(
         profile.exportFileName,
-        mFile.readAsBytesSync(),
+        await mFile.readAsBytes(),
       );
       if (value == null) return false;
       return true;
@@ -489,7 +483,7 @@ class ProfileItem extends ConsumerWidget {
                 glyph: AppGlyphs.copy,
                 label: appLocalizations.copyLink,
                 onPressed: () {
-                  _handleCopyLink(context);
+                  dialogs.copy(profile.url);
                 },
               ),
             if (isUrl)
@@ -540,7 +534,6 @@ class ProfileItem extends ConsumerWidget {
         },
         child: ListItem(
           key: Key(profile.id.toString()),
-          minTileHeight: _profileItemHeight,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
@@ -634,13 +627,7 @@ class _ReorderableProfilesSheetState
 
   void _handleSave() {
     Navigator.of(context).pop();
-    final latest = ref.read(profilesProvider);
-    final ids = {for (final profile in profiles) profile.id};
-    ref.read(profilesProvider.notifier).reorder([
-      for (final profile in profiles) ?latest.getProfile(profile.id),
-      for (final profile in latest)
-        if (!ids.contains(profile.id)) profile,
-    ]);
+    ref.read(profilesProvider.notifier).reorder(profiles);
   }
 
   @override
