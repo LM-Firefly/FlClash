@@ -16,18 +16,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import '../helpers/host.dart';
 import '../helpers/host_scaffold.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
-class _PendingDownload extends ProfilesAction {
+/// Holds the update of every subscription the page asks the host for.
+class _PendingUpdate {
   final pending = Completer<void>();
-  final started = <int>[];
+  var started = 0;
 
-  @override
-  Future<void> updateProfile(Profile profile, {bool ifMissing = false}) {
-    started.add(profile.id);
-    return pending.future;
+  _PendingUpdate() {
+    widgetStore.run.answers['resources.update_profiles'] = (_) async {
+      started++;
+      await pending.future;
+      return const [];
+    };
   }
 }
 
@@ -97,11 +101,7 @@ void main() {
       autoUpdateDuration: Duration.zero,
     );
 
-    Future<void> pump(
-      WidgetTester tester, {
-      required bool isMobile,
-      _PendingDownload? download,
-    }) async {
+    Future<void> pump(WidgetTester tester, {required bool isMobile}) async {
       final size = isMobile ? const Size(390, 900) : const Size(1400, 900);
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -109,8 +109,6 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final container = ProviderContainer(
         overrides: [
-          if (download != null)
-            profilesActionProvider.overrideWith(() => download),
           profilesProvider.overrideWith(() => TestProfiles([profile])),
         ],
       );
@@ -142,15 +140,15 @@ void main() {
       return () => clicks;
     }
 
-    testWidgets('screen reader update confirms once and ignores a busy retry', (
+    hostWidgets('screen reader update confirms once and ignores a busy retry', (
       tester,
     ) async {
-      final download = _PendingDownload();
-      await pump(tester, isMobile: true, download: download);
+      final update = _PendingUpdate();
+      await pump(tester, isMobile: true);
       final clicks = countClicks(tester);
 
-      Future<void> update() async {
-        final node = tester.getSemantics(find.byType(CustomScrollView));
+      Future<void> ask() async {
+        final node = tester.getSemantics(find.byType(RefreshScrollView));
         final id = node.getSemanticsData().customSemanticsActionIds!.single;
         expect(CustomSemanticsAction.getAction(id)?.label, 'Update');
         tester.semantics.performAction(
@@ -161,13 +159,13 @@ void main() {
         await tester.pump();
       }
 
-      await update();
-      expect(download.started, [profile.id]);
+      await ask();
+      expect(update.started, 1);
       expect(clicks(), 1);
-      await update();
-      expect(download.started, [profile.id]);
+      await ask();
+      expect(update.started, 1);
       expect(clicks(), 1);
-      download.pending.complete();
+      update.pending.complete();
       await tester.pumpAndSettle();
     });
 
@@ -178,15 +176,14 @@ void main() {
       ('after two frames keeps the started update', true, false),
       ('after settling keeps the started update', true, true),
     ]) {
-      testWidgets(
+      hostWidgets(
         'leaving $timing and restores the list before the return snapshot',
         (tester) async {
-          final download = _PendingDownload();
+          final update = _PendingUpdate();
           final container = ProviderContainer(
             overrides: [
               testViewSize(tester, const Size(390, 800)),
               profilesProvider.overrideWith(() => TestProfiles([profile])),
-              profilesActionProvider.overrideWith(() => download),
               navigationItemsStateProvider.overrideWithValue(
                 NavigationItemsState(
                   value: [
@@ -237,7 +234,7 @@ void main() {
           if (submitted) {
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 16));
-            expect(download.started, [profile.id]);
+            expect(update.started, 1);
           }
           if (settled) {
             for (var i = 0; i < 60; i++) {
@@ -252,9 +249,9 @@ void main() {
           pages.toPage(PageLabel.tools);
           await tester.pumpAndSettle();
           expect(find.text('other page'), findsOneWidget);
-          expect(download.started, [if (submitted) profile.id]);
+          expect(update.started, submitted ? 1 : 0);
           expect(position.pixels, position.minScrollExtent, reason: 'leaving');
-          download.pending.complete();
+          update.pending.complete();
           await tester.pump();
           await tester.pump(const Duration(seconds: 2));
           pages.toPage(PageLabel.dashboard);
@@ -275,12 +272,12 @@ void main() {
           expect(tester.getTopLeft(find.byType(ProfileItem)).dy, rest);
           await tester.pumpAndSettle();
           expect(tester.getTopLeft(find.byType(ProfileItem)).dy, rest);
-          expect(download.started, [if (submitted) profile.id]);
+          expect(update.started, submitted ? 1 : 0);
           expect(tester.takeException(), isNull);
         },
       );
     }
-    testWidgets('a phone updates by a pull, not a button', (tester) async {
+    hostWidgets('a phone updates by a pull, not a button', (tester) async {
       await pump(tester, isMobile: true);
 
       expect(tip('Update'), findsNothing);
@@ -290,7 +287,7 @@ void main() {
       expect(find.byType(SliverRefresh, skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('a desktop reports subscription refresh in the bar', (
+    hostWidgets('a desktop reports subscription refresh in the bar', (
       tester,
     ) async {
       await pump(tester, isMobile: false);
@@ -310,7 +307,7 @@ void main() {
       );
     });
 
-    testWidgets('a wide bar keeps all four profile actions', (tester) async {
+    hostWidgets('a wide bar keeps all four profile actions', (tester) async {
       await pump(tester, isMobile: false);
 
       expect(find.byType(SliverRefresh, skipOffstage: false), findsNothing);
@@ -321,7 +318,7 @@ void main() {
       expect(tip('More'), findsNothing);
     });
 
-    testWidgets('the resources button opens the resources page', (
+    hostWidgets('the resources button opens the resources page', (
       tester,
     ) async {
       await pump(tester, isMobile: true);
@@ -333,11 +330,11 @@ void main() {
       expect(find.text('Added rules'), findsOneWidget);
     });
 
-    testWidgets(
+    hostWidgets(
       'a phone shows a pull in the list and reserves the bar for adding',
       (tester) async {
-        final download = _PendingDownload();
-        await pump(tester, isMobile: true, download: download);
+        final update = _PendingUpdate();
+        await pump(tester, isMobile: true);
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ProfilesView)),
         );
@@ -372,7 +369,7 @@ void main() {
           container.read(loadingProvider(LoadingTag.profilesRefresh)),
           isTrue,
         );
-        expect(download.started, [profile.id]);
+        expect(update.started, 1);
         expect(clicks(), 1);
         expect(gap, findsOneWidget);
         expect(tester.getSemantics(gap).id, node.id);
@@ -387,7 +384,7 @@ void main() {
         await tester.pump();
         expect(barLoading(), isTrue);
 
-        download.pending.complete();
+        update.pending.complete();
         unawaited(adding.stop());
         await tester.pump(const Duration(seconds: 2));
         await tester.pump(const Duration(seconds: 1));

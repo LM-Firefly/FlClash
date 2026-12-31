@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/connection/http_requests.dart';
 import 'package:fl_clash/models/models.dart';
 
@@ -76,7 +77,7 @@ class RecentConnections {
       switch (exit) {
         case 'DIRECT':
           direct++;
-        case 'REJECT' || 'REJECT-DROP':
+        case _ when RuleTarget.rejects(exit):
           blocked++;
         default:
           other++;

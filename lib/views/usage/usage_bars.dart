@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart' show clock;
-import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/models/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/views/dashboard/style.dart';

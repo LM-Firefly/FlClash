@@ -368,7 +368,7 @@ class _ScanPageState extends ConsumerState<ScanPage>
                 ),
               ),
             ),
-          ], edge: AppBarActionEdge.container),
+          ]),
         ),
       ),
     );

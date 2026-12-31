@@ -68,11 +68,7 @@ final _exchanges = [
   _summary(4, path: '/broken', status: 0, statusClass: 'failed'),
 ];
 
-Future<MitmQueryPage> _query({
-  int? before,
-  int? since,
-  required int limit,
-}) async => MitmQueryPage(
+Future<MitmQueryPage> _query({int? before, int? since}) async => MitmQueryPage(
   capturing: true,
   version: 1,
   exchanges: _exchanges.reversed.toList(),
@@ -157,16 +153,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openMenu(WidgetTester tester) async {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AppBar),
-        matching: find.byGlyph(AppGlyphs.more),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
-
   void decrypt({required bool on}) => container
       .read(patchClashConfigProvider.notifier)
       .update((state) => state.copyWith(mitm: state.mitm.copyWith(enable: on)));
@@ -223,7 +209,7 @@ void main() {
         container: container,
         child: TestApp(
           child: RequestsView(
-            httpQuery: ({before, since, required limit}) async {
+            httpQuery: ({before, since}) async {
               asked.add(since);
               return page;
             },
@@ -274,9 +260,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: TestApp(
-            child: RequestsView(
-              httpQuery: ({before, since, required limit}) async => page,
-            ),
+            child: RequestsView(httpQuery: ({before, since}) async => page),
           ),
         ),
       );
@@ -516,7 +500,7 @@ void main() {
     capture();
     await pumpHttp(
       tester,
-      query: ({before, since, required limit}) async => MitmQueryPage(
+      query: ({before, since}) async => MitmQueryPage(
         capturing: true,
         version: 1,
         exchanges: [_exchanges.first],
@@ -612,10 +596,7 @@ void main() {
       version: 1,
       exchanges: _exchanges.reversed.toList(),
     );
-    await pumpHttp(
-      tester,
-      query: ({before, since, required limit}) async => page,
-    );
+    await pumpHttp(tester, query: ({before, since}) async => page);
     await tester.tap(find.text('/ok'));
     await tester.pumpAndSettle();
     expect(find.byType(MitmExchangeView), findsOneWidget);
@@ -639,10 +620,7 @@ void main() {
       version: 1,
       exchanges: _exchanges.reversed.toList(),
     );
-    await pumpHttp(
-      tester,
-      query: ({before, since, required limit}) async => page,
-    );
+    await pumpHttp(tester, query: ({before, since}) async => page);
     await tester.tap(find.text('/ok'));
     await tester.pumpAndSettle();
     expect(find.byType(MitmExchangeView), findsOneWidget);
@@ -688,19 +666,15 @@ void main() {
     await teardownView(tester);
   });
 
-  testWidgets('the menu turns capture on, which brings the HTTP segment, '
-      'and off, which leaves it for connections', (tester) async {
+  testWidgets('capture brings the HTTP segment as it turns on, and leaves it '
+      'for connections as it turns off', (tester) async {
     setUpContainer();
     capture(on: false);
     await pumpHttp(tester, open: false);
-
     expect(find.text('HTTP'), findsNothing);
 
-    await openMenu(tester);
-    await tester.tap(find.text(currentAppLocalizations.turnOn));
+    capture();
     await tester.pumpAndSettle();
-
-    expect(container.read(patchClashConfigProvider).mitm.capture, isTrue);
     await tester.tap(find.text('HTTP'));
     await tester.pumpAndSettle();
     expect(find.byType(HttpRequestList), findsOneWidget);
@@ -709,49 +683,11 @@ void main() {
       findsOneWidget,
     );
 
-    await openMenu(tester);
-    await tester.tap(find.text(currentAppLocalizations.turnOff));
+    capture(on: false);
     await tester.pumpAndSettle();
-
-    expect(container.read(patchClashConfigProvider).mitm.capture, isFalse);
     expect(find.text('HTTP'), findsNothing);
     expect(find.byType(HttpRequestList), findsNothing);
     expect(noConnections(), findsOneWidget);
-
-    await teardownView(tester);
-  });
-
-  testWidgets('the menu keeps how many records capture holds', (tester) async {
-    setUpContainer();
-    capture();
-    await pumpHttp(tester, open: false);
-
-    await openMenu(tester);
-    expect(find.text(currentAppLocalizations.httpCapture), findsOneWidget);
-    await tester.tap(find.text(currentAppLocalizations.httpCaptureLimit));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('5000'));
-    await tester.pumpAndSettle();
-
-    expect(container.read(patchClashConfigProvider).mitm.captureEntries, 5000);
-
-    await teardownView(tester);
-  });
-
-  testWidgets('without decryption the menu has no capture section', (
-    tester,
-  ) async {
-    setUpContainer();
-    await pumpHttp(tester, open: false);
-
-    await openMenu(tester);
-
-    expect(find.text(currentAppLocalizations.httpCapture), findsNothing);
-    expect(
-      find.text(currentAppLocalizations.closeActiveConnections),
-      findsOneWidget,
-    );
-    expect(find.byGlyph(AppGlyphs.block), findsNothing);
 
     await teardownView(tester);
   });
@@ -813,7 +749,7 @@ void main() {
         );
     await pumpHttp(
       tester,
-      query: ({before, since, required limit}) async =>
+      query: ({before, since}) async =>
           const MitmQueryPage(capturing: true, version: 1, exchanges: []),
     );
 

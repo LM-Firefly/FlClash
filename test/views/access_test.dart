@@ -82,9 +82,8 @@ class _TestSystemAction extends SystemAction {
   }
 
   @override
-  Future<bool?> openAppSettings() async {
+  Future<void> openAppSettings() async {
     openAppSettingsCount++;
-    return true;
   }
 }
 
@@ -521,9 +520,7 @@ void main() {
     await teardownView(tester);
   });
 
-  testWidgets('reads the app list only once its push has settled', (
-    tester,
-  ) async {
+  testWidgets('reads the app list as it opens', (tester) async {
     container.read(packagesProvider.notifier).value = [];
     systemAction.grantedPackages = _packages;
     seedAccessControl(const AccessControlProps(enable: true));
@@ -542,18 +539,16 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    final route = ModalRoute.of(tester.element(find.byType(AccessView)))!;
-
-    expect(route.animation!.isAnimating, isTrue);
-    expect(systemAction.loadCount, 0);
-    expect(find.byType(ActivityIndicator), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 1));
     expect(systemAction.loadCount, 1);
-    await tester.pumpAndSettle();
+
+    await tester.pump(arrivalHoldLimit ~/ 2);
+    final route = ModalRoute.of(tester.element(find.byType(AccessView)))!;
+    expect(route.animation!.isCompleted, isFalse);
     expect(find.text('Chat'), findsOneWidget);
     expect(find.byType(ActivityIndicator), findsNothing);
+
+    await tester.pumpAndSettle();
+    expect(systemAction.loadCount, 1);
 
     await teardownView(tester);
   });

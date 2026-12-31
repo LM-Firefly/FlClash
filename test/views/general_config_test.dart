@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/host.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -47,6 +48,54 @@ void main() {
   }
 
   PatchClashConfig config() => container.read(patchClashConfigProvider);
+
+  testWidgets('offers auto launch only where macOS can do it', (tester) async {
+    final version = container.read(versionProvider.notifier);
+    for (final (major, offers) in [(12, false), (13, true)]) {
+      version.value = major;
+      await pumpGeneralView(tester);
+      expect(
+        find.text(currentAppLocalizations.autoLaunch),
+        offers ? findsOneWidget : findsNothing,
+        reason: 'macOS $major',
+      );
+    }
+  }, skip: !system.isMacOS);
+
+  hostWidgets('shows auto launch as the system has it and turns that on', (
+    tester,
+  ) async {
+    container.read(versionProvider.notifier).value = 13;
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(autoLaunch: true));
+    final asked = <Object?>[];
+    widgetStore.run.answers['autostart.set'] = (params) {
+      asked.add(params);
+      widgetStore.run.showAutostart(true);
+      return null;
+    };
+    widgetStore.run.showAutostart(false);
+    await pumpGeneralView(tester);
+    final title = find.text(currentAppLocalizations.autoLaunch);
+    bool isOn() => tester
+        .widget<Switch>(
+          find.descendant(
+            of: find.ancestor(of: title, matching: find.byType(ListItem)),
+            matching: find.byType(Switch),
+          ),
+        )
+        .value;
+    expect(isOn(), isFalse);
+
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+
+    expect(asked, [
+      {'enabled': true},
+    ]);
+    expect(isOn(), isTrue);
+  });
 
   testWidgets('keeps the update settings off the requests group', (
     tester,
@@ -119,7 +168,6 @@ void main() {
     await pumpGeneralView(tester);
     final l = currentAppLocalizations;
     expect(find.text('IPv6'), findsOneWidget);
-    expect(find.textContaining(l.ipv6Desc), findsOneWidget);
 
     await tester.tap(find.byTooltip(l.remove));
     await tester.pumpAndSettle();

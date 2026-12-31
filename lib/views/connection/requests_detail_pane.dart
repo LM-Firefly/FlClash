@@ -10,6 +10,17 @@ const _detailMinWidth = 480.0;
 const _listWidth = 392.0;
 const _detailMargin = EdgeInsetsDirectional.fromSTEB(4, 0, 12, 12);
 
+/// Beside the list, choosing the selected row again empties the pane.
+bool chooseRow<T extends Object>(
+  ValueNotifier<T?> selected,
+  T row, {
+  required bool split,
+}) {
+  final empties = split && identical(selected.value, row);
+  selected.value = empties ? null : row;
+  return !empties;
+}
+
 /// The bar spans both panes; the list keeps its header to itself, and the
 /// pane beside it starts level with the header.
 class RequestsSplitLayout extends StatelessWidget {

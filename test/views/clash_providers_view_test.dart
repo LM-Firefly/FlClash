@@ -21,46 +21,39 @@ import '../helpers/app_paths.dart';
 import '../helpers/context_menu.dart';
 import '../helpers/core_mocks.dart';
 import '../helpers/test_app.dart';
+import '../helpers/test_database_providers.dart';
 import '../helpers/test_profiles.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative, settle;
 
-class _TestClashProviders extends ClashProviders {
-  _TestClashProviders(this.initial);
-
-  final List<ClashProvider> initial;
+class _RecordingResourcesAction extends ResourcesAction {
+  final updated = <ClashProvider>[];
 
   @override
-  Stream<List<ClashProvider>> build() => Stream.value(initial);
-
-  @override
-  void order(int oldIndex, int newIndex) {}
+  Future<void> updateRuleProvider(ClashProvider provider) async =>
+      updated.add(provider);
 }
 
 class _RecordingClashProvidersAction extends ClashProvidersAction {
   final List<Profile> usedBy;
   final Exception? putFailure;
   final put = <ClashProvider>[];
-  final refreshed = <ClashProvider>[];
   final deleted = <ClashProvider>[];
 
   _RecordingClashProvidersAction({this.usedBy = const [], this.putFailure});
 
-  @override
-  Future<ClashProvider> putProvider(
-    ClashProvider provider, {
-    ClashProvider? previous,
-    List<int>? content,
-  }) async {
-    if (putFailure case final failure?) {
-      throw failure;
-    }
-    put.add(provider);
-    return provider;
-  }
+  void _put(ClashProvider provider) =>
+      putFailure == null ? put.add(provider) : throw putFailure!;
 
   @override
-  Future<void> refreshProvider(ClashProvider provider) async =>
-      refreshed.add(provider);
+  Future<void> add(ClashProvider provider, {List<int>? content}) async =>
+      _put(provider);
+
+  @override
+  Future<void> change(
+    ClashProvider provider, {
+    required ClashProvider previous,
+    List<int>? content,
+  }) async => _put(provider);
 
   @override
   void delProvider(ClashProvider provider) => deleted.add(provider);
@@ -97,11 +90,6 @@ Finder _rowField(String title) => find.descendant(
   matching: find.byType(TextFormField),
 );
 
-Finder _formField(String title) => find.descendant(
-  of: find.widgetWithText(FormRow, title),
-  matching: find.byType(TextFormField),
-);
-
 void main() {
   late Directory home;
 
@@ -132,7 +120,7 @@ void main() {
       tester,
       overrides: [
         clashProvidersProvider.overrideWith(
-          () => _TestClashProviders(const [cached]),
+          () => TestClashProviders(const [cached]),
         ),
       ],
     );
@@ -174,7 +162,7 @@ void main() {
     final container = _containerFor(
       tester,
       overrides: [
-        clashProvidersProvider.overrideWith(() => _TestClashProviders([])),
+        clashProvidersProvider.overrideWith(() => TestClashProviders([])),
         clashProvidersActionProvider.overrideWith(() => action),
       ],
     );
@@ -212,7 +200,7 @@ void main() {
       tester,
       overrides: [
         clashProvidersProvider.overrideWith(
-          () => _TestClashProviders([appRules]),
+          () => TestClashProviders([appRules]),
         ),
         clashProvidersActionProvider.overrideWith(() => action),
       ],
@@ -231,14 +219,14 @@ void main() {
     await tester.tap(find.text('Import from URL'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(_formField('Name'), 'Ad block');
-    await tester.enterText(_formField('URL'), 'https://example.com/more.yaml');
+    await tester.enterText(_rowField('Name'), 'Ad block');
+    await tester.enterText(_rowField('URL'), 'https://example.com/more.yaml');
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
 
     expect(action.put, isEmpty);
 
-    await tester.enterText(_formField('Name'), 'Extra rules');
+    await tester.enterText(_rowField('Name'), 'Extra rules');
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
 
@@ -252,9 +240,7 @@ void main() {
     final container = _containerFor(
       tester,
       overrides: [
-        clashProvidersProvider.overrideWith(
-          () => _TestClashProviders(const []),
-        ),
+        clashProvidersProvider.overrideWith(() => TestClashProviders(const [])),
         clashProvidersActionProvider.overrideWith(() => action),
       ],
     );
@@ -272,7 +258,7 @@ void main() {
     await tester.tap(find.text('Import from URL'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(_formField('URL'), 'https://example.com/ads.list');
+    await tester.enterText(_rowField('URL'), 'https://example.com/ads.list');
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
 
@@ -289,7 +275,7 @@ void main() {
       tester,
       overrides: [
         clashProvidersProvider.overrideWith(
-          () => _TestClashProviders([appRules]),
+          () => TestClashProviders([appRules]),
         ),
         clashProvidersActionProvider.overrideWith(() => action),
       ],
@@ -336,7 +322,7 @@ void main() {
         tester,
         overrides: [
           clashProvidersProvider.overrideWith(
-            () => _TestClashProviders([appRules]),
+            () => TestClashProviders([appRules]),
           ),
           clashProvidersActionProvider.overrideWith(() => action),
         ],
@@ -387,9 +373,7 @@ void main() {
     final container = _containerFor(
       tester,
       overrides: [
-        clashProvidersProvider.overrideWith(
-          () => _TestClashProviders(const []),
-        ),
+        clashProvidersProvider.overrideWith(() => TestClashProviders(const [])),
         clashProvidersActionProvider.overrideWith(() => action),
       ],
     );
@@ -406,7 +390,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Import from URL'));
     await tester.pumpAndSettle();
-    await tester.enterText(_formField('URL'), 'https://example.com/page.html');
+    await tester.enterText(_rowField('URL'), 'https://example.com/page.html');
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
 
@@ -426,7 +410,7 @@ void main() {
       tester,
       overrides: [
         clashProvidersProvider.overrideWith(
-          () => _TestClashProviders(const [local]),
+          () => TestClashProviders(const [local]),
         ),
       ],
     );
@@ -457,14 +441,14 @@ void main() {
   });
 
   testWidgets('a remote rule set syncs through the action', (tester) async {
-    final action = _RecordingClashProvidersAction();
+    final resources = _RecordingResourcesAction();
     final container = _containerFor(
       tester,
       overrides: [
         clashProvidersProvider.overrideWith(
-          () => _TestClashProviders([appRules]),
+          () => TestClashProviders([appRules]),
         ),
-        clashProvidersActionProvider.overrideWith(() => action),
+        resourcesActionProvider.overrideWith(() => resources),
       ],
     );
 
@@ -484,19 +468,19 @@ void main() {
     await tester.tap(find.text('Sync'));
     await tester.pumpAndSettle();
 
-    expect(action.refreshed, [appRules]);
+    expect(resources.updated, [appRules]);
   });
 
   testWidgets('a remote rule set previews read-only on a tap', (tester) async {
     final mocks = coreMocks();
     when(
       () => mocks.api.dumpRuleSet(any()),
-    ).thenAnswer((_) async => const TextOutput(text: 'payload: []'));
+    ).thenAnswer((_) async => 'payload: []');
     final container = _containerFor(
       tester,
       overrides: [
         clashProvidersProvider.overrideWith(
-          () => _TestClashProviders([appRules]),
+          () => TestClashProviders([appRules]),
         ),
         coreHandlerProvider.overrideWithValue(mocks.controller),
       ],
@@ -525,7 +509,7 @@ void main() {
       tester,
       overrides: [
         clashProvidersProvider.overrideWith(
-          () => _TestClashProviders([appRules]),
+          () => TestClashProviders([appRules]),
         ),
         clashProvidersActionProvider.overrideWith(() => action),
       ],
@@ -572,7 +556,7 @@ void main() {
       tester,
       overrides: [
         clashProvidersProvider.overrideWith(
-          () => _TestClashProviders([appRules]),
+          () => TestClashProviders([appRules]),
         ),
         clashProvidersActionProvider.overrideWith(() => action),
       ],
@@ -606,7 +590,7 @@ void main() {
         tester,
         overrides: [
           clashProvidersProvider.overrideWith(
-            () => _TestClashProviders([appRules]),
+            () => TestClashProviders([appRules]),
           ),
           clashProvidersActionProvider.overrideWith(() => action),
         ],
@@ -625,7 +609,7 @@ void main() {
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('used by Work'), findsOneWidget);
+      expect(find.text(currentAppLocalizations.providerInUse), findsOneWidget);
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 

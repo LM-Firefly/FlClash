@@ -13,9 +13,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/logs.dart';
 import '../helpers/page_activity.dart';
 import '../helpers/route_cover.dart';
 import '../helpers/scrollbar.dart';
+import '../helpers/switched_page.dart';
 import '../helpers/test_app.dart';
 
 void main() {
@@ -25,7 +27,10 @@ void main() {
 
   List<Log> seedLogs() => List.generate(
     logCount,
-    (i) => Log(payload: 'log $i', dateTime: '2024-01-01 12:00:$i'),
+    (i) => Log(
+      payload: 'log $i',
+      dateTime: DateTime(2024, 1, 1, 11, 50).add(Duration(seconds: i)),
+    ),
   );
 
   Future<void> pumpLogsView(
@@ -83,7 +88,10 @@ void main() {
     final label = tester.widget<Text>(
       find.descendant(of: find.byKey(hintKey), matching: find.byType(Text)),
     );
-    expect(seedLogs().map((log) => log.dateTime), contains(label.data));
+    expect(
+      seedLogs().map((log) => log.dateTime.showFull),
+      contains(label.data),
+    );
 
     final scrollableRect = tester.getRect(find.byType(Scrollable).first);
     // A 48 dp minimum thumb at the newest end centers 24 below the bar's
@@ -133,7 +141,7 @@ void main() {
 
     container
         .read(logsProvider.notifier)
-        .add(const Log(payload: 'log new', dateTime: '2024-01-01 12:00:new'));
+        .add(Log(payload: 'log new', dateTime: DateTime(2024, 1, 1, 12)));
     await tester.pump(const Duration(milliseconds: 301));
     await tester.pumpAndSettle();
 
@@ -167,7 +175,7 @@ void main() {
 
     expect(find.byType(TableColumnResizer), findsOneWidget);
     final heading = tester.getRect(find.text('Time'));
-    final time = tester.getRect(find.text('12:00:199'));
+    final time = tester.getRect(find.text('11:53:19'));
     expect(time.left, closeTo(heading.left, 1));
   });
 
@@ -176,7 +184,7 @@ void main() {
     await pumpLogsView(tester, size: phone, viewSize: phone);
 
     expect(find.byType(TableColumnResizer), findsNothing);
-    expect(find.text('12:00:199'), findsOneWidget);
+    expect(find.text('11:53:19'), findsOneWidget);
   });
 
   testWidgets('a wide window narrows the logs to a level from its tab', (
@@ -186,10 +194,10 @@ void main() {
     container
         .read(logsProvider.notifier)
         .add(
-          const Log(
+          Log(
             logLevel: LogLevel.error,
             payload: 'broken',
-            dateTime: '2024-01-01 12:01:00',
+            dateTime: DateTime(2024, 1, 1, 12, 1),
           ),
         );
     await tester.pump(const Duration(milliseconds: 301));
@@ -204,6 +212,35 @@ void main() {
     final header = tester.getRect(find.byType(TableColumnResizer));
     final row = tester.getRect(find.byType(LogItem));
     expect(row.top - header.bottom, closeTo(2, 1));
+  });
+
+  testWidgets('a dragged column edge moves the rows without building them', (
+    tester,
+  ) async {
+    await pumpLogsView(tester, viewSize: const Size(1400, 1000));
+    final cells = find.descendant(
+      of: find.byType(LogItem),
+      matching: find.byType(LayoutId),
+    );
+    double contentStart() => tester.getTopLeft(cells.at(3)).dx;
+    final before = contentStart();
+    final resizer = find.byType(TableColumnResizer);
+    void drag(double delta) =>
+        tester.widget<TableColumnResizer>(resizer).onResize(2, delta);
+
+    final rebuilds = await rebuildsDuring(() async {
+      for (var i = 0; i < 5; i++) {
+        drag(10);
+        await tester.pump();
+      }
+    });
+    expect(rebuilds[LogItem], isNull);
+    expect(rebuilds[TableCells], isNull);
+    expect(contentStart(), before + 50);
+
+    tester.widget<TableColumnResizer>(resizer).onReset();
+    await tester.pump();
+    expect(contentStart(), before);
   });
 
   testWidgets('the menu sets the Core log level', (tester) async {
@@ -262,11 +299,11 @@ void main() {
         matching: find.widgetWithText(SelectableText, 'log 199'),
       );
       expect(message, findsOneWidget);
-      expect(find.text('2024-01-01 12:00:199'), findsWidgets);
+      expect(find.text('2024-01-01 11:53:19'), findsWidgets);
 
       await tester.tap(find.byTooltip('Copy'));
       await tester.pump();
-      expect(copied, '2024-01-01 12:00:199 [info] log 199');
+      expect(copied, '2024-01-01 11:53:19 [info] log 199');
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     });
@@ -301,40 +338,33 @@ void main() {
 
       await tester.tap(find.byTooltip('Copy'));
       await tester.pump();
-      expect(copied, '2024-01-01 12:00:199 [info] log 199');
+      expect(copied, '2024-01-01 11:53:19 [info] log 199');
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     });
   });
 
-  group('LogListController', () {
+  group('LogFeed', () {
     final logs = seedLogs();
 
-    test('keeps trimmed logs while auto scroll is off', () {
-      final controller = LogListController();
-      addTearDown(controller.dispose);
-      controller.setLogs(logs.sublist(0, 100));
-      controller.setAutoScrollToEnd(false);
+    LogFeed heldFeed() {
+      final feed = LogFeed()
+        ..offer(logs.sublist(0, 100))
+        ..following = false
+        ..offer(logs.sublist(10, 110));
+      addTearDown(feed.dispose);
+      return feed;
+    }
 
-      controller.setLogs(logs.sublist(10, 110));
-
-      expect(controller.value.logs, logs.sublist(0, 110));
+    test('keeps trimmed logs while not following', () {
+      expect(heldFeed().items, logs.sublist(0, 110));
     });
 
-    test('resume replaces the retained logs and follows the end', () {
-      final controller = LogListController();
-      addTearDown(controller.dispose);
-      controller.setLogs(logs.sublist(0, 100));
-      controller.setAutoScrollToEnd(false);
-      controller.setLogs(logs.sublist(10, 110));
-
-      final latest = logs.sublist(20, 120);
-      controller.resumeAutoScrollToEnd(latest);
-
-      expect(controller.value.autoScrollToEnd, isTrue);
-      expect(controller.value.logs, latest);
-      controller.setLogs(logs.sublist(30, 130));
-      expect(controller.value.logs, logs.sublist(30, 130));
+    test('takes the logs as they are once it follows again', () {
+      final feed = heldFeed()
+        ..following = true
+        ..offer(logs.sublist(20, 120));
+      expect(feed.items, logs.sublist(20, 120));
     });
   });
 
@@ -342,7 +372,7 @@ void main() {
     await pumpLogsView(tester);
     final notifier = container.read(logsProvider.notifier);
     for (var i = logCount; i < maxLogsLength; i++) {
-      notifier.add(Log(payload: 'log $i', dateTime: '2024-01-01 12:00:00'));
+      notifier.add(Log(payload: 'log $i', dateTime: DateTime(2024, 1, 1, 12)));
     }
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
@@ -354,7 +384,7 @@ void main() {
       }
     };
     addTearDown(() => debugOnRebuildDirtyWidget = null);
-    notifier.add(const Log(payload: 'new', dateTime: '2024-01-01 12:00:00'));
+    notifier.add(Log(payload: 'new', dateTime: DateTime(2024, 1, 1, 12)));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
     debugOnRebuildDirtyWidget = null;
@@ -373,7 +403,7 @@ void main() {
 
     container
         .read(logsProvider.notifier)
-        .add(const Log(payload: 'away', dateTime: '2024-01-01 12:00:00'));
+        .add(Log(payload: 'away', dateTime: DateTime(2024, 1, 1, 12)));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
     expect(find.text('away', skipOffstage: false), findsNothing);
@@ -382,6 +412,55 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('away'), findsOneWidget);
+  });
+
+  testWidgets('a page brought back takes the logs it missed once it is still, '
+      'and those that land as it moves with them', (tester) async {
+    final active = ValueNotifier(true);
+    addTearDown(active.dispose);
+    await pumpLogsView(tester, active: active);
+    final navigator = Navigator.of(tester.element(find.byType(LogsView)));
+    void add(String payload) => container
+        .read(logsProvider.notifier)
+        .add(Log(payload: payload, dateTime: DateTime(2024, 1, 1, 12)));
+    active.value = false;
+    await tester.pump();
+    add('away');
+    await tester.pump(const Duration(milliseconds: 400));
+
+    navigator.didStartUserGesture();
+    active.value = true;
+    await tester.pump();
+    add('moving');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.text('away'), findsNothing);
+    expect(find.text('moving'), findsNothing);
+
+    navigator.didStopUserGesture();
+    await tester.pumpAndSettle();
+    expect(find.text('away'), findsOneWidget);
+    expect(find.text('moving'), findsOneWidget);
+  });
+
+  testWidgets('a page left with a refresh due drops it, and the next page '
+      'waits for none', (tester) async {
+    await pumpLogsView(tester);
+    final notifier = container.read(logsProvider.notifier);
+    notifier.add(Log(payload: 'due', dateTime: DateTime(2024, 1, 1, 12)));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: LogsView()),
+      ),
+    );
+    notifier.add(Log(payload: 'next', dateTime: DateTime(2024, 1, 1, 12)));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('next'), findsOneWidget);
   });
 
   testWidgets('a paused page off screen still takes the logs, so none go '
@@ -404,7 +483,7 @@ void main() {
         notifier.add(
           Log(
             payload: 'new ${batch * 600 + i}',
-            dateTime: '2024-01-01 12:01:00',
+            dateTime: DateTime(2024, 1, 1, 12, 1),
           ),
         );
       }

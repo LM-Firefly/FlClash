@@ -2,7 +2,6 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/views/config/scripts.dart';
 import 'package:fl_clash/views/profiles/extend/script.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -71,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows no script and the configure entry', (tester) async {
+  testWidgets('shows no script', (tester) async {
     container = buildContainer(
       scripts: [_script(10, 'alpha'), _script(11, 'beta')],
     );
@@ -80,21 +79,6 @@ void main() {
 
     expect(find.text(currentAppLocalizations.none), findsOneWidget);
     expect(find.text('alpha'), findsNothing);
-    expect(
-      find.text(currentAppLocalizations.goToConfigureScript),
-      findsOneWidget,
-    );
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the configure row opens the scripts', (tester) async {
-    container = buildContainer(scripts: [_script(10, 'alpha')]);
-
-    await pumpScriptContent(tester);
-    await tester.tap(find.text(currentAppLocalizations.goToConfigureScript));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ScriptsView), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

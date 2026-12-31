@@ -1,7 +1,11 @@
 import 'dart:async';
 
+import 'package:bridge/bridge.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/core/tunnel/host.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/config.dart' show ThemeProps;
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/foundation.dart';
@@ -9,9 +13,19 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 
+String startupErrorText(Object error) => switch (error) {
+  HostFailure(fault: final fault?, :final reason) => '${fault.name}: $reason',
+  HostFailure(:final reason) => reason,
+  _ => '$error',
+};
+
 class InitErrorApp extends StatelessWidget {
   final Object error;
   final StackTrace stack;
+
+  /// Null unless the settings are damaged, which is asked about first.
+  final bool? resetKeepsProfiles;
+  final AsyncCallback onResetSettings;
   final AsyncCallback onClearData;
   final AsyncCallback onExit;
 
@@ -19,15 +33,39 @@ class InitErrorApp extends StatelessWidget {
     super.key,
     required this.error,
     required this.stack,
+    required this.resetKeepsProfiles,
+    required this.onResetSettings,
     required this.onClearData,
     required this.onExit,
   });
+
+  @override
+  Widget build(BuildContext context) {
+    return _EarlyApp(
+      home: InitErrorScreen(
+        error: error,
+        stack: stack,
+        resetKeepsProfiles: resetKeepsProfiles,
+        onResetSettings: onResetSettings,
+        onClearData: onClearData,
+        onExit: onExit,
+      ),
+    );
+  }
+}
+
+/// Before there are settings to look like.
+class _EarlyApp extends StatelessWidget {
+  final Widget home;
+
+  const _EarlyApp({required this.home});
 
   ThemeData _theme(Brightness brightness) {
     return ThemeData(
       colorScheme: seededColorScheme(
         seedColor: const Color(defaultPrimaryColor),
         brightness: brightness,
+        style: const ThemeProps().colorStyle,
       ),
     );
   }
@@ -45,19 +83,66 @@ class InitErrorApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      home: InitErrorScreen(
-        error: error,
-        stack: stack,
-        onClearData: onClearData,
-        onExit: onExit,
-      ),
+      home: home,
     );
   }
+}
+
+/// While the host copies the data of an installed FlClash.
+class CopyingApp extends StatelessWidget {
+  final VoidCallback onExit;
+
+  const CopyingApp({super.key, required this.onExit});
+
+  @override
+  Widget build(BuildContext context) => _EarlyApp(
+    home: Builder(
+      builder: (context) => Surface(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 20,
+                    children: [
+                      const ActivityIndicator.page(),
+                      Text(
+                        context.appLocalizations.portableCopying,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyle.subheadline.of(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            _ErrorActionBar(
+              maxWidth: double.infinity,
+              children: [
+                ElasticButton(
+                  child: FilledButton(
+                    onPressed: onExit,
+                    child: Text(context.appLocalizations.exit),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class InitErrorScreen extends StatefulWidget {
   final Object error;
   final StackTrace stack;
+  final bool? resetKeepsProfiles;
+  final AsyncCallback onResetSettings;
   final AsyncCallback onClearData;
   final AsyncCallback onExit;
 
@@ -65,6 +150,8 @@ class InitErrorScreen extends StatefulWidget {
     super.key,
     required this.error,
     required this.stack,
+    required this.resetKeepsProfiles,
+    required this.onResetSettings,
     required this.onClearData,
     required this.onExit,
   });
@@ -79,6 +166,16 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
   final _notice = ValueNotifier<({String text, bool visible})?>(null);
   Timer? _noticeTimer;
   bool _isExiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.resetKeepsProfiles case final keepsProfiles?) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_askToReset(keepsProfiles)),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -97,7 +194,7 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
 
   Future<void> _copyDetails() async {
     final text =
-        '=== ERROR ===\n${widget.error}\n\n'
+        '=== ERROR ===\n${startupErrorText(widget.error)}\n\n'
         '=== STACK TRACE ===\n${widget.stack}';
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) {
@@ -106,46 +203,51 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
     _showNotice(context.appLocalizations.copySuccess);
   }
 
-  Future<bool> _confirmClearData() async {
+  Future<void> _askToReset(bool keepsProfiles) async {
     final appLocalizations = context.appLocalizations;
-    final res = await dialogs.showCommonDialog<bool>(
+    final confirmed = await dialogs.showMessage(
       context: context,
-      child: Builder(
-        builder: (context) {
-          return AlertDialog(
-            title: appLocalizations.clearData,
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).pop(false);
-                },
-                child: Text(appLocalizations.cancel),
-              ),
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).pop(true);
-                },
-                child: Text(appLocalizations.confirm),
-              ),
-            ],
-            child: Text(appLocalizations.clearDataAndExitTip),
-          );
-        },
+      dismissible: false,
+      message: TextSpan(
+        text: keepsProfiles
+            ? appLocalizations.settingsDamaged
+            : appLocalizations.settingsDamagedWithProfiles,
       ),
     );
-    return res == true;
+    if (!mounted) {
+      return;
+    }
+    await _exitAfter(() async {
+      if (confirmed == true) {
+        await widget.onResetSettings();
+      }
+    }, failed: appLocalizations.resetSettingsFailed);
   }
 
   Future<void> _clearData() async {
-    if (!await _confirmClearData() || !mounted) {
-      return;
-    }
     final appLocalizations = context.appLocalizations;
+    final confirmed = await dialogs.showMessage(
+      context: context,
+      title: appLocalizations.clearData,
+      message: TextSpan(text: appLocalizations.clearDataAndExitTip),
+    );
+    if (confirmed == true && mounted) {
+      await _exitAfter(
+        widget.onClearData,
+        failed: appLocalizations.clearDataFailed,
+      );
+    }
+  }
+
+  Future<void> _exitAfter(
+    AsyncCallback run, {
+    required String Function(Object detail) failed,
+  }) async {
     setState(() {
       _isExiting = true;
     });
     try {
-      await widget.onClearData();
+      await run();
     } catch (error) {
       if (!mounted) {
         return;
@@ -153,7 +255,7 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
       setState(() {
         _isExiting = false;
       });
-      _showNotice(appLocalizations.clearDataFailed('$error'));
+      _showNotice(failed('$error'));
       return;
     }
     await widget.onExit();
@@ -164,6 +266,28 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
       _isExiting = true;
     });
     await widget.onExit();
+  }
+
+  /// The data is another app's, not there yet, or fine on a disk that takes
+  /// nothing more, or clearing it takes the originals not put back with it. An
+  /// app signed without its group reaches none.
+  bool get _mayClearData => switch (widget.error) {
+    HostFailure(fault: _?) => false,
+    CoreMethodException(details: {'target': 'disk'}) => false,
+    CoreMethodException(code: 'not_put_back') => false,
+    NoSharedDirectoryException() => false,
+    _ => true,
+  };
+
+  Widget _clearDataButton() {
+    return ElasticButton(
+      child: TextButton.icon(
+        onPressed: _isExiting ? null : _clearData,
+        style: ButtonStyle.from(foregroundColor: context.colorScheme.error),
+        icon: const GlyphIcon(AppGlyphs.broom, size: 18),
+        label: Text(context.appLocalizations.clearData),
+      ),
+    );
   }
 
   @override
@@ -216,7 +340,7 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                appLocalizations.initFailedTip,
+                                _tip(widget.error, appLocalizations),
                                 style: AppTextStyle.subheadline
                                     .of(context)
                                     .copyWith(
@@ -227,7 +351,7 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
                               const SizedBox(height: 28),
                               _ErrorSection(
                                 label: appLocalizations.errorDetails,
-                                text: widget.error.toString(),
+                                text: startupErrorText(widget.error),
                                 backgroundColor: colorScheme.errorContainer,
                                 style: AppTextStyle.subheadline
                                     .of(context, emphasized: true)
@@ -267,14 +391,7 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
             _ErrorActionBar(
               maxWidth: _maxContentWidth,
               children: [
-                ElasticButton(
-                  child: TextButton.icon(
-                    onPressed: _isExiting ? null : _clearData,
-                    style: ButtonStyle.from(foregroundColor: colorScheme.error),
-                    icon: const GlyphIcon(AppGlyphs.broom, size: 18),
-                    label: Text(appLocalizations.clearData),
-                  ),
-                ),
+                if (_mayClearData) _clearDataButton(),
                 ElasticButton(
                   child: OutlinedButton.icon(
                     onPressed: _copyDetails,
@@ -296,6 +413,23 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
     );
   }
 }
+
+String _tip(Object error, AppLocalizations l10n) => switch (error) {
+  HostFailure(fault: final fault?) => switch (fault) {
+    HostFault.notWritable => l10n.portableNotWritable,
+    HostFault.inUse => l10n.portableInUse,
+    HostFault.notCopied => l10n.portableNotCopied,
+    HostFault.notItsApp => l10n.initFailedTip,
+  },
+  CoreMethodException(details: {'target': 'disk'}, :final message) =>
+    l10n.storageFailed(message),
+  CoreMethodException(details: {'target': 'erase'}, :final message) =>
+    l10n.settingsNotCleared(message),
+  CoreMethodException(code: 'not_put_back', :final message) =>
+    l10n.filesNotPutBack(message),
+  NoSharedDirectoryException() => l10n.noSharedDirectory,
+  _ => l10n.initFailedTip,
+};
 
 class _Notice extends StatelessWidget {
   const _Notice({required this.notice});

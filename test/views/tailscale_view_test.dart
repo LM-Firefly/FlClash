@@ -2,18 +2,10 @@ import 'dart:async';
 
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/models/models.dart'
-    show
-        Tailscale,
-        TailscaleInbound,
-        Profile,
-        ProfileOverrides,
-        SetupState,
-        CoreOptions,
-        TunDisabled;
+    show Tailscale, TailscaleInbound, Profile, ProfileOverrides;
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/ui/scaffold/scaffold.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/tailscale.dart';
@@ -24,43 +16,65 @@ import 'package:prism_ui/prism_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../helpers/core_mocks.dart';
+import '../helpers/host.dart';
+import '../helpers/shown_run.dart';
 import '../helpers/test_profiles.dart';
 import '../helpers/test_app.dart';
-import '../helpers/applied.dart';
 
-void _apply(ProviderContainer scoped, Tailscale active) {
-  globalState.appliedConfig = AppliedRunning(appliedKey, (
-    counts: (groups: 0, proxies: 0, rules: 0),
-    inputs: (
-      const SetupState(
-        profileId: null,
-        profileLastUpdateDate: null,
-        profileType: ProfileType.file,
-        rules: [],
-        proxyGroups: [],
-        addedRules: [],
-        script: null,
-        overrides: ProfileOverrides(),
-      ),
-      scoped.read(configInputsProvider).copyWith(tailscale: active),
-      const CoreOptions(testUrl: 'https://example.org'),
-    ),
-  ));
-}
+void _apply(ProviderContainer scoped) =>
+    (scoped.read(runStateProvider.notifier) as ShownRun).show({
+      'core': 'connected',
+      'session': 1,
+      'tailnet_applied': true,
+    });
+
+const JsonMap _question = {
+  'phase': 'running',
+  'disabling': false,
+  'new_identity': false,
+  'ground': 'as asked',
+  'node': ['work', 'me'],
+};
+
+/// Asks about each change before it is written.
+void _askFirst() => widgetStore.run.answers['tailnet.change'] = (params) {
+  final agreed = params['agreed'] != null;
+  return {'written': agreed, 'question': agreed ? null : _question};
+};
+
+void _writeAtOnce() => widgetStore.run.answers['tailnet.change'] = (_) => {
+  'written': true,
+  'question': null,
+};
+
+/// What was asked of the host, without what the page saw.
+List<JsonMap> _changes() => [
+  for (final (method, params) in widgetStore.calls)
+    if (method.startsWith('tailnet.'))
+      {...params! as JsonMap, 'method': method}..remove('seen'),
+];
+
+JsonMap _change(JsonMap what, {JsonMap? agreed}) => {
+  'method': 'tailnet.change',
+  ...what,
+  'agreed': ?agreed,
+};
 
 class _ExitSelection extends TailnetExit {
-  final selected = <String?>[];
+  final selected = <(String?, String, String?)>[];
 
   @override
-  Future<void> select(MeshPeer? peer) async => selected.add(peer?.id);
+  Future<void> select(
+    Tailscale seen,
+    MeshStatus status,
+    MeshPeer? peer,
+  ) async => selected.add((status.own?.id, status.name, peer?.id));
 }
 
 void main() {
   late CoreMocks core;
   setUp(() {
     core = coreMocks();
-    final old = globalState.appliedConfig;
-    addTearDown(() => globalState.appliedConfig = old);
   });
 
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -68,7 +82,7 @@ void main() {
   Future<ProviderContainer> pumpView(
     WidgetTester tester, {
     List<Override> overrides = const [],
-    Widget view = const TailscaleView(isAndroid: true),
+    Widget view = const TailscaleView(isMobile: true),
   }) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
@@ -79,6 +93,7 @@ void main() {
       overrides: [
         tailnetDefaultHostnameProvider.overrideWith((_) async => 'mi-11'),
         coreHandlerProvider.overrideWithValue(core.controller),
+        runStateProvider.overrideWith(ShownRun.new),
         ...overrides,
       ],
     );
@@ -105,7 +120,7 @@ void main() {
   testWidgets('the TUN off note follows the saved TUN option', (tester) async {
     final container = await pumpView(
       tester,
-      view: const TailscaleView(isAndroid: false),
+      view: const TailscaleView(isMobile: false),
     );
     final note = find.text(
       tester
@@ -116,11 +131,6 @@ void main() {
     container
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith.tun(enable: true));
-    await tester.pumpAndSettle();
-    expect(note, findsNothing);
-
-    container.read(tunAuthorizationStateProvider.notifier).value =
-        const TunDisabled();
     await tester.pumpAndSettle();
     expect(note, findsNothing);
   });
@@ -200,9 +210,10 @@ void main() {
     expect(find.text('Upstream proxy'), findsOneWidget);
   });
 
-  testWidgets(
+  hostWidgets(
     'Tailscale upstream honours cancellation, A-B-A, missing and clear',
     (tester) async {
+      _writeAtOnce();
       const a = Profile(
         id: 1,
         autoUpdateDuration: Duration.zero,
@@ -232,23 +243,27 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      String? saved(int id) =>
-          c.read(profileProvider(id))?.overrides.tailscaleDialerProxy;
+      JsonMap dialer(String? name) => _change({
+        'dialer': {'profile': 1, 'seen': 'Lost', 'name': ?name},
+      });
+      final l = currentAppLocalizations;
       await tap('Upstream proxy');
+      await tap(l.proxyGroup);
+      await tap(l.proxies);
       expect(find.text('select'), findsOneWidget);
       expect(find.text('ss'), findsOneWidget);
       final current = c.read(currentProfileIdProvider.notifier);
       current.value = 2;
       current.value = 1;
       await tap('Node');
-      expect(saved(1), 'Lost');
+      expect(_changes(), isEmpty);
       await tap('Upstream proxy');
+      await tap(l.proxyGroup);
       await tap('Group');
-      expect(saved(1), 'Group');
-      expect(saved(2), isNull);
+      expect(_changes(), [dialer('Group')]);
       await tap('Upstream proxy');
       await tap('Direct');
-      expect(saved(1), isNull);
+      expect(_changes(), [dialer('Group'), dialer(null)]);
     },
   );
 
@@ -317,60 +332,14 @@ void main() {
     expect(find.text(authKey), findsNothing);
   });
 
-  testWidgets(
-    'only a running persistent node with its own key warns about retirement',
-    (tester) async {
-      final container = await pumpView(
-        tester,
-        overrides: [
-          tailscaleSettingProvider.overrideWithBuild(
-            (_, _) => const Tailscale(enable: true),
-          ),
-          tailnetStatusProvider.overrideWith(
-            (_) => Stream.value(const MeshStatus(state: MeshState.running)),
-          ),
-        ],
-      );
-      for (final (authKey, ephemeral, told) in [
-        ('', false, false),
-        ('active', false, true),
-        ('active', true, false),
-      ]) {
-        container
-            .read(tailscaleSettingProvider.notifier)
-            .update(
-              (s) => s.copyWith(authKey: told ? '' : 'saved', ephemeral: told),
-            );
-        _apply(
-          container,
-          Tailscale(enable: true, authKey: authKey, ephemeral: ephemeral),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Sign out'));
-        await tester.pumpAndSettle();
-        expect(
-          find.textContaining('leaves the tailnet', findRichText: true),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('auth key won’t be used', findRichText: true),
-          told ? findsOneWidget : findsNothing,
-        );
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
-      }
-    },
-  );
-
   for (final menu in [false, true]) {
-    testWidgets(
+    hostWidgets(
       '${menu ? 'exit menu' : 'sign out'} follows the local registration through peer updates',
       (tester) async {
         const active = Tailscale(enable: true, authKey: 'active');
         final events = StreamController<MeshStatus>.broadcast();
         addTearDown(events.close);
         final exit = _ExitSelection();
-        when(() => core.api.logoutTailnet()).thenAnswer((_) async {});
         when(
           () => core.api.tailnetStatus(),
         ).thenAnswer((_) async => const MeshStatus(state: MeshState.running));
@@ -378,7 +347,7 @@ void main() {
           tester,
           view: menu
               ? const TailnetView()
-              : const TailscaleView(isAndroid: true),
+              : const TailscaleView(isMobile: true),
           overrides: [
             tailscaleSettingProvider.overrideWithBuild((_, _) => active),
             tailnetStatusProvider.overrideWith((_) => events.stream),
@@ -386,7 +355,7 @@ void main() {
             tailnetExitProvider.overrideWith(() => exit),
           ],
         );
-        _apply(scoped, active);
+        _apply(scoped);
         Future<void> report(String node, String network, bool online) async {
           events.add(
             MeshStatus(
@@ -427,18 +396,49 @@ void main() {
           );
           await tester.pumpAndSettle();
           if (menu) {
-            expect(exit.selected, allowed ? ['r'] : isEmpty);
-          } else if (allowed) {
-            verify(() => core.api.logoutTailnet()).called(1);
+            // Judged by the host, against the node the choice was made on.
+            expect(exit.selected.toSet(), {('me', 'work', 'r')});
           } else {
-            verifyNever(() => core.api.logoutTailnet());
+            expect(
+              widgetStore.given('tailnet.logout'),
+              hasLength(allowed ? 1 : 0),
+            );
           }
         }
       },
     );
   }
 
-  testWidgets('a changed registration revokes sign out confirmation', (
+  for (final (authKey, told) in [
+    ('', 'This device leaves the tailnet until you sign in again.'),
+    (
+      'secret',
+      'This device leaves the tailnet until you sign in again.\n'
+          'The auth key is kept.',
+    ),
+  ]) {
+    final which = authKey.isEmpty ? 'without a key' : 'with a key';
+    hostWidgets('sign out says what becomes of the key ($which)', (
+      tester,
+    ) async {
+      final active = Tailscale(enable: true, authKey: authKey);
+      final container = await pumpView(
+        tester,
+        overrides: [
+          tailscaleSettingProvider.overrideWithBuild((_, _) => active),
+          tailnetStatusProvider.overrideWith(
+            (_) => Stream.value(const MeshStatus(state: MeshState.running)),
+          ),
+        ],
+      );
+      _apply(container);
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      expect(find.text(told, findRichText: true), findsOneWidget);
+    });
+  }
+
+  hostWidgets('a changed registration revokes sign out confirmation', (
     tester,
   ) async {
     const active = Tailscale(enable: true, authKey: 'active');
@@ -451,18 +451,24 @@ void main() {
         ),
       ],
     );
-    _apply(container, active);
+    _apply(container);
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
-    _apply(container, active.copyWith(ephemeral: true));
+    container
+        .read(tailscaleSettingProvider.notifier)
+        .update((s) => s.copyWith(ephemeral: true));
     await tester.tap(find.text('Sign out').last);
     await tester.pumpAndSettle();
-    verifyNever(() => core.api.logoutTailnet());
+    expect(widgetStore.given('tailnet.logout'), isEmpty);
   });
 
-  testWidgets(
+  hostWidgets(
     'tap and drag both wait for approval without rebuilding the settings page',
     (tester) async {
+      _askFirst();
+      const change = {
+        'set': {'acceptRoutes': true},
+      };
       const active = Tailscale(enable: true, hostname: 'desk');
       final events = StreamController<MeshStatus>.broadcast();
       addTearDown(events.close);
@@ -473,26 +479,26 @@ void main() {
           tailnetStatusProvider.overrideWith((_) => events.stream),
         ],
       );
-      _apply(scoped, active);
+      _apply(scoped);
       events.add(const MeshStatus(state: MeshState.running));
       await tester.pumpAndSettle();
       final title = find.text('Accept subnet routes');
       await tester.tap(title);
       await tester.pumpAndSettle();
       expect(find.text('Change and reconnect'), findsOneWidget);
-      expect(scoped.read(tailscaleSettingProvider), active);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(scoped.read(tailscaleSettingProvider), active);
+      expect(_changes(), [_change(change)]);
       await tester.drag(find.byType(Switch).at(2), const Offset(60, 0));
       await tester.pumpAndSettle();
       expect(find.text('Change and reconnect'), findsOneWidget);
       await tester.tap(find.text('Change and reconnect'));
       await tester.pumpAndSettle();
-      expect(
-        scoped.read(tailscaleSettingProvider),
-        active.copyWith(acceptRoutes: true),
-      );
+      expect(_changes(), [
+        _change(change),
+        _change(change),
+        _change(change, agreed: _question),
+      ]);
       expect(
         find.textContaining('192.168.0.0/16', findRichText: true),
         findsNothing,
@@ -504,7 +510,7 @@ void main() {
       addTearDown(() => debugOnRebuildDirtyWidget = null);
       scoped
           .read(tailscaleSettingProvider.notifier)
-          .update((s) => s.copyWith(acceptRoutes: false));
+          .update((s) => s.copyWith(acceptRoutes: true));
       await tester.pumpAndSettle();
       events.add(
         const MeshStatus(
@@ -518,9 +524,13 @@ void main() {
     },
   );
 
-  testWidgets('an auth key stays masked and only changes after approval', (
+  hostWidgets('an auth key stays masked and only changes after approval', (
     tester,
   ) async {
+    _askFirst();
+    const change = {
+      'set': {'authKey': 'replacement'},
+    };
     const saved = Tailscale(enable: true, hostname: 'desk', authKey: 'old');
     final scoped = await pumpView(
       tester,
@@ -531,7 +541,7 @@ void main() {
         ),
       ],
     );
-    _apply(scoped, saved);
+    _apply(scoped);
     await tester.tap(find.text('Auth key'));
     await tester.pumpAndSettle();
     expect(
@@ -541,25 +551,23 @@ void main() {
     await tester.enterText(find.byType(EditableText), '  replacement  ');
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
-    expect(scoped.read(tailscaleSettingProvider), saved);
+    expect(_changes(), [_change(change)]);
     expect(
       find.textContaining('replacement', findRichText: true),
       findsNothing,
     );
     await tester.tap(find.text('Change and reconnect'));
     await tester.pumpAndSettle();
-    expect(
-      scoped.read(tailscaleSettingProvider),
-      saved.copyWith(authKey: 'replacement'),
-    );
+    expect(_changes(), [_change(change), _change(change, agreed: _question)]);
     expect(find.text('••••••••'), findsOneWidget);
   });
 
-  testWidgets(
+  hostWidgets(
     'offline clear edits only the saved exit without sending an RPC',
     (tester) async {
+      _writeAtOnce();
       const saved = Tailscale(hostname: 'desk', exitNode: '100.64.0.2');
-      final scoped = await pumpView(
+      await pumpView(
         tester,
         view: const TailnetView(),
         overrides: [
@@ -568,10 +576,11 @@ void main() {
       );
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
-      expect(
-        scoped.read(tailscaleSettingProvider),
-        saved.copyWith(exitNode: ''),
-      );
+      expect(_changes(), [
+        _change({
+          'set': {'exitNode': ''},
+        }),
+      ]);
     },
   );
 }

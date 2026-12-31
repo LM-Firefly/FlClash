@@ -27,6 +27,7 @@ import '../helpers/test_profiles.dart';
 
 const _paneSize = Size(1400, 1000);
 const _narrowSize = Size(600, 1000);
+const _timedOut = 'dns exchange timed out';
 
 DnsQuery _dnsQuery(
   String domain, {
@@ -38,20 +39,19 @@ DnsQuery _dnsQuery(
   String rcode = 'NOERROR',
   String error = '',
   int delay = 12,
-}) {
-  return DnsQuery(
-    domain: domain,
-    type: type,
-    initiator: initiator,
-    upstream: upstream,
-    cached: cached,
-    answers: answers,
-    rcode: rcode,
-    error: error,
-    delay: delay,
-    time: DateTime.utc(2026, 9, 18, 4, 30),
-  );
-}
+}) => DnsQuery(
+  domain: domain,
+  type: type,
+  initiator: initiator,
+  upstream: upstream,
+  cached: cached,
+  answers: answers,
+  rcode: rcode,
+  error: error,
+  timedOut: error == _timedOut,
+  delay: delay,
+  time: DateTime.utc(2026, 9, 18, 4, 30),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -164,12 +164,7 @@ void main() {
         answers: const [],
         rcode: 'NXDOMAIN',
       ),
-      _dnsQuery(
-        'timeout.test',
-        answers: const [],
-        rcode: '',
-        error: 'i/o timeout',
-      ),
+      _dnsQuery('timeout.test', answers: const [], rcode: '', error: _timedOut),
     ]);
 
     await pumpDnsQueries(tester, size: _narrowSize);
@@ -186,7 +181,7 @@ void main() {
       ]),
     );
     expect(find.text('NXDOMAIN'), findsNothing);
-    expect(find.text('i/o timeout'), findsNothing);
+    expect(find.text(_timedOut), findsNothing);
     expect(find.text('12 ms'), findsNWidgets(4));
 
     await teardownView(tester);
@@ -307,7 +302,7 @@ void main() {
     seedDnsQueries([
       _dnsQuery('alpha.test'),
       _dnsQuery('missing.test', rcode: 'NXDOMAIN', answers: const []),
-      _dnsQuery('timeout.test', error: 'i/o timeout', answers: const []),
+      _dnsQuery('timeout.test', error: _timedOut, answers: const []),
     ]);
 
     await pumpDnsQueries(tester);
@@ -733,12 +728,7 @@ void main() {
     tester,
   ) async {
     seedDnsQueries([
-      _dnsQuery(
-        'timeout.test',
-        answers: const [],
-        rcode: '',
-        error: 'i/o timeout',
-      ),
+      _dnsQuery('timeout.test', answers: const [], rcode: '', error: _timedOut),
     ]);
 
     await pumpDnsQueries(tester);
@@ -753,7 +743,7 @@ void main() {
     expect(errorHeader, findsOneWidget);
     final errorText = find.descendant(
       of: find.byType(DnsQueryDetailView),
-      matching: find.text('i/o timeout'),
+      matching: find.text(_timedOut),
     );
     final errorRow = find.ancestor(
       of: errorText,
@@ -806,14 +796,9 @@ void main() {
         'Blocked by a rule',
         'REFUSED',
       ),
-      _dnsQuery(
-        'slow.test',
-        answers: const [],
-        rcode: '',
-        error: 'context deadline exceeded',
-      ): (
+      _dnsQuery('slow.test', answers: const [], rcode: '', error: _timedOut): (
         'Query timed out',
-        'context deadline exceeded',
+        _timedOut,
       ),
       _dnsQuery(
         'tls.test',

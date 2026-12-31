@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/switch.dart';
 
+import '../helpers/record_host.dart';
 import '../helpers/test_app.dart';
 
 ProviderContainer _containerFor(WidgetTester tester) {
@@ -58,16 +59,20 @@ void main() {
     expect(tester.takeException(), null);
   });
 
-  testWidgets('logs test fills the log buffer', (tester) async {
+  testWidgets('logs test gives the host lines to keep', (tester) async {
+    final host = RecordHost();
     final container = _containerFor(tester);
     await _pumpDeveloperView(tester, container);
-
-    expect(container.read(logsProvider).list, isEmpty);
 
     await tester.tap(find.text(currentAppLocalizations.logsTest));
     await tester.pumpAndSettle();
 
-    expect(container.read(logsProvider).list, isNotEmpty);
+    expect(host.logged, hasLength(1000));
+    expect(host.logged.last, {
+      'level': 'info',
+      'time': isA<int>(),
+      'text': startsWith('[999]'),
+    });
     expect(tester.takeException(), null);
   });
 

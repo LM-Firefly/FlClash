@@ -79,8 +79,9 @@ void main() {
     );
   });
 
-  testWidgets('loads as the push starts, shows its spinner from the first '
-      'frame and mounts the editor once the route settles', (tester) async {
+  testWidgets('loads as the push starts and moves in with the editor mounted', (
+    tester,
+  ) async {
     late BuildContext home;
     await tester.pumpWidget(
       TestApp(
@@ -117,25 +118,19 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(ActivityIndicator, skipOffstage: false), findsOneWidget);
-
-    await tester.pump(const Duration(milliseconds: 50));
-
-    expect(transition!.status, AnimationStatus.forward);
     expect(loads, 1);
+    expect(find.byType(CodeForge, skipOffstage: false), findsNothing);
 
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pump(const Duration(milliseconds: 16));
-    expect(transition!.status, AnimationStatus.forward);
-    expect(find.byType(CodeForge), findsNothing);
-    expect(find.byType(ActivityIndicator), findsOneWidget);
-
-    await tester.pump(minimumLoadingDuration);
-    await settle(tester, 12);
+    expect(transition!.value, 0);
     expect(find.byType(CodeForge), findsOneWidget);
     expect(find.byType(ActivityIndicator), findsNothing);
+
+    await settle(tester, 12);
+    expect(transition!.isCompleted, isTrue);
   });
 
   for (final readOnly in [true, false]) {
@@ -425,12 +420,12 @@ void main() {
         controller.replaceRange(source.length, source.length, 's');
       } else if (outcome == 'keeps a later composition') {
         expected = 'mode: 你';
-        await tester.pump(minimumLoadingDuration);
+        await tester.pump(const Duration(seconds: 1));
         await tester.pump();
         await replaceRuleDuringEdit(tester, controller);
       } else if (outcome == 'keeps composition') {
         expected = 'mode: rules';
-        await tester.pump(minimumLoadingDuration);
+        await tester.pump(const Duration(seconds: 1));
         await tester.pump();
         await composeDuringEdit(
           tester,
@@ -482,7 +477,7 @@ void main() {
       ),
     );
     await settle(tester, 12);
-    await tester.pump(minimumLoadingDuration);
+    await tester.pump(arrivalHoldLimit);
     await settle(tester, 12);
     final controller = tester
         .widget<CodeForge>(find.byType(CodeForge))
@@ -618,7 +613,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump(minimumLoadingDuration);
+    await tester.pump(arrivalHoldLimit);
     await settle(tester, 12);
     final controller = tester
         .widget<CodeForge>(find.byType(CodeForge))

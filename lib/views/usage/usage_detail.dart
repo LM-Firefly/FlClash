@@ -1,5 +1,7 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/core/error_message.dart';
+import 'package:fl_clash/host/generated/host_api.dart';
+import 'package:fl_clash/models/usage.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
@@ -80,7 +82,7 @@ class UsageDetailSheet extends ConsumerWidget {
         child: error != null
             ? NullStatus(
                 label: l.error,
-                description: '$error',
+                description: userFacingErrorMessage(error, l),
                 illustration: NullStatusIllustration.error,
               )
             : detail == null

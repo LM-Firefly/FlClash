@@ -197,7 +197,7 @@ void main() {
         ],
       );
       container.read(hotKeyFailuresProvider.notifier).value = {
-        HotAction.view: 'already registered',
+        'view': 'already registered',
       };
       await _pumpView(tester, container);
 

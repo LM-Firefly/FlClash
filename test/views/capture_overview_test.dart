@@ -169,7 +169,7 @@ void main() {
             RequestsView(
               httpQuery:
                   query ??
-                  ({before, since, required limit}) async {
+                  ({before, since}) async {
                     reads++;
                     return MitmQueryPage(
                       capturing: true,
@@ -223,7 +223,6 @@ void main() {
       await open(t);
       final a = inPane('a.test'), b = inPane('b.test');
       expect(t.getTopLeft(a).dy, lessThan(t.getTopLeft(b).dy));
-      expect(reads, 0);
       await tap(t, inPane('By traffic'));
       expect(t.getTopLeft(b).dy, lessThan(t.getTopLeft(a).dy));
       for (final (segment, rows, count) in [
@@ -246,7 +245,6 @@ void main() {
         await tap(t, b);
         expect(find.byType(rows), findsNWidgets(count));
       }
-      expect(inPane('HTTP snapshot'), findsOneWidget);
       await close(t);
     },
   );
@@ -255,23 +253,21 @@ void main() {
     'an unread feed is not an empty response and capture off drops the snapshot',
     (t) async {
       capture(true);
-      await open(t);
-      expect(inPane('HTTP not read yet'), findsOneWidget);
+      final first = Completer<MitmQueryPage>();
+      await open(t, query: ({before, since}) => first.future);
+      expect(httpCount('0'), findsNothing);
       expect(overview(find.byType(LineChart)), findsNothing);
-      expect(reads, 0);
-      await tap(t, find.text('HTTP'));
+      first.complete(
+        const MitmQueryPage(capturing: true, version: 1, exchanges: []),
+      );
+      await t.pumpAndSettle();
       expect(httpCount('0'), findsOneWidget);
-      expect(inPane('Capturing'), findsOneWidget);
       container.read(trafficsProvider.notifier).addTraffic(const Traffic());
       await t.pump();
       expect(inPane('Peak 0 B/s'), findsOneWidget);
       capture(false);
       await t.pumpAndSettle();
-      expect(inPane('HTTP capture off'), findsOneWidget);
       expect(httpCount('0'), findsNothing);
-      capture(true);
-      await t.pumpAndSettle();
-      expect(inPane('HTTP not read yet'), findsOneWidget);
       await close(t);
     },
   );
@@ -351,58 +347,49 @@ void main() {
     },
   );
 
-  testWidgets(
-    'a delivered HTTP snapshot stays independent of a lower menu limit',
-    (t) async {
-      capture(true, limit: 2000);
-      await open(
-        t,
-        query: ({before, since, required limit}) async {
-          reads++;
-          final end = before ?? 701;
-          final start = (end - limit).clamp(1, end);
-          return MitmQueryPage(
-            capturing: true,
-            version: 700,
-            held: 700,
-            exchanges: [
-              if (since == null)
-                for (var id = end - 1; id >= start; id--)
-                  _request(id, 'a.test'),
-            ],
-            next: since == null && start > 1 ? start : null,
-          );
-        },
-      );
-      await tap(t, find.text('HTTP'));
-      expect(httpCount('700'), findsOneWidget);
-      await tap(t, find.text('Connections').first);
-      final delivered = reads;
-      await tap(
-        t,
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byGlyph(AppGlyphs.more),
-        ),
-      );
-      await tap(t, find.text(currentAppLocalizations.httpCaptureLimit));
-      await tap(t, find.text('500'));
-      expect(container.read(patchClashConfigProvider).mitm.captureLimit, 500);
-      expect(reads, delivered);
-      expect(inPane('HTTP snapshot'), findsOneWidget);
-      expect(httpCount('700'), findsOneWidget);
-      expect(inPane('700 / 500'), findsNothing);
-      await close(t);
-    },
-  );
+  testWidgets('delivered HTTP records stay as a lower limit is picked', (
+    t,
+  ) async {
+    capture(true, limit: 2000);
+    await open(
+      t,
+      query: ({before, since}) async {
+        reads++;
+        final end = before ?? 701;
+        final start = (end - 64).clamp(1, end);
+        return MitmQueryPage(
+          capturing: true,
+          version: 700,
+          held: 700,
+          exchanges: [
+            if (since == null)
+              for (var id = end - 1; id >= start; id--) _request(id, 'a.test'),
+          ],
+          next: since == null && start > 1 ? start : null,
+        );
+      },
+    );
+    await tap(t, find.text('HTTP'));
+    expect(httpCount('700'), findsOneWidget);
+    await tap(t, find.text('Connections').first);
+    await tap(t, overview(find.byGlyph(AppGlyphs.settings)));
+    await tap(t, find.text('500'));
+    expect(container.read(patchClashConfigProvider).mitm.captureLimit, 500);
+    expect(httpCount('700'), findsOneWidget);
+    await close(t);
+  });
 
   testWidgets(
     'a late capture pass cannot publish across a disable and re-enable',
     (t) async {
       capture(true);
       final pending = Completer<MitmQueryPage>();
-      await open(t, query: ({before, since, required limit}) => pending.future);
-      await tap(t, find.text('HTTP'));
+      await open(
+        t,
+        query: ({before, since}) async => reads++ == 0
+            ? await pending.future
+            : const MitmQueryPage(capturing: true, version: 1, exchanges: []),
+      );
       capture(false);
       await t.pumpAndSettle();
       capture(true);
@@ -414,11 +401,39 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(inPane('HTTP not read yet'), findsOneWidget);
-      expect(httpCount('1'), findsNothing);
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpAndSettle();
+      expect(httpCount('0'), findsOneWidget);
       await close(t);
     },
   );
+
+  testWidgets('the overview takes a connection 300 ms on, once the page is '
+      'still, and drops one due as the page goes', (t) async {
+    seed([_entry(1, 'old.test')]);
+    await open(t);
+    int counted() =>
+        t.widget<CaptureHosts>(find.byType(CaptureHosts)).recent.count;
+    seed([_entry(2, 'next.test')]);
+    await t.pump(const Duration(milliseconds: 299));
+    expect(counted(), 1);
+    await t.pump(const Duration(milliseconds: 1));
+    expect(counted(), 2);
+
+    final navigator = Navigator.of(t.element(find.byType(RequestsView)));
+    navigator.didStartUserGesture();
+    seed([_entry(3, 'moving.test')]);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(counted(), 2);
+    navigator.didStopUserGesture();
+    await t.pumpAndSettle();
+    expect(counted(), 3);
+
+    seed([_entry(4, 'due.test')]);
+    await t.pump(const Duration(milliseconds: 100));
+    await close(t);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets(
     'hidden pages drop the aggregate and catch up once without scanning on a traffic beat',

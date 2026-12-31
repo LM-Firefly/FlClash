@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'theme_color.dart';
+import 'theme_section.dart';
 
 class ThemeTextScaleItem extends ConsumerStatefulWidget {
   const ThemeTextScaleItem({super.key});
@@ -146,71 +147,60 @@ class _ThemeTextScaleItemState extends ConsumerState<ThemeTextScaleItem> {
     final level = context.raisedSurfaceLevel;
     final divisions = ((maxTextScale - minTextScale) / ThemeTextScaleItem._step)
         .round();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InfoHeader(
-          info: Info(
-            label: appLocalizations.textScale,
-            glyph: AppGlyphs.textSize,
+    return InfoSection(
+      info: Info(label: appLocalizations.textScale, glyph: AppGlyphs.textSize),
+      actions: [
+        if (textScale.enable && textScale.scale != 1)
+          themeResetAction(
+            context,
+            onPressed: () => _update((state) => state.copyWith(scale: 1)),
           ),
-          actions: [
-            if (textScale.enable && textScale.scale != 1)
-              themeResetAction(
-                context,
-                onPressed: () => _update((state) => state.copyWith(scale: 1)),
-              ),
-          ],
-        ),
-        Padding(
-          padding: context.listInsets.page(top: infoSectionContentGap),
-          // Bottom up, so the control paints over the card and its lens's
-          // shadow falls on it.
-          child: Column(
-            verticalDirection: VerticalDirection.up,
-            spacing: segmentedControlOverhangY,
-            children: [
-              Container(
-                padding: EdgeInsets.all(
-                  context.listInsets.leading,
-                ).copyWith(bottom: infoSectionContentGap),
-                decoration: ShapeDecoration(
-                  color: level.colorOf(colorScheme),
-                  shape: AppShape.lg,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildPreviewRow(
-                      context,
-                      scale: scale,
-                      percent: percent,
-                      level: level,
-                    ),
-                    const SizedBox(height: 8),
-                    _buildSliderRow(
-                      context,
-                      textScale: textScale,
-                      scale: scale,
-                      percent: percent,
-                      divisions: divisions,
-                    ),
-                  ],
-                ),
-              ),
-              SegmentedControl<bool>(
-                segments: [
-                  (false, appLocalizations.followSystem),
-                  (true, appLocalizations.custom),
-                ],
-                value: textScale.enable,
-                onChanged: (value) =>
-                    _update((state) => state.copyWith(enable: value)),
-              ),
-            ],
-          ),
-        ),
       ],
+      // Bottom up, so the control paints over the card and its lens's
+      // shadow falls on it.
+      child: Column(
+        verticalDirection: VerticalDirection.up,
+        spacing: segmentedControlOverhangY,
+        children: [
+          Container(
+            padding: EdgeInsets.all(
+              context.listInsets.leading,
+            ).copyWith(bottom: infoSectionContentGap),
+            decoration: ShapeDecoration(
+              color: level.colorOf(colorScheme),
+              shape: AppShape.all(AppCorner.listGroup),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildPreviewRow(
+                  context,
+                  scale: scale,
+                  percent: percent,
+                  level: level,
+                ),
+                const SizedBox(height: 8),
+                _buildSliderRow(
+                  context,
+                  textScale: textScale,
+                  scale: scale,
+                  percent: percent,
+                  divisions: divisions,
+                ),
+              ],
+            ),
+          ),
+          SegmentedControl<bool>(
+            segments: [
+              (false, appLocalizations.followSystem),
+              (true, appLocalizations.custom),
+            ],
+            value: textScale.enable,
+            onChanged: (value) =>
+                _update((state) => state.copyWith(enable: value)),
+          ),
+        ],
+      ),
     );
   }
 }

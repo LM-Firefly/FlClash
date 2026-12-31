@@ -267,7 +267,7 @@ void main() {
     const curl = RecordFilter(RecordFacetKind.app, 'curl');
     filtersIn<TrackerInfo, ConnectionStatus>(tester)
       ..addCondition(hidden)
-      ..add(curl);
+      ..replaceAll([curl]);
     await tester.pumpAndSettle();
 
     await reopen(tester);

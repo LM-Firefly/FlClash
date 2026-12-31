@@ -1,13 +1,14 @@
-import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
-import 'package:fl_clash/views/backup_and_restore.dart';
+import 'package:fl_clash/views/web_dav/account_form.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+import '../helpers/local_network.dart';
 import '../helpers/host_scaffold.dart';
 
 const _existing = DAVProps(
@@ -24,6 +26,18 @@ const _existing = DAVProps(
   fileName: 'custom.zip',
 );
 
+class _FakeBackupAction extends BackupAction {
+  static CoreMethodException? refusal;
+
+  @override
+  Future<void> signIn(DAVProps account) async {
+    if (refusal case final refusal?) {
+      throw refusal;
+    }
+    ref.read(davSettingProvider.notifier).update((_) => account);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -31,9 +45,13 @@ void main() {
 
   setUp(() {
     container = ProviderContainer(
-      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        backupActionProvider.overrideWith(_FakeBackupAction.new),
+      ],
     );
     globalState.container = container;
+    _FakeBackupAction.refusal = null;
     container.read(viewSizeProvider.notifier).value = const Size(1200, 1400);
     container.listen(davSettingProvider, (_, _) {}, fireImmediately: true);
   });
@@ -76,63 +94,6 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Save'));
     await tester.pumpAndSettle();
   }
-
-  group('RestoreOptionsDialog', () {
-    Future<RestoreOption?> openAndChoose(
-      WidgetTester tester,
-      String label,
-    ) async {
-      tester.view.physicalSize = const Size(1200, 1400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      RestoreOption? chosen;
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: TestApp(
-            child: Builder(
-              builder: (context) => HostScaffold(
-                body: TextButton(
-                  onPressed: () async {
-                    chosen = await showDialog<RestoreOption>(
-                      context: context,
-                      builder: (_) => const RestoreOptionsDialog(),
-                    );
-                  },
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-      return chosen;
-    }
-
-    testWidgets('returns onlyProfiles for the config-only option', (
-      tester,
-    ) async {
-      expect(
-        await openAndChoose(tester, 'Restore profiles only'),
-        RestoreOption.onlyProfiles,
-      );
-    });
-
-    testWidgets('returns all for the full-data option', (tester) async {
-      expect(
-        await openAndChoose(tester, 'Restore all data'),
-        RestoreOption.all,
-      );
-    });
-  });
 
   group('WebDAVForm', () {
     testWidgets('rejects an empty form and stores nothing', (tester) async {
@@ -218,6 +179,35 @@ void main() {
       expect(find.byType(WebDAVForm), findsNothing);
     });
 
+    testWidgets('a local server is not signed in to without the permission', (
+      tester,
+    ) async {
+      final asked = <String>[];
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          backupActionProvider.overrideWith(_FakeBackupAction.new),
+          systemActionProvider.overrideWith(
+            () => LocalNetworkSystemAction(asked, granted: false),
+          ),
+        ],
+      );
+      globalState.container = container;
+      container.read(viewSizeProvider.notifier).value = const Size(1200, 1400);
+      container.listen(davSettingProvider, (_, _) {}, fireImmediately: true);
+      await pumpForm(tester, const WebDAVForm());
+
+      await tester.enterText(field('Address'), 'http://nas.local/dav');
+      await tester.enterText(field('Account'), 'alice');
+      await tester.enterText(field('Password'), 'secret');
+      await save(tester);
+
+      expect(asked, ['ask']);
+      expect(container.read(davSettingProvider), isNull);
+      expect(find.byType(WebDAVForm), findsOneWidget);
+    });
+
     testWidgets('editing preserves the previously chosen file name', (
       tester,
     ) async {
@@ -232,26 +222,26 @@ void main() {
       expect(dav?.fileName, 'custom.zip');
     });
 
-    testWidgets('offers delete only when editing an existing binding', (
-      tester,
-    ) async {
-      await pumpForm(tester, const WebDAVForm());
-      expect(find.widgetWithText(FormRow, 'Delete'), findsNothing);
-      Navigator.of(tester.element(find.byType(WebDAVForm))).pop();
-      await tester.pumpAndSettle();
-
-      await pumpForm(tester, const WebDAVForm(dav: _existing));
-      expect(find.widgetWithText(FormRow, 'Delete'), findsOneWidget);
-    });
-
-    testWidgets('delete clears the stored binding', (tester) async {
+    testWidgets('an account the server refuses is not stored', (tester) async {
+      _FakeBackupAction.refusal = const CoreMethodException(
+        code: 'web_dav_login',
+        message: '401 for PROPFIND',
+      );
       container.read(davSettingProvider.notifier).update((_) => _existing);
       await pumpForm(tester, const WebDAVForm(dav: _existing));
 
-      await tester.tap(find.widgetWithText(FormRow, 'Delete'));
-      await tester.pumpAndSettle();
+      await tester.enterText(field('Password'), 'wrong');
+      await save(tester);
 
-      expect(container.read(davSettingProvider), isNull);
+      expect(container.read(davSettingProvider), _existing);
+      expect(find.byType(WebDAVForm), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ErrorBanner),
+          matching: find.text('The account or password is incorrect'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('toggles password visibility', (tester) async {

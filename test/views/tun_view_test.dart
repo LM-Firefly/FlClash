@@ -292,8 +292,6 @@ void main() {
     item.onChanged(tester.element(ports) as WidgetRef, const ['443', ' 8443']);
     await tester.pump();
     expect(overrides().tun.excludeDstPort, [443, 8443]);
-    expect(overrides().tun.overrideJson(overrides().tunOverrideKeys), {
-      'exclude-dst-port': [443, 8443],
-    });
+    expect(overrides().tunOverrideKeys, {TunOverrideKey.excludeDstPort});
   });
 }

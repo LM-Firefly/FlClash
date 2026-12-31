@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/core/error_message.dart';
+import 'package:fl_clash/host/generated/host_api.dart';
+import 'package:fl_clash/models/usage.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
@@ -73,7 +75,10 @@ class _UsageAllViewState extends ConsumerState<UsageAllView> {
         child: error != null
             ? NullStatus(
                 label: context.appLocalizations.error,
-                description: '$error',
+                description: userFacingErrorMessage(
+                  error,
+                  context.appLocalizations,
+                ),
                 illustration: NullStatusIllustration.error,
               )
             : all == null

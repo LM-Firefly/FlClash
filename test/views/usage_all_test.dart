@@ -1,8 +1,7 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show TableUpdate, TableUpdateQuery;
-import 'package:drift/native.dart';
-import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/core/api/errors.dart';
+import 'package:fl_clash/host/generated/host_api.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/usage.dart';
@@ -15,7 +14,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../helpers/app_paths.dart';
+import '../helpers/pump_until.dart';
 import '../helpers/glyph_finders.dart';
+import '../helpers/host.dart';
 import '../helpers/test_app.dart';
 
 final _noon = () {
@@ -39,20 +41,6 @@ UsageSample _sample(
   down: 1024,
 );
 
-// Drift answers on real async time while the view advances on the test
-// clock, so each turn yields to both.
-Future<void> _until(WidgetTester tester, bool Function() holds) async {
-  for (var turn = 0; !holds(); turn++) {
-    if (turn == 100) {
-      fail('the expected state never came');
-    }
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 bool _shows(Finder finder) => finder.evaluate().isNotEmpty;
 
 Future<void> _pump(
@@ -74,7 +62,7 @@ Future<void> _pump(
       child: const UsageView(),
     ),
   );
-  await _until(tester, () => _shows(find.text(entry)));
+  await pumpUntil(tester, () => _shows(find.text(entry)));
 }
 
 Finder _titled(String title) =>
@@ -84,10 +72,10 @@ Future<void> _openAll(WidgetTester tester, Finder entry, String title) async {
   await tester.ensureVisible(entry);
   await tester.pump();
   await tester.tap(entry);
-  await _until(tester, () => _shows(_titled(title)));
+  await pumpUntil(tester, () => _shows(_titled(title)));
   await tester.pump(const Duration(seconds: 1));
   await tester.tap(find.byGlyph(AppGlyphs.search));
-  await _until(tester, () => _shows(find.byType(EditableText)));
+  await pumpUntil(tester, () => _shows(find.byType(EditableText)));
 }
 
 Future<void> _search(WidgetTester tester, String text) async {
@@ -97,32 +85,31 @@ Future<void> _search(WidgetTester tester, String text) async {
 
 Future<void> _close(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
-  await tester.runAsync(usageDatabase.close);
   await tester.pump(const Duration(seconds: 1));
 }
 
 void main() {
-  setUp(() {
-    usageDatabase = UsageDatabase(NativeDatabase.memory());
-  });
+  useTemporaryAppPaths();
 
-  testWidgets('a section with more names than it shows opens all of them', (
+  hostWidgets('a section with more names than it shows opens all of them', (
     tester,
   ) async {
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        for (var index = 0; index < 7; index++)
-          _sample('app$index', up: 1024 * (index + 1)),
-      ]),
-    );
+    await widgetStore.putUsage([
+      for (var index = 0; index < 7; index++)
+        _sample('app$index', up: 1024 * (index + 1)),
+    ]);
     await _pump(tester);
-    await _until(tester, () => _shows(find.text('All domains')));
+    await pumpUntil(tester, () => _shows(find.text('All domains')));
 
     expect(find.text('7'), findsNWidgets(2));
     expect(find.text('All nodes'), findsNothing);
 
     await tester.tap(find.text('All apps'));
-    await _until(tester, () => _shows(find.text('app0')));
+    await pumpUntil(
+      tester,
+      () =>
+          _shows(find.text('app0')) && find.text('app2').evaluate().length == 1,
+    );
 
     expect(find.byType(UsageAllView), findsOneWidget);
     expect(_titled('Apps'), findsOneWidget);
@@ -137,7 +124,7 @@ void main() {
 
     await tester.tap(find.text('app2'));
     final sheet = find.byType(UsageDetailSheet);
-    await _until(
+    await pumpUntil(
       tester,
       () => _shows(
         find.descendant(of: sheet, matching: find.text('app2.example')),
@@ -147,22 +134,20 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a search narrows all names to those holding its terms', (
+  hostWidgets('a search narrows all names to those holding its terms', (
     tester,
   ) async {
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        for (var index = 0; index < 6; index++) _sample('app$index'),
-        _sample('mail', domain: 'mail.example'),
-      ]),
-    );
+    await widgetStore.putUsage([
+      for (var index = 0; index < 6; index++) _sample('app$index'),
+      _sample('mail', domain: 'mail.example'),
+    ]);
     await _pump(tester);
-    await _until(tester, () => _shows(find.text('All domains')));
+    await pumpUntil(tester, () => _shows(find.text('All domains')));
     await _openAll(tester, find.text('All domains'), 'Domains');
-    await _until(tester, () => _shows(find.text('app0.example')));
+    await pumpUntil(tester, () => _shows(find.text('app0.example')));
 
     await _search(tester, 'MAIL ex');
-    await _until(
+    await pumpUntil(
       tester,
       () =>
           _shows(find.text('mail.example')) &&
@@ -170,7 +155,7 @@ void main() {
     );
 
     await _search(tester, 'nothing');
-    await _until(
+    await pumpUntil(
       tester,
       () =>
           _shows(find.text('No matching results')) &&
@@ -180,16 +165,14 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('apps and nodes are found by the name they are shown as', (
+  hostWidgets('apps and nodes are found by the name they are shown as', (
     tester,
   ) async {
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        for (var index = 0; index < 5; index++)
-          _sample('app$index', node: 'node$index'),
-        _sample('com.example.mail', node: 'DIRECT'),
-      ]),
-    );
+    await widgetStore.putUsage([
+      for (var index = 0; index < 5; index++)
+        _sample('app$index', node: 'node$index'),
+      _sample('com.example.mail', node: 'DIRECT'),
+    ]);
     await _pump(
       tester,
       overrides: [
@@ -198,20 +181,20 @@ void main() {
         ).overrideWithValue(const AsyncData('Post')),
       ],
     );
-    await _until(tester, () => _shows(find.text('All nodes')));
+    await pumpUntil(tester, () => _shows(find.text('All nodes')));
 
     await _openAll(tester, find.text('All apps'), 'Apps');
     await _search(tester, 'post');
-    await _until(
+    await pumpUntil(
       tester,
       () => _shows(find.text('Post')) && !_shows(find.text('app0')),
     );
 
     Navigator.of(tester.element(find.byType(UsageAllView))).pop();
-    await _until(tester, () => !_shows(find.byType(UsageAllView)));
+    await pumpUntil(tester, () => !_shows(find.byType(UsageAllView)));
     await _openAll(tester, find.text('All nodes'), 'Nodes');
     await _search(tester, 'dire');
-    await _until(
+    await pumpUntil(
       tester,
       () => _shows(find.text('Direct')) && !_shows(find.text('node0')),
     );
@@ -219,23 +202,21 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a node is found by a word only its translation holds', (
+  hostWidgets('a node is found by a word only its translation holds', (
     tester,
   ) async {
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        for (var index = 0; index < 5; index++)
-          _sample('app$index', node: 'node$index'),
-        _sample('mail', node: 'DIRECT'),
-      ]),
-    );
+    await widgetStore.putUsage([
+      for (var index = 0; index < 5; index++)
+        _sample('app$index', node: 'node$index'),
+      _sample('mail', node: 'DIRECT'),
+    ]);
     await _pump(tester, locale: const Locale('zh'), entry: '全部应用');
-    await _until(tester, () => _shows(find.text('全部节点')));
+    await pumpUntil(tester, () => _shows(find.text('全部节点')));
 
     await _openAll(tester, find.text('全部节点'), '节点');
     await _search(tester, '直连');
     final rows = find.byType(UsageRankRow);
-    await _until(
+    await pumpUntil(
       tester,
       () =>
           _shows(find.descendant(of: rows, matching: find.text('直连'))) &&
@@ -245,36 +226,38 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a search that cannot be read says so, not the last list', (
+  hostWidgets('a search that cannot be read says so, not the last list', (
     tester,
   ) async {
-    await tester.runAsync(usageDatabase.close);
-    usageDatabase = _UnsearchableNames(NativeDatabase.memory());
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        for (var index = 0; index < 6; index++) _sample('app$index'),
-      ]),
-    );
+    await widgetStore.putUsage([
+      for (var index = 0; index < 6; index++) _sample('app$index'),
+    ]);
     await _pump(tester);
-    await _until(tester, () => _shows(find.text('All domains')));
+    await pumpUntil(tester, () => _shows(find.text('All domains')));
     await _openAll(tester, find.text('All domains'), 'Domains');
-    await _until(tester, () => _shows(find.text('app0.example')));
+    await pumpUntil(tester, () => _shows(find.text('app0.example')));
 
     await _search(tester, 'app1');
-    await _until(
+    await pumpUntil(
       tester,
       () =>
           _shows(find.text('app1.example')) &&
           !_shows(find.text('app0.example')),
     );
 
+    widgetStore.run.answers['usage.ranking'] = (_) =>
+        throw const CoreMethodException(
+          code: 'internal',
+          message: 'unreadable',
+        );
     await _search(tester, 'bad');
-    await _until(tester, () => _shows(find.text('Error')));
+    await pumpUntil(tester, () => _shows(find.text('Error')));
 
     expect(find.text('app1.example'), findsNothing);
 
+    widgetStore.run.answers.clear();
     await _search(tester, 'app2');
-    await _until(tester, () {
+    await pumpUntil(tester, () {
       expect(find.text('app1.example'), findsNothing);
       return _shows(find.text('app2.example'));
     });
@@ -283,10 +266,9 @@ void main() {
   });
 
   test('all names stop at the limit and say there are more', () async {
-    await usageDatabase.close();
-    final database = usageDatabase = _Recording(NativeDatabase.memory());
+    final state = await useTestHost();
     final day = usageDay(_noon);
-    await usageDatabase.ingest(1, [
+    await state.putUsage([
       for (var index = 0; index <= usageAllLimit + 1; index++)
         _sample('app', domain: 'd$index.example', node: 'n$index', up: index),
     ]);
@@ -306,9 +288,11 @@ void main() {
     expect(domains.rows, hasLength(usageAllLimit));
     expect(domains.more, isTrue);
     expect(domains.rows.first.name, 'd${usageAllLimit + 1}.example');
-    expect(database.delivered, [
-      (UsageDimension.domain, usageAllLimit + 1, usageAllLimit + 1),
-    ]);
+    final [(_, asked)] = [
+      for (final call in state.calls)
+        if (call.$1 == 'usage.ranking') call,
+    ];
+    expect(asked, containsPair('limit', usageAllLimit + 1));
     final nodes = await read(UsageDimension.node);
     expect(nodes.rows, hasLength(usageAllLimit));
     expect(nodes.more, isTrue);
@@ -319,101 +303,28 @@ void main() {
     final apps = await read(UsageDimension.app);
     expect(apps.rows, hasLength(1));
     expect(apps.more, isFalse);
-
-    await usageDatabase.close();
   });
 
-  test('a query let go stops listening to the database at once', () async {
-    await usageDatabase.close();
-    final database = usageDatabase = _Recording(NativeDatabase.memory());
-    await database.ingest(1, [_sample('app')]);
+  test('a query let go reads no more', () async {
+    final state = await useTestHost();
+    await state.putUsage([_sample('app')]);
+    int reads() =>
+        state.calls.where((call) => call.$1 == 'usage.ranking').length;
     final day = usageDay(_noon);
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final provider = usageNamesProvider(UsageDimension.domain, day, day, 'app');
     final subscription = container.listen(provider, (_, _) {});
     await container.read(provider.future);
-    expect(database.listening, 1);
+    await state.putUsage([_sample('app')]);
+    await pumpEventQueue();
+    expect(reads(), 2);
 
     subscription.close();
-    for (var turn = 0; turn < 20 && database.listening > 0; turn++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    await pumpEventQueue();
+    await state.putUsage([_sample('app')]);
+    await pumpEventQueue();
 
-    expect(database.listening, 0);
-    await database.close();
+    expect(reads(), 2);
   });
-}
-
-class _Recording extends UsageDatabase {
-  _Recording(super.executor);
-
-  final delivered = <(UsageDimension, int?, int)>[];
-  var listening = 0;
-
-  @override
-  Stream<Set<TableUpdate>> tableUpdates([
-    TableUpdateQuery query = const TableUpdateQuery.any(),
-  ]) {
-    final updates = super.tableUpdates(query);
-    return Stream.multi((controller) {
-      listening++;
-      final subscription = updates.listen(
-        controller.add,
-        onError: controller.addError,
-        onDone: controller.close,
-      );
-      controller.onCancel = () {
-        listening--;
-        return subscription.cancel();
-      };
-    });
-  }
-
-  @override
-  Future<List<UsageRank>> ranking(
-    UsageDimension dimension,
-    int from,
-    int to, {
-    UsageItem? within,
-    List<String> terms = const [],
-    int? limit,
-  }) async {
-    final rows = await super.ranking(
-      dimension,
-      from,
-      to,
-      within: within,
-      terms: terms,
-      limit: limit,
-    );
-    delivered.add((dimension, limit, rows.length));
-    return rows;
-  }
-}
-
-class _UnsearchableNames extends UsageDatabase {
-  _UnsearchableNames(super.executor);
-
-  @override
-  Future<List<UsageRank>> ranking(
-    UsageDimension dimension,
-    int from,
-    int to, {
-    UsageItem? within,
-    List<String> terms = const [],
-    int? limit,
-  }) async {
-    if (terms.contains('bad')) {
-      throw Exception('unreadable');
-    }
-    return super.ranking(
-      dimension,
-      from,
-      to,
-      within: within,
-      terms: terms,
-      limit: limit,
-    );
-  }
 }

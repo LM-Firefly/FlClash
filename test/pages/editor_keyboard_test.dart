@@ -173,8 +173,6 @@ Future<_Page> _pump(WidgetTester tester, {bool readOnly = false}) async {
       overrides: [_viewSizeOverride],
       child: HeldEscapeGuard(
         child: HotKeyManager(
-          registerHotKeys: ({required specs}) => const [],
-          hotKeyEventSource: () => const Stream.empty(),
           child: TestApp(
             child: Builder(
               builder: (context) {

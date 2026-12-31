@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/tailnet.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -16,12 +16,14 @@ import 'package:prism_ui/banner.dart';
 import 'package:prism_ui/loading.dart';
 
 import '../helpers/core_mocks.dart';
+import '../helpers/host.dart';
 import '../helpers/host_scaffold.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
 const _link = 'https://login.example.com/a/1';
 const _newLink = 'https://login.example.com/a/2';
+const _byKey = 'Sign in with auth key';
 const _pending = 'Getting sign-in link…';
 
 MeshStatus _needsLogin([MeshLogin login = const MeshLoginIdle()]) =>
@@ -46,7 +48,6 @@ void main() {
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    when(() => core.api.loginTailnet()).thenAnswer((_) async {});
   });
 
   // The pending state spins, so nothing here ever settles on its own.
@@ -64,6 +65,7 @@ void main() {
     WidgetTester tester,
     Widget child, {
     MeshStatus? first,
+    String authKey = '',
   }) async {
     when(() => core.api.watchTailnet()).thenAnswer(
       (_) => (() async* {
@@ -77,7 +79,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         coreHandlerProvider.overrideWithValue(core.controller),
-        separateCoreProvider.overrideWithValue(false),
+        coreHostingProvider.overrideWithValue(androidHosting),
         profilesProvider.overrideWith(() => TestProfiles([])),
         mitmModulesToAgreeProvider.overrideWith((ref) => []),
         tailnetDefaultHostnameProvider.overrideWith((_) async => 'mi-11'),
@@ -91,7 +93,7 @@ void main() {
     container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     container
         .read(tailscaleSettingProvider.notifier)
-        .update((state) => state.copyWith(enable: true));
+        .update((state) => state.copyWith(enable: true, authKey: authKey));
     container
         .read(viewSizeProvider.notifier)
         .update((_) => const Size(800, 1600));
@@ -113,7 +115,7 @@ void main() {
     return container;
   }
 
-  testWidgets('the status page asks for a link and opens it as it arrives', (
+  hostWidgets('the status page asks for a link and opens it as it arrives', (
     tester,
   ) async {
     await pump(tester, const TailnetView());
@@ -122,7 +124,7 @@ void main() {
     await tester.tap(find.text('Sign in'));
     await settle(tester);
 
-    verify(() => core.api.loginTailnet()).called(1);
+    expect(widgetStore.given('tailnet.login'), hasLength(1));
     expect(find.text(_pending), findsOneWidget);
 
     await report(tester, _needsLogin(const MeshLoginFetching()));
@@ -136,7 +138,7 @@ void main() {
     expect(find.text('Copy link'), findsOneWidget);
   });
 
-  testWidgets('a link that follows a refusal still opens', (tester) async {
+  hostWidgets('a link that follows a refusal still opens', (tester) async {
     await pump(tester, const TailnetView());
     await tester.tap(find.text('Sign in'));
     await settle(tester);
@@ -155,7 +157,7 @@ void main() {
     expect(find.text('invalid key'), findsNothing);
   });
 
-  testWidgets('a request that gets no link gives up, and tapping retries', (
+  hostWidgets('a request that gets no link gives up, and tapping retries', (
     tester,
   ) async {
     await pump(tester, const TailnetView());
@@ -182,12 +184,65 @@ void main() {
 
     await tester.tap(find.text('Sign in'));
     await settle(tester);
-    verify(() => core.api.loginTailnet()).called(2);
+    expect(widgetStore.given('tailnet.login'), hasLength(2));
     await report(tester, _needsLogin(const MeshLoginReady(_link)));
     expect(opened, [Uri.parse(_link)]);
   });
 
-  testWidgets('a login that is no longer needed ends the wait', (tester) async {
+  hostWidgets('without a stored key only a link is offered', (tester) async {
+    await pump(tester, const TailnetView());
+    expect(find.text(_byKey), findsNothing);
+  });
+
+  hostWidgets('signing in with the key waits for no link', (tester) async {
+    await pump(tester, const TailnetView(), authKey: 'secret');
+    await tester.tap(find.text(_byKey));
+    await settle(tester);
+
+    expect(widgetStore.given('tailnet.login'), [
+      {'by': 'authKey'},
+    ]);
+    await report(tester, _needsLogin(const MeshLoginFetching()));
+    expect(find.byType(ActivityIndicator), findsOneWidget);
+    expect(find.text('Connecting…'), findsOneWidget);
+    expect(find.text(_pending), findsNothing);
+    expect(find.text(_byKey), findsNothing);
+
+    statuses.add(const MeshStatus(state: MeshState.running));
+    await tester.pump();
+    await tester.runAsync(() async {});
+    await settle(tester);
+    expect(find.byType(ActivityIndicator), findsNothing);
+    expect(opened, isEmpty);
+  });
+
+  hostWidgets('a refused key says why and leaves both ways to sign in', (
+    tester,
+  ) async {
+    await pump(tester, const TailnetView(), authKey: 'secret');
+    for (var tries = 1; tries <= 2; tries++) {
+      await tester.tap(find.text(_byKey));
+      await settle(tester);
+      expect(widgetStore.given('tailnet.login'), hasLength(tries));
+      await report(tester, _needsLogin(const MeshLoginFetching()));
+      statuses.add(_needsLogin(const MeshLoginFailed('invalid key')));
+      await tester.pump();
+      await tester.runAsync(() async {});
+      await settle(tester);
+
+      expect(find.text('invalid key'), findsOneWidget);
+      expect(find.byType(ActivityIndicator), findsNothing);
+      expect(find.text(_byKey), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Sign in'));
+    await settle(tester);
+    expect(widgetStore.given('tailnet.login').last, {'by': 'link'});
+    await report(tester, _needsLogin(const MeshLoginReady(_link)));
+    expect(opened, [Uri.parse(_link)]);
+  });
+
+  hostWidgets('a login that is no longer needed ends the wait', (tester) async {
     await pump(tester, const TailnetView());
     await tester.tap(find.text('Sign in'));
     await settle(tester);
@@ -203,7 +258,7 @@ void main() {
     expect(opened, isEmpty);
   });
 
-  testWidgets('a tap asks for a new link even when one is already there', (
+  hostWidgets('a tap asks for a new link even when one is already there', (
     tester,
   ) async {
     await pump(
@@ -215,7 +270,7 @@ void main() {
     await tester.tap(find.text('Get a new link'));
     await settle(tester);
 
-    verify(() => core.api.loginTailnet()).called(1);
+    expect(widgetStore.given('tailnet.login'), hasLength(1));
     expect(opened, isEmpty);
 
     await report(tester, _needsLogin(const MeshLoginReady(_newLink)));
@@ -223,7 +278,7 @@ void main() {
     expect(opened, [Uri.parse(_newLink)]);
   });
 
-  testWidgets('a link that is not a web page is shown before it opens', (
+  hostWidgets('a link that is not a web page is shown before it opens', (
     tester,
   ) async {
     const link = 'file:///etc/hosts';
@@ -242,13 +297,8 @@ void main() {
     String kind,
     String message,
   ) async {
-    when(() => core.api.loginTailnet()).thenAnswer(
-      (_) async => throw CoreMethodException(
-        code: kind,
-        message: message,
-        details: {'kind': kind},
-      ),
-    );
+    widgetStore.run.answers['tailnet.login'] = (_) =>
+        throw CoreMethodException(code: kind, message: message);
     await pump(tester, const TailnetView());
     await tester.tap(find.text('Sign in'));
     await settle(tester);
@@ -259,7 +309,7 @@ void main() {
     ('timeout', 'the Core took too long'),
     ('unavailable', 'no login needed'),
   ]) {
-    testWidgets('a refused request says why ($kind)', (tester) async {
+    hostWidgets('a refused request says why ($kind)', (tester) async {
       await tapWhenTheCoreRefuses(tester, kind, message);
 
       expect(find.text(message), findsOneWidget);
@@ -268,7 +318,7 @@ void main() {
   }
 
   for (final disable in [true, false]) {
-    testWidgets(
+    hostWidgets(
       'a pending link cannot outlive a ${disable ? 'disabled network' : 'server change'}',
       (tester) async {
         final scoped = await pump(tester, const TailnetView());
@@ -285,16 +335,16 @@ void main() {
         await settle(tester);
         await report(tester, _needsLogin(const MeshLoginReady(_link)));
         expect(opened, isEmpty);
-        expect(scoped.read(tailnetSignInProvider), isFalse);
+        expect(scoped.read(tailnetSignInProvider), isNull);
       },
     );
   }
 
-  testWidgets(
+  hostWidgets(
     'a link published before the login reply belongs to that request',
     (tester) async {
       final gate = Completer<void>();
-      when(() => core.api.loginTailnet()).thenAnswer((_) => gate.future);
+      widgetStore.run.answers['tailnet.login'] = (_) => gate.future;
       await pump(tester, const TailnetView());
       await tester.tap(find.text('Sign in'));
       await report(tester, _needsLogin(const MeshLoginReady(_link)));
@@ -306,7 +356,7 @@ void main() {
     },
   );
 
-  testWidgets('a server change during non-web confirmation revokes the link', (
+  hostWidgets('a server change during non-web confirmation revokes the link', (
     tester,
   ) async {
     final scoped = await pump(tester, const TailnetView());
@@ -321,7 +371,7 @@ void main() {
     expect(opened, isEmpty);
   });
 
-  testWidgets('the home diagram opens the status page during login', (
+  hostWidgets('the home diagram opens the status page during login', (
     tester,
   ) async {
     await pump(
@@ -345,10 +395,10 @@ void main() {
     );
     await settle(tester);
     expect(find.byType(TailnetView), findsOneWidget);
-    verifyNever(() => core.api.loginTailnet());
+    expect(widgetStore.given('tailnet.login'), isEmpty);
   });
 
-  testWidgets('the home card asks for a link without leaving the card', (
+  hostWidgets('the home card asks for a link without leaving the card', (
     tester,
   ) async {
     await pump(
@@ -369,12 +419,39 @@ void main() {
     await tester.tap(find.text(_pending).hitTestable());
     await settle(tester);
 
-    verify(() => core.api.loginTailnet()).called(1);
+    expect(widgetStore.given('tailnet.login'), hasLength(1));
     expect(find.text(_pending).hitTestable(), findsOneWidget);
     expect(find.byType(TailscaleView), findsNothing);
 
     await report(tester, _needsLogin(const MeshLoginReady(_link)));
 
     expect(opened, [Uri.parse(_link)]);
+  });
+
+  hostWidgets('the home card shows a login by key under way', (tester) async {
+    final container = await pump(
+      tester,
+      const HostScaffold(
+        body: Align(
+          alignment: Alignment.topRight,
+          child: SizedBox(height: 44, child: LiveStatusButton()),
+        ),
+      ),
+      authKey: 'secret',
+    );
+    await tester.tap(find.byTooltip('Live status'));
+    await settle(tester);
+    expect(find.text('Sign in').hitTestable(), findsOneWidget);
+
+    unawaited(
+      container
+          .read(tailnetSignInProvider.notifier)
+          .signIn(MeshLoginBy.authKey),
+    );
+    await settle(tester);
+    expect(find.text('Connecting…').hitTestable(), findsOneWidget);
+    expect(find.text('Sign in').hitTestable(), findsNothing);
+
+    await report(tester, const MeshStatus(state: MeshState.running));
   });
 }

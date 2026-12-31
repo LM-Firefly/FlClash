@@ -20,7 +20,7 @@ Glyph _glyphOf(HotAction action) {
     HotAction.globalMode => outboundModeGlyphOf(Mode.global),
     HotAction.directMode => outboundModeGlyphOf(Mode.direct),
     HotAction.proxy => AppGlyphs.shuffle,
-    HotAction.tun => AppGlyphs.vpn,
+    HotAction.tun => AppGlyphs.tun,
     HotAction.copyEnv => AppGlyphs.code,
     HotAction.delayTest => AppGlyphs.bolt,
     HotAction.updateProfiles => AppGlyphs.sync,
@@ -141,7 +141,7 @@ class _HotKeyIntro extends StatelessWidget {
       ),
       decoration: ShapeDecoration(
         color: context.raisedSurfaceLevel.colorOf(colorScheme),
-        shape: AppShape.xl,
+        shape: AppShape.all(AppCorner.listGroup),
       ),
       child: Row(
         spacing: 14,
@@ -175,7 +175,7 @@ class _HotKeyItem extends ConsumerWidget {
     final colorScheme = context.colorScheme;
     final hotKeyAction = ref.watch(getHotKeyActionProvider(action));
     final failure = ref.watch(
-      hotKeyFailuresProvider.select((state) => state[action]),
+      hotKeyFailuresProvider.select((state) => state[action.name]),
     );
     final key = hotKeyAction.key;
     return DecorationListItem(
