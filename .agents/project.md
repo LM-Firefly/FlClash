@@ -5,8 +5,7 @@ Clash configuration. It supports Android, Windows, macOS, and Linux, drawing its
 
 ## Branches
 
-`main` is the published line. `pre` publishes prereleases: it fast-forwards to `main`, is pushed, and the prerelease
-is tagged on it. A stable release commits on `main`.
+`main` is the published line. A prerelease is a tag on it, and a stable release commits on it.
 
 ## Version Notes
 

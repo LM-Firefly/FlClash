@@ -491,8 +491,8 @@ Core's fat LTO link runs again whatever is cached.
 
 - `Swatinem/rust-cache` keys each entry on its `workspaces` and `key`, and the branch jobs save only when
   `BRANCH_CACHE` is on; `desktop` adds a per-platform `key` to get an entry of its own.
-- setup-gradle writes only on the default branch unless told otherwise, so `android` lets `pre` write as well. Its
-  entries are keyed by job, which is one more reason the release build gains nothing from caching.
+- setup-gradle writes only on `main`. Its entries are keyed by job, which is one more reason the release build gains
+  nothing from caching.
 
 ## Worktree Tooling
 
