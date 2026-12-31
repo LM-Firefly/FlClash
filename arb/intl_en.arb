@@ -289,7 +289,6 @@
   "connectionRuleIndex": "#{number}",
   "lookup": "Lookup",
   "lookupHint": "Domain, IP or URL",
-  "lookupText": "Look up “{text}”",
   "lookupIdle": "Look up a domain or IP",
   "lookupIdleTip": "See the rule it matches, the proxy it goes through and the addresses it resolves to",
   "lookupPaste": "Paste and look up",

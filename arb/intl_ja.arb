@@ -282,7 +282,6 @@
   "connectionRuleIndex": "{number} 番目",
   "lookup": "照会",
   "lookupHint": "ドメイン、IP または URL",
-  "lookupText": "「{text}」を照会",
   "lookupIdle": "ドメインまたは IP を照会",
   "lookupIdleTip": "一致するルール、経由するノード、解決されたアドレスを確認できます",
   "lookupPaste": "貼り付けて照会",

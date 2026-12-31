@@ -282,7 +282,6 @@
   "connectionRuleIndex": "第 {number} 条",
   "lookup": "查询",
   "lookupHint": "域名、IP 或网址",
-  "lookupText": "查询“{text}”",
   "lookupIdle": "查询域名或 IP",
   "lookupIdleTip": "查看它命中的规则、经过的节点和解析出的地址",
   "lookupPaste": "粘贴并查询",

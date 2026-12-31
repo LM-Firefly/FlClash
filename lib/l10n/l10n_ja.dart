@@ -902,11 +902,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lookupHint => 'ドメイン、IP または URL';
 
   @override
-  String lookupText(Object text) {
-    return '「$text」を照会';
-  }
-
-  @override
   String get lookupIdle => 'ドメインまたは IP を照会';
 
   @override

@@ -896,11 +896,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lookupHint => '域名、IP 或网址';
 
   @override
-  String lookupText(Object text) {
-    return '查询“$text”';
-  }
-
-  @override
   String get lookupIdle => '查询域名或 IP';
 
   @override

@@ -282,7 +282,6 @@
   "connectionRuleIndex": "nº {number}",
   "lookup": "Recherche",
   "lookupHint": "Domaine, IP ou URL",
-  "lookupText": "Rechercher « {text} »",
   "lookupIdle": "Rechercher un domaine ou une IP",
   "lookupIdleTip": "Voyez la règle appliquée, le proxy emprunté et les adresses obtenues",
   "lookupPaste": "Coller et rechercher",

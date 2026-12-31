@@ -282,7 +282,6 @@
   "connectionRuleIndex": "{number}번째",
   "lookup": "조회",
   "lookupHint": "도메인, IP 또는 URL",
-  "lookupText": "“{text}” 조회",
   "lookupIdle": "도메인 또는 IP 조회",
   "lookupIdleTip": "일치하는 규칙, 거치는 노드, 확인된 주소를 볼 수 있습니다",
   "lookupPaste": "붙여넣고 조회",

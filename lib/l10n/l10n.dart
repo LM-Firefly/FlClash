@@ -1803,12 +1803,6 @@ abstract class AppLocalizations {
   /// **'Domain, IP or URL'**
   String get lookupHint;
 
-  /// No description provided for @lookupText.
-  ///
-  /// In en, this message translates to:
-  /// **'Look up “{text}”'**
-  String lookupText(Object text);
-
   /// No description provided for @lookupIdle.
   ///
   /// In en, this message translates to:

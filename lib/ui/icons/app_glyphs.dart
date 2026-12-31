@@ -188,6 +188,18 @@ abstract final class AppGlyphs {
 
   static const arrowBack = Glyphs.arrowBack;
 
+  static const arrowForward = Glyph([
+    GlyphPolyline([
+      GlyphVertex(5, 12),
+      GlyphVertex(19, 12),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(12.5, 5.5),
+      GlyphVertex(19, 12, 0.4),
+      GlyphVertex(12.5, 18.5),
+    ], role: GlyphRole.line),
+  ], matchTextDirection: true);
+
   static const chevronBack = Glyphs.chevronBack;
 
   static const chevronForward = Glyphs.chevronForward;
@@ -730,6 +742,15 @@ abstract final class AppGlyphs {
   ]);
 
   static const search = Glyphs.search;
+
+  static const lookup = Glyph([
+    GlyphCircle(10.3, 10.3, 6.9),
+    GlyphPath('M6.9 10.3 A3.4 3.4 0 0 1 10.3 6.9', role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(15.18, 15.18),
+      GlyphVertex(20.6, 20.6),
+    ], role: GlyphRole.line),
+  ]);
 
   static const matchCase = Glyph([
     GlyphPolyline([

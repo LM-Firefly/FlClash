@@ -7,6 +7,8 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/lookup/lookup.dart';
+import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/views/tools.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -15,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/core_mocks.dart';
+import '../helpers/mitm_fakes.dart';
 import '../helpers/test_app.dart';
 
 const _phone = Size(392, 600);
@@ -60,6 +63,7 @@ void main() {
     bool running = true,
     Size size = _phone,
     bool canPaste = true,
+    Widget page = const LookupView(),
   }) async {
     tester.view
       ..physicalSize = size
@@ -70,6 +74,7 @@ void main() {
         coreHandlerProvider.overrideWithValue(controller),
         coreHasConfigProvider.overrideWithValue(running),
         noProfiles,
+        noMitmCertificate,
         packageIconSourceProvider.overrideWithValue(null),
       ],
     );
@@ -84,7 +89,7 @@ void main() {
         container: container,
         child: PasteScope(
           canPaste: canPaste,
-          child: const TestApp(locale: Locale('en'), child: LookupView()),
+          child: TestApp(locale: const Locale('en'), child: page),
         ),
       ),
     );
@@ -125,8 +130,15 @@ void main() {
     expect(tester.widget<EditableText>(field).controller.text, 'b.test');
   });
 
-  testWidgets('typing asks nothing until it is submitted', (tester) async {
+  testWidgets('typing asks nothing until the button in the one field is '
+      'pressed', (tester) async {
     await pumpLookup(tester, requests: ['a.test', 'b.test']);
+    final button = find.descendant(
+      of: find.byType(SearchField),
+      matching: find.byTooltip(currentAppLocalizations.lookup),
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
     await tester.enterText(field, 'b.t');
     await tester.pumpAndSettle();
 
@@ -134,9 +146,27 @@ void main() {
     expect(find.text('b.test'), findsOneWidget);
     verifyNever(() => api.matchRule(any(), port: any(named: 'port')));
 
-    await tester.tap(find.text('Look up “b.t”'));
+    expect(find.byType(SearchField), findsOneWidget);
+    expect(find.textContaining('b.t'), findsNWidgets(2));
+    await tester.tap(button);
     await tester.pumpAndSettle();
     verify(() => api.matchRule('b.t', port: 443)).called(1);
+  });
+
+  testWidgets('a desktop opens the page in full from Tools', (tester) async {
+    navigationPort = navigation;
+    addTearDown(() => navigationPort = null);
+    await pumpLookup(tester, size: _desktop, page: const ToolsView());
+    await tester.tap(find.text(currentAppLocalizations.lookup));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SideSheet), findsNothing);
+    expect(tester.getSize(find.byType(LookupView)), _desktop);
+
+    await tester.tap(find.byTooltip(currentAppLocalizations.back));
+    await tester.pumpAndSettle();
+    expect(find.byType(LookupView), findsNothing);
+    expect(find.byType(ToolsView), findsOneWidget);
   });
 
   testWidgets('a result says where it goes, by which rule and to what', (

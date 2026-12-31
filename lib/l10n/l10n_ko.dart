@@ -903,11 +903,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lookupHint => '도메인, IP 또는 URL';
 
   @override
-  String lookupText(Object text) {
-    return '“$text” 조회';
-  }
-
-  @override
   String get lookupIdle => '도메인 또는 IP 조회';
 
   @override

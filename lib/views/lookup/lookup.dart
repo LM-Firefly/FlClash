@@ -99,7 +99,7 @@ class _LookupViewState extends ConsumerState<LookupView> {
       });
       return;
     }
-    final run = _run = LookupRun(text, target);
+    final run = _run = LookupRun(target);
     _pending = Timer(_pendingDelay, () => _answer(run, () => run.slow = true));
     run.start(
       ref.read(coreHandlerProvider).api,
@@ -164,6 +164,7 @@ class _LookupViewState extends ConsumerState<LookupView> {
               enableIMEPersonalizedLearning: false,
               onChanged: _handleTyped,
               onSubmitted: _submit,
+              action: _buildSubmitButton(context),
             ),
           ),
         ),
@@ -228,22 +229,37 @@ class _LookupViewState extends ConsumerState<LookupView> {
     );
   }
 
-  Widget _buildSubmitRow(BuildContext context) => generateSection(
-    items: [
-      DecorationListItem(
-        leading: const SizedBox.square(
-          dimension: 28,
-          child: Center(child: GlyphIcon(AppGlyphs.search)),
+  Widget _buildSubmitButton(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    final canLookUp = ref.watch(coreHasConfigProvider);
+    return SizedBox.square(
+      dimension: TonalButtonSize.bar.button,
+      child: Center(
+        child: ValueListenableBuilder(
+          valueListenable: _text,
+          builder: (context, value, _) => IconButton(
+            tooltip: context.appLocalizations.lookup,
+            onPressed: canLookUp && value.text.trim().isNotEmpty
+                ? _submit
+                : null,
+            style: ButtonStyle.from(
+              foregroundColor: colorScheme.onPrimary,
+              disabledForegroundColor: colorScheme.onSurface.opacity38,
+              backgroundColor: colorScheme.primary,
+              disabledBackgroundColor: colorScheme.onSurface.opacity12,
+              fixedSize: Size.square(TonalButtonSize.compact.button),
+              minimumSize: Size.square(TonalButtonSize.compact.button),
+              padding: EdgeInsets.zero,
+              iconSize: TonalButtonSize.compact.icon,
+              tapTargetSize: TapTargetSize.padded,
+              ringStandsOff: true,
+            ),
+            icon: const GlyphIcon(AppGlyphs.arrowForward, fill: 1),
+          ),
         ),
-        title: Text(
-          context.appLocalizations.lookupText(_typed),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        onPressed: _submit,
       ),
-    ],
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -259,8 +275,6 @@ class _LookupViewState extends ConsumerState<LookupView> {
               SectionsView(
                 controller: _scroll,
                 children: [
-                  if (_typed.isNotEmpty && _typed != shown?.text)
-                    _buildSubmitRow(context),
                   if (shown == null)
                     _buildRecent(context)
                   else

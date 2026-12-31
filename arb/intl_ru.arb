@@ -282,7 +282,6 @@
   "connectionRuleIndex": "№ {number}",
   "lookup": "Проверка",
   "lookupHint": "Домен, IP или URL",
-  "lookupText": "Проверить «{text}»",
   "lookupIdle": "Проверьте домен или IP",
   "lookupIdleTip": "Узнайте, какое правило сработает, через какой прокси пойдёт соединение и какие адреса будут получены",
   "lookupPaste": "Вставить и проверить",

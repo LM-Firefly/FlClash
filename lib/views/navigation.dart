@@ -44,10 +44,10 @@ class Navigation implements NavigationPort {
       ),
       if (!capturing) requests,
       NavigationItem(
-        glyph: AppGlyphs.search,
+        glyph: AppGlyphs.lookup,
         label: PageLabel.lookup,
         builder: (_) => const LookupView(),
-        modes: [NavigationItemMode.more],
+        modes: [NavigationItemMode.moreFull],
       ),
       NavigationItem(
         glyph: AppGlyphs.resources,

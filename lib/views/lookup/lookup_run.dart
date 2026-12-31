@@ -3,9 +3,8 @@ import 'package:fl_clash/core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class LookupRun {
-  LookupRun(this.text, this.target);
+  LookupRun(this.target);
 
-  final String text;
   final LookupTarget target;
 
   /// Whether it has taken long enough to show what is still missing.

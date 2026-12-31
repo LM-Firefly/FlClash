@@ -956,11 +956,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get lookupHint => 'Domaine, IP ou URL';
 
   @override
-  String lookupText(Object text) {
-    return 'Rechercher « $text »';
-  }
-
-  @override
   String get lookupIdle => 'Rechercher un domaine ou une IP';
 
   @override

@@ -942,11 +942,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lookupHint => 'Домен, IP или URL';
 
   @override
-  String lookupText(Object text) {
-    return 'Проверить «$text»';
-  }
-
-  @override
   String get lookupIdle => 'Проверьте домен или IP';
 
   @override
