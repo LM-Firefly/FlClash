@@ -184,7 +184,6 @@ const _proxyGroupColumnKeys = {
   'type',
   'proxies',
   'use',
-  'order',
 };
 
 extension RawProxyGroupExt on RawProxyGroup {
@@ -205,7 +204,6 @@ extension RawProxyGroupExt on RawProxyGroup {
         'type': type,
         'proxies': proxies,
         'use': use,
-        'order': order,
       }),
     );
   }
@@ -227,7 +225,18 @@ extension ProxyGroupsCompanionExt on ProxyGroup {
               key: value,
         }),
       ),
-      order: Value(order ?? this.order),
+      order: order == null ? const Value.absent() : Value(order),
     );
   }
+}
+
+extension ProxyGroupReferences on ProxyGroup {
+  ProxyGroup renamedProxies(Map<String, String> names) => copyWith(
+    proxies: switch (proxies) {
+      final proxies? => [for (final name in proxies) names[name] ?? name],
+      null => null,
+    },
+    defaultSelected: names[defaultSelected] ?? defaultSelected,
+    emptyFallback: names[emptyFallback] ?? emptyFallback,
+  );
 }

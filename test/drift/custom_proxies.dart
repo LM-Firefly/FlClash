@@ -53,9 +53,10 @@ class CustomProxiesDao extends DatabaseAccessor<Database>
   }
 
   void putAllWithBatch(Batch batch, Iterable<CustomProxy> items) {
+    final keys = indexing.generateNKeys(items.length);
     batch.insertAllOnConflictUpdate(
       customProxies,
-      items.map((item) => item.toCompanion()),
+      items.mapIndexed((index, item) => item.toCompanion(keys[index])),
     );
   }
 }
@@ -67,7 +68,6 @@ extension RawCustomProxyExt on RawCustomProxy {
     return CustomProxy(
       id: id,
       definition: definition,
-      order: order,
       emptyOptions: {
         for (final name in emptyOptions ?? const {}) ?_proxyFields[name],
       },
@@ -80,7 +80,7 @@ extension CustomProxiesCompanionExt on CustomProxy {
     return CustomProxiesCompanion.insert(
       id: Value(id),
       definition: definition,
-      order: Value(order ?? this.order),
+      order: order == null ? const Value.absent() : Value(order),
       emptyOptions: Value({for (final field in emptyOptions) field.name}),
     );
   }

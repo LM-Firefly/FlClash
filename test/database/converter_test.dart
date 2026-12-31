@@ -1,8 +1,9 @@
 import 'dart:convert';
 
-import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:test/test.dart';
+
+import '../drift/database.dart';
 
 void main() {
   group('StringMapConverter', () {
@@ -96,5 +97,33 @@ void main() {
       ];
       expect(converter.fromSql(converter.toSql(original)), original);
     });
+  });
+
+  test('overrides saved whole keep what their links go out through', () {
+    const converter = ProfileOverridesConverter();
+    const links = {
+      'landing-proxies': {
+        'Video': {'proxy': 7, 'name': 'Exit'},
+      },
+      'dialer-proxies': {
+        'Exit': {'proxy': null, 'name': 'Front'},
+      },
+      'proxy-exits': {
+        'Front': {'proxy': 7, 'name': 'Exit'},
+      },
+    };
+    final saved = converter.toSql(converter.fromSql(json.encode(links)))!;
+    expect(
+      json.decode(saved),
+      containsPair('landing-proxies', links['landing-proxies']),
+    );
+    expect(
+      json.decode(saved),
+      containsPair('dialer-proxies', links['dialer-proxies']),
+    );
+    expect(
+      json.decode(saved),
+      containsPair('proxy-exits', links['proxy-exits']),
+    );
   });
 }

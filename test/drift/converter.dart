@@ -90,11 +90,26 @@ class IpQualityConverter extends TypeConverter<IpQuality, String> {
 
   @override
   IpQuality fromSql(String fromDb) {
-    return IpQuality.fromJson(Map<String, Object?>.from(json.decode(fromDb)));
+    return IpQuality.fromJson(json.decode(fromDb));
   }
 
   @override
   String toSql(IpQuality value) {
-    return json.encode(value.toJson());
+    return json.encode({
+      'ip': value.ip,
+      'type': value.type,
+      'reports': [
+        for (final report in value.reports)
+          {
+            'source': report.source,
+            'vpn': report.vpn,
+            'proxy': report.proxy,
+            'tor': report.tor,
+            'abuser': report.abuser,
+          },
+      ],
+      'organization': value.organization,
+      'asn': value.asn,
+    });
   }
 }

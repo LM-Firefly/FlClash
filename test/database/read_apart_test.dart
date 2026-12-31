@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
-import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../drift/database.dart';
 
 Future<List<Rule>> _readGlobalRules(Database db) =>
     db.rulesDao.queryGlobalRules().get();
@@ -70,16 +71,20 @@ void main() {
       expect(readOnce, [firstRule]);
 
       final emissions = <List<Rule>>[];
+      final firstArrived = Completer<void>();
       final secondArrived = Completer<void>();
       final sub = db.watchApart([db.rules], _readGlobalRules).listen((rows) {
         emissions.add(rows);
+        if (!firstArrived.isCompleted) {
+          firstArrived.complete();
+        }
         if (rows.length == 2 && !secondArrived.isCompleted) {
           secondArrived.complete();
         }
       });
       addTearDown(sub.cancel);
 
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await firstArrived.future.timeout(const Duration(seconds: 5));
       expect(emissions.last, [firstRule]);
 
       const secondRule = Rule(

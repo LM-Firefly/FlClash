@@ -101,8 +101,8 @@ class RulesDao extends DatabaseAccessor<Database> with _$RulesDaoMixin {
       ]);
   }
 
-  Future<int> putRule(Rule rule, {int? profileId}) {
-    return rules.insertOnConflictUpdate(rule.toCompanion(profileId));
+  Future<int> putRule(Rule rule, {int? profileId, String? order}) {
+    return rules.insertOnConflictUpdate(rule.toCompanion(profileId, order));
   }
 
   Future<int> order({required int ruleId, required String order}) {
@@ -121,8 +121,7 @@ class RulesDao extends DatabaseAccessor<Database> with _$RulesDaoMixin {
     this.rules.setAll(
       b,
       rules.mapIndexed(
-        (index, item) =>
-            item.copyWith(order: keys[index]).toCompanion(profileId),
+        (index, item) => item.toCompanion(profileId, keys[index]),
       ),
       deleteFilter: (t) => t.profileId.equals(profileId),
       preDelete: true,
@@ -131,7 +130,7 @@ class RulesDao extends DatabaseAccessor<Database> with _$RulesDaoMixin {
 
   Future<int> putDisabled(int profileId, int ruleId) {
     return disabledRules.insertOnConflictUpdate(
-      DisabledRule(profileId: profileId, ruleId: ruleId).toCompanion(),
+      RawDisabledRule(profileId: profileId, ruleId: ruleId),
     );
   }
 
@@ -150,19 +149,6 @@ class RulesDao extends DatabaseAccessor<Database> with _$RulesDaoMixin {
       ..where((t) => t.profileId.equals(profileId))
       ..where((t) => t.ruleTarget.equals(oldName));
     return stmt.write(RulesCompanion(ruleTarget: Value(newName)));
-  }
-
-  Future<Map<int, Set<String>>> targetsNaming(Set<String> names) async {
-    final query = selectOnly(rules, distinct: true)
-      ..addColumns([rules.profileId, rules.ruleTarget])
-      ..where(rules.profileId.isNotNull() & rules.ruleTarget.isIn(names));
-    final targets = <int, Set<String>>{};
-    for (final row in await query.get()) {
-      targets
-          .putIfAbsent(row.read(rules.profileId)!, () => {})
-          .add(row.read(rules.ruleTarget)!);
-    }
-    return targets;
   }
 
   Future<int> renameRuleProvider(
@@ -248,25 +234,20 @@ class RulesDao extends DatabaseAccessor<Database> with _$RulesDaoMixin {
   void putAllWithBatch(
     Batch batch,
     Iterable<Rule> rules,
-    Iterable<DisabledRule> disabled,
+    Iterable<RawDisabledRule> disabled,
   ) {
     final keys = indexing.generateNKeys(rules.length);
     batch.insertAllOnConflictUpdate(
       this.rules,
-      rules.mapIndexed(
-        (index, item) => item.copyWith(order: keys[index]).toCompanion(),
-      ),
+      rules.mapIndexed((index, item) => item.toCompanion(null, keys[index])),
     );
-    batch.insertAllOnConflictUpdate(
-      disabledRules,
-      disabled.map((item) => item.toCompanion()),
-    );
+    batch.insertAllOnConflictUpdate(disabledRules, disabled);
   }
 
   void setAllWithBatch(
     Batch batch,
     Iterable<Rule> rules,
-    Iterable<DisabledRule> disabled,
+    Iterable<RawDisabledRule> disabled,
   ) {
     batch.deleteAll(disabledRules);
     batch.deleteAll(this.rules);
@@ -286,14 +267,13 @@ extension RawRuleExt on RawRule {
       subRule: subRule,
       noResolve: noResolve,
       src: src,
-      order: order,
       customExit: customExit,
     );
   }
 }
 
 extension RulesCompanionExt on Rule {
-  RulesCompanion toCompanion([int? profileId]) {
+  RulesCompanion toCompanion([int? profileId, String? order]) {
     return RulesCompanion.insert(
       id: Value(id),
       profileId: Value(profileId ?? this.profileId),
@@ -304,20 +284,8 @@ extension RulesCompanionExt on Rule {
       subRule: Value(subRule),
       noResolve: Value(noResolve),
       src: Value(src),
-      order: Value(order),
+      order: order == null ? const Value.absent() : Value(order),
       customExit: Value(customExit),
     );
-  }
-}
-
-extension RawDisabledRuleExt on RawDisabledRule {
-  DisabledRule toDisabledRule() {
-    return DisabledRule(profileId: profileId, ruleId: ruleId);
-  }
-}
-
-extension DisabledRulesCompanionExt on DisabledRule {
-  DisabledRulesCompanion toCompanion() {
-    return DisabledRulesCompanion.insert(profileId: profileId, ruleId: ruleId);
   }
 }

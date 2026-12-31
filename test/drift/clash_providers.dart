@@ -58,7 +58,10 @@ class ClashProvidersDao extends DatabaseAccessor<Database>
     );
   }
 
-  Future<ClashProvider?> refresh(ClashProvider source, RuleSetInfo info) async {
+  Future<ClashProvider?> refresh(
+    ClashProvider source,
+    ({RuleProviderBehavior behavior, RuleProviderFormat format}) info,
+  ) async {
     final update = clashProviders.update()
       ..where(
         (t) =>

@@ -8,8 +8,13 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/generated/host_api.dart' show ProviderKind;
+import 'package:fl_clash/host/ip_quality.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:path/path.dart' show join;
+
+import 'indexing.dart';
 
 part 'clash_providers.dart';
 part 'converter.dart';
@@ -24,6 +29,35 @@ part 'profiles.dart';
 part 'rules.dart';
 part 'scripts.dart';
 part 'table_ext.dart';
+
+/// What the app took from a backup when it still read one itself.
+class DatabaseSnapshot {
+  final bool complete;
+  final List<Rule> rules;
+  final List<Script> scripts;
+  final List<Profile> profiles;
+  final List<RawDisabledRule> disabledRules;
+  final List<ProxyGroup> proxyGroups;
+  final List<ClashProvider> clashProviders;
+  final List<CustomProxy> customProxies;
+  final List<RawProxyDialer> proxyDialers;
+  final List<MitmModule> mitmModules;
+  final List<IconSet>? iconSets;
+
+  const DatabaseSnapshot({
+    required this.complete,
+    this.rules = const [],
+    this.scripts = const [],
+    this.profiles = const [],
+    this.disabledRules = const [],
+    this.proxyGroups = const [],
+    this.clashProviders = const [],
+    this.customProxies = const [],
+    this.proxyDialers = const [],
+    this.mitmModules = const [],
+    this.iconSets,
+  });
+}
 
 @DriftDatabase(
   tables: [
@@ -67,10 +101,11 @@ class Database extends _$Database {
   final Future<String> Function()? _filePath;
   Future<String?>? _resolvedPath;
 
-  static Future<String> _appDatabasePath() => appPath.databasePath;
+  static Future<String> _appDatabasePath() async =>
+      join(await appPath.dataDirPath, 'database.sqlite');
 
   @override
-  int get schemaVersion => 27;
+  int get schemaVersion => 30;
 
   static QueryExecutor _openFile(File file) {
     return NativeDatabase.createInBackground(
@@ -84,7 +119,7 @@ class Database extends _$Database {
 
   static LazyDatabase _openConnection() {
     return LazyDatabase(() async {
-      final databaseFile = File(await appPath.databasePath);
+      final databaseFile = File(await _appDatabasePath());
       return _openFile(databaseFile);
     });
   }
@@ -224,6 +259,9 @@ class Database extends _$Database {
           await _createTableIfMissing(m, mitmModules);
         }
         if (from < 23) {
+          // The rebuild copies them, and a later build may have left them here.
+          await _addColumnIfMissing(m, mitmModules, mitmModules.userAgent);
+          await _addColumnIfMissing(m, mitmModules, mitmModules.icon);
           await m.alterTable(
             TableMigration(
               mitmModules,
@@ -248,9 +286,51 @@ class Database extends _$Database {
         if (from < 27) {
           await _addColumnIfMissing(m, profiles, profiles.trustInbounds);
         }
+        if (from < 29) {
+          await _addColumnIfMissing(m, mitmModules, mitmModules.userAgent);
+          await _addColumnIfMissing(m, mitmModules, mitmModules.icon);
+        }
+        if (from < 30) {
+          await _keepCustomDnsOn();
+        }
       }),
       beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
     );
+  }
+
+  /// DNS picked in a custom profile used to be on, in fake-ip mode, by default.
+  Future<void> _keepCustomDnsOn() async {
+    final rows = await customSelect(
+      "SELECT id, overrides FROM profiles WHERE type = 'custom'",
+    ).get();
+    for (final row in rows) {
+      final text = row.readNullable<String>('overrides');
+      final overrides = text == null ? null : json.decode(text);
+      if (overrides case {
+        'dns': final Map<String, Object?> dns,
+        'dns-override-keys': final List<Object?> keys,
+      }) {
+        const refusedEmpty = ['nameserver', 'default-nameserver'];
+        final isSet = keys.any(
+          (key) => !refusedEmpty.contains(key) || '${dns[key]}' != '[]',
+        );
+        final isOn = !keys.contains('enable') || dns['enable'] == true;
+        final added = {
+          for (final MapEntry(:key, :value) in const {
+            'enable': true,
+            'enhanced-mode': 'fake-ip',
+          }.entries)
+            if (!keys.contains(key)) key: value,
+        };
+        if (!isSet || !isOn || added.isEmpty) continue;
+        dns.addAll(added);
+        keys.addAll(added.keys);
+        await customStatement(
+          'UPDATE profiles SET overrides = ? WHERE id = ?',
+          [json.encode(overrides), row.read<int>('id')],
+        );
+      }
+    }
   }
 
   Future<Set<String>> _columnsOf(String table) async {
@@ -603,9 +683,7 @@ class Database extends _$Database {
               ]))
               .map((item) => item.toRule())
               .get(),
-      disabledRules: await select(
-        disabledRules,
-      ).map((item) => item.toDisabledRule()).get(),
+      disabledRules: await select(disabledRules).get(),
       proxyGroups:
           await (select(proxyGroups)..orderBy([
                 (t) =>
@@ -615,9 +693,7 @@ class Database extends _$Database {
               .get(),
       clashProviders: await read(clashProvidersDao.query()),
       customProxies: await read(customProxiesDao.query()),
-      proxyDialers: await read(
-        proxyDialers.readable((row) => row.toProxyDialer()),
-      ),
+      proxyDialers: await read(proxyDialers.readable((row) => row)),
       mitmModules: await read(mitmModulesDao.query()),
       iconSets: includeIconSets ? await read(iconSetsDao.query()) : null,
       complete: complete,
@@ -664,8 +740,29 @@ class Database extends _$Database {
         proxyDialersDao.putAllWithBatch(b, snapshot.proxyDialers);
         mitmModulesDao.putAllWithBatch(b, snapshot.mitmModules);
       });
+      for (final (table, restored) in [
+        ('rules', snapshot.rules.map((item) => item.id)),
+        ('proxy_groups', snapshot.proxyGroups.map((item) => item.id)),
+        ('custom_proxies', snapshot.customProxies.map((item) => item.id)),
+      ]) {
+        await _moveBehind(table, restored.toSet());
+      }
       await _purgeOrphans();
     });
+  }
+
+  Future<void> _moveBehind(String table, Set<int> restored) async {
+    final stored = await customSelect(
+      'SELECT id FROM $table ORDER BY "order" NULLS LAST, id',
+    ).map((row) => row.read<int>('id')).get();
+    final kept = stored.whereNot(restored.contains).toList();
+    final keys = indexing.generateNKeys(restored.length + kept.length);
+    for (final (index, id) in kept.indexed) {
+      await customStatement('UPDATE $table SET "order" = ? WHERE id = ?', [
+        keys[restored.length + index],
+        id,
+      ]);
+    }
   }
 
   Future<void> deleteProfile(int profileId) {

@@ -1,7 +1,8 @@
 import 'package:drift/native.dart';
-import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../drift/database.dart';
 
 void main() {
   late Database database;
@@ -19,17 +20,21 @@ void main() {
 
   test('added rules follow profile then global UI order', () async {
     await database.rulesDao.putRule(
-      const Rule(id: 4, content: 'global second', order: 'b'),
+      const Rule(id: 4, content: 'global second'),
+      order: 'b',
     );
     await database.rulesDao.putRule(
-      const Rule(id: 2, content: 'profile second', order: 'b'),
+      const Rule(id: 2, content: 'profile second'),
+      order: 'b',
       profileId: 1,
     );
     await database.rulesDao.putRule(
-      const Rule(id: 3, content: 'global first', order: 'a'),
+      const Rule(id: 3, content: 'global first'),
+      order: 'a',
     );
     await database.rulesDao.putRule(
-      const Rule(id: 1, content: 'profile first', order: 'a'),
+      const Rule(id: 1, content: 'profile first'),
+      order: 'a',
       profileId: 1,
     );
 

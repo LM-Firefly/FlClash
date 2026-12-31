@@ -35,6 +35,10 @@ class MitmModules extends Table {
 
   DateTimeColumn get lastUpdateTime => dateTime()();
 
+  TextColumn get userAgent => text().nullable()();
+
+  TextColumn get icon => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -113,6 +117,8 @@ extension RawMitmModuleExt on RawMitmModule {
       name: name,
       description: description,
       url: url,
+      userAgent: userAgent,
+      icon: icon,
       enabled: enabled,
       order: order,
       arguments: arguments,
@@ -133,6 +139,8 @@ extension MitmModulesCompanionExt on MitmModule {
       name: name,
       description: Value(description),
       url: Value(url),
+      userAgent: Value(userAgent),
+      icon: Value(icon),
       enabled: Value(enabled),
       order: Value(order ?? this.order),
       arguments: Value(arguments),

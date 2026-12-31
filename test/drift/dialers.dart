@@ -22,9 +22,9 @@ class ProxyDialersDao extends DatabaseAccessor<Database>
     with _$ProxyDialersDaoMixin {
   ProxyDialersDao(super.attachedDatabase);
 
-  Selectable<ProxyDialer> query(int profileId) {
+  Selectable<RawProxyDialer> query(int profileId) {
     return proxyDialers.readable(
-      (row) => row.toProxyDialer(),
+      (row) => row,
       where: (t) => t.profileId.equals(profileId),
     );
   }
@@ -37,11 +37,11 @@ class ProxyDialersDao extends DatabaseAccessor<Database>
       return;
     }
     await proxyDialers.put(
-      ProxyDialer(
+      RawProxyDialer(
         profileId: profileId,
         proxyId: proxyId,
         target: target,
-      ).toCompanion(),
+      ).toCompanion(false),
     );
   }
 
@@ -54,11 +54,11 @@ class ProxyDialersDao extends DatabaseAccessor<Database>
       batch,
       [
         for (final MapEntry(:key, :value) in dialers.entries)
-          ProxyDialer(
+          RawProxyDialer(
             profileId: profileId,
             proxyId: key,
             target: value,
-          ).toCompanion(),
+          ).toCompanion(false),
       ],
       deleteFilter: (t) => t.profileId.equals(profileId),
       preDelete: true,
@@ -75,48 +75,19 @@ class ProxyDialersDao extends DatabaseAccessor<Database>
     return stmt.write(ProxyDialersCompanion(target: Value(newName)));
   }
 
-  Future<Map<int, Set<String>>> targetsNaming(Set<String> names) async {
-    final query = selectOnly(proxyDialers, distinct: true)
-      ..addColumns([proxyDialers.profileId, proxyDialers.target])
-      ..where(proxyDialers.target.isIn(names));
-    final targets = <int, Set<String>>{};
-    for (final row in await query.get()) {
-      targets
-          .putIfAbsent(row.read(proxyDialers.profileId)!, () => {})
-          .add(row.read(proxyDialers.target)!);
-    }
-    return targets;
-  }
-
-  void setAllWithBatch(Batch batch, Iterable<ProxyDialer> items) {
+  void setAllWithBatch(Batch batch, Iterable<RawProxyDialer> items) {
     proxyDialers.setAll(
       batch,
-      items.map((item) => item.toCompanion()),
+      items.map((item) => item.toCompanion(false)),
       deleteFilter: (_) => const Constant(true),
       preDelete: true,
     );
   }
 
-  void putAllWithBatch(Batch batch, Iterable<ProxyDialer> items) {
+  void putAllWithBatch(Batch batch, Iterable<RawProxyDialer> items) {
     batch.insertAllOnConflictUpdate(
       proxyDialers,
-      items.map((item) => item.toCompanion()),
-    );
-  }
-}
-
-extension RawProxyDialerExt on RawProxyDialer {
-  ProxyDialer toProxyDialer() {
-    return ProxyDialer(profileId: profileId, proxyId: proxyId, target: target);
-  }
-}
-
-extension ProxyDialersCompanionExt on ProxyDialer {
-  ProxyDialersCompanion toCompanion() {
-    return ProxyDialersCompanion.insert(
-      profileId: profileId,
-      proxyId: proxyId,
-      target: target,
+      items.map((item) => item.toCompanion(false)),
     );
   }
 }

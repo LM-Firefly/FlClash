@@ -4908,6 +4908,26 @@ class $MitmModulesTable extends MitmModules
         type: DriftSqlType.dateTime,
         requiredDuringInsert: true,
       );
+  static const VerificationMeta _userAgentMeta = const VerificationMeta(
+    'userAgent',
+  );
+  @override
+  late final GeneratedColumn<String> userAgent = GeneratedColumn<String>(
+    'user_agent',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
+  @override
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4923,6 +4943,8 @@ class $MitmModulesTable extends MitmModules
     asksConsent,
     accepted,
     lastUpdateTime,
+    userAgent,
+    icon,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5012,6 +5034,18 @@ class $MitmModulesTable extends MitmModules
     } else if (isInserting) {
       context.missing(_lastUpdateTimeMeta);
     }
+    if (data.containsKey('user_agent')) {
+      context.handle(
+        _userAgentMeta,
+        userAgent.isAcceptableOrUnknown(data['user_agent']!, _userAgentMeta),
+      );
+    }
+    if (data.containsKey('icon')) {
+      context.handle(
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
+      );
+    }
     return context;
   }
 
@@ -5077,6 +5111,14 @@ class $MitmModulesTable extends MitmModules
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_update_time'],
       )!,
+      userAgent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_agent'],
+      ),
+      icon: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon'],
+      ),
     );
   }
 
@@ -5105,6 +5147,8 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
   final bool asksConsent;
   final bool? accepted;
   final DateTime lastUpdateTime;
+  final String? userAgent;
+  final String? icon;
   const RawMitmModule({
     required this.id,
     required this.name,
@@ -5119,6 +5163,8 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
     required this.asksConsent,
     this.accepted,
     required this.lastUpdateTime,
+    this.userAgent,
+    this.icon,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5152,6 +5198,12 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
       map['accepted'] = Variable<bool>(accepted);
     }
     map['last_update_time'] = Variable<DateTime>(lastUpdateTime);
+    if (!nullToAbsent || userAgent != null) {
+      map['user_agent'] = Variable<String>(userAgent);
+    }
+    if (!nullToAbsent || icon != null) {
+      map['icon'] = Variable<String>(icon);
+    }
     return map;
   }
 
@@ -5176,6 +5228,10 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
           ? const Value.absent()
           : Value(accepted),
       lastUpdateTime: Value(lastUpdateTime),
+      userAgent: userAgent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userAgent),
+      icon: icon == null && nullToAbsent ? const Value.absent() : Value(icon),
     );
   }
 
@@ -5198,6 +5254,8 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
       asksConsent: serializer.fromJson<bool>(json['asksConsent']),
       accepted: serializer.fromJson<bool?>(json['accepted']),
       lastUpdateTime: serializer.fromJson<DateTime>(json['lastUpdateTime']),
+      userAgent: serializer.fromJson<String?>(json['userAgent']),
+      icon: serializer.fromJson<String?>(json['icon']),
     );
   }
   @override
@@ -5217,6 +5275,8 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
       'asksConsent': serializer.toJson<bool>(asksConsent),
       'accepted': serializer.toJson<bool?>(accepted),
       'lastUpdateTime': serializer.toJson<DateTime>(lastUpdateTime),
+      'userAgent': serializer.toJson<String?>(userAgent),
+      'icon': serializer.toJson<String?>(icon),
     };
   }
 
@@ -5234,6 +5294,8 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
     bool? asksConsent,
     Value<bool?> accepted = const Value.absent(),
     DateTime? lastUpdateTime,
+    Value<String?> userAgent = const Value.absent(),
+    Value<String?> icon = const Value.absent(),
   }) => RawMitmModule(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -5248,6 +5310,8 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
     asksConsent: asksConsent ?? this.asksConsent,
     accepted: accepted.present ? accepted.value : this.accepted,
     lastUpdateTime: lastUpdateTime ?? this.lastUpdateTime,
+    userAgent: userAgent.present ? userAgent.value : this.userAgent,
+    icon: icon.present ? icon.value : this.icon,
   );
   RawMitmModule copyWithCompanion(MitmModulesCompanion data) {
     return RawMitmModule(
@@ -5270,6 +5334,8 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
       lastUpdateTime: data.lastUpdateTime.present
           ? data.lastUpdateTime.value
           : this.lastUpdateTime,
+      userAgent: data.userAgent.present ? data.userAgent.value : this.userAgent,
+      icon: data.icon.present ? data.icon.value : this.icon,
     );
   }
 
@@ -5288,7 +5354,9 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
           ..write('scripts: $scripts, ')
           ..write('asksConsent: $asksConsent, ')
           ..write('accepted: $accepted, ')
-          ..write('lastUpdateTime: $lastUpdateTime')
+          ..write('lastUpdateTime: $lastUpdateTime, ')
+          ..write('userAgent: $userAgent, ')
+          ..write('icon: $icon')
           ..write(')'))
         .toString();
   }
@@ -5308,6 +5376,8 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
     asksConsent,
     accepted,
     lastUpdateTime,
+    userAgent,
+    icon,
   );
   @override
   bool operator ==(Object other) =>
@@ -5325,7 +5395,9 @@ class RawMitmModule extends DataClass implements Insertable<RawMitmModule> {
           other.scripts == this.scripts &&
           other.asksConsent == this.asksConsent &&
           other.accepted == this.accepted &&
-          other.lastUpdateTime == this.lastUpdateTime);
+          other.lastUpdateTime == this.lastUpdateTime &&
+          other.userAgent == this.userAgent &&
+          other.icon == this.icon);
 }
 
 class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
@@ -5342,6 +5414,8 @@ class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
   final Value<bool> asksConsent;
   final Value<bool?> accepted;
   final Value<DateTime> lastUpdateTime;
+  final Value<String?> userAgent;
+  final Value<String?> icon;
   const MitmModulesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -5356,6 +5430,8 @@ class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
     this.asksConsent = const Value.absent(),
     this.accepted = const Value.absent(),
     this.lastUpdateTime = const Value.absent(),
+    this.userAgent = const Value.absent(),
+    this.icon = const Value.absent(),
   });
   MitmModulesCompanion.insert({
     this.id = const Value.absent(),
@@ -5371,6 +5447,8 @@ class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
     this.asksConsent = const Value.absent(),
     this.accepted = const Value.absent(),
     required DateTime lastUpdateTime,
+    this.userAgent = const Value.absent(),
+    this.icon = const Value.absent(),
   }) : name = Value(name),
        lastUpdateTime = Value(lastUpdateTime);
   static Insertable<RawMitmModule> custom({
@@ -5387,6 +5465,8 @@ class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
     Expression<bool>? asksConsent,
     Expression<bool>? accepted,
     Expression<DateTime>? lastUpdateTime,
+    Expression<String>? userAgent,
+    Expression<String>? icon,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -5402,6 +5482,8 @@ class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
       if (asksConsent != null) 'asks_consent': asksConsent,
       if (accepted != null) 'accepted': accepted,
       if (lastUpdateTime != null) 'last_update_time': lastUpdateTime,
+      if (userAgent != null) 'user_agent': userAgent,
+      if (icon != null) 'icon': icon,
     });
   }
 
@@ -5419,6 +5501,8 @@ class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
     Value<bool>? asksConsent,
     Value<bool?>? accepted,
     Value<DateTime>? lastUpdateTime,
+    Value<String?>? userAgent,
+    Value<String?>? icon,
   }) {
     return MitmModulesCompanion(
       id: id ?? this.id,
@@ -5434,6 +5518,8 @@ class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
       asksConsent: asksConsent ?? this.asksConsent,
       accepted: accepted ?? this.accepted,
       lastUpdateTime: lastUpdateTime ?? this.lastUpdateTime,
+      userAgent: userAgent ?? this.userAgent,
+      icon: icon ?? this.icon,
     );
   }
 
@@ -5483,6 +5569,12 @@ class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
     if (lastUpdateTime.present) {
       map['last_update_time'] = Variable<DateTime>(lastUpdateTime.value);
     }
+    if (userAgent.present) {
+      map['user_agent'] = Variable<String>(userAgent.value);
+    }
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
+    }
     return map;
   }
 
@@ -5501,7 +5593,9 @@ class MitmModulesCompanion extends UpdateCompanion<RawMitmModule> {
           ..write('scripts: $scripts, ')
           ..write('asksConsent: $asksConsent, ')
           ..write('accepted: $accepted, ')
-          ..write('lastUpdateTime: $lastUpdateTime')
+          ..write('lastUpdateTime: $lastUpdateTime, ')
+          ..write('userAgent: $userAgent, ')
+          ..write('icon: $icon')
           ..write(')'))
         .toString();
   }
@@ -9425,6 +9519,8 @@ typedef $$MitmModulesTableCreateCompanionBuilder =
       Value<bool> asksConsent,
       Value<bool?> accepted,
       required DateTime lastUpdateTime,
+      Value<String?> userAgent,
+      Value<String?> icon,
     });
 typedef $$MitmModulesTableUpdateCompanionBuilder =
     MitmModulesCompanion Function({
@@ -9441,6 +9537,8 @@ typedef $$MitmModulesTableUpdateCompanionBuilder =
       Value<bool> asksConsent,
       Value<bool?> accepted,
       Value<DateTime> lastUpdateTime,
+      Value<String?> userAgent,
+      Value<String?> icon,
     });
 
 class $$MitmModulesTableFilterComposer
@@ -9526,6 +9624,16 @@ class $$MitmModulesTableFilterComposer
     column: $table.lastUpdateTime,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get userAgent => $composableBuilder(
+    column: $table.userAgent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$MitmModulesTableOrderingComposer
@@ -9601,6 +9709,16 @@ class $$MitmModulesTableOrderingComposer
     column: $table.lastUpdateTime,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get userAgent => $composableBuilder(
+    column: $table.userAgent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$MitmModulesTableAnnotationComposer
@@ -9656,6 +9774,12 @@ class $$MitmModulesTableAnnotationComposer
     column: $table.lastUpdateTime,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get userAgent =>
+      $composableBuilder(column: $table.userAgent, builder: (column) => column);
+
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
 }
 
 class $$MitmModulesTableTableManager
@@ -9702,6 +9826,8 @@ class $$MitmModulesTableTableManager
                 Value<bool> asksConsent = const Value.absent(),
                 Value<bool?> accepted = const Value.absent(),
                 Value<DateTime> lastUpdateTime = const Value.absent(),
+                Value<String?> userAgent = const Value.absent(),
+                Value<String?> icon = const Value.absent(),
               }) => MitmModulesCompanion(
                 id: id,
                 name: name,
@@ -9716,6 +9842,8 @@ class $$MitmModulesTableTableManager
                 asksConsent: asksConsent,
                 accepted: accepted,
                 lastUpdateTime: lastUpdateTime,
+                userAgent: userAgent,
+                icon: icon,
               ),
           createCompanionCallback:
               ({
@@ -9732,6 +9860,8 @@ class $$MitmModulesTableTableManager
                 Value<bool> asksConsent = const Value.absent(),
                 Value<bool?> accepted = const Value.absent(),
                 required DateTime lastUpdateTime,
+                Value<String?> userAgent = const Value.absent(),
+                Value<String?> icon = const Value.absent(),
               }) => MitmModulesCompanion.insert(
                 id: id,
                 name: name,
@@ -9746,6 +9876,8 @@ class $$MitmModulesTableTableManager
                 asksConsent: asksConsent,
                 accepted: accepted,
                 lastUpdateTime: lastUpdateTime,
+                userAgent: userAgent,
+                icon: icon,
               ),
           withReferenceMapper: (p0) => p0
               .map(
