@@ -1,5 +1,7 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
@@ -14,6 +16,13 @@ int getGroupColumns(ViewMode mode, double width, double gap) {
       ? 1
       : ((width + gap) / (minWidth + gap)).floor().clamp(1, maxColumns);
 }
+
+/// Fits `Shadowsocks` beside a filled four-digit delay.
+const _filledDelayMinWidth = 160.0;
+
+bool fillsProxyDelay(double width, int columns) =>
+    (width - proxyGridSpacing * (columns - 1)) / columns >=
+    _filledDelayMinWidth;
 
 double get listHeaderHeight {
   final measure = globalState.measure;
@@ -137,4 +146,19 @@ void animateScrollTo(ScrollController controller, double offset) {
     duration: const Duration(milliseconds: 300),
     curve: Curves.easeOutCubic,
   );
+}
+
+/// Only a config that cannot be made is called wrong; anything else is told as
+/// it is elsewhere.
+(String, String?) groupsFailureTexts(
+  Object failure,
+  AppLocalizations appLocalizations,
+) {
+  final message = userFacingErrorMessage(failure, appLocalizations);
+  return switch (failure) {
+    CoreMethodException(:final code)
+        when code == 'rejected' || code.startsWith('compose_') =>
+      (appLocalizations.configInvalid, message),
+    _ => (message, null),
+  };
 }

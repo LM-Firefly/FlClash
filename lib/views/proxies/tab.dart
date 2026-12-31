@@ -18,14 +18,16 @@ import 'group_tabs.dart';
 class ProxiesTabView extends ConsumerStatefulWidget {
   const ProxiesTabView({super.key});
 
-  static Map<String, PageStorageKey> pageListStoreMap = {};
-
   @override
   ConsumerState<ProxiesTabView> createState() => ProxiesTabViewState();
 }
 
 class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
-    with TickerProviderStateMixin {
+    with
+        TickerProviderStateMixin,
+        RouteMotionHoldMixin<ProxiesTabView>,
+        LivePageMixin<ProxiesTabView> {
+  List<Group> _groups = const [];
   TabController? _tabController;
   final Map<String, ScrollController> _scrollControllers = {};
   int _columns = 1;
@@ -33,17 +35,27 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   @override
   void initState() {
     super.initState();
-    ref.listenManual(proxiesTabControllerStateProvider, (prev, next) {
-      if (prev == next) {
-        return;
-      }
-      if (!stringListEquality.equals(prev?.groupNames, next.groupNames)) {
-        final groupNames = next.groupNames;
-        final currentGroupName = next.currentGroupName;
-        final index = groupNames.indexWhere((item) => item == currentGroupName);
-        _updateTabController(groupNames.length, index);
-      }
-    }, fireImmediately: true);
+    ref.listenManual(proxiesTabStateProvider.select((state) => state.groups), (
+      _,
+      _,
+    ) {
+      live.showWhenStill();
+    });
+    takeLatest();
+  }
+
+  @override
+  void takeLatest() {
+    final state = ref.read(proxiesTabStateProvider);
+    final names = [for (final group in state.groups) group.name];
+    final shown = [for (final group in _groups) group.name];
+    _groups = state.groups;
+    if (!stringListEquality.equals(shown, names)) {
+      _updateTabController(
+        names.length,
+        names.indexOf(state.currentGroupName ?? ''),
+      );
+    }
   }
 
   @override
@@ -112,11 +124,10 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   }
 
   Group? _getGroup(int? index) {
-    final groups = ref.read(proxiesTabStateProvider).groups;
-    if (index == null || index < 0 || index >= groups.length) {
+    if (index == null || index < 0 || index >= _groups.length) {
       return null;
     }
-    return groups[index];
+    return _groups[index];
   }
 
   void _tabControllerListener([int? index]) {
@@ -162,9 +173,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     ref.watch(themeSettingProvider.select((state) => state.textScale));
-    final groups = ref.watch(
-      proxiesTabStateProvider.select((state) => state.groups),
-    );
+    final profileId = ref.watch(currentProfileIdProvider);
     final cardType = ref.watch(
       proxiesTabStateProvider.select((state) => state.proxyCardType),
     );
@@ -176,8 +185,9 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
         QueryTag.proxies,
       ).select((query) => SearchQuery(query).isNotEmpty),
     );
-    _pruneScrollControllers(groups);
+    final groups = _groups;
     final controller = _tabController;
+    _pruneScrollControllers(groups);
     return NullStatusSwitcher(
       isEmpty: groups.isEmpty || controller == null,
       isSearching: isSearching,
@@ -200,21 +210,38 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                   Expanded(
                     child: WidthBuilder(
                       builder: (_, width) {
+                        final gridWidth = max(
+                          width - context.listInsets.margin * 2,
+                          0.0,
+                        );
                         final columns = getProxiesColumns(
-                          max(width - 32, 0),
+                          gridWidth,
                           proxiesLayout,
                         );
+                        final fillsDelay = fillsProxyDelay(gridWidth, columns);
                         _columns = columns;
                         return TabBarView(
                           controller: controller,
                           children: [
                             for (final group in groups)
-                              ProxyGroupView(
+                              MemoBuilder(
                                 key: ValueKey(group.name),
-                                controller: _scrollControllerOf(group.name),
-                                group: group,
-                                columns: columns,
-                                cardType: cardType,
+                                inputs: [
+                                  profileId,
+                                  group,
+                                  columns,
+                                  cardType,
+                                  fillsDelay,
+                                  getItemHeight(cardType),
+                                ],
+                                builder: (_) => ProxyGroupView(
+                                  profileId: profileId,
+                                  controller: _scrollControllerOf(group.name),
+                                  group: group,
+                                  columns: columns,
+                                  cardType: cardType,
+                                  fillsDelay: fillsDelay,
+                                ),
                               ),
                           ],
                         );
@@ -229,28 +256,22 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
 }
 
 class ProxyGroupView extends ConsumerWidget {
+  final int? profileId;
   final Group group;
   final ScrollController controller;
   final int columns;
   final ProxyCardType cardType;
+  final bool fillsDelay;
 
   const ProxyGroupView({
     super.key,
+    required this.profileId,
     required this.group,
     required this.controller,
     required this.columns,
     required this.cardType,
+    required this.fillsDelay,
   });
-
-  PageStorageKey _getPageStorageKey(WidgetRef ref) {
-    final profile = ref.read(currentProfileProvider);
-    final key =
-        '${profile?.id}_${ScrollPositionCacheKey.proxiesTabList.name}_${group.name}';
-    return ProxiesTabView.pageListStoreMap.updateCacheValue(
-      key,
-      () => PageStorageKey(key),
-    );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -272,7 +293,8 @@ class ProxyGroupView extends ConsumerWidget {
           label: context.appLocalizations.delayTest,
           refreshingLabel: context.appLocalizations.testingDelay,
           refreshing: busy,
-          onRefresh: mobile
+          bounces: mobile,
+          onRefresh: mobile && ref.watch(coreHasConfigProvider)
               ? () {
                   HapticFeedback.selectionClick();
                   return ref
@@ -281,7 +303,9 @@ class ProxyGroupView extends ConsumerWidget {
                 }
               : null,
           semanticChildCount: proxies.length,
-          key: _getPageStorageKey(ref),
+          key: PageStorageKey(
+            '${profileId}_${ScrollPositionCacheKey.proxiesTabList.name}_${group.name}',
+          ),
           controller: controller,
           scrollCacheExtent: cacheExtent,
           padding: context.listInsets.page(bottom: 16 + context.bottomInset),
@@ -289,7 +313,7 @@ class ProxyGroupView extends ConsumerWidget {
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               mainAxisSpacing: proxyGridSpacing,
-              crossAxisSpacing: 8,
+              crossAxisSpacing: proxyGridSpacing,
               mainAxisExtent: getItemHeight(cardType),
             ),
             itemCount: proxies.length,
@@ -305,11 +329,13 @@ class ProxyGroupView extends ConsumerWidget {
                   group.type,
                   group.testUrl,
                   cardType,
+                  fillsDelay,
                 ],
                 builder: (_) => ProxyCard(
                   testUrl: group.testUrl,
                   groupType: group.type,
                   type: cardType,
+                  fillsDelay: fillsDelay,
                   proxy: proxy,
                   groupName: group.name,
                 ),
