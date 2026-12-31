@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
+import '../../helpers/host.dart';
 import '../../helpers/host_scaffold.dart';
 
 const _testUrl = 'https://test.example/generate_204';
@@ -101,6 +103,10 @@ void main() {
   Finder inSheet(Finder finder) =>
       find.descendant(of: find.byType(ProxiesView), matching: finder);
 
+  void listNone() => container.read(groupsProvider.notifier).value = const [
+    Group(name: 'GLOBAL', type: GroupType.Selector, hidden: true),
+  ];
+
   testWidgets('until init ends the cards hold the groups\' place instead of '
       'saying there are none', (tester) async {
     container.read(initProvider.notifier).value = false;
@@ -145,6 +151,7 @@ void main() {
       expect(find.byType(NullStatus), findsNothing);
 
       container.read(initProvider.notifier).value = true;
+      listNone();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(NullStatus), findsOneWidget);
@@ -153,6 +160,7 @@ void main() {
   }
 
   testWidgets('without groups both cards say why', (tester) async {
+    listNone();
     await pumpCard(tester);
     expect(find.text('No Proxy group yet'), findsOneWidget);
 
@@ -161,13 +169,104 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  void fail(String code) =>
+      container
+          .read(groupsFailureProvider.notifier)
+          .value = CoreMethodException(
+        code: code,
+        message: 'no such proxy',
+        details: {'kind': code == 'internal' ? code : 'rejected'},
+      );
+
+  const afterProfile = 'Add a profile to see them here';
+  const notInDirect = 'Not used in Direct mode';
+
+  void clearProfile() =>
+      container.read(currentProfileIdProvider.notifier).value = null;
+
+  void goDirect() {
+    container.listen(patchClashConfigProvider, (_, _) {});
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.direct));
+  }
+
+  testWidgets('of the reasons for no groups a failure comes first, then the '
+      'missing profile, then the direct mode', (tester) async {
+    Future<void> expectReason(String title, String? reason) async {
+      for (final (density, height, card) in [
+        (DashboardDensity.standard, 420.0, const ProxyGroupsCard()),
+        (DashboardDensity.standard, 120.0, const ProxyGroupsSummaryCard()),
+        (DashboardDensity.mobile, 0.0, const ProxyGroupsCard()),
+      ]) {
+        await pumpCard(tester, density: density, height: height, card: card);
+
+        expect(find.text(title), findsOneWidget);
+        for (final text in [afterProfile, notInDirect, 'no such proxy']) {
+          expect(
+            find.text(text),
+            text == reason ? findsOneWidget : findsNothing,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      }
+    }
+
+    listNone();
+    await expectReason('No Proxy group yet', null);
+    goDirect();
+    await expectReason('No Proxy group yet', notInDirect);
+    clearProfile();
+    await expectReason('No Proxy group yet', afterProfile);
+    fail('rejected');
+    await expectReason('Config error', 'no such proxy');
+  });
+
+  testWidgets('without a profile the cards wait for no listing', (
+    tester,
+  ) async {
+    clearProfile();
+    for (final density in [
+      DashboardDensity.standard,
+      DashboardDensity.mobile,
+    ]) {
+      await pumpCard(tester, density: density);
+
+      expect(find.byType(SkeletonPill), findsNothing);
+      expect(find.text(afterProfile), findsOneWidget);
+    }
+  });
+
+  testWidgets('the phone card is as tall without groups as with them', (
+    tester,
+  ) async {
+    Future<double> height() async {
+      await pumpCard(tester, density: DashboardDensity.mobile);
+      return tester.getSize(find.byType(ProxyGroupsCard)).height;
+    }
+
+    container.read(groupsProvider.notifier).value = [
+      _group('Auto', ['HK-01'], now: 'HK-01'),
+    ];
+    final filled = await height();
+
+    listNone();
+    expect(await height(), filled);
+    fail('rejected');
+    expect(await height(), filled);
+    container.read(groupsFailureProvider.notifier).value = null;
+    clearProfile();
+    expect(await height(), filled);
+  });
+
   testWidgets('the desktop summary says why in the main group\'s place', (
     tester,
   ) async {
-    container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    fail('rejected');
     await pumpCard(tester, height: 120, card: const ProxyGroupsSummaryCard());
 
-    expect(find.text('Core is not running'), findsOneWidget);
+    expect(find.text('Config error'), findsOneWidget);
+    expect(find.text('no such proxy'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -216,13 +315,25 @@ void main() {
     expect(inSheet(name('HK-01')), findsOneWidget);
   });
 
-  testWidgets('a stopped Core is named instead of an empty list', (
+  testWidgets('only a config that cannot be made is called wrong', (
     tester,
   ) async {
-    container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-    await pumpCard(tester);
+    for (final (code, isWrong) in [
+      ('rejected', true),
+      ('compose_script', true),
+      ('unreadable_row', false),
+      ('internal', false),
+    ]) {
+      fail(code);
+      await pumpCard(tester);
 
-    expect(find.text('Core is not running'), findsOneWidget);
+      expect(find.text('no such proxy'), findsOneWidget, reason: code);
+      expect(
+        find.text('Config error'),
+        isWrong ? findsOneWidget : findsNothing,
+        reason: code,
+      );
+    }
   });
 
   testWidgets('the desktop card counts the groups in a chip by its title and '
@@ -319,7 +430,7 @@ void main() {
     expect(container.read(currentProfileProvider)!.currentGroupName, 'Media');
   });
 
-  testWidgets('the sheet switches groups and picks a proxy', (tester) async {
+  hostWidgets('the sheet switches groups and picks a proxy', (tester) async {
     container.read(groupsProvider.notifier).value = [
       _group('Auto', ['HK-01', 'SG-01'], now: 'HK-01'),
       _group('Media', ['JP-01', 'US-01'], now: 'JP-01'),
@@ -337,10 +448,11 @@ void main() {
     await tester.tap(inSheet(name('US-01')));
     await tester.pump();
 
-    expect(container.read(currentProfileProvider)!.selectedMap, {
-      'Media': 'US-01',
-    });
-    debouncer.cancel((FunctionTag.changeProxy, 'Media'));
+    final (_, picked) = widgetStore.calls.singleWhere(
+      (call) => call.$1 == 'run.pick',
+    );
+    expect(picked, {'profile': 1, 'group': 'Media', 'proxy': 'US-01'});
+    debouncer.cancel(FunctionTag.updateGroups);
   });
 
   testWidgets('the sheet searches apart from the proxies page', (tester) async {

@@ -11,8 +11,8 @@ import 'package:prism_ui/prism_ui.dart';
 import 'live_status.dart';
 import 'live_status_card.dart';
 
-final class MitmConsentStatus extends LiveStatus {
-  const MitmConsentStatus(this.names, {super.preview});
+final class _MitmConsentStatus extends LiveStatus {
+  const _MitmConsentStatus(this.names);
 
   final List<String> names;
 
@@ -28,6 +28,10 @@ final class MitmConsentStatus extends LiveStatus {
   }
 
   @override
+  LiveStatusLanding landingOf(BuildContext context, Color neutral) =>
+      LiveStatusLanding(context.colorScheme.warningContainer);
+
+  @override
   LiveStatusCard cardOf(
     BuildContext context,
     WidgetRef ref,
@@ -36,7 +40,6 @@ final class MitmConsentStatus extends LiveStatus {
     final colorScheme = context.colorScheme;
     final appLocalizations = context.appLocalizations;
     return (
-      tint: colorScheme.warningContainer,
       hero: _ConsentHero(names: names),
       title: appLocalizations.mitmModulesTurnedOff,
       body: names.length == 1
@@ -44,7 +47,7 @@ final class MitmConsentStatus extends LiveStatus {
           : appLocalizations.mitmModulesTurnedOffDesc(names.length),
       action: (
         label: appLocalizations.view,
-        onPressed: scope.effect(() => unawaited(_reviewModules(context, ref))),
+        onPressed: () => unawaited(_reviewModules(context, ref)),
         background: colorScheme.warningFill,
         foreground: colorScheme.onWarningFill,
       ),
@@ -77,13 +80,9 @@ List<LiveStatus> watchMitmConsentStatuses(WidgetRef ref) {
   final awaitingConsent = ref.watch(mitmModulesToAgreeProvider);
   return [
     if (awaitingConsent.isNotEmpty)
-      MitmConsentStatus([for (final module in awaitingConsent) module.name]),
+      _MitmConsentStatus([for (final module in awaitingConsent) module.name]),
   ];
 }
-
-const mitmConsentStatusPreviews = <LiveStatus>[
-  MitmConsentStatus(['Ads', 'Scripts'], preview: 'consent'),
-];
 
 class _ConsentHero extends StatelessWidget {
   const _ConsentHero({required this.names});

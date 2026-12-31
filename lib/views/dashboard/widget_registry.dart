@@ -9,8 +9,12 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.currentOutbound => const StatusCard(),
     DashboardWidget.networkSpeed => const NetworkSpeedCard(),
     DashboardWidget.outboundMode => const OutboundModeCard(),
-    DashboardWidget.vpnButton => const VpnCard(),
     DashboardWidget.networkTakeover => const NetworkTakeoverCard(),
+    DashboardWidget.vpnButton ||
+    DashboardWidget.tailscale ||
+    DashboardWidget.httpsDecryption ||
+    DashboardWidget.httpCapture ||
+    DashboardWidget.trafficStatistics => DashboardSwitchCard(switchKind!),
     DashboardWidget.serviceStatus => const ServiceStatusCard(),
     DashboardWidget.profiles => const ProfilesCard(),
     DashboardWidget.proxyGroups => const ProxyGroupsCard(),
@@ -24,8 +28,12 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.currentOutbound => AppGlyphs.status,
     DashboardWidget.networkSpeed => AppGlyphs.speed,
     DashboardWidget.outboundMode => AppGlyphs.split,
-    DashboardWidget.vpnButton => AppGlyphs.vpn,
     DashboardWidget.networkTakeover => AppGlyphs.shuffle,
+    DashboardWidget.vpnButton ||
+    DashboardWidget.tailscale ||
+    DashboardWidget.httpsDecryption ||
+    DashboardWidget.httpCapture ||
+    DashboardWidget.trafficStatistics => switchKind!.glyph,
     DashboardWidget.serviceStatus => AppGlyphs.radar,
     DashboardWidget.profiles => AppGlyphs.profiles,
     DashboardWidget.proxyGroups => AppGlyphs.nodeGroup,
@@ -41,8 +49,12 @@ extension DashboardWidgetView on DashboardWidget {
       DashboardWidget.currentOutbound => appLocalizations.status,
       DashboardWidget.networkSpeed => appLocalizations.networkSpeed,
       DashboardWidget.outboundMode => appLocalizations.outboundMode,
-      DashboardWidget.vpnButton => 'VPN',
       DashboardWidget.networkTakeover => appLocalizations.networkTakeover,
+      DashboardWidget.vpnButton ||
+      DashboardWidget.tailscale ||
+      DashboardWidget.httpsDecryption ||
+      DashboardWidget.httpCapture ||
+      DashboardWidget.trafficStatistics => switchKind!.label(context),
       DashboardWidget.serviceStatus => appLocalizations.serviceStatus,
       DashboardWidget.profiles => appLocalizations.profile,
       DashboardWidget.proxyGroups => appLocalizations.proxyGroup,
@@ -59,6 +71,11 @@ extension DashboardWidgetView on DashboardWidget {
       DashboardWidget.currentOutbound => appLocalizations.currentOutboundDesc,
       DashboardWidget.connectionStats => appLocalizations.connectionStatsDesc,
       DashboardWidget.memoryInfo => appLocalizations.memoryInfoDesc,
+      DashboardWidget.usageToday => appLocalizations.usageRecentDesc,
+      DashboardWidget.tailscale ||
+      DashboardWidget.httpsDecryption ||
+      DashboardWidget.httpCapture ||
+      DashboardWidget.trafficStatistics => appLocalizations.dashboardSwitchDesc,
       _ => null,
     };
   }

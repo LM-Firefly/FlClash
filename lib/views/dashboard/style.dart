@@ -12,7 +12,6 @@ class DashboardColors {
     required this.track,
     required this.thumb,
     required this.series2,
-    required this.ok,
     required this.okFill,
     required this.onOkFill,
     required this.warn,
@@ -34,7 +33,6 @@ class DashboardColors {
         colorScheme.primary.withValues(alpha: 0.45),
         card,
       ),
-      ok: colorScheme.success,
       okFill: colorScheme.successFill,
       onOkFill: colorScheme.onSuccessFill,
       warn: colorScheme.warning,
@@ -52,7 +50,6 @@ class DashboardColors {
   final Color track;
   final Color thumb;
   final Color series2;
-  final Color ok;
   final Color okFill;
   final Color onOkFill;
   final Color warn;

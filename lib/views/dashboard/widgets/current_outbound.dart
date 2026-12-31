@@ -1,12 +1,11 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/service_probe.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/host/ip_quality.dart';
+import 'package:fl_clash/host/probes.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
-import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,22 +13,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'current_outbound_exit.dart';
 import 'status_metrics.dart';
 
-const _builtinOutbounds = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'};
-
-bool isBuiltinOutbound(String name) => _builtinOutbounds.contains(name);
-
 /// The address the proxied traffic leaves by.
 class ExitStatusContent extends ConsumerStatefulWidget {
   const ExitStatusContent({
     super.key,
     required this.header,
     required this.running,
-    required this.suspended,
   });
 
   final Widget header;
   final bool running;
-  final bool suspended;
 
   @override
   ConsumerState<ExitStatusContent> createState() => _ExitStatusContentState();
@@ -52,31 +45,29 @@ class _ExitStatusContentState extends ConsumerState<ExitStatusContent> {
 
   void _refresh(String? ip) {
     _probe.refresh(const [routedOutbound]);
-    if (ip != null && ref.read(ipQualityProvider(ip)).hasError) {
-      ref.invalidate(ipQualityProvider(ip));
+    if (ip != null && ref.read(ipQualityProvider(ip)).failures != null) {
+      ref.read(ipQualityProvider(ip).notifier).refresh();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final entry = ref.watch(
-      outboundIpProbeProvider.select((state) => state.entryOf(routedOutbound)),
+      outboundIpProbeProvider.select((exits) => exits[routedOutbound]),
     );
-    final ipInfo = entry.value;
-    final phase = entry.phase;
-    final failed = phase == ProbePhase.failed && ipInfo == null;
+    final ipInfo = entry?.found;
+    final state = entry?.state;
+    final failed = state == ProbeState.failed && ipInfo == null;
     final awaitingExit = ipInfo == null && !failed;
-    final qualityState = ipInfo == null
+    final check = ipInfo == null
         ? null
         : ref.watch(ipQualityProvider(ipInfo.ip));
-    final quality = qualityState?.value;
-    final qualityLoading =
-        qualityState != null && quality == null && qualityState.isLoading;
+    final quality = check?.quality;
+    final qualityLoading = check != null && quality == null && check.isLoading;
     final countryCode = ipInfo?.countryCode ?? '';
     return _ExitColumn(
       header: widget.header,
       running: widget.running,
-      suspended: widget.suspended,
       info: ipInfo,
       flag: countryCode.isNotEmpty
           ? CountryFlag(countryCode)
@@ -85,7 +76,7 @@ class _ExitStatusContentState extends ConsumerState<ExitStatusContent> {
           : const UnknownFlag(),
       failed: failed,
       loading: awaitingExit || qualityLoading,
-      checking: phase == ProbePhase.probing || qualityLoading,
+      checking: state == ProbeState.asking || qualityLoading,
       quality: quality,
       onRefresh: () => _refresh(ipInfo?.ip),
     );
@@ -102,19 +93,16 @@ class ExitStatusPreview extends StatelessWidget {
     super.key,
     required this.header,
     required this.running,
-    required this.suspended,
   });
 
   final Widget header;
   final bool running;
-  final bool suspended;
 
   @override
   Widget build(BuildContext context) {
     return _ExitColumn(
       header: header,
       running: running,
-      suspended: suspended,
       info: _previewExit,
       flag: const UnknownFlag(),
       failed: false,
@@ -130,7 +118,6 @@ class _ExitColumn extends StatelessWidget {
   const _ExitColumn({
     required this.header,
     required this.running,
-    required this.suspended,
     required this.info,
     required this.flag,
     required this.failed,
@@ -142,7 +129,6 @@ class _ExitColumn extends StatelessWidget {
 
   final Widget header;
   final bool running;
-  final bool suspended;
   final IpInfo? info;
   final ExitFlag flag;
   final bool failed;
@@ -155,34 +141,26 @@ class _ExitColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final density = DashboardDensityScope.of(context);
     final metrics = statusMetricsOf(density);
-    return Padding(
-      padding: metrics.padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          header,
-          SizedBox(height: metrics.heroTop),
-          OutboundExitRow(
-            info: info,
-            flag: flag,
-            failed: failed,
-            loading: loading,
-            checking: checking,
-            onRefresh: onRefresh,
-            quality: quality,
-            active: running,
-            badgeSize: metrics.badgeSize,
-            ipStyle: metrics.ip,
-            large: !density.isDesktop,
-          ),
-          if (density.isDesktop) const Spacer() else const SizedBox(height: 16),
-          _Cells(
-            quality: quality,
-            loading: loading,
-            active: running && !suspended,
-            gap: metrics.cellGap,
-          ),
-        ],
+    return StatusColumn(
+      header: header,
+      hero: OutboundExitRow(
+        info: info,
+        flag: flag,
+        failed: failed,
+        loading: loading,
+        checking: checking,
+        onRefresh: onRefresh,
+        quality: quality,
+        active: running,
+        badgeSize: metrics.badgeSize,
+        ipStyle: metrics.ip,
+        large: !density.isDesktop,
+      ),
+      footer: _Cells(
+        quality: quality,
+        loading: loading,
+        active: running,
+        gap: metrics.cellGap,
       ),
     );
   }
@@ -212,18 +190,25 @@ class _Cells extends StatelessWidget {
     return Row(
       spacing: gap,
       children: [
-        _Cell(
+        StatusCell(
           label: appLocalizations.runTime,
           value: active ? const _RunTimeValue() : const _Placeholder(),
         ),
         Flexible(
-          child: _Cell(
+          child: StatusCell(
             label: appLocalizations.ipOrganization,
-            value: organization != null
-                ? _CellText(organization)
-                : loading
-                ? SkeletonText(width: 96, style: _cellStyle(context))
-                : const _Placeholder(),
+            value: Semantics(
+              label: organization ?? (loading ? null : _Placeholder.text),
+              excludeSemantics: true,
+              child: FadeBox(
+                alignment: AlignmentDirectional.centerStart,
+                child: organization != null
+                    ? _CellText(organization, key: ValueKey(organization))
+                    : loading
+                    ? SkeletonText(width: 96, style: _cellStyle(context))
+                    : const _Placeholder(),
+              ),
+            ),
           ),
         ),
       ],
@@ -231,36 +216,11 @@ class _Cells extends StatelessWidget {
   }
 }
 
-class _Cell extends StatelessWidget {
-  const _Cell({required this.label, required this.value});
-
-  final String label;
-  final Widget value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: DashboardText.label(context),
-        ),
-        const SizedBox(height: 2),
-        value,
-      ],
-    );
-  }
-}
-
 TextStyle _cellStyle(BuildContext context) =>
-    AppTextStyle.subheadline.of(context, emphasized: true).toTabular;
+    StatusCell.valueStyle(context).toTabular;
 
 class _CellText extends StatelessWidget {
-  const _CellText(this.text);
+  const _CellText(this.text, {super.key});
 
   final String text;
 
@@ -278,17 +238,22 @@ class _CellText extends StatelessWidget {
 class _Placeholder extends StatelessWidget {
   const _Placeholder();
 
+  static const text = '—';
+
   @override
   Widget build(BuildContext context) {
-    return Text('—', maxLines: 1, style: _cellStyle(context));
+    return Text(text, maxLines: 1, style: _cellStyle(context));
   }
 }
 
-class _RunTimeValue extends ConsumerWidget {
+class _RunTimeValue extends LiveConsumerWidget {
   const _RunTimeValue();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return _CellText(getTimeText(ref.watch(runTimeProvider)));
+    final runTime = ref.watch(runTimeProvider);
+    return runTime == null
+        ? const _Placeholder()
+        : _CellText(getTimeText(runTime));
   }
 }

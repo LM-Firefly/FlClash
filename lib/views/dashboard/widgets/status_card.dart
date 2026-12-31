@@ -1,7 +1,10 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/run.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/config/on_demand.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -10,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'card.dart';
 import 'current_outbound.dart';
 import 'current_outbound_toggle.dart';
+import 'on_demand_status.dart';
+import 'run_phase.dart';
 import 'run_status.dart';
 import 'status_backdrop.dart';
 import 'status_metrics.dart';
@@ -42,6 +47,14 @@ CookieBackdrop _cookieOf(DashboardDensity density, {required bool running}) {
   return CookieBackdrop(running: running, size: size, end: end, top: top);
 }
 
+final _onDemandProvider = Provider.autoDispose(
+  (ref) => (
+    enable: ref.watch(onDemandSettingProvider.select((state) => state.enable)),
+    network: ref.watch(runStateProvider.select((state) => state.network)),
+    resumed: ref.watch(runStateProvider.select((state) => state.resumed)),
+  ),
+);
+
 /// The card with the start button. Its [StatusCardStyle] sets how it looks;
 /// whether the exit address is looked up sets what it says.
 class StatusCard extends ConsumerWidget {
@@ -63,31 +76,35 @@ class StatusCard extends ConsumerWidget {
     final exitAddress = ref.watch(
       appSettingProvider.select((state) => state.statusCardExitAddress),
     );
-    final running = ref.watch(isStartProvider);
-    final suspended = running && ref.watch(servicePausedProvider);
+    final running = ref.watch(isStartShownProvider);
+    final started = ref.watch(isStartProvider);
+    final paused = ref.watch(runPausedProvider);
+    final suspended = running && paused;
     final active =
-        ref.watch(
-          androidServiceViewProvider.select(
-            (s) => s.last == null ? null : s.last!.run != null,
-          ),
-        ) ??
-        running;
-    final animate =
-        ref.watch(androidServiceViewProvider.select((s) => s.animation)) ??
-        running;
+        started &&
+        (ref.watch(coreHostingProvider) is! AndroidServiceHosting ||
+            ref.watch(runStateProvider.select((run) => run.ready)));
     final metrics = statusMetricsOf(density);
     final button = _buttonOf(style, density);
     final shape = AppShape.all(dashboardCardRadius(density));
-    final header = StatusCardHeader(running: running, suspended: suspended);
+    final (:enable, :network, :resumed) = ref.watch(_onDemandProvider);
+    final header = StatusCardHeader(
+      running: running,
+      starting: ref.watch(isStartingProvider),
+      unconfigured: ref.watch(corePhaseProvider) == CorePhase.unconfigured,
+    );
+    final open = running && !suspended;
+    final onDemandRun = paused || (started && resumed);
     final content = Stack(
       children: [
         Positioned.fill(
           child: ClipRSuperellipse(
             borderRadius: AppRadius.all(dashboardCardRadius(density)),
             child: switch (style) {
-              StatusCardStyle.classic => _cookieOf(density, running: animate),
+              StatusCardStyle.classic => _cookieOf(density, running: open),
               StatusCardStyle.bloom => GlowBackdrop(
-                running: animate,
+                running: open,
+                suspended: suspended,
                 centerFromEnd: button.end + button.slot / 2,
                 buttonSize: button.size,
               ),
@@ -98,19 +115,22 @@ class StatusCard extends ConsumerWidget {
           spacing: metrics.gap,
           children: [
             Expanded(
-              child: !exitAddress
-                  ? RunTimeStatusContent(header: header)
-                  : preview
-                  ? ExitStatusPreview(
-                      header: header,
-                      running: active,
+              child: onDemandRun && running
+                  ? OnDemandStatusContent(
+                      network: switch (network) {
+                        _ when !enable => null,
+                        CurrentNetwork(kind: NetworkKind.wifi, ssid: null) =>
+                          null,
+                        _ => network?.labelOf(context),
+                      },
                       suspended: suspended,
                     )
-                  : ExitStatusContent(
-                      header: header,
-                      running: active,
-                      suspended: suspended,
-                    ),
+                  // While it stops, the exit is not looked up yet.
+                  : onDemandRun || !exitAddress
+                  ? RunTimeStatusContent(header: header)
+                  : preview
+                  ? ExitStatusPreview(header: header, running: active)
+                  : ExitStatusContent(header: header, running: active),
             ),
             Padding(
               padding: EdgeInsetsDirectional.only(end: button.end),
@@ -120,12 +140,12 @@ class StatusCard extends ConsumerWidget {
                   child: switch (style) {
                     StatusCardStyle.classic => OutboundStartToggle(
                       size: button.size,
-                      running: animate,
+                      running: open,
                       suspended: suspended,
                     ),
                     StatusCardStyle.bloom => BloomStartToggle(
                       size: button.size,
-                      running: animate,
+                      running: open,
                       suspended: suspended,
                     ),
                   },
@@ -156,24 +176,30 @@ class StatusCardHeader extends StatelessWidget {
   const StatusCardHeader({
     super.key,
     required this.running,
-    required this.suspended,
+    required this.unconfigured,
+    this.starting = false,
   });
 
   final bool running;
-  final bool suspended;
+  final bool starting;
+  final bool unconfigured;
 
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    final (label, tone) = suspended
-        ? (appLocalizations.suspended, DashboardChipTone.warn)
+    final (label, tone) = unconfigured
+        ? (appLocalizations.configInvalid, DashboardChipTone.warn)
+        : starting
+        ? (appLocalizations.starting, DashboardChipTone.idle)
         : running
         ? (appLocalizations.running, DashboardChipTone.ok)
         : (appLocalizations.notRunning, DashboardChipTone.idle);
     return DashboardCardHeader(
       glyph: AppGlyphs.status,
       title: appLocalizations.status,
-      leading: [DashboardChip(label: label, tone: tone, dot: running)],
+      leading: [
+        DashboardChip(label: label, tone: tone, dot: running && !starting),
+      ],
       scalesDown: true,
     );
   }

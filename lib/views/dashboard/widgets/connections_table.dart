@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/core.dart';
+import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/views/connection/connection_poller.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
@@ -14,8 +13,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'card.dart';
-import 'current_outbound.dart';
 import 'dashboard_feed.dart';
+import 'empty.dart';
+import 'throttled_count.dart';
 
 export 'dashboard_feed.dart';
 
@@ -24,7 +24,6 @@ export 'dashboard_feed.dart';
 const _maxFeedRows = 100;
 const _midTableWidth = 620.0;
 const _wideTableWidth = 880.0;
-const _cellInset = 8.0;
 const _tableGap = 12.0;
 const _headerHeight = 32.0;
 const _minRows = 3;
@@ -40,11 +39,15 @@ double _tabInsetOf(DashboardDensity density) =>
 double connectionsTableTop(DashboardDensity density, double scale) =>
     _tabInsetOf(density) + _tabHeightOf(density) * scale + _tableGap;
 
+/// Where the rows start, below the tables' own head.
+double connectionsTableBodyTop(DashboardDensity density, double scale) =>
+    connectionsTableTop(density, scale) + _headerHeight * scale;
+
 /// The grid gives the tables a row once they can show their head and a few
 /// connections; shorter, it shows the summary cards.
 double connectionsTableMinHeight(DashboardDensity density, double scale) =>
-    connectionsTableTop(density, scale) +
-    (_headerHeight + _rowHeightOf(density) * _minRows) * scale;
+    connectionsTableBodyTop(density, scale) +
+    _rowHeightOf(density) * _minRows * scale;
 
 /// Polls the live connections while the dashboard is shown: the whole list
 /// while its table is open, only the count otherwise.
@@ -54,12 +57,17 @@ mixin ConnectionsPolling<T extends ConsumerStatefulWidget>
         WidgetsBindingObserver,
         ActivePollingMixin<T>,
         RouteMotionHoldMixin<T> {
-  final connectionCount = ValueNotifier(0);
+  late final connectionCount = ValueNotifier(openConnections);
   List<TrackerInfo> connections = const [];
   var tcpCount = 0;
   var udpCount = 0;
 
   bool get pollsConnections;
+
+  bool get _connected => ref.read(coreStatusProvider) == CoreStatus.connected;
+
+  int get openConnections =>
+      _connected ? ref.read(connectionBookProvider).count : 0;
 
   @override
   Duration get pollInterval => Duration(seconds: pollsConnections ? 1 : 2);
@@ -71,98 +79,37 @@ mixin ConnectionsPolling<T extends ConsumerStatefulWidget>
   }
 
   @override
-  Future<void> poll(PollGuard _) async {
-    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
-      connectionCount.value = 0;
-      updateWhenRouteSettled(() {
-        if (connections.isEmpty) return;
-        setState(() {
-          connections = const [];
-          tcpCount = 0;
-          udpCount = 0;
-        });
+  Future<void> poll(PollGuard isCurrent) async {
+    updateWhenRouteSettled(() {
+      if (isCurrent()) {
+        _poll();
+      }
+    });
+  }
+
+  void _poll() {
+    connectionCount.value = openConnections;
+    if (!_connected) {
+      if (connections.isEmpty) return;
+      setState(() {
+        connections = const [];
+        tcpCount = 0;
+        udpCount = 0;
       });
       return;
     }
     if (pollsConnections) {
       pollConnections(ref);
       final snapshot = ref.read(requestsProvider).activeSnapshot();
-      updateWhenRouteSettled(() {
-        if (snapshot.active.isEmpty && connections.isEmpty) return;
+      if (snapshot.active.isNotEmpty || connections.isNotEmpty) {
         setState(() {
           connections = snapshot.active;
           tcpCount = snapshot.tcpCount;
           udpCount = snapshot.udpCount;
         });
-      });
-    }
-    connectionCount.value = ref.read(connectionBookProvider).count;
-  }
-}
-
-/// Follows a counter the Core moves per event, at the cadence the feed's own
-/// list repaints at.
-class ThrottledCount extends ConsumerStatefulWidget {
-  const ThrottledCount({
-    super.key,
-    required this.provider,
-    required this.builder,
-  });
-
-  final ProviderListenable<int> provider;
-  final Widget Function(BuildContext context, int count) builder;
-
-  @override
-  ConsumerState<ThrottledCount> createState() => _ThrottledCountState();
-}
-
-class _ThrottledCountState extends ConsumerState<ThrottledCount> {
-  late var _count = ref.read(widget.provider);
-  late var _latest = _count;
-  Timer? _repaint;
-  var _active = true;
-
-  @override
-  void initState() {
-    super.initState();
-    ref.listenManual(widget.provider, (_, next) {
-      _latest = next;
-      if (!_active) {
-        return;
       }
-      _repaint ??= Timer(renderThrottleDuration, _showLatest);
-    });
+    }
   }
-
-  void _showLatest() {
-    _repaint = null;
-    setState(() => _count = _latest);
-  }
-
-  // A card can stay deactivated across timer ticks; a repaint there throws.
-  @override
-  void deactivate() {
-    _active = false;
-    _repaint?.cancel();
-    _repaint = null;
-    super.deactivate();
-  }
-
-  @override
-  void activate() {
-    super.activate();
-    _active = true;
-    _count = _latest;
-  }
-
-  @override
-  void dispose() {
-    _repaint?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.builder(context, _count);
 }
 
 class ConnectionsTableCard extends ConsumerStatefulWidget {
@@ -178,13 +125,14 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
         WidgetsBindingObserver,
         ActivePollingMixin<ConnectionsTableCard>,
         RouteMotionHoldMixin<ConnectionsTableCard>,
+        LivePageMixin<ConnectionsTableCard>,
         ConnectionsPolling<ConnectionsTableCard>,
         ConnectionCountersMixin<ConnectionsTableCard> {
   var _feed = DashboardFeed.connections;
   List<TrackerInfo> _requests = const [];
   List<TrackerInfo>? _allRequests;
   List<DnsQuery> _queries = const [];
-  Timer? _snapshot;
+  Object? _taken;
 
   @override
   bool get pollsConnections => _feed == DashboardFeed.connections;
@@ -195,42 +143,37 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
   @override
   void initState() {
     super.initState();
-    _takeSnapshot();
+    takeLatest();
     ref.listenManual(
-      requestsProvider.select((state) => state.revision),
-      (_, _) => _scheduleSnapshot(DashboardFeed.requests),
+      requestsProvider,
+      (_, _) => _feedChanged(DashboardFeed.requests),
     );
     ref.listenManual(
-      dnsQueriesProvider.select((state) => state.revision),
-      (_, _) => _scheduleSnapshot(DashboardFeed.dns),
+      dnsQueriesProvider,
+      (_, _) => _feedChanged(DashboardFeed.dns),
     );
+  }
+
+  void _feedChanged(DashboardFeed feed) {
+    if (feed == _feed) live.changed();
   }
 
   @override
-  void dispose() {
-    _snapshot?.cancel();
-    super.dispose();
-  }
-
-  void _scheduleSnapshot(DashboardFeed feed) {
-    if (feed != _feed) return;
-    _snapshot ??= Timer(renderThrottleDuration, () {
-      _snapshot = null;
-      if (mounted) {
-        updateWhenRouteSettled(() => setState(_takeSnapshot), key: feed);
-      }
-    });
-  }
-
-  void _takeSnapshot() {
-    switch (_feed) {
-      case DashboardFeed.requests:
-        _requests = ref.read(requestsProvider).recentReversed(_maxFeedRows);
+  void takeLatest() {
+    final source = switch (_feed) {
+      DashboardFeed.requests => ref.read(requestsProvider),
+      DashboardFeed.dns => ref.read(dnsQueriesProvider),
+      DashboardFeed.connections => null,
+    };
+    // Rows rebuild for a new list, even one of the same items.
+    if (identical(source, _taken)) return;
+    _taken = source;
+    switch (source) {
+      case final ConnectionLog log:
+        _requests = log.recentReversed(_maxFeedRows);
         _allRequests = null;
-      case DashboardFeed.dns:
-        _queries = ref.read(dnsQueriesProvider).list.reversed.toList();
-      case DashboardFeed.connections:
-        break;
+      case final FixedList<DnsQuery> queries:
+        _queries = queries.list.reversed.toList();
     }
   }
 
@@ -241,10 +184,11 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
     if (feed == _feed) return;
     setState(() {
       _feed = feed;
-      if (feed != DashboardFeed.connections) {
-        connections = const [];
-      }
-      _takeSnapshot();
+      connections = const [];
+      _requests = const [];
+      _allRequests = null;
+      _queries = const [];
+      takeLatest();
     });
     syncConnectionCounters();
     if (feed == DashboardFeed.connections) {
@@ -261,7 +205,7 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
     final appLocalizations = context.appLocalizations;
     final headerHeight = _tabHeightOf(density) * scale;
     final tabInset = _tabInsetOf(density);
-    final cellStart = dashboardCardPadding(density).left - _cellInset;
+    final cellStart = dashboardCardPadding(density).left - recordCellInset;
     Widget segment(DashboardFeed feed, Widget count) => ConnectedButton(
       selected: _feed == feed,
       first: feed == DashboardFeed.values.first,
@@ -271,7 +215,7 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
       background: DashboardColors.of(context).tone,
       semanticLabel: feed.label,
       onTap: () => _select(feed),
-      builder: (foreground) => _FeedSegment(
+      builder: (foreground) => ConnectedButtonLabel(
         label: feed.label,
         count: count,
         height: headerHeight,
@@ -299,21 +243,24 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
                         DashboardFeed.connections,
                         ValueListenableBuilder(
                           valueListenable: connectionCount,
-                          builder: (context, count, _) => _TabCount(count),
+                          builder: (context, count, _) =>
+                              ConnectedButtonCount(dashboardCount(count)),
                         ),
                       ),
                       segment(
                         DashboardFeed.requests,
                         ThrottledCount(
                           provider: requestCountProvider,
-                          builder: (_, count) => _TabCount(count),
+                          builder: (_, count) =>
+                              ConnectedButtonCount(dashboardCount(count)),
                         ),
                       ),
                       segment(
                         DashboardFeed.dns,
                         ThrottledCount(
                           provider: dnsQueryCountProvider,
-                          builder: (_, count) => _TabCount(count),
+                          builder: (_, count) =>
+                              ConnectedButtonCount(dashboardCount(count)),
                         ),
                       ),
                     ],
@@ -344,23 +291,20 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
           Expanded(
             child: switch (_feed) {
               DashboardFeed.connections => _Table<TrackerInfo>(
-                key: const ValueKey(DashboardFeed.connections),
-                tableId: 'dashboard.connections',
+                feed: DashboardFeed.connections,
                 items: connections,
                 rowHeight: rowHeight,
                 columnsOf: (width) => _connectionColumns(context, width),
               ),
               DashboardFeed.requests => _Table<TrackerInfo>(
-                key: const ValueKey(DashboardFeed.requests),
-                tableId: 'dashboard.requests',
+                feed: DashboardFeed.requests,
                 items: _requests,
                 allItems: _allRequestItems,
                 rowHeight: rowHeight,
                 columnsOf: (_) => _requestColumns(context),
               ),
               DashboardFeed.dns => _Table<DnsQuery>(
-                key: const ValueKey(DashboardFeed.dns),
-                tableId: 'dashboard.dns',
+                feed: DashboardFeed.dns,
                 items: _queries,
                 rowHeight: rowHeight,
                 columnsOf: (_) => _dnsColumns(context),
@@ -373,76 +317,16 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
   }
 }
 
-class _TabCount extends StatelessWidget {
-  const _TabCount(this.count);
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      dashboardCount(count),
-      maxLines: 1,
-      style: AppTextStyle.subheadline
-          .of(context, emphasized: true)
-          .toTabular
-          .copyWith(color: DefaultTextStyle.of(context).style.color),
-    );
-  }
-}
-
-class _FeedSegment extends StatelessWidget {
-  const _FeedSegment({
-    required this.label,
-    required this.count,
-    required this.height,
-    required this.foreground,
-  });
-
-  final String label;
-  final Widget count;
-  final double height;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            DefaultTextStyle.merge(
-              style: TextStyle(color: foreground),
-              child: count,
-            ),
-            Text(
-              label,
-              maxLines: 1,
-              style: AppTextStyle.footnote
-                  .of(context, emphasized: true)
-                  .copyWith(color: foreground),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Table<T> extends ConsumerStatefulWidget {
-  const _Table({
-    super.key,
-    required this.tableId,
+  _Table({
+    required this.feed,
     required this.items,
     this.allItems,
     required this.rowHeight,
     required this.columnsOf,
-  });
+  }) : super(key: ValueKey(feed));
 
-  final String tableId;
+  final DashboardFeed feed;
   final List<T> items;
   final List<T> Function()? allItems;
   final double rowHeight;
@@ -458,20 +342,18 @@ class _TableState<T> extends ConsumerState<_Table<T>>
   RecordSort? _sort;
 
   @override
-  String get tableId => widget.tableId;
+  String get tableId => 'dashboard.${widget.feed.name}';
 
   @override
   Widget build(BuildContext context) {
     final rowHeight = widget.rowHeight;
+    final appLocalizations = context.appLocalizations;
+    final isStart = ref.watch(isStartProvider);
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = widget.columnsOf(constraints.maxWidth);
         final layouts = [for (final column in columns) column.layout];
-        final widths = tableColumnWidths(
-          layouts,
-          constraints.maxWidth,
-          columnWidths,
-        );
+        layOutColumns(layouts, constraints.maxWidth);
         final source = _sort == null ? null : widget.allItems?.call();
         final sorted = _sorter.sort(source ?? widget.items, columns, _sort);
         final items = sorted.length > _maxFeedRows
@@ -481,10 +363,9 @@ class _TableState<T> extends ConsumerState<_Table<T>>
             _headerHeight * DashboardDensityScope.scaleOf(context);
         final overflows =
             items.length * rowHeight + 2 > constraints.maxHeight - headerHeight;
-        final shape = AppShape.all(DashboardCorner.tableHeader);
         final fill = ShapeDecoration(
           color: DashboardColors.of(context).tone,
-          shape: shape,
+          shape: AppShape.all(DashboardCorner.tableHeader),
         );
         final body = PrismListView(
           padding: const EdgeInsets.only(top: 2),
@@ -493,28 +374,19 @@ class _TableState<T> extends ConsumerState<_Table<T>>
           itemBuilder: (_, index) => MemoBuilder(
             inputs: [
               widget.items,
-              context.appLocalizations,
+              appLocalizations,
               _sort,
               index,
               rowHeight,
-              constraints.maxWidth,
-              ...widths,
+              for (final column in layouts) column.id,
             ],
             builder: (context) {
               final item = items[index];
-              final cells = DefaultTextStyle.merge(
-                style: AppTextStyle.footnote.of(context),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                child: TableCells(
-                  columns: layouts,
-                  widths: widths,
-                  height: rowHeight,
-                  inset: _cellInset,
-                  cells: [
-                    for (final column in columns) column.cell(context, item),
-                  ],
-                ),
+              final cells = RecordTableCells<T>(
+                columns: columns,
+                widths: columnWidths,
+                height: rowHeight,
+                item: item,
               );
               return index.isOdd
                   ? DecoratedBox(decoration: fill, child: cells)
@@ -525,24 +397,25 @@ class _TableState<T> extends ConsumerState<_Table<T>>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DecoratedBox(
-              decoration: fill,
-              child: Surface.transparent(
-                shape: shape,
-                clipBehavior: Clip.antiAlias,
-                child: _header(columns, widths, headerHeight),
-              ),
+            RecordTableHeader<T>(
+              columns: columns,
+              widths: columnWidths,
+              height: headerHeight,
+              fill: fill,
+              sort: _sort,
+              onSort: (column) => column.sortKey == null
+                  ? null
+                  : () => setState(() => _sort = nextRecordSort(_sort, column)),
+              onResize: resizeColumn,
+              onResizeEnd: saveColumnWidths,
+              onReset: resetColumnWidths,
             ),
             Expanded(
               child: items.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        child: Text(
-                          context.appLocalizations.noData,
-                          style: DashboardText.label(context),
-                        ),
-                      ),
+                  ? DashboardEmptyPanel(
+                      glyph: widget.feed.glyph,
+                      title: appLocalizations.nullTip(widget.feed.itemsLabel),
+                      reason: isStart ? null : appLocalizations.shownAfterStart,
                     )
                   : overflows
                   ? DashboardFadeOut(child: body)
@@ -551,42 +424,6 @@ class _TableState<T> extends ConsumerState<_Table<T>>
           ],
         );
       },
-    );
-  }
-
-  Widget _header(List<RecordColumn<T>> columns, List<double> widths, double h) {
-    final layouts = [for (final column in columns) column.layout];
-    final style = AppTextStyle.caption1
-        .of(context, emphasized: true)
-        .copyWith(color: context.colorScheme.onSurfaceVariant);
-    return TableColumnResizer(
-      columns: layouts,
-      widths: widths,
-      onResize: (boundary, delta) =>
-          resizeColumn(layouts, widths, boundary, delta),
-      onResizeEnd: saveColumnWidths,
-      onReset: resetColumnWidths,
-      child: TableCells(
-        columns: layouts,
-        widths: widths,
-        height: h,
-        inset: 0,
-        cells: [
-          for (final column in columns)
-            RecordHeaderCell(
-              label: column.layout.label,
-              end: column.layout.end,
-              style: style,
-              inset: _cellInset,
-              descending: _sort?.columnId == column.id
-                  ? _sort?.descending
-                  : null,
-              onTap: column.sortKey == null
-                  ? null
-                  : () => setState(() => _sort = nextRecordSort(_sort, column)),
-            ),
-        ],
-      ),
     );
   }
 }
@@ -602,24 +439,6 @@ class _Muted extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(text, style: _muted(context));
-  }
-}
-
-class _Number extends StatelessWidget {
-  const _Number(this.text, {this.muted = false});
-
-  final String text;
-  final bool muted;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontFeatures: const [FontFeature.tabularFigures()],
-        color: muted ? context.colorScheme.onSurfaceVariant : null,
-      ),
-    );
   }
 }
 
@@ -673,7 +492,7 @@ class _Exit extends StatelessWidget {
       exit.isEmpty ? '—' : exit,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: isBuiltinOutbound(exit) ? _muted(context) : null,
+      style: RuleTarget.builtinTargets.contains(exit) ? _muted(context) : null,
     );
   }
 }
@@ -736,7 +555,7 @@ List<RecordColumn<TrackerInfo>> _connectionColumns(
         width: wide ? 80 : 70,
         end: true,
       ),
-      cell: (_, info) => _Number(dashboardTraffic(info.download)),
+      cell: (_, info) => RecordNumber(dashboardTraffic(info.download)),
       sortKey: (info) => info.download,
       descendingFirst: true,
     ),
@@ -747,7 +566,7 @@ List<RecordColumn<TrackerInfo>> _connectionColumns(
         width: wide ? 80 : 70,
         end: true,
       ),
-      cell: (_, info) => _Number(dashboardTraffic(info.upload)),
+      cell: (_, info) => RecordNumber(dashboardTraffic(info.upload)),
       sortKey: (info) => info.upload,
       descendingFirst: true,
     ),
@@ -759,7 +578,7 @@ List<RecordColumn<TrackerInfo>> _connectionColumns(
           width: wide ? 72 : 64,
           end: true,
         ),
-        cell: (_, info) => _Number(
+        cell: (_, info) => RecordNumber(
           trackerDurationText(DateTime.now().difference(info.start)),
           muted: true,
         ),
@@ -774,7 +593,7 @@ List<RecordColumn<TrackerInfo>> _requestColumns(BuildContext context) {
   return [
     RecordColumn(
       TableColumn('time', appLocalizations.time, width: 76),
-      cell: (_, info) => _Number(_timeOf(info.start), muted: true),
+      cell: (_, info) => RecordNumber(_timeOf(info.start), muted: true),
       sortKey: (info) => info.start,
       descendingFirst: true,
     ),
@@ -800,7 +619,8 @@ List<RecordColumn<TrackerInfo>> _requestColumns(BuildContext context) {
     ),
     RecordColumn(
       TableColumn('traffic', appLocalizations.traffic, width: 64, end: true),
-      cell: (_, info) => _Number(dashboardTraffic(info.upload + info.download)),
+      cell: (_, info) =>
+          RecordNumber(dashboardTraffic(info.upload + info.download)),
       sortKey: (info) => info.upload + info.download,
       descendingFirst: true,
     ),
@@ -812,7 +632,7 @@ List<RecordColumn<DnsQuery>> _dnsColumns(BuildContext context) {
   return [
     RecordColumn(
       TableColumn('time', appLocalizations.time, width: 76),
-      cell: (_, query) => _Number(_timeOf(query.time), muted: true),
+      cell: (_, query) => RecordNumber(_timeOf(query.time), muted: true),
       sortKey: (query) => query.time,
       descendingFirst: true,
     ),
@@ -841,7 +661,7 @@ List<RecordColumn<DnsQuery>> _dnsColumns(BuildContext context) {
     ),
     RecordColumn(
       TableColumn('elapsed', appLocalizations.elapsed, width: 72, end: true),
-      cell: (_, query) => _Number('${query.delay} ms', muted: true),
+      cell: (_, query) => RecordNumber('${query.delay} ms', muted: true),
       sortKey: (query) => query.delay,
       descendingFirst: true,
     ),

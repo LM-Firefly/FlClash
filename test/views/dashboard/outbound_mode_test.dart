@@ -184,8 +184,8 @@ void main() {
     expect(container.read(patchClashConfigProvider).mode, Mode.global);
   });
 
-  testWidgets('without a profile the card and the bar say everything goes '
-      'direct instead of offering modes', (tester) async {
+  testWidgets('without a profile the card and the bar offer the modes and '
+      'save the picked one', (tester) async {
     container.dispose();
     container = ProviderContainer(
       overrides: [
@@ -194,21 +194,24 @@ void main() {
       ],
     );
     globalState.container = container;
-    for (final widget in const [
-      OutboundModeCard(),
-      DashboardDensityScope(
-        density: DashboardDensity.standard,
-        scale: 1,
-        child: SizedBox(height: 64, child: OutboundModeBar()),
+    for (final (widget, mode) in const [
+      (OutboundModeCard(), Mode.global),
+      (
+        DashboardDensityScope(
+          density: DashboardDensity.standard,
+          scale: 1,
+          child: SizedBox(height: 64, child: OutboundModeBar()),
+        ),
+        Mode.direct,
       ),
     ]) {
       await pump(tester, widget, width: 600);
 
-      expect(
-        find.text(currentAppLocalizations.noProfileDirect),
-        findsOneWidget,
-      );
-      expect(find.byType(ConnectedButton), findsNothing);
+      expect(find.byType(ConnectedButton), findsNWidgets(3));
+      await tester.tap(buttonOf(mode));
+      await tester.pumpAndSettle();
+
+      expect(container.read(patchClashConfigProvider).mode, mode);
     }
   });
 

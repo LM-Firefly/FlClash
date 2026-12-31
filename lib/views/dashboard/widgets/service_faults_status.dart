@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/host/run.dart';
+import 'package:fl_clash/host/run_labels.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter/widgets.dart';
@@ -9,8 +10,8 @@ import 'package:prism_ui/prism_ui.dart';
 import 'live_status.dart';
 import 'live_status_list_hero.dart';
 
-final class ServiceFaultsStatus extends LiveStatus {
-  const ServiceFaultsStatus(this.faults, {super.preview});
+final class ServiceFaultsStatus extends LiveStatusList {
+  const ServiceFaultsStatus(this.faults);
 
   final List<ServiceFault> faults;
 
@@ -18,7 +19,7 @@ final class ServiceFaultsStatus extends LiveStatus {
   bool get expands => true;
 
   @override
-  String? pillNumber(int count) => count > 1 ? '$count' : '${faults.length}';
+  int get length => faults.length;
 
   @override
   LiveStatusPill pillOf(BuildContext context) {
@@ -32,6 +33,18 @@ final class ServiceFaultsStatus extends LiveStatus {
   }
 
   @override
+  LiveStatusLanding landingOf(BuildContext context, Color neutral) =>
+      LiveStatusLanding(
+        context.colorScheme.errorContainer,
+        main: context.colorScheme.error,
+        cut: SurfaceLevel.floatingOf(
+          context.colorScheme,
+        ).colorOf(context.colorScheme),
+        parts: [LiveStatusListHero.firstMark(faults.length)],
+        near: true,
+      );
+
+  @override
   LiveStatusCard cardOf(
     BuildContext context,
     WidgetRef ref,
@@ -40,7 +53,6 @@ final class ServiceFaultsStatus extends LiveStatus {
     final colorScheme = context.colorScheme;
     final appLocalizations = context.appLocalizations;
     return (
-      tint: colorScheme.errorContainer,
       hero: LiveStatusListHero(
         count: faults.length,
         rowOf: (index) => (
@@ -55,14 +67,7 @@ final class ServiceFaultsStatus extends LiveStatus {
       body: faults.length == 1
           ? '${faults.single.serviceLabel}\n${faults.single.reasonLabel}'
           : appLocalizations.serviceFaultsCount(faults.length),
-      action: (
-        label: scope.listOpen
-            ? appLocalizations.showLess
-            : appLocalizations.viewAll,
-        onPressed: scope.effect(scope.toggleList),
-        background: scope.neutral,
-        foreground: colorScheme.onSurface,
-      ),
+      action: listToggleOf(context, scope),
       ask: null,
     );
   }
@@ -72,20 +77,3 @@ List<LiveStatus> watchServiceFaultStatuses(WidgetRef ref) {
   final faults = ref.watch(serviceFaultsProvider);
   return [if (faults.isNotEmpty) ServiceFaultsStatus(faults)];
 }
-
-const serviceFaultStatusPreviews = <LiveStatus>[
-  ServiceFaultsStatus([
-    ServiceFault(
-      service: FaultService.mixed,
-      address: '127.0.0.1:7890',
-      reason: FaultReason.addressInUse,
-      message: 'Address already in use (os error 48)',
-    ),
-    ServiceFault(
-      service: FaultService.dns,
-      address: '0.0.0.0:53',
-      reason: FaultReason.permissionDenied,
-      message: 'Permission denied (os error 13)',
-    ),
-  ], preview: 'faults'),
-];

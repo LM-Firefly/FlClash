@@ -32,16 +32,12 @@ class DashboardCard extends StatelessWidget {
     this.onTap,
     this.semanticLabel,
     this.clipBehavior = Clip.none,
-    this.side = BorderSide.none,
     required this.child,
   });
 
   final EdgeInsetsGeometry? padding;
   final VoidCallback? onTap;
   final String? semanticLabel;
-
-  /// Drawn over the content, which may bleed to the card's edge.
-  final BorderSide side;
 
   /// Off by default so a control swelling under an [ElasticPress] can paint
   /// past the card's edge; only a card whose own content bleeds clips.
@@ -63,9 +59,6 @@ class DashboardCard extends StatelessWidget {
     final card = Container(
       clipBehavior: clipBehavior,
       decoration: ShapeDecoration(color: color, shape: shape),
-      foregroundDecoration: side == BorderSide.none
-          ? null
-          : ShapeDecoration(shape: shape.copyWith(side: side)),
       child: onTap == null
           ? content
           : PressSurface(
@@ -187,6 +180,7 @@ class DashboardCardHeader extends StatelessWidget {
     required this.title,
     this.leading = const [],
     this.trailing = const [],
+    this.trailingGap = 8,
     this.chevron = false,
     this.scalesDown = false,
   });
@@ -200,6 +194,7 @@ class DashboardCardHeader extends StatelessWidget {
   /// Sits right after the title, before the space that pushes [trailing] out.
   final List<Widget> leading;
   final List<Widget> trailing;
+  final double trailingGap;
   final bool chevron;
 
   /// A title and [leading] too wide for the row shrink together, where
@@ -257,6 +252,7 @@ class DashboardCardHeader extends StatelessWidget {
             child: end.isEmpty
                 ? start
                 : DashboardCappedRow(
+                    spacing: trailingGap,
                     start: start,
                     end: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -637,6 +633,7 @@ class DashboardSwitchRow extends StatelessWidget {
                       child: GlyphIcon(
                         glyph,
                         size: glyphSize,
+                        fill: 1,
                         color: colorScheme.onPrimary,
                       ),
                     )

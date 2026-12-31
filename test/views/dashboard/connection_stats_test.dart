@@ -1,5 +1,4 @@
 import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/connection/connection.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -12,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/route_cover.dart';
+import '../../helpers/switched_page.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 import '../../helpers/host_scaffold.dart';
@@ -35,21 +35,21 @@ TrackerInfo _request(int index) {
   );
 }
 
-ConnectionInfo _open(int id) {
-  return ConnectionInfo(
-    id: id,
-    start: DateTime.utc(2026).millisecondsSinceEpoch,
-    network: 'tcp',
-    sourceIp: '127.0.0.1',
-    sourcePort: 50000,
-    destinationPort: 443,
-    host: 'open-$id.test',
-    inboundType: 'mixed',
-    chains: const ['Proxy'],
-    rule: 'MATCH',
-    upload: 0,
-    download: 0,
-  );
+TrackerInfo _open(int id) {
+  return trackerOf({
+    'id': id,
+    'start': DateTime.utc(2026).millisecondsSinceEpoch,
+    'network': 'tcp',
+    'sourceIp': '127.0.0.1',
+    'sourcePort': 50000,
+    'destinationPort': 443,
+    'host': 'open-$id.test',
+    'inboundType': 'mixed',
+    'chains': const ['Proxy'],
+    'rule': 'MATCH',
+    'upload': 0,
+    'download': 0,
+  });
 }
 
 Finder _stat(String label) => find.descendant(
@@ -88,7 +88,9 @@ void main() {
     WidgetTester tester, {
     Size size = _mobileSize,
     Locale? locale,
+    PageTabs? tabs,
   }) async {
+    const card = ConnectionStatsCard();
     container.read(viewSizeProvider.notifier).value = size;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -101,7 +103,7 @@ void main() {
         child: TestApp(
           locale: locale,
           child: HostScaffold(
-            body: ListView(children: const [ConnectionStatsCard()]),
+            body: ListView(children: [tabs?.wrap(card) ?? card]),
           ),
         ),
       ),
@@ -114,6 +116,42 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 2));
   }
+
+  testWidgets('the counts rest while the page is hidden or moves', (
+    tester,
+  ) async {
+    final tabs = PageTabs();
+    await pumpCard(tester, tabs: tabs);
+    final requests = container.read(requestCountProvider.notifier);
+
+    tabs.shown.value = false;
+    await tester.pump();
+    final hidden = await rebuildsDuring(() async {
+      for (var count = 1; count < 4; count++) {
+        requests.value = count;
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    });
+    expect(hidden[ConnectionStatsCard], isNull);
+
+    tabs.switching.value = true;
+    tabs.shown.value = true;
+    await tester.pump();
+    expect(_stat('3'), findsOneWidget);
+
+    final moving = await rebuildsDuring(() async {
+      requests.value = 5;
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+    expect(moving[ConnectionStatsCard], isNull);
+
+    tabs.switching.value = false;
+    await tester.pumpAndSettle();
+    expect(_stat('5'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+  });
 
   testWidgets('counts what the Core is holding open', (tester) async {
     holdOpen(34);
@@ -167,6 +205,28 @@ void main() {
     container.read(trafficsProvider.notifier).addTraffic(const Traffic());
     await tester.pump();
     expectHeldCountsShown();
+
+    await teardownCard(tester);
+  });
+
+  testWidgets('counts that move while hidden show as the page returns, before '
+      'the next traffic sample', (tester) async {
+    final tabs = PageTabs();
+    container.read(runTimeProvider.notifier).value = 1000;
+    await pumpCard(tester, tabs: tabs);
+    final requests = container.read(requestCountProvider.notifier);
+    requests.value = 7;
+    await tester.pump();
+    expect(_stat('7'), findsOneWidget);
+
+    tabs.shown.value = false;
+    await tester.pump();
+    requests.value = 9;
+    await tester.pump(const Duration(milliseconds: 100));
+    tabs.switching.value = true;
+    tabs.shown.value = true;
+    await tester.pump();
+    expect(_stat('9'), findsOneWidget);
 
     await teardownCard(tester);
   });

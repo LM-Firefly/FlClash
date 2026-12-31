@@ -18,27 +18,27 @@ import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 import '../../helpers/host_scaffold.dart';
 
-ConnectionInfo _connection(
+TrackerInfo _connection(
   int index, {
   required String network,
   int download = 0,
 }) {
-  return ConnectionInfo(
-    id: index,
-    start: DateTime.utc(
+  return trackerOf({
+    'id': index,
+    'start': DateTime.utc(
       2026,
     ).add(Duration(seconds: index)).millisecondsSinceEpoch,
-    network: network,
-    sourceIp: '127.0.0.1',
-    sourcePort: 50000,
-    destinationPort: 443,
-    host: 'host-$index.test',
-    inboundType: 'mixed',
-    chains: const ['Proxy'],
-    rule: 'MATCH',
-    upload: 0,
-    download: download,
-  );
+    'network': network,
+    'sourceIp': '127.0.0.1',
+    'sourcePort': 50000,
+    'destinationPort': 443,
+    'host': 'host-$index.test',
+    'inboundType': 'mixed',
+    'chains': const ['Proxy'],
+    'rule': 'MATCH',
+    'upload': 0,
+    'download': download,
+  });
 }
 
 TrackerInfo _request(int id, String host, int download) {
@@ -241,7 +241,7 @@ void main() {
 
   Future<ProviderContainer> pumpLiveCard(
     WidgetTester tester,
-    List<ConnectionInfo> open,
+    List<TrackerInfo> open,
   ) async {
     final connections = ProviderContainer(
       overrides: [

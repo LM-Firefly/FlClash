@@ -1,6 +1,6 @@
 part of 'memory_info.dart';
 
-typedef _ChartPoint = ({int id, DateTime time, int bytes, bool gap});
+typedef _ChartPoint = ({int id, DateTime time, int bytes});
 
 const _breakdownInterval = Duration(seconds: 30);
 const _steadyTrendInterval = Duration(seconds: 5);
@@ -37,9 +37,7 @@ enum _Cadence {
   }
 }
 
-enum _Continuity { ready, detached, missed }
-
-typedef _ReadStart = ({DateTime time, _Cadence cadence, bool skipped});
+typedef _ReadStart = ({DateTime time, _Cadence cadence});
 typedef _Reading = ({MemorySnapshot sample, StatsView view});
 typedef _Diagnostics = ({CoreMemoryStats stats, StatsView view});
 typedef _Trend = ({
@@ -63,13 +61,12 @@ final _historyProvider = NotifierProvider<_MemoryHistory, _Trend>(
 );
 
 class _MemoryHistory extends Notifier<_Trend> with WidgetsBindingObserver {
-  final archive = ListQueue<_ChartPoint>();
-  final _chart = ListQueue<_ChartPoint>();
+  final chart = ListQueue<_ChartPoint>();
   int _nextPointId = 1;
-  int? _coreTotal;
-  ({DateTime time, _Cadence cadence})? _lastRead;
+  MemorySnapshot? _latest;
+  _ReadStart? _lastRead;
   DateTime? _start;
-  _Continuity _continuity = _Continuity.detached;
+  var _isContinuous = false;
 
   @override
   _Trend build() {
@@ -83,12 +80,11 @@ class _MemoryHistory extends Notifier<_Trend> with WidgetsBindingObserver {
   }
 
   void _clearSamples() {
-    archive.clear();
-    _chart.clear();
-    _coreTotal = null;
+    chart.clear();
+    _latest = null;
     _lastRead = null;
     _start = null;
-    _continuity = _Continuity.detached;
+    _isContinuous = false;
   }
 
   void _resetSession() {
@@ -105,19 +101,19 @@ class _MemoryHistory extends Notifier<_Trend> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _trimHistory(clock.now());
-    } else if (_continuity == _Continuity.ready) {
-      _continuity = _Continuity.detached;
+      _clearIfTurnedBack(clock.now());
+    } else {
+      _isContinuous = false;
     }
   }
 
-  bool get firstPoint => _chart.length == 1;
+  bool get firstPoint => chart.length <= 1;
 
   Duration delay(_Cadence cadence) {
     final last = _lastRead;
     if (last == null) return cadence.maxInterval;
     final now = clock.now();
-    final anchor = last.cadence == cadence || _chart.isEmpty ? last.time : now;
+    final anchor = last.cadence == cadence || chart.isEmpty ? last.time : now;
     _lastRead = (time: anchor, cadence: cadence);
     final remaining = cadence.next(_start, anchor).difference(now);
     if (remaining > cadence.maxInterval) {
@@ -135,69 +131,55 @@ class _MemoryHistory extends Notifier<_Trend> with WidgetsBindingObserver {
     final last = _lastRead;
     if (last == null) return false;
     final due = last.cadence.next(_start, last.time);
-    return _continuity == _Continuity.detached
-        ? now.isAfter(due)
-        : !now.isBefore(last.cadence.next(_start, due));
+    return !now.isBefore(last.cadence.next(_start, due));
   }
 
   ({int total, int? coreTotal})? get baseline {
-    final latest = archive.lastOrNull;
+    final latest = chart.lastOrNull;
     final now = clock.now();
-    if (_continuity != _Continuity.ready ||
+    if (!_isContinuous ||
         latest == null ||
         !_inWindow(latest.time, now) ||
         _skipped(now)) {
       return null;
     }
-    return (total: latest.bytes, coreTotal: _coreTotal);
+    return (total: latest.bytes, coreTotal: _latest?.coreTotal);
   }
 
   bool _inWindow(DateTime time, DateTime now) =>
       !time.isAfter(now) && now.difference(time) <= _window;
 
-  void _trimHistory(DateTime now, {DateTime? started}) {
-    if (_chart.isNotEmpty && (started ?? now).isBefore(_chart.last.time)) {
-      _clearSamples();
-    }
-    final cutoff = now.subtract(_window);
-    while (archive.isNotEmpty && archive.first.time.isBefore(cutoff)) {
-      archive.removeFirst();
-    }
+  void _clearIfTurnedBack(DateTime now) {
+    if (chart.isNotEmpty && now.isBefore(chart.last.time)) _clearSamples();
   }
 
-  _ReadStart begin(_Cadence cadence) {
-    final time = clock.now();
-    return (time: time, cadence: cadence, skipped: _skipped(time));
-  }
+  _ReadStart begin(_Cadence cadence) => (time: clock.now(), cadence: cadence);
 
   MemorySnapshot? complete(_ReadStart read, MemorySnapshot? sample) {
     final now = clock.now();
     final time = read.time;
-    _trimHistory(now, started: time.isBefore(now) ? time : now);
-    _lastRead = (time: time, cadence: read.cadence);
+    _clearIfTurnedBack(time.isBefore(now) ? time : now);
+    _lastRead = read;
     if (sample == null || !_inWindow(time, now)) {
-      _continuity = _Continuity.missed;
+      _isContinuous = false;
       return null;
     }
     _start ??= time;
-    final previous = _chart.lastOrNull?.time == time
-        ? _chart.removeLast()
-        : null;
-    if (previous != null && archive.isNotEmpty) archive.removeLast();
+    _latest = sample;
+    final total = sample.total;
+    if (total == null) {
+      _isContinuous = false;
+      return sample;
+    }
+    final previous = chart.lastOrNull?.time == time ? chart.removeLast() : null;
     final point = (
       id: previous?.id ?? _nextPointId++,
       time: time,
-      bytes: sample.total,
-      gap:
-          (previous?.gap ?? false) ||
-          _continuity == _Continuity.missed ||
-          (read.skipped && _chart.isNotEmpty),
+      bytes: total,
     );
-    archive.addLast(point);
-    if (_chart.length == _maxChartPoints) _chart.removeFirst();
-    _chart.addLast(point);
-    _continuity = _Continuity.ready;
-    _coreTotal = sample.coreTotal;
+    if (chart.length == _maxChartPoints) chart.removeFirst();
+    chart.addLast(point);
+    _isContinuous = true;
     return sample;
   }
 
@@ -246,16 +228,16 @@ class _MemoryHistory extends Notifier<_Trend> with WidgetsBindingObserver {
   }
 
   void publish(_Reading reading) {
-    if (_chart.isEmpty) return;
+    final latest = _latest;
+    if (latest == null) return;
     state = (
       session: state.session,
       diagnostics: _diagnostics(reading),
-      current: MemorySnapshot(
-        app: _chart.last.bytes - (_coreTotal ?? 0),
-        coreTotal: _coreTotal,
-      ),
-      chart: List.unmodifiable(_chart),
-      span: _chart.last.time.difference(_chart.first.time),
+      current: MemorySnapshot(app: latest.app, coreTotal: latest.coreTotal),
+      chart: List.unmodifiable(chart),
+      span: chart.isEmpty
+          ? Duration.zero
+          : chart.last.time.difference(chart.first.time),
     );
   }
 }

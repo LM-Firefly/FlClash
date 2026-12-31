@@ -79,8 +79,7 @@ class _ServiceStatusCardState extends ConsumerState<ServiceStatusCard> {
     _syncShown(shown.toSet(), shownCount);
     final state = ref.watch(serviceStatusProvider);
     final services = [
-      for (final target in shown)
-        ServiceStatusEntry(target, state.entryOf(target)),
+      for (final target in shown) ServiceStatusEntry(target, state[target.id]),
     ];
     final problems = services.where((service) => service.abnormal).length;
     final verdict = problems > 0
@@ -130,7 +129,7 @@ class _ServiceStatusCardState extends ConsumerState<ServiceStatusCard> {
                     children: [
                       if (!stacked)
                         _CheckAllButton(
-                          loading: shown.any(state.isLoading),
+                          loading: shown.any(state.isChecking),
                           onPressed: () => _services.refresh(shown),
                         ),
                       DashboardIconButton(
