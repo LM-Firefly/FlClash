@@ -50,6 +50,16 @@ final class TrackerSamples {
 
   int get length => ids.length;
 
+  /// For another log to place, which goes on from the speeds sampled here.
+  TrackerSamples unplaced() => TrackerSamples._(
+    ids,
+    details,
+    samples,
+    rankSpeeds,
+    Int32List(length)..fillRange(0, length, -1),
+    Int32List(length),
+  );
+
   int uploadAt(int index) => samples[index * _stride + _upload];
 
   int downloadAt(int index) => samples[index * _stride + _download];

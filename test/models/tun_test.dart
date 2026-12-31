@@ -42,14 +42,4 @@ void main() {
     expect(Tun.fromJson({'mtu': 576}).mtu, minTunMtu);
     expect(Tun.fromJson({'mtu': 1500}).mtu, 1500);
   });
-
-  test('the desktop TUN takes only its switch and device, routed', () {
-    const tun = Tun(enable: true, mtu: 1400, routeAddress: ['1.0.0.0/8']);
-
-    expect(tun.coreJson, {
-      'enable': true,
-      'device': tun.device,
-      'auto-route': true,
-    });
-  });
 }

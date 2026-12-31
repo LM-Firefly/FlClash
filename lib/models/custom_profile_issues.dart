@@ -96,29 +96,29 @@ Set<String> _namesOnLoops(Map<String, List<String>> members) {
   };
 }
 
-/// [target] and what under it leads back to [proxy], through a group's own
-/// list or, where an app proxy dials through another, that proxy's entry in
-/// [dialers]; empty when the dial does not loop. What filters and providers
-/// pick is left to the core, which fails a dial that comes back to its dialer.
-Set<String> dialerLoop(
-  String target,
-  Iterable<ProxyGroup> groups, {
-  required String proxy,
-  Map<String, String> dialers = const {},
-}) => dialerLoopsOf(groups, proxy: proxy, dialers: dialers)(target);
-
 bool _takesInEveryProxy(ProxyGroup group) =>
     group.includeAllProxies == true &&
     (group.filter ?? '').isEmpty &&
     (group.excludeFilter ?? '').isEmpty &&
     (group.excludeType ?? '').isEmpty;
 
-/// [dialerLoop] for any target of [proxy], finding what reaches it once.
+/// A target of [proxy] and what under it leads back to that proxy, through a
+/// group's own list or, where an app proxy dials through another, that proxy's
+/// entry in [dialers]; empty when the dial does not loop. What filters and
+/// providers pick is left to the core, which fails a dial that comes back.
 Set<String> Function(String target) dialerLoopsOf(
   Iterable<ProxyGroup> groups, {
   required String proxy,
   Map<String, String> dialers = const {},
-}) => _DialerGraph(groups, dialers).loopsOf(proxy);
+  Set<String> named = const {},
+}) => _DialerGraph(groups, dialers, named).loopsOf(proxy);
+
+/// Whether a dial to a target may pass through a proxy.
+bool Function(String proxy) Function(String target) dialsReachedFrom(
+  Iterable<ProxyGroup> groups, {
+  required Map<String, String> dialers,
+  required Set<String> named,
+}) => _DialerGraph(groups, dialers, named).reachedFrom;
 
 class _DialerGraph {
   final declared = <String>{};
@@ -128,7 +128,12 @@ class _DialerGraph {
   final takingEveryProxy = <String>{};
   final parents = <String, List<String>>{};
 
-  _DialerGraph(Iterable<ProxyGroup> groups, Map<String, String> dialers) {
+  _DialerGraph(
+    Iterable<ProxyGroup> groups,
+    Map<String, String> dialers,
+    Set<String> named,
+  ) {
+    declared.addAll(named);
     for (final group in groups) {
       declared.addAll(group.proxies ?? const <String>[]);
     }
@@ -153,6 +158,19 @@ class _DialerGraph {
         parents.putIfAbsent(item, () => []).add(name);
       }
     }
+  }
+
+  bool Function(String proxy) reachedFrom(String target) {
+    final reached = <String>{};
+    final pending = [target];
+    while (pending.isNotEmpty) {
+      final name = pending.removeLast();
+      if (reached.add(name)) {
+        pending.addAll(members[name] ?? const []);
+      }
+    }
+    final reachesAll = reached.any(takingEveryProxy.contains);
+    return (proxy) => reachesAll || reached.contains(proxy);
   }
 
   /// The proxy's own dialer is the dial being checked, never a way back.
@@ -200,11 +218,12 @@ class _DialLoops {
   final looping = <String>{};
   final throughGroups = <String, List<CustomIssue>>{};
 
-  _DialLoops(Iterable<ProxyGroup> groups, Map<String, String> dialers) {
+  _DialLoops(CustomProfileData data) {
+    final dialers = data.dialers;
     if (dialers.isEmpty) {
       return;
     }
-    final graph = _DialerGraph(groups, dialers);
+    final graph = _DialerGraph(data.proxyGroups, dialers, data.namedProxies);
     final dials = [
       for (final MapEntry(key: proxy, value: target) in dialers.entries)
         if (graph.declared.contains(proxy)) (proxy: proxy, target: target),
@@ -294,62 +313,17 @@ class _DialLoops {
 final _profileDialLoops = Expando<_DialLoops>();
 
 _DialLoops _dialLoopsIn(CustomProfileData data) =>
-    _profileDialLoops[data] ??= _DialLoops(data.proxyGroups, data.dialers);
+    _profileDialLoops[data] ??= _DialLoops(data);
 
-/// Drops a dialer that leads back to its proxy, since mihomo would follow
-/// that loop on every dial.
-List<Map<String, dynamic>> appProxiesPayload(
-  Iterable<CustomProxy> proxies, {
-  required Map<int, String> dialers,
-  required List<ProxyGroup> groups,
-}) {
-  final named = {for (final group in groups) ...?group.proxies};
-  final chain = {
-    for (final proxy in proxies)
-      if (named.contains(proxy.name)) proxy.name: ?dialers[proxy.id],
-  };
-  final looping = _DialLoops(groups, chain).looping;
-  final payload = <Map<String, dynamic>>[];
-  for (final proxy in proxies) {
-    if (!named.contains(proxy.name)) {
-      continue;
-    }
-    final dialer = chain[proxy.name];
-    if (dialer != null && !looping.contains(proxy.name)) {
-      payload.add({...proxy.definition, 'dialer-proxy': dialer});
-      continue;
-    }
-    if (dialer != null) {
-      commonPrint.log(
-        'Dropped the dialer of ${proxy.name}: $dialer leads back to it',
-        logLevel: LogLevel.warning,
-      );
-    }
-    payload.add({...proxy.definition}..remove('dialer-proxy'));
-  }
-  return payload;
-}
-
-List<CustomIssue> proxyDialerIssues(
-  CustomProxy proxy,
-  String? target,
-  CustomProfileData data,
-) {
+List<CustomIssue> proxyDialerIssues(CustomProxy proxy, CustomProfileData data) {
+  final target = data.dialers[proxy.name];
   if (target == null) {
     return const [];
   }
   if (!data.isRuleTarget(target)) {
     return [CustomIssue.missingDialer(target)];
   }
-  final loops = data.dialers[proxy.name] == target
-      ? _dialLoopsIn(data).looping.contains(proxy.name)
-      : dialerLoop(
-          target,
-          data.proxyGroups,
-          proxy: proxy.name,
-          dialers: data.dialers,
-        ).isNotEmpty;
-  if (loops) {
+  if (_dialLoopsIn(data).looping.contains(proxy.name)) {
     return [CustomIssue.dialerLoop(proxy.name, target)];
   }
   return const [];
@@ -389,12 +363,7 @@ List<CustomIssue> proxyGroupIssues(ProxyGroup group, CustomProfileData data) {
       proxies.isNotEmpty ||
       use.isNotEmpty ||
       group.includeAllProxies == true ||
-      group.includeAllProviders == true &&
-          data.proxyGroups.any(
-            (item) =>
-                item.id != group.id &&
-                (item.use?.any(data.proxyProviders.contains) ?? false),
-          );
+      group.includeAllProviders == true && data.addedProxyProviders.isNotEmpty;
   final missingProxies = [
     for (final item in proxies)
       if (!data.ruleTargets.contains(item) && !data.proxies.contains(item))
@@ -428,8 +397,8 @@ List<CustomIssue> proxyGroupIssues(ProxyGroup group, CustomProfileData data) {
         data.proxyGroups.any(
           (item) => item.id != group.id && item.name == name,
         );
-    dialerLoops =
-        _DialLoops(groups, data.dialers).throughGroups[name] ?? const [];
+    final edited = data.copyWith(proxyGroups: groups);
+    dialerLoops = _DialLoops(edited).throughGroups[name] ?? const [];
   }
   return [
     if (name.isEmpty)
@@ -501,7 +470,7 @@ CustomProfileIssues collectCustomIssues(CustomIssueInput input) {
   final data = input.data;
   final missingDnsProxies = [
     for (final name in input.dnsProxies)
-      if (!data.isRuleTarget(name)) name,
+      if (name != dnsByRules && !data.isRuleTarget(name)) name,
   ];
   Map<int, List<CustomIssue>> collect<T>(
     Iterable<T> items,
@@ -529,7 +498,7 @@ CustomProfileIssues collectCustomIssues(CustomIssueInput input) {
     dialers: collect(
       input.dialed,
       (item) => item.id,
-      (item) => proxyDialerIssues(item, data.dialers[item.name], data),
+      (item) => proxyDialerIssues(item, data),
     ),
     dns: [
       if (missingDnsProxies.isNotEmpty)

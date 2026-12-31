@@ -13,20 +13,28 @@ enum SupportPlatform {
   Windows,
   MacOS,
   Linux,
-  Android;
+  Android,
+  IOS,
+  Ohos;
 
-  static SupportPlatform get currentPlatform {
-    if (system.isWindows) {
-      return SupportPlatform.Windows;
-    } else if (system.isMacOS) {
-      return SupportPlatform.MacOS;
-    } else if (Platform.isLinux) {
-      return SupportPlatform.Linux;
-    } else if (system.isAndroid) {
-      return SupportPlatform.Android;
-    }
-    throw UnsupportedError('Unsupported platform: ${Platform.operatingSystem}');
-  }
+  factory SupportPlatform.of(String operatingSystem) =>
+      switch (operatingSystem) {
+        'windows' => Windows,
+        'macos' => MacOS,
+        'linux' => Linux,
+        'android' => Android,
+        'ios' => IOS,
+        'ohos' => Ohos,
+        _ => throw UnsupportedError('Unsupported platform: $operatingSystem'),
+      };
+
+  bool get isDesktop => switch (this) {
+    Windows || MacOS || Linux => true,
+    Android || IOS || Ohos => false,
+  };
+
+  static SupportPlatform get currentPlatform =>
+      SupportPlatform.of(Platform.operatingSystem);
 }
 
 const desktopPlatforms = [
@@ -37,7 +45,7 @@ const desktopPlatforms = [
 
 enum GroupName { GLOBAL }
 
-enum TrafficFeed { off, everySecond, changesOnly }
+enum TrafficFeed { off, everySecond }
 
 /// Why a dial failed, spelled as the Core sends it. `handshake`: the path to the
 /// target opened but the exchange over it failed.
@@ -80,6 +88,11 @@ enum GroupType {
     };
   }
 
+  static final _names = {for (final type in values) type.value: type.name};
+
+  /// The name of a [type] read from a config, which may be none the app knows.
+  static String nameOf(String type) => _names[type] ?? type;
+
   /// The core refuses a relay group, so it stays parseable but unofferable.
   static List<GroupType> get selectableValues =>
       values.where((item) => item != Relay).toList();
@@ -113,8 +126,7 @@ enum IpVersion {
 }
 
 extension GroupTypeExtension on GroupType {
-  static List<String> get valueList =>
-      GroupType.values.map((e) => e.toString().split('.').last).toList();
+  static final _byName = GroupType.values.asNameMap();
 
   bool get isComputedSelected {
     return [
@@ -124,11 +136,7 @@ extension GroupTypeExtension on GroupType {
     ].contains(this);
   }
 
-  static GroupType? getGroupType(String value) {
-    final index = GroupTypeExtension.valueList.indexOf(value);
-    if (index == -1) return null;
-    return GroupType.values[index];
-  }
+  static GroupType? getGroupType(String value) => _byName[value];
 }
 
 enum DelayTestPhase { queued, running }
@@ -198,13 +206,6 @@ enum AccessSortType { none, name, time }
 
 enum ProfileType { file, url, custom }
 
-enum ResultType {
-  @JsonValue(0)
-  success,
-  @JsonValue(-1)
-  error,
-}
-
 enum FindProcessMode { always, strict }
 
 enum InterfaceNameMode { clear, follow, custom }
@@ -223,7 +224,13 @@ enum DnsMode {
   fakeIp,
   @JsonValue('redir-host')
   redirHost,
-  hosts,
+  hosts;
+
+  String get value => switch (this) {
+    fakeIp => 'fake-ip',
+    redirHost => 'redir-host',
+    _ => name,
+  };
 }
 
 enum DnsCacheAlgorithm { lru, arc }
@@ -301,6 +308,9 @@ enum DnsOverrideKey with OverrideKey {
     proxyServerNameserver,
     directNameserver,
   };
+
+  /// What the Core refuses a config over when it is an empty list.
+  static const refusedEmpty = {defaultNameserver, nameserver};
 }
 
 @JsonEnum(valueField: 'path')
@@ -341,7 +351,7 @@ enum SnifferOverrideKey with OverrideKey {
 }
 
 /// Written over the profile's `tun` section, which Android's VPN never reads,
-/// so these apply on desktop only, beside the keys of `Tun.coreJson`.
+/// so these apply on desktop only, beside the switch and the device.
 @JsonEnum(valueField: 'path')
 enum TunOverrideKey with OverrideKey {
   mtu('mtu'),
@@ -421,6 +431,8 @@ enum HotAction {
 
 enum ProxiesIconStyle { filled, plain, hidden }
 
+enum ListStyle { divided, segmented }
+
 enum EditorFontSize {
   standard(16),
   large(18),
@@ -431,34 +443,30 @@ enum EditorFontSize {
   const EditorFontSize(this.value);
 }
 
-enum AuthorizeCode { none, success, error, insecureInstallDir }
-
 enum FunctionTag {
   scriptNotification,
-  updateConfig,
   updateGroups,
-  applyProfile,
-  savePreferences,
-  changeProxy,
-  autoLaunch,
-  logs,
-  requests,
-  dnsQueries,
-  saveSharedFile,
-  suspend,
   coreErrorNotifier,
   dialerLoopNotifier,
   reloadPackages,
-  networkChange,
-  configWarnings,
 }
 
 enum DashboardWidget {
   currentOutbound,
   networkSpeed,
   outboundMode,
-  vpnButton(platforms: [SupportPlatform.Android]),
+  vpnButton(
+    platforms: [SupportPlatform.Android],
+    switchKind: DashboardSwitchKind.vpn,
+  ),
   networkTakeover(platforms: desktopPlatforms),
+  tailscale(
+    platforms: [SupportPlatform.Android, ...desktopPlatforms],
+    switchKind: DashboardSwitchKind.tailscale,
+  ),
+  httpsDecryption(switchKind: DashboardSwitchKind.httpsDecryption),
+  httpCapture(switchKind: DashboardSwitchKind.httpCapture),
+  trafficStatistics(switchKind: DashboardSwitchKind.trafficStatistics),
   serviceStatus,
   profiles,
   proxyGroups,
@@ -469,7 +477,26 @@ enum DashboardWidget {
 
   final List<SupportPlatform> platforms;
 
-  const DashboardWidget({this.platforms = SupportPlatform.values});
+  /// The one switch the card is, if it is one.
+  final DashboardSwitchKind? switchKind;
+
+  const DashboardWidget({
+    this.platforms = SupportPlatform.values,
+    this.switchKind,
+  });
+}
+
+enum DashboardSwitchKind {
+  vpn,
+  systemProxy,
+  tun,
+  tailscale,
+  httpsDecryption,
+  httpCapture,
+  trafficStatistics;
+
+  /// What a switch cell of the wide grid's control row can hold.
+  static final cells = values.where((kind) => kind != vpn);
 }
 
 /// How [DashboardWidget.currentOutbound] looks: its backdrop and start button.
@@ -478,6 +505,36 @@ enum StatusCardStyle { classic, bloom }
 enum UsagePeriod { day, week, month }
 
 enum RequestsSegment { connections, http, dns }
+
+/// `relayed`: passed on undecrypted. `failed`: closed instead.
+enum DecryptionOutcome { decrypted, relayed, failed }
+
+enum UndecryptedReason {
+  pressure,
+  sessions,
+  untrusted,
+  silent,
+  serverFirst('server_first'),
+  foreign,
+  malformed,
+  protocol,
+  unlisted,
+  cut,
+  unaccepted,
+  refused,
+  unfinished,
+  unsigned,
+  other;
+
+  final String? _code;
+
+  const UndecryptedReason([this._code]);
+
+  static UndecryptedReason parse(String? code) => values.firstWhere(
+    (reason) => (reason._code ?? reason.name) == code,
+    orElse: () => other,
+  );
+}
 
 /// A dashboard card's list, which the requests page can be opened on.
 enum RequestsEntry { activeConnections, recentConnections, dns }
@@ -498,53 +555,24 @@ enum ConnectionEndReason {
   failed,
 }
 
-enum IpType { residential, mobile, business, hosting }
-
 enum IpQualityLevel { good, normal, risky }
 
 enum IpFlag { vpn, proxy, tor, abuser }
 
-enum IpQualitySource {
-  identMe('ident.me'),
-  ipApiCom('ip-api.com'),
-  ipQuery('ipquery.io'),
-  ipLocate('iplocate.io'),
-  proxyCheck('proxycheck.io'),
-  ipApiIs('ipapi.is');
-
-  const IpQualitySource(this.label);
-
-  final String label;
-}
-
-enum IpQualitySourceStatus { noType, timeout, rateLimited, failed, ipMismatch }
-
 enum GeoResource {
-  @JsonValue('mmdb')
-  MMDB,
-  @JsonValue('asn')
-  ASN,
-  @JsonValue('geosite')
-  GEOSITE;
+  MMDB('mmdb'),
+  ASN('asn'),
+  GEOSITE('geosite');
 
-  static GeoResource fromJson(String value) {
-    return switch (value) {
-      'mmdb' => GeoResource.MMDB,
-      'asn' => GeoResource.ASN,
-      'geo-site' || 'geosite' => GeoResource.GEOSITE,
-      _ => throw ArgumentError.value(value, 'value', 'Invalid geo resource'),
-    };
-  }
-}
+  const GeoResource(this.configKey);
 
-extension GeoResourceExt on GeoResource {
-  String get configKey {
-    return switch (this) {
-      GeoResource.MMDB => 'mmdb',
-      GeoResource.ASN => 'asn',
-      GeoResource.GEOSITE => 'geosite',
-    };
-  }
+  final String configKey;
+
+  static GeoResource fromJson(String value) => values.firstWhere(
+    (geo) => geo.configKey == (value == 'geo-site' ? 'geosite' : value),
+    orElse: () =>
+        throw ArgumentError.value(value, 'value', 'Invalid geo resource'),
+  );
 
   String get updatingKey => 'geo_resource_$name';
 }
@@ -559,6 +587,7 @@ enum PageLabel {
   resources,
   dns,
   usage,
+  lookup,
 }
 
 enum RuleAction {
@@ -593,6 +622,9 @@ enum RuleAction {
   UID('UID'),
   NETWORK('NETWORK'),
   DSCP('DSCP'),
+  URL_REGEX('URL-REGEX'),
+  USER_AGENT('USER-AGENT'),
+  SCRIPT('SCRIPT'),
   RULE_SET('RULE-SET'),
   AND('AND'),
   OR('OR'),
@@ -604,6 +636,11 @@ enum RuleAction {
 
   const RuleAction(this.value);
 
+  static final _byValue = {for (final action in values) action.value: action};
+
+  static RuleAction? of(String rule) =>
+      _byValue[rule.split(',').first.trim().toUpperCase()];
+
   static List<RuleAction> get addedRuleActions {
     return RuleAction.values
         .where(
@@ -611,10 +648,25 @@ enum RuleAction {
             RuleAction.MATCH,
             RuleAction.RULE_SET,
             RuleAction.SUB_RULE,
+            RuleAction.SCRIPT,
           ].contains(item),
         )
         .toList();
   }
+
+  static const _processActions = {
+    PROCESS_PATH,
+    PROCESS_PATH_REGEX,
+    PROCESS_PATH_WILDCARD,
+    PROCESS_NAME,
+    PROCESS_NAME_REGEX,
+    PROCESS_NAME_WILDCARD,
+    UID,
+  };
+
+  bool matchedOn(Set<HostFeature> features) =>
+      features.contains(HostFeature.processRules) ||
+      !_processActions.contains(this);
 }
 
 extension RuleActionExt on RuleAction {
@@ -644,6 +696,9 @@ extension RuleActionExt on RuleAction {
     RuleAction.PROCESS_PATH_REGEX,
   ].contains(this);
 
+  bool get quotesPayload =>
+      this == RuleAction.URL_REGEX || this == RuleAction.USER_AGENT;
+
   String getDesc(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     return switch (this) {
@@ -654,8 +709,8 @@ extension RuleActionExt on RuleAction {
       RuleAction.DOMAIN_WILDCARD =>
         appLocalizations.ruleActionDomainWildcardDesc,
       RuleAction.GEOSITE => appLocalizations.ruleActionGeositeDesc,
-      RuleAction.IP_CIDR => appLocalizations.ruleActionIpCidrDesc,
-      RuleAction.IP_CIDR6 => appLocalizations.ruleActionIpCidr6Desc,
+      RuleAction.IP_CIDR ||
+      RuleAction.IP_CIDR6 => appLocalizations.ruleActionIpCidrDesc,
       RuleAction.IP_SUFFIX => appLocalizations.ruleActionIpSuffixDesc,
       RuleAction.IP_ASN => appLocalizations.ruleActionIpAsnDesc,
       RuleAction.GEOIP => appLocalizations.ruleActionGeoipDesc,
@@ -683,6 +738,9 @@ extension RuleActionExt on RuleAction {
       RuleAction.UID => appLocalizations.ruleActionUidDesc,
       RuleAction.NETWORK => appLocalizations.ruleActionNetworkDesc,
       RuleAction.DSCP => appLocalizations.ruleActionDscpDesc,
+      RuleAction.URL_REGEX => appLocalizations.ruleActionUrlRegexDesc,
+      RuleAction.USER_AGENT => appLocalizations.ruleActionUserAgentDesc,
+      RuleAction.SCRIPT => appLocalizations.ruleActionScriptDesc,
       RuleAction.RULE_SET => appLocalizations.ruleActionRuleSetDesc,
       RuleAction.AND => appLocalizations.ruleActionAndDesc,
       RuleAction.OR => appLocalizations.ruleActionOrDesc,
@@ -712,7 +770,6 @@ enum ProxyField {
   password(['password'], ProxyFieldKind.secret),
   uuid(['uuid']),
   psk(['psk'], ProxyFieldKind.secret),
-  key(['key'], ProxyFieldKind.secret),
   privateKey(['private-key'], ProxyFieldKind.secret),
   sshPrivateKey(['private-key'], ProxyFieldKind.privateKey),
   publicKey(['public-key']),
@@ -802,11 +859,10 @@ enum ProxyField {
   xhttpMaxPostBytes.extra(['xhttp-opts', 'sc-max-each-post-bytes']),
   xhttpMinPostsInterval.extra(['xhttp-opts', 'sc-min-posts-interval-ms']),
   xhttpReuse.extra(['xhttp-opts', 'reuse-settings'], ProxyFieldKind.map),
-  mkcpSeed(['mkcp-opts', 'seed'], ProxyFieldKind.secret),
-  mkcpHeader(['mkcp-opts', 'header'], ProxyFieldKind.choice),
-  mekyaUrl(['mekya-opts', 'url']),
+  masqueMode(['protocol'], ProxyFieldKind.choice),
   masqueNetwork.extra(['network'], ProxyFieldKind.choice),
   masqueUri.extra(['uri']),
+  masquePath.extra(['path']),
   headers(['headers'], ProxyFieldKind.map),
   tls(['tls'], ProxyFieldKind.toggle),
   sni(['sni']),
@@ -842,10 +898,6 @@ enum ProxyField {
   pluginUsername(['plugin-opts', 'username']),
   pluginPassword(['plugin-opts', 'password'], ProxyFieldKind.secret),
   pluginVersion(['plugin-opts', 'version'], ProxyFieldKind.number),
-  pluginVersionHint(['plugin-opts', 'version-hint'], ProxyFieldKind.choice),
-  pluginRestlsScript(['plugin-opts', 'restls-script']),
-  pluginKey(['plugin-opts', 'key'], ProxyFieldKind.secret),
-  pluginCrypt(['plugin-opts', 'crypt'], ProxyFieldKind.choice),
   pluginTls(['plugin-opts', 'tls'], ProxyFieldKind.toggle),
   pluginMux(['plugin-opts', 'mux'], ProxyFieldKind.toggle),
   pluginSkipCertVerify([
@@ -1031,7 +1083,6 @@ enum ProxyField {
   smuxMaxStreams.extra(['smux', 'max-streams'], ProxyFieldKind.number),
   smuxPadding.extra(['smux', 'padding'], ProxyFieldKind.toggle),
   smuxOnlyTcp.extra(['smux', 'only-tcp'], ProxyFieldKind.toggle),
-  smuxStatistic.extra(['smux', 'statistic'], ProxyFieldKind.toggle),
   smuxBrutal.extra(['smux', 'brutal-opts', 'enabled'], ProxyFieldKind.toggle),
   smuxBrutalUp(['smux', 'brutal-opts', 'up']),
   smuxBrutalDown(['smux', 'brutal-opts', 'down']);
@@ -1049,7 +1100,7 @@ enum ProxyField {
     : onDemand = true;
 }
 
-enum RulePayloadError { network, numberRange, dscpRange }
+enum RulePayloadError { network, numberRange, dscpRange, unquotedComma }
 
 extension RulePayloadErrorExt on RulePayloadError {
   String getMessage(BuildContext context) {
@@ -1058,6 +1109,7 @@ extension RulePayloadErrorExt on RulePayloadError {
       RulePayloadError.network => appLocalizations.invalidNetworkContent,
       RulePayloadError.numberRange => appLocalizations.invalidRangeContent,
       RulePayloadError.dscpRange => appLocalizations.invalidDscpContent,
+      RulePayloadError.unquotedComma => appLocalizations.invalidUnquotedContent,
     };
   }
 }
@@ -1118,15 +1170,16 @@ enum RuleTarget {
     ...ruleTargetNames,
     ...rejectReplies,
   });
-}
 
-enum ProviderKind { proxy, rule }
+  static bool rejects(String name) =>
+      name == REJECT.value ||
+      name == REJECT_DROP.value ||
+      rejectReplies.contains(name);
+}
 
 enum RuleProviderBehavior { domain, ipcidr, classical }
 
 enum RuleProviderFormat { yaml, text, mrs }
-
-enum RestoreStrategy { compatible, override }
 
 enum TabAnimation { slide, fade }
 
@@ -1145,6 +1198,7 @@ enum LoadingTag {
   profilesRefresh,
   scripts,
   ruleProviders,
+  unloadedRuleSets,
   iconSets,
   backup_restore,
   access,
@@ -1177,20 +1231,4 @@ enum MitmInstallOutcome { installed, untilReboot, prompted, saved }
 /// [needsRoot]: Android's system store holds it and su was unavailable.
 enum MitmRemoveOutcome { removed, userStore, needsRoot, failed }
 
-enum CoreStatus { connecting, connected, disconnected }
-
-enum UpdatingScope { core, local }
-
-/// Why the Android service stopped, as reported by `ServiceStateMachine`.
-enum ServiceFailure {
-  vpnPermission('vpn_permission'),
-  service('service'),
-  tun('tun');
-
-  final String code;
-
-  const ServiceFailure(this.code);
-
-  static ServiceFailure? fromCode(Object? code) =>
-      values.where((it) => it.code == code).firstOrNull;
-}
+enum PathStatus { whole, cut, unread }

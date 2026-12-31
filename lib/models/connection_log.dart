@@ -25,7 +25,7 @@ class _Entry {
   TrackerInfo info;
   final int slot;
 
-  final int seq;
+  int seq;
 
   _Entry? prev;
   _Entry? next;
@@ -36,6 +36,10 @@ class _Entry {
 }
 
 class _Entries {
+  final Object lineage;
+
+  _Entries([Object? lineage]) : lineage = lineage ?? Object();
+
   final byId = <int, _Entry>{};
   final closedOrder = Queue<int>();
   _Entry? tail;
@@ -46,6 +50,8 @@ class _Entries {
 
   /// As each was last held, oldest first.
   final trimmed = <int, TrackerInfo>{};
+
+  DateTime? unlistedBy;
 
   var upload = Int64List(0);
   var download = Int64List(0);
@@ -123,8 +129,8 @@ class ConnectionLog {
     return out;
   }
 
-  /// A poll's slots hold only within one lineage.
-  Object get lineage => _entries;
+  /// One Core's connections, by the ids it numbered them with.
+  Object get lineage => _entries.lineage;
 
   int get activeCount => _entries.byId.length - _entries.closedOrder.length;
 
@@ -151,7 +157,8 @@ class ConnectionLog {
   TrackerInfo? lastOf(int id) => this[id] ?? _entries.trimmed[id];
 
   /// When every connection the log no longer knows had closed by.
-  DateTime? get forgottenBy => _entries.trimmed.values.firstOrNull?.closedAt;
+  DateTime? get forgottenBy =>
+      _entries.trimmed.values.firstOrNull?.closedAt ?? _entries.unlistedBy;
 
   /// The connections DNS query [dnsQueryId] resolved for, newest first.
   List<int> resolvedBy(int dnsQueryId) {
@@ -229,6 +236,36 @@ class ConnectionLog {
     while (changes.length > _changesKept) {
       _entries.changesFrom = changes.removeFirst().$1;
     }
+  }
+
+  /// Another Core numbers its connections anew, which starts a new lineage.
+  ConnectionLog reread(List<TrackerInfo> trackerInfos, DateTime readAt) {
+    final shared = [
+      for (final info in trackerInfos)
+        if (lastOf(info.id) case final known?) known.start == info.start,
+    ];
+    if (shared.isEmpty || shared.contains(false)) {
+      return ConnectionLog(closedCapacity).open(trackerInfos);
+    }
+    final next = revision + 1;
+    final first = trackerInfos.first;
+    final entries = _Entries(lineage)
+      ..changesFrom = next
+      ..unlistedBy = first.closedAt ?? readAt
+      ..seq = _entries.seq
+      ..samples = _entries.samples.unplaced();
+    final log = ConnectionLog._(
+      closedCapacity,
+      entries,
+      next,
+    ).open(trackerInfos);
+    for (final MapEntry(key: id, value: entry) in entries.byId.entries) {
+      if (_entries.byId[id] case final known?) {
+        entry.seq = known.seq;
+        entries.rankSpeed[entry.slot] = _entries.rankSpeed[known.slot];
+      }
+    }
+    return log;
   }
 
   ConnectionLog open(Iterable<TrackerInfo> trackerInfos) {

@@ -3,6 +3,11 @@ import 'package:fl_clash/enum/enum.dart';
 /// A calendar day as `yyyymmdd`, in the zone the traffic was recorded in.
 int usageDay(DateTime time) => time.year * 10000 + time.month * 100 + time.day;
 
+DateTime currentDay() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
+
 class UsageRange {
   factory UsageRange(UsagePeriod period, int offset, DateTime today) {
     final (year, month, day) = (today.year, today.month, today.day);

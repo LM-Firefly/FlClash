@@ -1,9 +1,8 @@
+import 'package:fl_clash/common/release_changelog.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'generated/changelog.freezed.dart';
 part 'generated/changelog.g.dart';
-
-const changelogSchemaVersion = 2;
 
 enum ChangelogType { breaking, feat, fix, perf, revert, unknown }
 

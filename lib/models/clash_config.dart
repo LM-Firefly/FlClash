@@ -6,6 +6,11 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:yaml/yaml.dart';
 
+import 'generated/concord_tiers.dart';
+import 'proxy_values.dart';
+
+export 'proxy_values.dart' show customProxyTypes;
+
 part 'generated/clash_config.freezed.dart';
 
 part 'generated/clash_config.g.dart';
@@ -35,30 +40,16 @@ const minTunMtu = 1280;
 const maxTunMtu = 65535;
 const defaultCongestionController = 'cubic';
 
-const congestionControllers = [defaultCongestionController, 'reno', 'bbr'];
+const congestionControllers = concordTunCongestionController;
 const defaultDnsHijack = ['any:53'];
 const defaultTunUdpTimeout = 300;
-
-const privateRouteAddress = [
-  '0.0.0.0/8',
-  '10.0.0.0/8',
-  '127.0.0.0/8',
-  '169.254.0.0/16',
-  '172.16.0.0/12',
-  '192.168.0.0/16',
-  '224.0.0.0/4',
-  '255.255.255.255/32',
-  'fc00::/7',
-  'fe80::/10',
-  'ff00::/8',
-];
 
 Object? _readIncludeAll(Map<dynamic, dynamic> json, String key) {
   return json['include-all'] == true ? true : json[key];
 }
 
 @freezed
-abstract class ProxyGroup with _$ProxyGroup {
+abstract class ProxyGroup with _$ProxyGroup implements HasId {
   const factory ProxyGroup({
     int? profileId,
     @JsonKey(fromJson: Snowflake.buildId) required int id,
@@ -89,7 +80,6 @@ abstract class ProxyGroup with _$ProxyGroup {
     bool? includeAllProviders,
     bool? hidden,
     String? icon,
-    String? order,
 
     /// Where the members list shows the filters among the proxies, which no
     /// config carries, as `ProxyGroupMembersSliver` writes it.
@@ -100,10 +90,22 @@ abstract class ProxyGroup with _$ProxyGroup {
       _$ProxyGroupFromJson(json);
 }
 
+/// Whether the Core reads [key] in a group of [type], both as a config writes them.
+bool groupReads(String key, String type, String? strategy) => switch (key) {
+  'tolerance' => type == 'url-test' || type == 'smart',
+  'policy-priority' => type == 'smart',
+  'default-selected' => type == 'select',
+  'strategy' => type == 'load-balance',
+  // The core refuses a round-robin group that sets one.
+  'hash-key' => type == 'load-balance' && strategy != 'round-robin',
+  _ => true,
+};
+
 extension ProxyGroupExt on ProxyGroup {
   /// Only what `GroupCommonOption` and the per-type option structs read, so the
   /// generated config carries no FlClash bookkeeping and no null placeholders.
   Map<String, dynamic> get definition {
+    bool reads(String key) => groupReads(key, type.value, strategy?.value);
     return {
       'name': name,
       'type': type.value,
@@ -125,28 +127,22 @@ extension ProxyGroupExt on ProxyGroup {
       if (includeAllProviders == true) 'include-all-providers': true,
       if (hidden != null) 'hidden': hidden,
       if (icon?.isNotEmpty == true) 'icon': icon,
-      if ((type == GroupType.URLTest || type == GroupType.Smart) &&
-          tolerance != null)
-        'tolerance': tolerance,
-      if (type == GroupType.Smart && policyPriority?.isNotEmpty == true)
+      if (tolerance != null && reads('tolerance')) 'tolerance': tolerance,
+      if (policyPriority?.isNotEmpty == true && reads('policy-priority'))
         'policy-priority': policyPriority,
-      if (type == GroupType.Selector && defaultSelected?.isNotEmpty == true)
+      if (defaultSelected?.isNotEmpty == true && reads('default-selected'))
         'default-selected': defaultSelected,
-      if (type == GroupType.LoadBalance && strategy != null)
-        'strategy': strategy!.value,
-      // The core refuses a round-robin group that sets one.
-      if (type == GroupType.LoadBalance &&
-          strategy != LoadBalanceStrategy.roundRobin &&
-          hashKey?.isNotEmpty == true)
-        'hash-key': hashKey,
+      if (strategy != null && reads('strategy')) 'strategy': strategy!.value,
+      if (hashKey?.isNotEmpty == true && reads('hash-key')) 'hash-key': hashKey,
     };
   }
 
   /// [usePosition] without the providers the core would list last anyway.
   Map<String, int>? get effectiveUsePosition {
     final count = proxies?.length ?? 0;
+    final taken = includeAllProviders == true ? usePosition?.keys : use;
     final positions = {
-      for (final name in use ?? const <String>[])
+      for (final name in taken ?? const <String>[])
         if (usePosition?[name] case final position?
             when count > 0 && position < count)
           name: position < 0 ? 0 : position,
@@ -154,12 +150,12 @@ extension ProxyGroupExt on ProxyGroup {
     return positions.isEmpty ? null : positions;
   }
 
-  String get definitionYaml => yaml.encode(definition);
+  String get definitionYaml => writeYaml(definition);
 
   /// What [definitionYaml] leaves out, such as an option added without a
   /// value, was never there to remove, so it stays.
   ProxyGroup withDefinitionYaml(String content) {
-    final document = _plainYaml(loadYaml(content));
+    final document = loadPlainYaml(content);
     if (document is! Map<String, Object?> ||
         (document['name'] is! String && document['name'] is! num) ||
         document['type'] is! String) {
@@ -179,7 +175,7 @@ extension ProxyGroupExt on ProxyGroup {
       if (document.containsKey('use-position'))
         'use-position': usePositionOf(document['use-position']),
       'id': id,
-    }).copyWith(profileId: profileId, order: order);
+    }).copyWith(profileId: profileId);
     return group.copyWith(usePosition: group.effectiveUsePosition);
   }
 }
@@ -215,145 +211,15 @@ abstract class Proxy with _$Proxy {
     required String name,
     required String type,
     String? now,
-    @JsonKey(name: 'provider-name') String? providerName,
+    String? providerName,
+    String? dialerProxy,
+    String? unavailable,
   }) = _Proxy;
-
-  factory Proxy.fromJson(Map<String, Object?> json) => _$ProxyFromJson(json);
 }
 
 extension ProxyExt on Proxy {
   List<String> get searchFields => [name, type];
 }
-
-/// The `type` values `adapter.ParseProxy` accepts, in its own order.
-const customProxyTypes = [
-  'ss',
-  'ssr',
-  'socks5',
-  'http',
-  'vmess',
-  'vless',
-  'snell',
-  'trojan',
-  'hysteria',
-  'hysteria2',
-  'wireguard',
-  'tuic',
-  'shadowquic',
-  'gost-relay',
-  'direct',
-  'dns',
-  'reject',
-  'rematch',
-  'ssh',
-  'mieru',
-  'anytls',
-  'naive',
-  'sudoku',
-  'masque',
-  'trusttunnel',
-  'openvpn',
-  'zerotier',
-  'easytier',
-];
-
-/// The standard methods of sing-shadowsocks2, which mihomo's ss adapter
-/// creates its cipher with.
-const _ssCiphers = [
-  'aes-128-gcm',
-  'aes-192-gcm',
-  'aes-256-gcm',
-  'chacha20-ietf-poly1305',
-  'xchacha20-ietf-poly1305',
-  '2022-blake3-aes-128-gcm',
-  '2022-blake3-aes-256-gcm',
-  '2022-blake3-chacha20-poly1305',
-  'aes-128-ctr',
-  'aes-192-ctr',
-  'aes-256-ctr',
-  'aes-128-cfb',
-  'aes-192-cfb',
-  'aes-256-cfb',
-  'rc4-md5',
-  'chacha20-ietf',
-  'xchacha20',
-  'chacha20',
-  'none',
-];
-
-/// ShadowsocksR takes stream ciphers only.
-const _ssrCiphers = [
-  'aes-128-ctr',
-  'aes-192-ctr',
-  'aes-256-ctr',
-  'aes-128-cfb',
-  'aes-192-cfb',
-  'aes-256-cfb',
-  'rc4-md5',
-  'chacha20-ietf',
-  'xchacha20',
-  'chacha20',
-  'none',
-];
-
-const _openVpnCiphers = [
-  'AES-128-GCM',
-  'AES-192-GCM',
-  'AES-256-GCM',
-  'AES-128-CBC',
-  'AES-192-CBC',
-  'AES-256-CBC',
-  'CHACHA20-POLY1305',
-];
-
-const _clientFingerprints = [
-  'chrome',
-  'firefox',
-  'safari',
-  'ios',
-  'android',
-  'edge',
-  '360',
-  'qq',
-  'random',
-  'chrome120',
-  'firefox120',
-  'safari16',
-  'none',
-];
-
-const _pluginCrypts = [
-  'aes',
-  'aes-128',
-  'aes-192',
-  'aes-128-gcm',
-  'salsa20',
-  'blowfish',
-  'twofish',
-  'cast5',
-  '3des',
-  'tea',
-  'xtea',
-  'xor',
-  'none',
-  'null',
-];
-
-const _multiplexingLevels = [
-  'MULTIPLEXING_DEFAULT',
-  'MULTIPLEXING_OFF',
-  'MULTIPLEXING_LOW',
-  'MULTIPLEXING_MIDDLE',
-  'MULTIPLEXING_HIGH',
-];
-
-const _handshakeModes = [
-  'HANDSHAKE_DEFAULT',
-  'HANDSHAKE_STANDARD',
-  'HANDSHAKE_NO_WAIT',
-];
-
-const _openVpnAuths = ['SHA256', 'SHA1', 'SHA384', 'SHA512', 'MD5'];
 
 const _certPinningTypes = {
   'socks5',
@@ -399,6 +265,25 @@ const _websocketPluginKeys = {
   'ech-opts',
 };
 
+const _connectIpOptions = {
+  ProxyField.masquePath,
+  ProxyField.masqueNetwork,
+  ProxyField.headers,
+  ProxyField.sni,
+  ProxyField.skipCertVerify,
+  ProxyField.fingerprint,
+  ProxyField.certificate,
+  ProxyField.clientPrivateKey,
+  ProxyField.nameCertVerify,
+  ProxyField.ipStackCongestion,
+  ProxyField.dns,
+  ProxyField.remoteDnsResolve,
+  ProxyField.mtu,
+  ProxyField.interfaceName,
+  ProxyField.routingMark,
+  ProxyField.ipVersion,
+};
+
 const _choiceEquality = ListEquality<String>();
 
 /// mihomo matches struct keys, like HTTP header names, in any case.
@@ -440,11 +325,10 @@ Map<String, dynamic> _withPath(Map map, List<String> path, Object? value) {
 /// One app-level proxy, kept as the raw mapping the core parses, since each
 /// proxy type reads its own set of keys.
 @freezed
-abstract class CustomProxy with _$CustomProxy {
+abstract class CustomProxy with _$CustomProxy implements HasId {
   const factory CustomProxy({
     @JsonKey(fromJson: Snowflake.buildId) required int id,
     @Default({}) Map<String, dynamic> definition,
-    String? order,
 
     /// Options the form lists with no value yet, which [definition] cannot
     /// hold since the core reads every key in it.
@@ -503,7 +387,7 @@ extension CustomProxyExt on CustomProxy {
   Set<String> get requiredKeys => switch (type) {
     'ss' => const {'server', 'port', 'password', 'cipher'},
     'ssr' => const {'server', 'port', 'password', 'cipher', 'obfs', 'protocol'},
-    'vmess' => const {'server', 'port', 'uuid', 'alterId', 'cipher'},
+    'vmess' => const {'server', 'port', 'uuid', 'cipher'},
     'vless' => const {'server', 'port', 'uuid'},
     'snell' => const {'server', 'port', 'psk'},
     'trojan' || 'anytls' => const {'server', 'port', 'password'},
@@ -512,10 +396,9 @@ extension CustomProxyExt on CustomProxy {
     'wireguard' => const {'private-key'},
     'ssh' => const {'server', 'port', 'username'},
     'mieru' => const {'server', 'transport', 'username', 'password'},
-    'sudoku' => const {'server', 'port', 'key'},
+    'masque' when _isConnectIp => const {'server', 'port'},
     'masque' => const {'server', 'port', 'private-key', 'public-key'},
     'openvpn' => const {'server', 'port', 'ca'},
-    'zerotier' => const {'network'},
     'easytier' => {
       'network-name',
       if (!definition.containsKey('listeners')) 'peers',
@@ -551,13 +434,16 @@ extension CustomProxyExt on CustomProxy {
           account: [.authStr, .hysteriaAuth],
         ),
         'snell' => const (fields: [.psk], account: [.psk, .userkey]),
-        'sudoku' => const (fields: [.key], account: [.key]),
         'wireguard' => const (
           fields: [.privateKey, .publicKey],
           account: [.privateKey, .preSharedKey],
         ),
+        'masque' when _isConnectIp => const (
+          fields: [.masqueMode, .username, .password],
+          account: [.username, .password],
+        ),
         'masque' => const (
-          fields: [.privateKey, .publicKey],
+          fields: [.masqueMode, .privateKey, .publicKey],
           account: [.privateKey],
         ),
         'mieru' => const (
@@ -603,14 +489,18 @@ extension CustomProxyExt on CustomProxy {
     ];
   }
 
-  bool _offers(ProxyField field) =>
-      _offersProtocolKey(field) ??
-      _offersTransportKey(field) ??
-      _offersTlsKey(field) ??
-      _offersObfuscationKey(field) ??
-      _offersQuicKey(field) ??
-      _offersConnectionKey(field) ??
-      false;
+  bool get _isConnectIp =>
+      type == 'masque' && valueOf(ProxyField.masqueMode) == connectIpProtocol;
+
+  bool _offers(ProxyField field) => _isConnectIp
+      ? _connectIpOptions.contains(field)
+      : _offersProtocolKey(field) ??
+            _offersTransportKey(field) ??
+            _offersTlsKey(field) ??
+            _offersObfuscationKey(field) ??
+            _offersQuicKey(field) ??
+            _offersConnectionKey(field) ??
+            false;
 
   bool? _offersProtocolKey(ProxyField field) => switch (field) {
     ProxyField.cipher ||
@@ -721,8 +611,6 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.xhttpMinPostsInterval ||
     ProxyField.xhttpReuse => _usesNetwork('xhttp'),
     ProxyField.masqueNetwork || ProxyField.masqueUri => type == 'masque',
-    ProxyField.mkcpSeed || ProxyField.mkcpHeader => _usesNetwork('mkcp'),
-    ProxyField.mekyaUrl => _usesNetwork('mekya'),
     ProxyField.headers => type == 'http' || type == 'naive',
     _ => null,
   };
@@ -821,10 +709,6 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.pluginUsername ||
     ProxyField.pluginPassword ||
     ProxyField.pluginVersion ||
-    ProxyField.pluginVersionHint ||
-    ProxyField.pluginRestlsScript ||
-    ProxyField.pluginKey ||
-    ProxyField.pluginCrypt ||
     ProxyField.pluginTls ||
     ProxyField.pluginMux ||
     ProxyField.pluginSkipCertVerify ||
@@ -939,7 +823,6 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.smuxMaxStreams ||
     ProxyField.smuxPadding ||
     ProxyField.smuxOnlyTcp ||
-    ProxyField.smuxStatistic ||
     ProxyField.smuxBrutal => _usesSmux,
     ProxyField.smuxBrutalUp || ProxyField.smuxBrutalDown =>
       _usesSmux && valueOf(ProxyField.smuxBrutal) == true,
@@ -953,7 +836,6 @@ extension CustomProxyExt on CustomProxy {
       'wireguard',
       'shadowquic',
       'masque',
-      'zerotier',
       'easytier',
     }.contains(type),
     ProxyField.interfaceName ||
@@ -973,7 +855,6 @@ extension CustomProxyExt on CustomProxy {
     'gost-plugin' =>
       _websocketPluginKeys.contains(key) &&
           (key != 'ech-opts' || valueOf(ProxyField.pluginTls) == true),
-    'kcptun' => const {'mode', 'key', 'crypt'}.contains(key),
     'shadow-tls' => const {
       'host',
       'password',
@@ -984,13 +865,6 @@ extension CustomProxyExt on CustomProxy {
       'private-key',
       'name-cert-verify',
       'alpn',
-    }.contains(key),
-    'restls' => const {
-      'host',
-      'password',
-      'version-hint',
-      'restls-script',
-      'skip-cert-verify',
     }.contains(key),
     'jls' => const {'host', 'username', 'password', 'alpn'}.contains(key),
     _ => false,
@@ -1009,111 +883,58 @@ extension CustomProxyExt on CustomProxy {
   /// The values the core accepts, in the order the form lists them.
   List<String> choicesOf(ProxyField field) => switch (field) {
     ProxyField.cipher => switch (type) {
-      'ss' => _ssCiphers,
-      'ssr' => _ssrCiphers,
-      'vmess' => const [
-        'auto',
-        'aes-128-gcm',
-        'chacha20-poly1305',
-        'aes-128-cfb',
-        'none',
-        'zero',
-      ],
-      'openvpn' => _openVpnCiphers,
+      'ss' => ssCiphers,
+      'ssr' => ssrCiphers,
+      'vmess' => vmessCiphers,
+      'openvpn' => openVpnCiphers,
       _ => const [],
     },
     ProxyField.protocol => switch (type) {
-      'ssr' => const [
-        'origin',
-        'auth_sha1_v4',
-        'auth_aes128_md5',
-        'auth_aes128_sha1',
-        'auth_chain_a',
-        'auth_chain_b',
-      ],
-      'hysteria' => const ['udp', 'wechat-video', 'faketcp'],
+      'ssr' => ssrProtocols,
+      'hysteria' => hysteriaProtocols,
       _ => const [],
     },
     ProxyField.obfs => switch (type) {
-      'ssr' => const [
-        'plain',
-        'http_simple',
-        'http_post',
-        'random_head',
-        'tls1.2_ticket_auth',
-        'tls1.2_ticket_fastauth',
-      ],
-      'hysteria2' => const ['salamander', 'gecko'],
+      'ssr' => ssrObfs,
+      'hysteria2' => hysteria2Obfs,
       _ => const [],
     },
-    ProxyField.transport => const ['TCP', 'UDP'],
+    ProxyField.transport => mieruTransports,
     ProxyField.network => switch (type) {
-      'vmess' => const ['tcp', 'ws', 'http', 'h2', 'grpc', 'mekya', 'mkcp'],
-      'vless' => const ['tcp', 'ws', 'http', 'h2', 'grpc', 'xhttp'],
-      'trojan' => const ['tcp', 'ws', 'grpc'],
+      'vmess' => vmessNetworks,
+      'vless' => vlessNetworks,
+      'trojan' => trojanNetworks,
       _ => const [],
     },
-    ProxyField.flow => const ['xtls-rprx-vision'],
-    ProxyField.quicCongestionControl => const ['cubic', 'bbr', 'reno'],
-    ProxyField.clientFingerprint => _clientFingerprints,
-    ProxyField.plugin => const [
-      'obfs',
-      'v2ray-plugin',
-      'gost-plugin',
-      'shadow-tls',
-      'restls',
-      'jls',
-      'kcptun',
-    ],
+    ProxyField.flow => vlessFlows,
+    ProxyField.quicCongestionControl => naiveCongestionControls,
+    ProxyField.clientFingerprint => clientFingerprints,
+    ProxyField.plugin => ssPlugins,
     ProxyField.pluginMode => switch (valueOf(ProxyField.plugin)) {
       'obfs' => const ['http', 'tls'],
       'v2ray-plugin' || 'gost-plugin' => const ['websocket'],
-      'kcptun' => const ['fast', 'fast2', 'fast3', 'normal', 'manual'],
       _ => const [],
     },
-    ProxyField.pluginVersionHint => const ['tls13', 'tls12'],
-    ProxyField.pluginCrypt => _pluginCrypts,
-    ProxyField.mkcpHeader => const [
-      'none',
-      'srtp',
-      'utp',
-      'wechat-video',
-      'dtls',
-      'wireguard',
-    ],
-    ProxyField.obfsMode => const ['http', 'tls', 'shadow-tls', 'restls', 'jls'],
-    ProxyField.congestionController => const [
-      'cubic',
-      'new_reno',
-      'bbr',
-      'bbr_meta_v1',
-      'bbr_meta_v2',
-    ],
-    ProxyField.udpRelayMode => const ['native', 'quic'],
-    ProxyField.packetEncoding => const ['xudp', 'packetaddr'],
-    ProxyField.xhttpMode => const [
-      'auto',
-      'stream-one',
-      'stream-up',
-      'packet-up',
-    ],
-    ProxyField.masqueNetwork => const ['h2', 'h3-l4proxy'],
-    ProxyField.trojanSsMethod => const [
-      'aes-128-gcm',
-      'aes-256-gcm',
-      'chacha20-ietf-poly1305',
-    ],
-    ProxyField.snellMode => const ['default', 'unshaped', 'unsafe-raw'],
-    ProxyField.bbrProfile => const ['standard', 'conservative', 'aggressive'],
-    ProxyField.multiplexing => _multiplexingLevels,
-    ProxyField.handshakeMode => _handshakeModes,
-    ProxyField.ipStackCongestion => const ['cubic', 'reno', 'bbr'],
-    ProxyField.openVpnProto => const ['udp', 'tcp'],
-    ProxyField.openVpnAuth => _openVpnAuths,
-    ProxyField.keyDirection => const ['0', '1'],
-    ProxyField.compLzo => const ['no', 'yes', 'adaptive'],
-    ProxyField.dataCiphersFallback => _openVpnCiphers,
-    ProxyField.smuxProtocol => const ['h2mux', 'smux', 'yamux'],
+    ProxyField.obfsMode => snellObfsModes,
+    ProxyField.congestionController => quicCongestionControls,
+    ProxyField.udpRelayMode => udpRelayModes,
+    ProxyField.packetEncoding => packetEncodings,
+    ProxyField.xhttpMode => xhttpModes,
+    ProxyField.masqueMode => masqueModes,
+    ProxyField.masqueNetwork =>
+      _isConnectIp ? connectIpNetworks : masqueNetworks,
+    ProxyField.trojanSsMethod => trojanSsMethods,
+    ProxyField.snellMode => snellModes,
+    ProxyField.bbrProfile => bbrProfiles,
+    ProxyField.multiplexing => mieruMultiplexing,
+    ProxyField.handshakeMode => mieruHandshakeModes,
+    ProxyField.ipStackCongestion => concordProxyIpStackCongestionController,
+    ProxyField.openVpnProto => openVpnProtos,
+    ProxyField.openVpnAuth => openVpnAuths,
+    ProxyField.keyDirection => openVpnKeyDirections,
+    ProxyField.compLzo => openVpnCompLzo,
+    ProxyField.dataCiphersFallback => openVpnCiphers,
+    ProxyField.smuxProtocol => smuxProtocols,
     ProxyField.ipVersion => [
       for (final version in IpVersion.values) version.value,
     ],
@@ -1136,6 +957,12 @@ extension CustomProxyExt on CustomProxy {
   /// Drops the key on an empty [value], with any map left empty and the
   /// options only the old value made available.
   CustomProxy withField(ProxyField field, Object? value) {
+    if (field == ProxyField.masqueMode && type == 'masque') {
+      if ((valueOf(field) ?? '') == (value ?? '')) {
+        return this;
+      }
+      return _keepingAlike(withValueAt(field.path, value));
+    }
     final offered = options;
     var next = copyWith(definition: _withPath(definition, field.path, value));
     final stillOffered = next.options;
@@ -1164,7 +991,23 @@ extension CustomProxyExt on CustomProxy {
     if (type == this.type) {
       return this;
     }
-    var next = withValue('type', type);
+    var next = _keepingAlike(withValue('type', type));
+    final defaults = switch (type) {
+      'vmess' => const {ProxyField.cipher: 'auto', ProxyField.alterId: 0},
+      'mieru' => const {ProxyField.transport: 'TCP'},
+      _ => const <ProxyField, Object>{},
+    };
+    for (final MapEntry(:key, :value) in defaults.entries) {
+      if (next.valueOf(key) == null) {
+        next = next.withField(key, value);
+      }
+    }
+    return next;
+  }
+
+  /// [changed], less the values it reads otherwise than this proxy does.
+  CustomProxy _keepingAlike(CustomProxy changed) {
+    var next = changed;
     final readers = [
       {...fields, ...options},
       {...next.fields, ...next.options},
@@ -1181,16 +1024,6 @@ extension CustomProxyExt on CustomProxy {
               choices.contains(value));
       if (!readsAlike) {
         next = next.withField(field, null);
-      }
-    }
-    final defaults = switch (type) {
-      'vmess' => const {ProxyField.cipher: 'auto', ProxyField.alterId: 0},
-      'mieru' => const {ProxyField.transport: 'TCP'},
-      _ => const <ProxyField, Object>{},
-    };
-    for (final MapEntry(:key, :value) in defaults.entries) {
-      if (next.valueOf(key) == null) {
-        next = next.withField(key, value);
       }
     }
     return next;
@@ -1259,16 +1092,6 @@ extension CustomProxyExt on CustomProxy {
       copyWith(definition: _withPath(definition, path, value));
 }
 
-/// Per profile, since [target] names a proxy or group that profile defines.
-@freezed
-abstract class ProxyDialer with _$ProxyDialer {
-  const factory ProxyDialer({
-    required int profileId,
-    required int proxyId,
-    required String target,
-  }) = _ProxyDialer;
-}
-
 @freezed
 sealed class CustomIssue with _$CustomIssue {
   const factory CustomIssue.emptyName() = EmptyNameIssue;
@@ -1325,24 +1148,58 @@ abstract class CustomProfileIssues with _$CustomProfileIssues {
 abstract class CustomProfileData with _$CustomProfileData {
   const factory CustomProfileData({
     @Default([]) List<ProxyGroup> proxyGroups,
+
+    /// The names `use` may hold: the added providers that have their profile,
+    /// and the labels of the profiles none is named after.
     @Default({}) Set<String> proxyProviders,
+    @Default({}) Set<String> addedProxyProviders,
     @Default({}) Set<String> ruleProviders,
     @Default({}) Set<String> ruleTargets,
     @Default({}) Set<String> proxies,
     @Default({}) Map<String, String> dialers,
+    @Default({}) Set<String> profileProxies,
+    @Default({}) Set<String> exits,
   }) = _CustomProfileData;
 }
 
-final _namedProxies = Expando<Set<String>>();
+typedef _DeclaredProxies = ({Set<String> named, Set<String> used});
+
+final _declaredProxies = Expando<_DeclaredProxies>();
 
 extension CustomProfileDataExt on CustomProfileData {
-  Set<String> get namedProxies => _namedProxies[this] ??= Set.unmodifiable({
-    for (final group in proxyGroups)
-      for (final name in group.proxies ?? const <String>[])
-        if (proxies.contains(name)) name,
-  });
+  Set<String> get namedProxies => _declared.named;
 
-  /// A local proxy reaches the config only when a group names it.
+  Set<String> get usedProxies => _declared.used;
+
+  _DeclaredProxies get _declared => _declaredProxies[this] ??= _declare();
+
+  _DeclaredProxies _declare() {
+    final groupNames = {for (final group in proxyGroups) group.name};
+    bool isProxy(String? name) =>
+        proxies.contains(name) && !groupNames.contains(name);
+    final used = {
+      for (final group in proxyGroups)
+        ...?group.proxies?.where(proxies.contains),
+      ...exits.where(isProxy),
+      for (final group in proxyGroups)
+        if (isProxy(group.emptyFallback)) ?group.emptyFallback,
+    };
+    final named = {...used, ...profileProxies};
+    var dialing = named;
+    while (dialing.isNotEmpty) {
+      final fronts = {
+        for (final name in dialing)
+          if (dialers[name] case final front? when isProxy(front)) front,
+      };
+      used.addAll(fronts);
+      dialing = fronts.difference(named);
+      named.addAll(dialing);
+    }
+    return (named: Set.unmodifiable(named), used: used);
+  }
+
+  /// A local proxy reaches the config only when the profile holds it or a group
+  /// or another setting names it.
   bool isRuleTarget(String? name) =>
       ruleTargets.contains(name) ||
       name == GroupName.GLOBAL.name ||
@@ -1415,7 +1272,7 @@ extension SnifferOverrideExt on Sniffer {
       _overrideJson(_json, SnifferOverrideKey.values, keys);
 
   String overrideYaml(Set<SnifferOverrideKey> keys) =>
-      yaml.encode(overrideJson(keys));
+      writeYaml(overrideJson(keys));
 
   ({Sniffer sniffer, Set<SnifferOverrideKey> keys}) applyOverrideYaml(
     String content,
@@ -1435,7 +1292,8 @@ extension SnifferOverrideExt on Sniffer {
   }
 }
 
-/// The desktop TUN takes only [TunExt.coreJson]; Android's VPN starts from all.
+/// The desktop TUN takes only the switch and the device; Android's VPN starts
+/// from all.
 @freezed
 abstract class Tun with _$Tun {
   const factory Tun({
@@ -1455,26 +1313,10 @@ abstract class Tun with _$Tun {
   }) = _Tun;
 
   factory Tun.fromJson(Map<String, Object?> json) => _$TunFromJson(json);
-
-  factory Tun.safeFormJson(Map<String, Object?>? json) {
-    if (json == null) {
-      return defaultTun;
-    }
-    return decodeSalvaging('tun config', json, Tun.fromJson);
-  }
-}
-
-bool isUsableMixedPort(int port) => port > 0 && port <= 65535;
-
-Object? unusableMixedPort(Object? patchJson) {
-  if (patchJson is! Map) return null;
-  final raw = patchJson['mixed-port'];
-  return raw != null && _mixedPortFromJson(raw) != raw ? raw : null;
 }
 
 int _mixedPortFromJson(Object? value) => switch (value) {
-  final num port
-      when port == port.truncate() && isUsableMixedPort(port.toInt()) =>
+  final num port when port == port.truncate() && port > 0 && port <= 65535 =>
     port.toInt(),
   _ => defaultMixedPort,
 };
@@ -1484,29 +1326,6 @@ int _mtuFromJson(int value) =>
 
 String _congestionControllerFromJson(String value) =>
     congestionControllers.contains(value) ? value : defaultCongestionController;
-
-extension TunExt on Tun {
-  List<String> excludedRoutes({required bool bypassPrivateRoute}) => [
-    ...routeExcludeAddress,
-    if (bypassPrivateRoute) ...privateRouteAddress,
-  ];
-
-  Future<List<String>> vpnRouteAddress({
-    required bool bypassPrivateRoute,
-  }) async {
-    final excluded = excludedRoutes(bypassPrivateRoute: bypassPrivateRoute);
-    if (routeAddress.isEmpty && excluded.isEmpty) {
-      return const ['0.0.0.0/0', '::/0'];
-    }
-    return subtractCidrsTask(routeAddress, excluded, wholeWhenEmpty: true);
-  }
-
-  Map<String, Object?> get coreJson => {
-    'enable': enable,
-    'device': device,
-    'auto-route': true,
-  };
-}
 
 @freezed
 abstract class FallbackFilter with _$FallbackFilter {
@@ -1520,6 +1339,31 @@ abstract class FallbackFilter with _$FallbackFilter {
 
   factory FallbackFilter.fromJson(Map<String, Object?> json) =>
       _$FallbackFilterFromJson(json);
+}
+
+/// The Core matches from the first on, so another order is another policy.
+@immutable
+class ServerPolicy {
+  const ServerPolicy([this.servers = const {}]);
+
+  factory ServerPolicy.fromJson(Map<String, Object?> json) =>
+      ServerPolicy(Map<String, String>.from(json));
+
+  final Map<String, String> servers;
+
+  Map<String, String> toJson() => servers;
+
+  static const _equality = IterableEquality<String>();
+
+  @override
+  bool operator ==(Object other) =>
+      other is ServerPolicy &&
+      _equality.equals(other.servers.keys, servers.keys) &&
+      _equality.equals(other.servers.values, servers.values);
+
+  @override
+  int get hashCode =>
+      Object.hash(_equality.hash(servers.keys), _equality.hash(servers.values));
 }
 
 @freezed
@@ -1559,9 +1403,9 @@ abstract class Dns with _$Dns {
     @JsonKey(name: 'fake-ip-filter-mode')
     FakeIpFilterMode fakeIpFilterMode,
     @Default(1) @JsonKey(name: 'fake-ip-ttl') int fakeIpTtl,
-    @Default({})
+    @Default(ServerPolicy())
     @JsonKey(name: 'nameserver-policy')
-    Map<String, String> nameserverPolicy,
+    ServerPolicy nameserverPolicy,
     @Default(['https://doh.pub/dns-query', 'tls://223.5.5.5:853'])
     List<String> nameserver,
     @Default([]) List<String> fallback,
@@ -1571,9 +1415,9 @@ abstract class Dns with _$Dns {
     @Default([])
     @JsonKey(name: 'proxy-server-nameserver')
     List<String> proxyServerNameserver,
-    @Default({})
+    @Default(ServerPolicy())
     @JsonKey(name: 'proxy-server-nameserver-policy')
-    Map<String, String> proxyServerNameserverPolicy,
+    ServerPolicy proxyServerNameserverPolicy,
     @Default([])
     @JsonKey(name: 'direct-nameserver')
     List<String> directNameserver,
@@ -1599,43 +1443,6 @@ Set<DnsOverrideKey> _dnsOverrideKeysFromJson(List<Object?> json) => {
     ?DnsOverrideKey.values.firstWhereOrNull((key) => key.path == path),
 };
 
-/// Configs saved before the key set existed overrode the whole DNS section as
-/// the model held it then.
-const _legacyDnsOverrideKeys = {
-  DnsOverrideKey.enable,
-  DnsOverrideKey.listen,
-  DnsOverrideKey.useHosts,
-  DnsOverrideKey.useSystemHosts,
-  DnsOverrideKey.ipv6,
-  DnsOverrideKey.respectRules,
-  DnsOverrideKey.preferH3,
-  DnsOverrideKey.enhancedMode,
-  DnsOverrideKey.fakeIpRange,
-  DnsOverrideKey.fakeIpFilter,
-  DnsOverrideKey.defaultNameserver,
-  DnsOverrideKey.nameserverPolicy,
-  DnsOverrideKey.nameserver,
-  DnsOverrideKey.fallback,
-  DnsOverrideKey.proxyServerNameserver,
-  DnsOverrideKey.fallbackFilterGeoip,
-  DnsOverrideKey.fallbackFilterGeoipCode,
-  DnsOverrideKey.fallbackFilterGeosite,
-  DnsOverrideKey.fallbackFilterIpcidr,
-  DnsOverrideKey.fallbackFilterDomain,
-};
-
-Map<String, Object?> _withLegacyDnsOverrideKeys(Map<String, Object?> json) {
-  if (json.containsKey(_dnsOverrideKeysJsonKey) || !json.containsKey('dns')) {
-    return json;
-  }
-  return {
-    ...json,
-    _dnsOverrideKeysJsonKey: [
-      for (final key in _legacyDnsOverrideKeys) key.path,
-    ],
-  };
-}
-
 extension DnsOverrideExt on Dns {
   // toJson leaves nested models as objects; the fragment is read as plain maps.
   Map<String, Object?> get _json {
@@ -1650,11 +1457,23 @@ extension DnsOverrideExt on Dns {
     return json;
   }
 
+  /// Those of [picked] that are set: a list the Core refuses empty is not
+  /// while it is empty.
+  Set<DnsOverrideKey> setKeys(Set<DnsOverrideKey> picked) {
+    final json = toJson();
+    return {
+      for (final key in picked)
+        if (!DnsOverrideKey.refusedEmpty.contains(key) ||
+            (json[key.path] as List).isNotEmpty)
+          key,
+    };
+  }
+
   Map<String, Object?> overrideJson(Set<DnsOverrideKey> keys) =>
-      _overrideJson(_json, DnsOverrideKey.values, keys);
+      _overrideJson(_json, DnsOverrideKey.values, setKeys(keys));
 
   String overrideYaml(Set<DnsOverrideKey> keys) =>
-      yaml.encode(overrideJson(keys));
+      writeYaml(overrideJson(keys));
 
   ({Dns dns, Set<DnsOverrideKey> keys}) applyOverrideYaml(String content) {
     final json = _json;
@@ -1667,24 +1486,16 @@ extension DnsOverrideExt on Dns {
     if (keys == null) {
       return (dns: this, keys: const {});
     }
-    for (final policy in _policyKeys) {
+    for (final policy in dnsPolicyKeys) {
       json[policy.path] = _joinPolicyServers(json[policy.path]);
     }
-    return (dns: Dns.fromJson(json), keys: keys);
+    final dns = Dns.fromJson(json);
+    return (dns: dns, keys: dns.setKeys(keys));
   }
 }
 
-Object? _plainYaml(Object? node) => switch (node) {
-  YamlMap() => {
-    for (final entry in node.entries)
-      entry.key.toString(): _plainYaml(entry.value),
-  },
-  YamlList() => [for (final item in node) _plainYaml(item)],
-  _ => node,
-};
-
 /// A picked key is written as it is, empty included: an emptied entry clears
-/// the profile's value, and one the core refuses empty fails the config there.
+/// the profile's value.
 Map<String, Object?> _overrideJson<K extends OverrideKey>(
   Map<String, Object?> json,
   List<K> values,
@@ -1723,7 +1534,7 @@ Set<K>? _applyOverrideYaml<K extends OverrideKey>(
   required String section,
   String Function(String field)? normalizeField,
 }) {
-  final document = _plainYaml(loadYaml(content));
+  final document = loadPlainYaml(content);
   if (document == null) {
     return null;
   }
@@ -1735,10 +1546,18 @@ Set<K>? _applyOverrideYaml<K extends OverrideKey>(
       parent: Map<String, Object?>.from(json[parent] as Map),
   };
   final keys = <K>{};
-  void take(String path, Object? value) {
+  for (final (path, value) in overrideFields(
+    document,
+    values,
+    normalizeField: normalizeField,
+  )) {
     final key = values.firstWhereOrNull((key) => key.path == path);
     if (key == null) {
-      throw FormatException('Unknown $section key: $path');
+      throw FormatException(
+        nested.containsKey(path)
+            ? '$path must be a map'
+            : 'Unknown $section key: $path',
+      );
     }
     keys.add(key);
     final parent = key.parent;
@@ -1749,40 +1568,51 @@ Set<K>? _applyOverrideYaml<K extends OverrideKey>(
     }
   }
 
-  for (final entry in document.entries) {
-    final name = entry.key.toString();
-    if (!nested.containsKey(name)) {
-      take(name, entry.value);
-      continue;
-    }
-    if (entry.value is! Map) {
-      throw FormatException('$name must be a map');
-    }
-    for (final sub in (entry.value as Map).entries) {
-      final field = sub.key.toString();
-      take('$name.${normalizeField?.call(field) ?? field}', sub.value);
-    }
-  }
   json.addAll(nested);
   return keys;
 }
 
-const _policyKeys = [
+/// By key path. A parent that is no map comes under its own name.
+Iterable<(String path, Object? value)> overrideFields(
+  Map<Object?, Object?> section,
+  List<OverrideKey> values, {
+  String Function(String field)? normalizeField,
+}) sync* {
+  final parents = {for (final key in values) ?key.parent};
+  for (final MapEntry(key: name, :value) in section.entries) {
+    if (!parents.contains(name) || value is! Map) {
+      yield ('$name', value);
+      continue;
+    }
+    for (final MapEntry(key: field, :value) in value.entries) {
+      yield ('$name.${normalizeField?.call('$field') ?? field}', value);
+    }
+  }
+}
+
+const dnsPolicyKeys = [
   DnsOverrideKey.nameserverPolicy,
   DnsOverrideKey.proxyServerNameserverPolicy,
 ];
 
-Map<String, Object> _splitPolicyServers(Map<String, String> policy) => {
-  for (final entry in policy.entries)
+Map<String, Object> _splitPolicyServers(ServerPolicy policy) => {
+  for (final entry in policy.servers.entries)
     entry.key: entry.value.splitByMultipleSeparators,
 };
+
+/// In a text of several servers, only commas and semicolons end an exit.
+final _spacedExit = RegExp(r'#[^,;]*[^,; ]');
 
 Object? _joinPolicyServers(Object? value) => switch (value) {
   Map() => {
     for (final entry in value.entries)
       entry.key.toString(): switch (entry.value) {
-        List() => (entry.value as List).join(', '),
-        final server => server.toString(),
+        final List<Object?> servers =>
+          servers.map((server) => escapedDnsServer('$server')).join(', '),
+        final servers => '$servers'.replaceAllMapped(
+          _spacedExit,
+          (exit) => escapedDnsServer(exit[0]!),
+        ),
       },
   },
   _ => value,
@@ -1818,7 +1648,7 @@ extension NtpOverrideExt on Ntp {
       _overrideJson(toJson(), NtpOverrideKey.values, keys);
 
   String overrideYaml(Set<NtpOverrideKey> keys) =>
-      yaml.encode(overrideJson(keys));
+      writeYaml(overrideJson(keys));
 
   ({Ntp ntp, Set<NtpOverrideKey> keys}) applyOverrideYaml(String content) {
     final json = toJson();
@@ -1884,38 +1714,14 @@ Set<TunOverrideKey> _tunOverrideKeysFromJson(List<Object?> json) => {
     ?TunOverrideKey.values.firstWhereOrNull((key) => key.path == path),
 };
 
-extension TunOverrideExt on ProfileTun {
-  Map<String, Object?> overrideJson(Set<TunOverrideKey> keys) =>
-      _overrideJson(toJson(), TunOverrideKey.values, keys);
-}
+/// One of the app's own by the id in [proxy], or one of the profile's by [name].
+@freezed
+abstract class LinkedProxy with _$LinkedProxy {
+  const factory LinkedProxy({int? proxy, @Default('') String name}) =
+      _LinkedProxy;
 
-/// Network TUN values changed from their defaults become app-wide overrides.
-Map<String, Object?> _withLegacyTunOverride(Map<String, Object?> json) {
-  final raw = json['tun'];
-  if (json.containsKey(_tunOverrideKeysJsonKey) || raw is! Map) {
-    return json;
-  }
-  final tun = Tun.safeFormJson(Map<String, Object?>.from(raw));
-  final override = ProfileTun(
-    mtu: tun.mtu,
-    congestionController: tun.congestionController,
-    strictRoute: raw['strict-route'] == true,
-    routeAddress: tun.routeAddress,
-    routeExcludeAddress: tun.routeExcludeAddress,
-  );
-  return {
-    ...json,
-    'tun-override': override.toJson(),
-    _tunOverrideKeysJsonKey: [
-      if (tun.mtu != defaultTunMtu) TunOverrideKey.mtu.path,
-      if (tun.congestionController != defaultCongestionController)
-        TunOverrideKey.congestionController.path,
-      if (override.strictRoute) TunOverrideKey.strictRoute.path,
-      if (tun.routeAddress.isNotEmpty) TunOverrideKey.routeAddress.path,
-      if (tun.routeExcludeAddress.isNotEmpty)
-        TunOverrideKey.routeExcludeAddress.path,
-    ],
-  };
+  factory LinkedProxy.fromJson(Map<String, Object?> json) =>
+      _$LinkedProxyFromJson(json);
 }
 
 @freezed
@@ -1949,6 +1755,16 @@ abstract class ProfileOverrides with _$ProfileOverrides {
     Map<String, ProxyProviderOptions> proxyProviders,
     @JsonKey(name: 'tailscale-dialer-proxy', includeIfNull: false)
     String? tailscaleDialerProxy,
+    @Default([]) @JsonKey(name: 'profile-proxies') List<int> profileProxies,
+    @Default({})
+    @JsonKey(name: 'landing-proxies')
+    Map<String, LinkedProxy> landingProxies,
+    @Default({})
+    @JsonKey(name: 'dialer-proxies')
+    Map<String, LinkedProxy> dialerProxies,
+    @Default({})
+    @JsonKey(name: 'proxy-exits')
+    Map<String, LinkedProxy> proxyExits,
   }) = _ProfileOverrides;
 
   factory ProfileOverrides.fromJson(Map<String, Object?> json) =>
@@ -1996,6 +1812,9 @@ abstract class ProviderOverride with _$ProviderOverride {
 @freezed
 abstract class ProxyProviderOptions with _$ProxyProviderOptions {
   const factory ProxyProviderOptions({
+    /// The label of the profile whose nodes the provider takes. An earlier
+    /// version stored none, meaning the provider's own name.
+    String? source,
     @Default(ProviderHealthCheck())
     @JsonKey(name: 'health-check')
     ProviderHealthCheck healthCheck,
@@ -2014,73 +1833,24 @@ abstract class ProxyProviderOptions with _$ProxyProviderOptions {
       _$ProxyProviderOptionsFromJson(json);
 }
 
-extension ProxyProviderOptionsExt on ProxyProviderOptions {
-  /// A health check without a url never runs, so one always carries a url.
-  /// A text option added but left empty stays in the form and out of here.
-  Map<String, Object?> get definition {
-    String? text(String? value) => value?.isNotEmpty == true ? value : null;
-    final healthCheck = this.healthCheck.copyWith(
-      url: text(this.healthCheck.url),
-      expectedStatus: text(this.healthCheck.expectedStatus),
-    );
-    final proxyOverride = this.proxyOverride.copyWith(
-      additionalPrefix: text(this.proxyOverride.additionalPrefix),
-      additionalSuffix: text(this.proxyOverride.additionalSuffix),
-    );
-    return {
-      if (healthCheck != const ProviderHealthCheck())
-        'health-check': {
-          'enable': true,
-          'url': healthCheck.url ?? defaultTestUrl,
-          'interval': ?healthCheck.interval,
-          'timeout': ?healthCheck.timeout,
-          'lazy': ?healthCheck.lazy,
-          'expected-status': ?healthCheck.expectedStatus,
-        },
-      'filter': ?filter,
-      'exclude-filter': ?excludeFilter,
-      if (proxyOverride != const ProviderOverride())
-        'override': {
-          'additional-prefix': ?proxyOverride.additionalPrefix,
-          'additional-suffix': ?proxyOverride.additionalSuffix,
-          'udp': ?proxyOverride.udp,
-          'skip-cert-verify': ?proxyOverride.skipCertVerify,
-          'ip-version': ?proxyOverride.ipVersion?.value,
-        },
-    };
-  }
-}
-
 extension ProfileOverridesExt on ProfileOverrides {
-  /// A custom profile brings no DNS section of its own, so it runs on
-  /// [defaultDnsSection], which turns DNS on, unless its own `enable` turns it
-  /// off.
+  /// Otherwise a custom profile runs on `default_dns` of the host, whatever
+  /// else it picks.
   bool get customDnsEnabled =>
-      !dnsOverrideKeys.contains(DnsOverrideKey.enable) || dns.enable;
+      dnsOverrideKeys.contains(DnsOverrideKey.enable) && dns.enable;
 
   bool get customNtpEnabled =>
       ntpOverrideKeys.contains(NtpOverrideKey.enable) && ntp.enable;
 
   bool get customSnifferEnabled =>
       snifferOverrideKeys.contains(SnifferOverrideKey.enable) && sniffer.enable;
-
-  ProfileOverrides overAppTun(ProfileTun tun, Set<TunOverrideKey> keys) {
-    final own = this.tun.toJson();
-    return copyWith(
-      tun: ProfileTun.fromJson({
-        ...tun.toJson(),
-        for (final key in tunOverrideKeys) key.path: own[key.path],
-      }),
-      tunOverrideKeys: {...keys, ...tunOverrideKeys},
-    );
-  }
 }
 
 @freezed
-abstract class Rule with _$Rule {
+abstract class Rule with _$Rule implements HasId {
   const factory Rule({
     @Default(-1) int id,
-    @JsonKey(includeFromJson: false, includeToJson: false) int? profileId,
+    int? profileId,
     @Default(RuleAction.DOMAIN) RuleAction ruleAction,
     String? content,
     String? ruleTarget,
@@ -2088,7 +1858,6 @@ abstract class Rule with _$Rule {
     String? subRule,
     @Default(false) bool noResolve,
     @Default(false) bool src,
-    String? order,
     @Default(false) bool customExit,
   }) = _Rule;
 
@@ -2106,25 +1875,21 @@ abstract class Rule with _$Rule {
     String? Function(String)? resolve,
   }) {
     id ??= snowflake.id;
-    final raw = value.split(',');
+    final raw = _ruleFields(value);
     final fields = raw.map((item) => item.trim()).toList();
     String? targetAt(int index) => index >= raw.length || fields[index].isEmpty
         ? null
         : resolve?.call(raw[index]) ??
               resolve?.call(fields[index]) ??
               fields[index];
-    final type = fields.first.toUpperCase();
-    if (type.isEmpty) {
+    if (fields.first.isEmpty) {
       return Rule(
         id: id,
         ruleAction: RuleAction.DOMAIN,
         ruleTarget: RuleTarget.DIRECT.value,
       );
     }
-    final action = RuleAction.values.firstWhere(
-      (item) => item.value == type,
-      orElse: () => RuleAction.DOMAIN,
-    );
+    final action = RuleAction.of(value) ?? RuleAction.DOMAIN;
     final rest = fields.sublist(1);
     String? payload;
     String? target;
@@ -2154,18 +1919,41 @@ abstract class Rule with _$Rule {
       noResolve: params.contains('no-resolve'),
     );
   }
+}
 
-  factory Rule.fromJson(Map<String, Object?> json) => _$RuleFromJson(json);
+/// A quoted payload ends at the first quote with a comma or nothing after it.
+final _quotedPayload = RegExp(r' *".*?"(?= *(?:,|$))', dotAll: true);
+
+List<String> _ruleFields(String value) {
+  final comma = value.indexOf(',');
+  final quoted = RuleAction.of(value)?.quotesPayload == true
+      ? _quotedPayload.matchAsPrefix(value, comma + 1)
+      : null;
+  return quoted == null
+      ? value.split(',')
+      : [
+          value.substring(0, comma),
+          quoted[0]!,
+          ...value.substring(quoted.end).split(',').skip(1),
+        ];
+}
+
+/// An option that a [Rule] has no place for and would decide otherwise without.
+String? unkeptRuleOption(String value) {
+  final option = switch (RuleAction.of(value)) {
+    RuleAction.SCRIPT => 'requires-resolve',
+    RuleAction.DOMAIN ||
+    RuleAction.DOMAIN_SUFFIX ||
+    RuleAction.DOMAIN_KEYWORD ||
+    RuleAction.DOMAIN_WILDCARD => 'extended-matching',
+    _ => null,
+  };
+  return value.split(',').skip(3).any((item) => item.trim() == option)
+      ? option
+      : null;
 }
 
 extension RuleExt on Rule {
-  Rule autoOrder(Rule rule, String? a, String? b) {
-    final newRule = rule.order?.isNotEmpty != true
-        ? rule.copyWith(order: indexing.generateKeyBetween(a, b))
-        : rule;
-    return newRule;
-  }
-
   String? get realContent {
     return switch (ruleAction) {
       RuleAction.MATCH => null,
@@ -2178,13 +1966,6 @@ extension RuleExt on Rule {
     return switch (ruleAction == RuleAction.SUB_RULE) {
       true => subRule,
       false => ruleTarget,
-    };
-  }
-
-  String? targetErrorTip(String invalidSubRuleTip, String invalidPolicyTip) {
-    return switch (ruleAction == RuleAction.SUB_RULE) {
-      true => invalidSubRuleTip,
-      false => invalidPolicyTip,
     };
   }
 
@@ -2215,6 +1996,13 @@ extension RuleExt on Rule {
         return bounds.every((item) => item <= 63)
             ? null
             : RulePayloadError.dscpRange;
+      case RuleAction.URL_REGEX:
+      case RuleAction.USER_AGENT:
+        final quoted = _quotedPayload.matchAsPrefix(payload);
+        final isWhole = quoted == null
+            ? !payload.contains(',')
+            : quoted.end == payload.length;
+        return isWhole ? null : RulePayloadError.unquotedComma;
       default:
         return null;
     }
@@ -2256,7 +2044,9 @@ bool outboundDefined(
 final class RuleLineException implements Exception {
   final int line;
 
-  const RuleLineException(this.line);
+  final String? option;
+
+  const RuleLineException(this.line, {this.option});
 }
 
 String encodeRuleList(Iterable<Rule> rules) {
@@ -2309,14 +2099,13 @@ List<({int line, Rule rule})> _decodeRuleList(
 
 String _ruleText(String line) {
   final text = line.startsWith('-') ? line.substring(1).trimLeft() : line;
-  if (text.startsWith("'") || text.startsWith('"')) {
+  if (isYamlQuoted(text)) {
     return switch (_loadScalar(text)) {
       final String value => value,
       _ => text,
     };
   }
-  final comment = text.indexOf(' #');
-  return comment < 0 ? text : text.substring(0, comment).trimRight();
+  return stripYamlComment(text);
 }
 
 Object? _loadScalar(String text) {
@@ -2328,9 +2117,9 @@ Object? _loadScalar(String text) {
 }
 
 Rule _ruleAt(String value, int line, Map<String, List<int>> unusedIds) {
-  final type = value.split(',').first.trim().toUpperCase();
-  if (!RuleAction.values.any((action) => action.value == type)) {
-    throw RuleLineException(line);
+  final option = unkeptRuleOption(value);
+  if (option != null || RuleAction.of(value) == null) {
+    throw RuleLineException(line, option: option);
   }
   final rule = Rule.parse(value, id: _unassignedId);
   final ids = unusedIds[rule.rawValue];
@@ -2367,38 +2156,6 @@ List<int>? _parseRanges(String payload) {
   return bounds.isEmpty ? null : bounds;
 }
 
-List<Rule> _genRules(List<dynamic>? rules) {
-  if (rules == null) {
-    return [];
-  }
-  return rules.map((item) => Rule.parse(item)).toList();
-}
-
-List<String> _genList(Map<String, dynamic> json) {
-  return json.entries.map((entry) => entry.key).toList();
-}
-
-@freezed
-abstract class ClashConfig with _$ClashConfig {
-  const factory ClashConfig({
-    @Default([]) @JsonKey(name: 'proxy-groups') List<ProxyGroup> proxyGroups,
-    @JsonKey(fromJson: _genRules) @Default([]) List<Rule> rules,
-    @Default([]) List<Proxy> proxies,
-    @JsonKey(name: 'proxy-providers', fromJson: _genList)
-    @Default([])
-    List<String> proxyProviders,
-    @JsonKey(name: 'rule-providers', fromJson: _genList)
-    @Default([])
-    List<String> ruleProviders,
-    @JsonKey(name: 'sub-rules', fromJson: _genList)
-    @Default([])
-    List<String> subRules,
-  }) = _ClashConfig;
-
-  factory ClashConfig.fromJson(Map<String, Object?> json) =>
-      _$ClashConfigFromJson(json);
-}
-
 extension GeoResourceUrlMapExt on Map<GeoResource, String> {
   Map<String, String> get raw =>
       map((key, value) => MapEntry(key.configKey, value));
@@ -2426,28 +2183,6 @@ Set<GeneralOverrideKey> _generalOverrideKeysFromJson(List<Object?> json) => {
   for (final path in json)
     ?GeneralOverrideKey.values.firstWhereOrNull((key) => key.path == path),
 };
-
-/// Forced over every profile until they became optional overrides.
-const _legacyForcedGeneralKeys = [
-  GeneralOverrideKey.unifiedDelay,
-  GeneralOverrideKey.tcpConcurrent,
-  GeneralOverrideKey.ipv6,
-];
-
-Map<String, Object?> _withLegacyGeneralOverrideKeys(Map<String, Object?> json) {
-  if (json.containsKey(_generalOverrideKeysJsonKey)) {
-    return json;
-  }
-  final testUrl = json[GeneralOverrideKey.testUrl.path];
-  return {
-    ...json,
-    _generalOverrideKeysJsonKey: [
-      for (final key in _legacyForcedGeneralKeys) key.path,
-      if (testUrl != null && testUrl != defaultTestUrl)
-        GeneralOverrideKey.testUrl.path,
-    ],
-  };
-}
 
 @freezed
 abstract class PatchClashConfig with _$PatchClashConfig {
@@ -2484,13 +2219,13 @@ abstract class PatchClashConfig with _$PatchClashConfig {
     @Default(0) @JsonKey(name: 'routing-mark') int routingMark,
     @Default(true) @JsonKey(name: 'unified-delay') bool unifiedDelay,
     @Default(true) @JsonKey(name: 'tcp-concurrent') bool tcpConcurrent,
-    @Default(defaultTun) @JsonKey(fromJson: Tun.safeFormJson) Tun tun,
-    @Default(defaultDns) @JsonKey(fromJson: Dns.safeDnsFromJson) Dns dns,
+    @Default(defaultTun) Tun tun,
+    @Default(defaultDns) Dns dns,
     @Default({})
     @JsonKey(name: _dnsOverrideKeysJsonKey, fromJson: _dnsOverrideKeysFromJson)
     Set<DnsOverrideKey> dnsOverrideKeys,
     @Default(defaultProfileTun)
-    @JsonKey(name: 'tun-override', fromJson: ProfileTun.safeFromJson)
+    @JsonKey(name: 'tun-override')
     ProfileTun tunOverride,
     @Default({})
     @JsonKey(name: _tunOverrideKeysJsonKey, fromJson: _tunOverrideKeysFromJson)
@@ -2524,18 +2259,7 @@ abstract class PatchClashConfig with _$PatchClashConfig {
   }) = _PatchClashConfig;
 
   factory PatchClashConfig.fromJson(Map<String, Object?> json) =>
-      _$PatchClashConfigFromJson(
-        _withLegacyGeneralOverrideKeys(
-          _withLegacyTunOverride(_withLegacyDnsOverrideKeys(json)),
-        ),
-      );
-
-  factory PatchClashConfig.safeFormJson(Map<String, Object?>? json) {
-    if (json == null) {
-      return defaultClashConfig;
-    }
-    return decodeSalvaging('clash config', json, PatchClashConfig.fromJson);
-  }
+      _$PatchClashConfigFromJson(json);
 }
 
 /// Written over every profile's `mitm` section, so only the app turns it on.
@@ -2587,25 +2311,6 @@ extension MitmExt on Mitm {
         if (line != host && line != '-$host') line,
     ],
   );
-
-  /// The hostnames come from [rules] alone, which the user's own lead.
-  Map<String, Object?> coreJson(MitmRules rules) {
-    final json = toJson()
-      ..remove('hostname')
-      ..remove('decrypt-untrusted')
-      ..remove('trusted-fingerprint')
-      ..remove('capture')
-      ..remove('capture-entries');
-    return {
-      ...json,
-      ...rules.toJson(),
-      'h2': h2 || rules.h2,
-      'decrypt-tls': decryptUntrusted || trustedFingerprint != null,
-      'ca-fingerprint': decryptUntrusted ? '' : trustedFingerprint ?? '',
-      if (captureEntries case final entries?)
-        'limits': {'capture-entries': entries},
-    };
-  }
 }
 
 class MitmRules {
@@ -2650,46 +2355,4 @@ class MitmRules {
   Map<String, Object?> toJson() => {
     for (final list in MitmList.values) list.key: linesOf(list),
   };
-}
-
-extension PatchClashConfigExt on PatchClashConfig {
-  /// Statistics rank by app, which takes a process lookup for every
-  /// connection, whatever the saved mode says.
-  PatchClashConfig forTrafficStatistics(bool enabled) =>
-      enabled ? copyWith(findProcessMode: FindProcessMode.always) : this;
-
-  Map<String, Object?> get generalOverrideJson => _overrideJson(
-    toJson(),
-    GeneralOverrideKey.values,
-    generalOverrideKeys.difference(const {GeneralOverrideKey.testUrl}),
-  );
-
-  /// Resets every field [configPatchOf] patches live, leaving what only a
-  /// full setup hands the Core.
-  PatchClashConfig get setupOnly => copyWith(
-    tun: defaultClashConfig.tun,
-    mixedPort: defaultClashConfig.mixedPort,
-    allowLan: defaultClashConfig.allowLan,
-    findProcessMode: defaultClashConfig.findProcessMode,
-    mode: defaultClashConfig.mode,
-    logLevel: defaultClashConfig.logLevel,
-    ipv6: defaultClashConfig.ipv6,
-    tcpConcurrent: defaultClashConfig.tcpConcurrent,
-    externalController: defaultClashConfig.externalController,
-    secret: defaultClashConfig.secret,
-    externalControllerCors: defaultClashConfig.externalControllerCors,
-    unifiedDelay: defaultClashConfig.unifiedDelay,
-    geoAutoUpdate: defaultClashConfig.geoAutoUpdate,
-    geoUpdateInterval: defaultClashConfig.geoUpdateInterval,
-    geoXUrl: defaultClashConfig.geoXUrl,
-    testUrl: defaultClashConfig.testUrl,
-    mitm: mitm.copyWith(capture: defaultClashConfig.mitm.capture),
-  );
-
-  PatchClashConfig ensureControllerSecret() {
-    if (externalController == ExternalControllerStatus.close) {
-      return secret.isEmpty ? this : copyWith(secret: '');
-    }
-    return secret.isEmpty ? copyWith(secret: generateRandomSecret(32)) : this;
-  }
 }

@@ -1,6 +1,7 @@
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/l10n_labels.dart';
 import 'package:fl_clash/common/search.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter/foundation.dart';
 
 import 'common.dart';
@@ -20,7 +21,8 @@ enum ConnectionField implements RecordField<TrackerInfo> {
   exit,
   rule,
   net,
-  ip;
+  ip,
+  decryption;
 
   @override
   String get label {
@@ -32,6 +34,7 @@ enum ConnectionField implements RecordField<TrackerInfo> {
       ConnectionField.rule => appLocalizations.rule,
       ConnectionField.net => appLocalizations.protocol,
       ConnectionField.ip => 'IP',
+      ConnectionField.decryption => appLocalizations.decryption,
     };
   }
 
@@ -47,6 +50,7 @@ enum ConnectionField implements RecordField<TrackerInfo> {
       ],
       ConnectionField.net => [metadata.network],
       ConnectionField.ip => [metadata.destinationIP, metadata.sourceIP],
+      ConnectionField.decryption => [?metadata.decryption?.outcome.label],
     };
   }
 }
@@ -120,21 +124,33 @@ typedef ConnectionCondition = RecordCondition<TrackerInfo>;
 @immutable
 class RecordCondition<T extends Object> {
   final RecordField<T> field;
-  final String value;
   final bool excludes;
   final ConditionMatch match;
+
+  /// Set on a result picked rather than typed, which outlives a change of the
+  /// app's language.
+  final DecryptionOutcome? outcome;
+  final String _text;
   final String _needle;
 
   RecordCondition(
     this.field,
-    this.value, {
+    String value, {
     this.excludes = false,
     this.match = ConditionMatch.contains,
-  }) : _needle = value.toLowerCase();
+    this.outcome,
+  }) : _text = outcome?.name ?? value,
+       _needle = value.toLowerCase();
+
+  String get value => outcome?.label ?? _text;
 
   static final _texts = <RecordField<Object?>, Expando<String>>{};
 
   bool holds(T item) {
+    if (outcome case final outcome?) {
+      return item is TrackerInfo &&
+          item.metadata.decryption?.outcome == outcome;
+    }
     if (match == ConditionMatch.equals) {
       return field
           .valuesOf(item)
@@ -150,12 +166,13 @@ class RecordCondition<T extends Object> {
   bool operator ==(Object other) =>
       other is RecordCondition &&
       other.field == field &&
-      other.value == value &&
+      other._text == _text &&
+      other.outcome == outcome &&
       other.excludes == excludes &&
       other.match == match;
 
   @override
-  int get hashCode => Object.hash(field, value, excludes, match);
+  int get hashCode => Object.hash(field, _text, outcome, excludes, match);
 
   @override
   String toString() {

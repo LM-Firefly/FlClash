@@ -1,12 +1,7 @@
 import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter/foundation.dart';
 
-// Assumed for a Core that reports no `ss-plugins` or `congestion-controllers`.
-const _unsupportedSsPlugins = {'restls', 'gost-plugin', 'kcptun', 'jls'};
-const _supportedTunCongestion = {'cubic', 'reno'};
-
-/// What the running Core can do. A Core that does not answer
-/// `core.capabilities` (the Go one) supports everything.
+/// What the running Core can do.
 @immutable
 class CoreCapabilities {
   const CoreCapabilities({
@@ -15,8 +10,8 @@ class CoreCapabilities {
     required this.proxyTypes,
     required this.transports,
     required this.ruleTypes,
-    this.ssPlugins,
-    this.congestionControllers,
+    required this.ssPlugins,
+    required this.congestionControllers,
   }) : restricted = true;
 
   const CoreCapabilities.everything()
@@ -25,37 +20,19 @@ class CoreCapabilities {
       proxyTypes = const {},
       transports = const {},
       ruleTypes = const {},
-      ssPlugins = null,
-      congestionControllers = null,
+      ssPlugins = const {},
+      congestionControllers = const {},
       restricted = false;
-
-  factory CoreCapabilities.fromJson(Map<String, dynamic> json) {
-    Set<String> names(String key) => {
-      for (final item in json[key] as List? ?? const []) item as String,
-    };
-    Set<String>? optionalNames(String key) =>
-        json[key] is List ? names(key) : null;
-    return CoreCapabilities(
-      implementation: json['impl'] as String? ?? '',
-      version: json['version'] as String? ?? '',
-      proxyTypes: names('proxy-types'),
-      transports: names('transports'),
-      ruleTypes: names('rule-types'),
-      ssPlugins: optionalNames('ss-plugins'),
-      congestionControllers: optionalNames('congestion-controllers'),
-    );
-  }
 
   final String implementation;
   final String version;
   final Set<String> proxyTypes;
   final Set<String> transports;
   final Set<String> ruleTypes;
+  final Set<String> ssPlugins;
+  final Set<String> congestionControllers;
 
-  final Set<String>? ssPlugins;
-  final Set<String>? congestionControllers;
-
-  /// False for a Core that reported nothing, which supports everything.
+  /// False until a Core has said what it supports.
   final bool restricted;
 
   bool supportsProxyType(String type) =>
@@ -64,23 +41,11 @@ class CoreCapabilities {
   bool supportsNetwork(String network) =>
       !restricted || network == 'tcp' || transports.contains(network);
 
-  bool supportsSsPlugin(String plugin) {
-    if (!restricted) {
-      return true;
-    }
-    final reported = ssPlugins;
-    return reported == null
-        ? !_unsupportedSsPlugins.contains(plugin)
-        : reported.contains(plugin);
-  }
+  bool supportsSsPlugin(String plugin) =>
+      !restricted || ssPlugins.contains(plugin);
 
-  bool supportsTunCongestionController(String name) {
-    if (!restricted) {
-      return true;
-    }
-    final reported = congestionControllers;
-    return (reported ?? _supportedTunCongestion).contains(name);
-  }
+  bool supportsTunCongestionController(String name) =>
+      !restricted || congestionControllers.contains(name);
 
   List<String> supportedChoices(ProxyField field, List<String> choices) {
     if (!restricted) {
@@ -113,79 +78,7 @@ class CoreCapabilities {
     Object.hashAllUnordered(proxyTypes),
     Object.hashAllUnordered(transports),
     Object.hashAllUnordered(ruleTypes),
-    ssPlugins == null ? null : Object.hashAllUnordered(ssPlugins!),
-    congestionControllers == null
-        ? null
-        : Object.hashAllUnordered(congestionControllers!),
+    Object.hashAllUnordered(ssPlugins),
+    Object.hashAllUnordered(congestionControllers),
   );
-}
-
-enum ConfigWarningLevel { info, warning }
-
-typedef ConfigWarningSubject = ({String kind, String name});
-
-@immutable
-class ConfigWarning {
-  const ConfigWarning({
-    required this.level,
-    required this.path,
-    required this.message,
-    this.code,
-    this.key,
-    this.subject,
-  });
-
-  factory ConfigWarning.fromJson(Map<String, dynamic> json) {
-    return ConfigWarning(
-      level: json['level'] == 'warning'
-          ? ConfigWarningLevel.warning
-          : ConfigWarningLevel.info,
-      path: json['path'] as String? ?? '',
-      message: json['message'] as String? ?? '',
-    );
-  }
-
-  final ConfigWarningLevel level;
-  final String path;
-  final String message;
-  final String? code;
-  final String? key;
-  final ConfigWarningSubject? subject;
-
-  String get statement {
-    final name = subject?.name;
-    return name != null && message.startsWith('$name: ')
-        ? message.substring(name.length + 2)
-        : message;
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is ConfigWarning &&
-      other.level == level &&
-      other.path == path &&
-      other.message == message &&
-      other.code == code &&
-      other.key == key &&
-      other.subject == subject;
-
-  @override
-  int get hashCode => Object.hash(level, path, message, code, key, subject);
-}
-
-extension ConfigWarningsExt on Iterable<ConfigWarning> {
-  List<ConfigWarning> get warnings => [
-    for (final item in this)
-      if (item.level == ConfigWarningLevel.warning) item,
-  ];
-
-  List<List<ConfigWarning>> get grouped {
-    final groups = <Object, List<ConfigWarning>>{};
-    for (final item in this) {
-      final shared = item.key != null || item.subject != null;
-      final id = shared ? (item.code, item.key, item.statement) : Object();
-      (groups[id] ??= []).add(item);
-    }
-    return [...groups.values];
-  }
 }

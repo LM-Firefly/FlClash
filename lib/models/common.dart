@@ -1,6 +1,4 @@
-import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
@@ -102,30 +100,31 @@ abstract class Metadata with _$Metadata {
     @Default('') String process,
     @Default('') String processPath,
     @Default('') String remoteDestination,
-    @Default([]) List<String> sourceGeoIP,
+    @Default('') String inboundType,
     @Default([]) List<String> destinationGeoIP,
     @Default('') String destinationIPASN,
-    @Default('') String sourceIPASN,
     @Default('') String specialRules,
     @Default('') String specialProxy,
     @Default(false) bool mitm,
-    @Default(false) bool mitmRefused,
+    ConnectionDecryption? decryption,
   }) = _Metadata;
+}
 
-  factory Metadata.fromJson(Map<String, Object?> json) =>
-      _$MetadataFromJson(json);
+/// [reason] is null once decrypted.
+@freezed
+abstract class ConnectionDecryption with _$ConnectionDecryption {
+  const factory ConnectionDecryption({
+    required DecryptionOutcome outcome,
+    UndecryptedReason? reason,
+  }) = _ConnectionDecryption;
 }
 
 @freezed
 abstract class ConnectionFailure with _$ConnectionFailure {
   const factory ConnectionFailure({
-    @JsonKey(unknownEnumValue: ConnectionFailureKind.other)
     required ConnectionFailureKind kind,
     @Default('') String message,
   }) = _ConnectionFailure;
-
-  factory ConnectionFailure.fromJson(Map<String, Object?> json) =>
-      _$ConnectionFailureFromJson(json);
 }
 
 /// Each step's time in microseconds after [accepted], null for a step not taken.
@@ -142,22 +141,18 @@ abstract class ConnectionTiming with _$ConnectionTiming {
     int? dialEnd,
     int? decrypted,
   }) = _ConnectionTiming;
-
-  factory ConnectionTiming.fromJson(Map<String, Object?> json) =>
-      _$ConnectionTimingFromJson(json);
 }
 
 @freezed
 abstract class ConnectionEnd with _$ConnectionEnd {
   const factory ConnectionEnd({
-    @JsonKey(unknownEnumValue: ConnectionEndReason.error)
     required ConnectionEndReason reason,
     required DateTime endedAt,
     @Default('') String message,
-  }) = _ConnectionEnd;
 
-  factory ConnectionEnd.fromJson(Map<String, Object?> json) =>
-      _$ConnectionEndFromJson(json);
+    /// Decrypted, and ended by its client before any request came.
+    @Default(false) bool noRequest,
+  }) = _ConnectionEnd;
 }
 
 /// A connection whose dial failed carries [failure] and arrives closed.
@@ -184,9 +179,6 @@ abstract class TrackerInfo with _$TrackerInfo {
     @Default([]) List<int> dnsQueries,
     ConnectionEnd? end,
   }) = _TrackerInfo;
-
-  factory TrackerInfo.fromJson(Map<String, Object?> json) =>
-      _$TrackerInfoFromJson(json);
 }
 
 typedef RequestTraffic = ({int upload, int download});
@@ -244,23 +236,13 @@ String trackerRuleText(AppLocalizations l, TrackerInfo trackerInfo) {
       : l.connectionRuleNone;
 }
 
-String _logDateTime(dynamic _) {
-  return DateTime.now().showFull;
-}
-
 @freezed
 abstract class Log with _$Log {
   const factory Log({
-    @JsonKey(name: 'LogLevel') @Default(LogLevel.info) LogLevel logLevel,
-    @JsonKey(name: 'Payload') @Default('') String payload,
-    @JsonKey(fromJson: _logDateTime) required String dateTime,
+    @Default(LogLevel.info) LogLevel logLevel,
+    @Default('') String payload,
+    required DateTime dateTime,
   }) = _Log;
-
-  factory Log.app(String payload) {
-    return Log(payload: payload, dateTime: _logDateTime(null));
-  }
-
-  factory Log.fromJson(Map<String, Object?> json) => _$LogFromJson(json);
 }
 
 final _logPayloads = Expando<LogPayload>();
@@ -270,42 +252,8 @@ extension LogExt on Log {
 }
 
 final logFacets = <RecordFacet<Log>>[
-  RecordFacet(
-    RecordFacetKind.level,
-    (log) => [log.logLevel.name],
-    offered: true,
-    order: [for (final level in LogLevel.values) level.name],
-  ),
+  RecordFacet(RecordFacetKind.level, (log) => [log.logLevel.name]),
 ];
-
-@freezed
-abstract class LogsState with _$LogsState {
-  const factory LogsState({
-    @Default([]) List<Log> logs,
-    @Default('') String query,
-    @Default(true) bool autoScrollToEnd,
-  }) = _LogsState;
-}
-
-final _logSearchTexts = Expando<String>();
-
-extension LogsStateExt on LogsState {
-  bool get isSearching => SearchQuery(query).isNotEmpty;
-
-  List<Log> get list {
-    final searchQuery = SearchQuery(query);
-    if (searchQuery.isEmpty) {
-      return logs;
-    }
-    return logs
-        .whereMatches(
-          searchQuery,
-          (log) => [log.payload, log.logLevel.name],
-          texts: _logSearchTexts,
-        )
-        .toList();
-  }
-}
 
 final trackerInfoFacets = <RecordFacet<TrackerInfo>>[
   RecordFacet(
@@ -353,19 +301,16 @@ abstract class DnsQuery with _$DnsQuery {
     int? id,
     required String domain,
     required String type,
-    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
     DnsQueryInitiator? initiator,
     @Default('') String upstream,
     @Default(false) bool cached,
     @Default([]) List<String> answers,
     @Default('') String rcode,
     @Default('') String error,
+    @Default(false) bool timedOut,
     @Default(0) int delay,
     required DateTime time,
   }) = _DnsQuery;
-
-  factory DnsQuery.fromJson(Map<String, Object?> json) =>
-      _$DnsQueryFromJson(json);
 }
 
 extension DnsQueryExt on DnsQuery {
@@ -422,92 +367,13 @@ final dnsQueryFacets = <RecordFacet<DnsQuery>>[
 ];
 
 const defaultDavFileName = 'backup.zip';
-const _davPasswordFormatVersion = 'v1';
-const _davPasswordNonceLength = 16;
-const _davPasswordObfuscationMask = <int>[
-  0x9d,
-  0x42,
-  0xe7,
-  0x1b,
-  0x68,
-  0xb4,
-  0x35,
-  0xca,
-  0x7f,
-  0x20,
-  0xd1,
-  0x56,
-  0x83,
-  0xfa,
-  0x0c,
-  0xa9,
-];
-
-// This only prevents accidental plain-text disclosure. It is deliberately not
-// a security boundary against reverse engineering or same-user access.
-String _encodeDavPassword(String password) {
-  if (password.isEmpty) {
-    return '';
-  }
-  final random = Random.secure();
-  final nonce = List<int>.generate(
-    _davPasswordNonceLength,
-    (_) => random.nextInt(256),
-    growable: false,
-  );
-  final passwordBytes = utf8.encode(password);
-  final obfuscated = List<int>.generate(
-    passwordBytes.length,
-    (index) =>
-        passwordBytes[index] ^
-        nonce[index % nonce.length] ^
-        _davPasswordObfuscationMask[index % _davPasswordObfuscationMask.length],
-    growable: false,
-  );
-  return [
-    _davPasswordFormatVersion,
-    base64UrlEncode(nonce),
-    base64UrlEncode(obfuscated),
-  ].join('.');
-}
-
-String _decodeDavPassword(String? value) {
-  if (value == null || value.isEmpty) {
-    return '';
-  }
-  final parts = value.split('.');
-  if (parts.length != 3 || parts[0] != _davPasswordFormatVersion) {
-    return value;
-  }
-  try {
-    final nonce = base64Url.decode(parts[1]);
-    final obfuscated = base64Url.decode(parts[2]);
-    if (nonce.length != _davPasswordNonceLength) {
-      return '';
-    }
-    final passwordBytes = List<int>.generate(
-      obfuscated.length,
-      (index) =>
-          obfuscated[index] ^
-          nonce[index % nonce.length] ^
-          _davPasswordObfuscationMask[index %
-              _davPasswordObfuscationMask.length],
-      growable: false,
-    );
-    return utf8.decode(passwordBytes);
-  } on FormatException {
-    return '';
-  }
-}
 
 @freezed
 abstract class DAVProps with _$DAVProps {
   const factory DAVProps({
     required String uri,
     required String user,
-    @JsonKey(fromJson: _decodeDavPassword, toJson: _encodeDavPassword)
-    @Default('')
-    String password,
+    @Default('') String password,
     @Default(defaultDavFileName) String fileName,
   }) = _DAVProps;
 
@@ -557,16 +423,9 @@ extension FileInfoFileExt on File {
 @freezed
 abstract class Traffic with _$Traffic {
   const factory Traffic({@Default(0) num up, @Default(0) num down}) = _Traffic;
-
-  factory Traffic.fromJson(Map<String, Object?> json) =>
-      _$TrafficFromJson(json);
 }
 
 extension TrafficExt on Traffic {
-  String get trayTitle {
-    return '${up.shortTraffic.show}/s\n${down.shortTraffic.show}/s';
-  }
-
   num get speed => up + down;
 }
 
@@ -583,7 +442,7 @@ extension TrafficShowExt on TrafficShow {
 @freezed
 abstract class Group with _$Group {
   const factory Group({
-    @JsonKey(fromJson: GroupType.parse) required GroupType type,
+    required GroupType type,
     @Default([]) List<Proxy> all,
     String? now,
     bool? hidden,
@@ -591,8 +450,6 @@ abstract class Group with _$Group {
     @Default('') String icon,
     required String name,
   }) = _Group;
-
-  factory Group.fromJson(Map<String, Object?> json) => _$GroupFromJson(json);
 }
 
 final _groupsByName = Expando<Map<String, Group>>();
@@ -609,7 +466,7 @@ extension GroupExt on Group {
 
   String getCurrentSelectedName(String proxyName) {
     if (type.isComputedSelected) {
-      return realNow.isNotEmpty ? realNow : proxyName;
+      return realNow;
     }
     return proxyName.isNotEmpty && _isMember(proxyName) ? proxyName : realNow;
   }
@@ -617,94 +474,6 @@ extension GroupExt on Group {
   /// A saved pick outlives a subscription update that renames or drops it.
   bool _isMember(String proxyName) =>
       all.isEmpty || isGroupMember(this, proxyName);
-}
-
-@freezed
-abstract class IpInfo with _$IpInfo {
-  const factory IpInfo({required String ip, required String countryCode}) =
-      _IpInfo;
-
-  static IpInfo fromIpInfoIoJson(Map<String, dynamic> json) {
-    return switch (json) {
-      {'ip': final String ip, 'country': final String country} => IpInfo(
-        ip: ip,
-        countryCode: country,
-      ),
-      _ => throw const FormatException('invalid json'),
-    };
-  }
-
-  static IpInfo fromGeoJsJson(Map<String, dynamic> json) {
-    return switch (json) {
-      {'ip': final String ip, 'country_code': final String countryCode} =>
-        IpInfo(ip: ip, countryCode: countryCode),
-      _ => throw const FormatException('invalid json'),
-    };
-  }
-
-  static IpInfo fromIpSbJson(Map<String, dynamic> json) {
-    return switch (json) {
-      {'ip': final String ip, 'country_code': final String countryCode} =>
-        IpInfo(ip: ip, countryCode: countryCode),
-      _ => throw const FormatException('invalid json'),
-    };
-  }
-
-  static IpInfo fromIpWhoIsJson(Map<String, dynamic> json) {
-    return switch (json) {
-      {'ip': final String ip, 'country_code': final String countryCode} =>
-        IpInfo(ip: ip, countryCode: countryCode),
-      _ => throw const FormatException('invalid json'),
-    };
-  }
-
-  static IpInfo fromCountryIsJson(Map<String, dynamic> json) {
-    return switch (json) {
-      {'ip': final String ip, 'country': final String countryCode} => IpInfo(
-        ip: ip,
-        countryCode: countryCode,
-      ),
-      _ => throw const FormatException('invalid json'),
-    };
-  }
-
-  static IpInfo fromIdentMeJson(Map<String, dynamic> json) {
-    return switch (json) {
-      {'ip': final String ip, 'cc': final String countryCode} => IpInfo(
-        ip: ip,
-        countryCode: countryCode,
-      ),
-      _ => throw const FormatException('invalid json'),
-    };
-  }
-
-  static IpInfo fromIpQueryJson(Map<String, dynamic> json) {
-    return switch (json) {
-      {
-        'ip': final String ip,
-        'location': {'country_code': final String countryCode},
-      } =>
-        IpInfo(ip: ip, countryCode: countryCode),
-      _ => throw const FormatException('invalid json'),
-    };
-  }
-
-  static IpInfo fromCloudflareTrace(String body) {
-    final fields = <String, String>{};
-    for (final line in const LineSplitter().convert(body)) {
-      final separator = line.indexOf('=');
-      if (separator > 0) {
-        fields[line.substring(0, separator)] = line.substring(separator + 1);
-      }
-    }
-    return switch (fields) {
-      {'ip': final ip, 'loc': final countryCode} => IpInfo(
-        ip: ip,
-        countryCode: countryCode,
-      ),
-      _ => throw const FormatException('invalid trace'),
-    };
-  }
 }
 
 @freezed
@@ -719,17 +488,6 @@ abstract class HotKeyAction with _$HotKeyAction {
       _$HotKeyActionFromJson(json);
 }
 
-typedef Validator = String? Function(String? value);
-
-@freezed
-abstract class Field with _$Field {
-  const factory Field({
-    required String label,
-    required String value,
-    Validator? validator,
-  }) = _Field;
-}
-
 class CloseWindowIntent extends Intent {
   const CloseWindowIntent();
 }
@@ -739,28 +497,7 @@ class EscapeBackIntent extends Intent {
 }
 
 @freezed
-abstract class Result<T> with _$Result<T> {
-  const factory Result({
-    required T? data,
-    required ResultType type,
-    required String message,
-  }) = _Result;
-
-  factory Result.success(T data) =>
-      Result(data: data, type: ResultType.success, message: '');
-
-  factory Result.error(String message) =>
-      Result(data: null, type: ResultType.error, message: message);
-}
-
-extension ResultExt on Result {
-  bool get isError => type == ResultType.error;
-
-  bool get isSuccess => type == ResultType.success;
-}
-
-@freezed
-abstract class Script with _$Script {
+abstract class Script with _$Script implements HasId {
   const factory Script({
     required int id,
     required String label,
@@ -782,17 +519,6 @@ abstract class Script with _$Script {
 }
 
 extension ScriptsExt on List<Script> {
-  Script? get(int? id) {
-    if (id == null) {
-      return null;
-    }
-    final index = indexWhere((script) => script.id == id);
-    if (index != -1) {
-      return this[index];
-    }
-    return null;
-  }
-
   bool hasLabel(String label, {Script? except}) {
     return any((script) => script.id != except?.id && script.label == label);
   }
@@ -807,8 +533,6 @@ extension ScriptsExt on List<Script> {
 }
 
 extension ScriptExt on Script {
-  String get fileName => '$id.js';
-
   String get updatingKey => 'script_$id';
 
   Future<String> get path async => appPath.getScriptPath(id.toString());
@@ -819,12 +543,20 @@ extension ScriptExt on Script {
 }
 
 @freezed
-abstract class MitmModule with _$MitmModule {
+abstract class MitmModule with _$MitmModule implements HasId {
   const factory MitmModule({
     required int id,
     required String name,
     @Default('') String description,
     String? url,
+
+    /// A key of `mitmModuleUserAgents` or a User-Agent of the user's own, for
+    /// its downloads; null leaves it to the link's extension.
+    String? userAgent,
+
+    /// The URL or data URI its text names: empty for none, null while the text
+    /// has not been read for one.
+    String? icon,
     @Default(true) bool enabled,
     int? order,
     @Default({}) Map<String, String> arguments,
@@ -847,22 +579,8 @@ abstract class MitmModule with _$MitmModule {
   }) = _MitmModule;
 }
 
-extension MitmModuleExt on MitmModule {
-  bool get isRemote => url != null;
-
-  static String fileNameOf(int id) => '$id.txt';
-
-  String get fileName => fileNameOf(id);
-
-  String get updatingKey => 'mitm_module_$id';
-
-  bool get asksBeforeTurningOn => scripts > 0 || asksConsent;
-
-  bool get awaitsConsent => !enabled && accepted == null && asksBeforeTurningOn;
-}
-
 @freezed
-abstract class ClashProvider with _$ClashProvider {
+abstract class ClashProvider with _$ClashProvider implements HasId {
   const factory ClashProvider({
     required int id,
     required String label,
@@ -876,11 +594,6 @@ abstract class ClashProvider with _$ClashProvider {
     return ClashProvider(id: snowflake.id, label: label, url: url);
   }
 }
-
-typedef RuleSetInfo = ({
-  RuleProviderBehavior behavior,
-  RuleProviderFormat format,
-});
 
 extension ClashProviderExt on ClashProvider {
   /// Keyed by url so an edited url downloads afresh instead of reusing the
@@ -896,19 +609,7 @@ extension ClashProviderExt on ClashProvider {
 
   Future<String> get path => appPath.getProviderCachePath(fileName);
 
-  /// Where older builds compiled the copy they handed the Core.
-  Future<String> get legacyCompiledPath async => '${await path}.mrs';
-
   Future<FileInfo?> get fileInfo async => File(await path).getFileInfo();
-
-  ClashProvider withInfo(RuleSetInfo info) {
-    return copyWith(behavior: info.behavior, format: info.format);
-  }
-
-  /// The Core reads behavior and format from the content.
-  Map<String, dynamic> definition(String path) {
-    return {'type': 'file', 'path': path};
-  }
 }
 
 @freezed
@@ -989,7 +690,7 @@ extension IconSetIconsExt on List<IconSetIcon> {
 }
 
 @freezed
-abstract class IconSet with _$IconSet {
+abstract class IconSet with _$IconSet implements HasId {
   const factory IconSet({
     required int id,
     required String name,
@@ -1010,38 +711,6 @@ extension IconSetExt on IconSet {
 
 /// Reads the icon gallery format Quantumult X and Loon subscribe to:
 /// `{"name": ..., "icons": [{"name": ..., "url": ...}]}`.
-({String name, List<IconSetIcon> icons}) parseIconSet(String content) {
-  final document = json.decode(content);
-  if (document is! Map || document['icons'] is! List) {
-    throw const FormatException('Not an icon set');
-  }
-  final seen = <String>{};
-  final icons = <IconSetIcon>[];
-  for (final item in document['icons'] as List) {
-    if (item is! Map) {
-      continue;
-    }
-    final url = item['url'];
-    if (url is! String || httpUri(url) == null || !seen.add(url)) {
-      continue;
-    }
-    final name = item['name'];
-    icons.add(
-      IconSetIcon(
-        name: name is String && name.trim().isNotEmpty
-            ? name.trim()
-            : url.urlFileName,
-        url: url,
-      ),
-    );
-  }
-  if (icons.isEmpty) {
-    throw const FormatException('An icon set without icons');
-  }
-  final name = document['name'];
-  return (name: name is String ? name.trim() : '', icons: icons);
-}
-
 @freezed
 abstract class DelayState with _$DelayState {
   const factory DelayState({required int delay, required bool group}) =

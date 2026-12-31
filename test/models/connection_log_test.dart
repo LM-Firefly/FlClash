@@ -471,6 +471,35 @@ void main() {
     }
   });
 
+  test('a log read whole keeps its order by speed through the next poll, and '
+      'starts over for another Core', () {
+    List<TrackerInfo> openAt(int second) => [
+      _connection(1, download: 1000 * second),
+      _connection(2, download: 9000 * second),
+    ];
+    DateTime at(int second) => _t0.add(Duration(seconds: second));
+    var log = ConnectionLog(4);
+    for (var second = 1; second <= 3; second++) {
+      log = log.poll(openAt(second), _details(openAt(second)), at(second));
+    }
+    final before = log;
+    expect(before.rankSpeedOf(2), greaterThan(before.rankSpeedOf(1)));
+
+    log = before.reread([...openAt(3), _connection(3)], at(3));
+    expect(log.lineage, same(before.lineage));
+    expect(log.rankSpeedOf(1), before.rankSpeedOf(1));
+    expect(log.rankSpeedOf(2), before.rankSpeedOf(2));
+    expect(log.seqOf(2), before.seqOf(2));
+    expect(log.seqOf(3), greaterThan(log.seqOf(2)!));
+
+    log = log.poll(openAt(4), _details(openAt(4)), at(4));
+    expect(log.rankSpeedOf(1), greaterThan(0));
+    expect(log.rankSpeedOf(2), greaterThan(log.rankSpeedOf(1)));
+
+    final another = before.reread([_connection(1, second: 60)], at(61));
+    expect(another.lineage, isNot(same(before.lineage)));
+  });
+
   test(
     'activeSnapshot and recentReversed match list.reversed across mutations',
     () {

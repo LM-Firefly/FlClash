@@ -43,11 +43,6 @@ const defaultBypassDomain = [
 /// out when they write the list.
 const windowsLocalBypass = '<local>';
 
-/// The field default keeps the shared list because it must be const.
-final List<String> platformDefaultBypassDomain = system.isWindows
-    ? const [...defaultBypassDomain, windowsLocalBypass]
-    : defaultBypassDomain;
-
 /// `%mixed-port%` is replaced with the mixed port when the script is served.
 const defaultPacScript = '''function FindProxyForURL(url, host) {
   if (isPlainHostName(host)) {
@@ -106,15 +101,8 @@ const defaultFilters = [
   ),
 ];
 
-const defaultAppSettingProps = AppSettingProps();
-const defaultVpnProps = VpnProps();
-const defaultTailscale = Tailscale();
 const defaultAuthenticationProps = AuthenticationProps();
-const defaultNetworkProps = NetworkProps();
-const defaultProxiesStyleProps = ProxiesStyleProps();
-const defaultWindowProps = WindowProps();
 const defaultAccessControlProps = AccessControlProps();
-const defaultThemeProps = ThemeProps(primaryColor: defaultPrimaryColor);
 
 HotKeyAction _defaultHotKeyAction(HotAction action, PhysicalKeyboardKey key) {
   return HotKeyAction(
@@ -150,50 +138,6 @@ const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.connectionStats,
 ];
 
-/// A phone starts without the VPN switch and the diagnostic cards, which stay
-/// addable.
-const List<DashboardWidget> androidDefaultDashboardWidgets = [
-  DashboardWidget.currentOutbound,
-  DashboardWidget.networkSpeed,
-  DashboardWidget.outboundMode,
-  DashboardWidget.profiles,
-  DashboardWidget.proxyGroups,
-];
-
-/// The field default keeps the shared list because it must be const.
-final List<DashboardWidget> platformDefaultDashboardWidgets = system.isAndroid
-    ? androidDefaultDashboardWidgets
-    : defaultDashboardWidgets;
-
-const _legacyDefaultDashboardWidgets = {
-  'networkSpeed',
-  'systemProxyButton',
-  'tunButton',
-  'outboundMode',
-  'networkDetection',
-  'trafficUsage',
-  'intranetIp',
-};
-
-/// The run time has no replacement: it moved onto the current outbound card,
-/// as did the outbound IP, whose card became the intranet one.
-const _legacyDashboardWidgets = {
-  'networkDetection': DashboardWidget.intranetIp,
-  'outboundModeV2': DashboardWidget.outboundMode,
-  'systemProxyButton': DashboardWidget.networkTakeover,
-  'tunButton': DashboardWidget.networkTakeover,
-  'connections': DashboardWidget.connectionStats,
-  'requests': DashboardWidget.connectionStats,
-  'dnsQueries': DashboardWidget.connectionStats,
-  'trafficUsage': DashboardWidget.networkSpeed,
-};
-
-const _retiredDashboardWidgets = {
-  'runTime',
-  'overrideDnsButton',
-  'overrideNtpButton',
-};
-
 const List<DashboardWidget> dashboardSlotWidgets = [
   DashboardWidget.intranetIp,
   DashboardWidget.profiles,
@@ -222,67 +166,20 @@ List<DashboardWidget> dashboardSlotsFromJson(List<dynamic>? dashboardSlots) {
   return slots.take(dashboardSlotCount).toList();
 }
 
-/// The current outbound card cannot be removed: a list without it predates it.
-List<DashboardWidget> dashboardWidgetsFromJson(
-  List<dynamic>? dashboardWidgets,
+const List<DashboardSwitchKind> defaultDashboardSwitches = [
+  DashboardSwitchKind.systemProxy,
+  DashboardSwitchKind.tun,
+];
+
+List<DashboardSwitchKind> dashboardSwitchesFromJson(
+  List<dynamic>? dashboardSwitches,
 ) {
-  if (dashboardWidgets == null) {
-    return platformDefaultDashboardWidgets;
-  }
-  final byName = DashboardWidget.values.asNameMap();
-  if (dashboardWidgets.contains(DashboardWidget.currentOutbound.name)) {
-    return dashboardWidgets
-        .map((e) => _legacyDashboardWidgets[e] ?? byName[e])
-        .nonNulls
-        .toSet()
-        .toList();
-  }
-  final names = {
-    for (final name in dashboardWidgets)
-      name == 'outboundModeV2' ? DashboardWidget.outboundMode.name : name,
+  final byName = DashboardSwitchKind.cells.asNameMap();
+  final switches = <DashboardSwitchKind>{
+    ...?dashboardSwitches?.map((name) => byName[name]).nonNulls,
+    ...defaultDashboardSwitches,
   };
-  if (names.length == _legacyDefaultDashboardWidgets.length &&
-      names.containsAll(_legacyDefaultDashboardWidgets)) {
-    return platformDefaultDashboardWidgets;
-  }
-  final kept = dashboardWidgets
-      .map((e) => _legacyDashboardWidgets[e] ?? byName[e])
-      .nonNulls;
-  if (kept.isEmpty &&
-      !dashboardWidgets.every(_retiredDashboardWidgets.contains)) {
-    return platformDefaultDashboardWidgets;
-  }
-  return {DashboardWidget.currentOutbound, ...kept}.toList();
-}
-
-Object? _readSidebarExpanded(Map<dynamic, dynamic> json, String key) {
-  return json.containsKey(key) ? json[key] : json['showLabel'];
-}
-
-Object? _readTabAnimation(Map<dynamic, dynamic> json, String key) {
-  if (json.containsKey(key)) {
-    return json[key];
-  }
-  return switch (json['isAnimateToPage']) {
-    true => TabAnimation.slide.name,
-    false => TabAnimation.fade.name,
-    _ => null,
-  };
-}
-
-Object? _readUserAgents(Map<dynamic, dynamic> json, String key) {
-  if (json.containsKey(key)) {
-    return json[key];
-  }
-  final legacy = json['customUserAgent'];
-  if (legacy is! String) {
-    return null;
-  }
-  final custom = legacy.trim();
-  if (custom.isEmpty || defaultUserAgents.contains(custom)) {
-    return null;
-  }
-  return [...defaultUserAgents, custom];
+  return switches.take(defaultDashboardSwitches.length).toList();
 }
 
 @freezed
@@ -297,12 +194,13 @@ abstract class Filter with _$Filter {
 abstract class AppSettingProps with _$AppSettingProps {
   const factory AppSettingProps({
     String? locale,
-    @Default(defaultDashboardWidgets)
-    @JsonKey(fromJson: dashboardWidgetsFromJson)
-    List<DashboardWidget> dashboardWidgets,
+    @Default(defaultDashboardWidgets) List<DashboardWidget> dashboardWidgets,
     @Default(defaultDashboardSlots)
     @JsonKey(fromJson: dashboardSlotsFromJson)
     List<DashboardWidget> dashboardSlots,
+    @Default(defaultDashboardSwitches)
+    @JsonKey(fromJson: dashboardSwitchesFromJson)
+    List<DashboardSwitchKind> dashboardSwitches,
     @Default(StatusCardStyle.bloom) StatusCardStyle statusCardStyle,
     @Default(true) bool statusCardExitAddress,
     @Default(false) bool memoryTrend,
@@ -315,26 +213,19 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(false) bool openLogs,
     @Default(true) bool closeConnections,
     @Default(defaultDelayTestTimeout) int delayTestTimeout,
-    @Default(TabAnimation.fade)
-    @JsonKey(readValue: _readTabAnimation)
-    TabAnimation tabAnimation,
+    @Default(TabAnimation.fade) TabAnimation tabAnimation,
     @Default(true) bool floatingNavigationBar,
     @Default(true) bool autoCheckUpdate,
     @Default(UpdateChannel.stable) UpdateChannel updateChannel,
-    @Default(true)
-    @JsonKey(readValue: _readSidebarExpanded)
-    bool sidebarExpanded,
+    @Default(true) bool sidebarExpanded,
     @Default(0) int acceptedDisclaimerVersion,
     @Default(true) bool minimizeOnExit,
     @Default(false) bool hidden,
     @Default(false) bool developerMode,
-    @Default(RestoreStrategy.compatible) RestoreStrategy restoreStrategy,
     @Default(true) bool showTrayTitle,
     @Default(true) bool monochromeTrayIcon,
     @Default(true) bool checkCertificate,
-    @Default(defaultUserAgents)
-    @JsonKey(readValue: _readUserAgents)
-    List<String> userAgents,
+    @Default(defaultUserAgents) List<String> userAgents,
     @Default(defaultFilters) List<Filter> filters,
     @Default(false) bool hideIp,
     @Default(false) bool editorLineWrap,
@@ -348,13 +239,6 @@ abstract class AppSettingProps with _$AppSettingProps {
 
   factory AppSettingProps.fromJson(Map<String, Object?> json) =>
       _$AppSettingPropsFromJson(json);
-
-  factory AppSettingProps.safeFromJson(Map<String, Object?>? json) {
-    if (json == null) {
-      return defaultAppSettingProps;
-    }
-    return decodeSalvaging('app settings', json, AppSettingProps.fromJson);
-  }
 }
 
 @freezed
@@ -395,6 +279,8 @@ abstract class ConditionProps with _$ConditionProps {
     required String value,
     @Default(false) bool excludes,
     @Default(ConditionMatch.contains) ConditionMatch match,
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+    DecryptionOutcome? outcome,
   }) = _ConditionProps;
 
   factory ConditionProps.fromJson(Map<String, Object?> json) =>
@@ -429,8 +315,6 @@ abstract class AccessControlProps with _$AccessControlProps {
 }
 
 extension AccessControlPropsExt on AccessControlProps {
-  bool get hasPackages => acceptList.isNotEmpty || rejectList.isNotEmpty;
-
   List<String> get currentList => switch (mode) {
     AccessControlMode.acceptSelected => acceptList,
     AccessControlMode.rejectSelected => rejectList,
@@ -450,10 +334,11 @@ abstract class WindowProps with _$WindowProps {
     double? top,
     double? left,
     double? scale,
+    @Default(false) bool maximized,
   }) = _WindowProps;
 
-  factory WindowProps.fromJson(Map<String, Object?>? json) =>
-      json == null ? const WindowProps() : _$WindowPropsFromJson(json);
+  factory WindowProps.fromJson(Map<String, Object?> json) =>
+      _$WindowPropsFromJson(json);
 }
 
 /// Four dashboard columns at full density beside the expanded sidebar, with
@@ -482,8 +367,8 @@ abstract class VpnProps with _$VpnProps {
     @Default(defaultAccessControlProps) AccessControlProps accessControlProps,
   }) = _VpnProps;
 
-  factory VpnProps.fromJson(Map<String, Object?>? json) =>
-      json == null ? defaultVpnProps : _$VpnPropsFromJson(json);
+  factory VpnProps.fromJson(Map<String, Object?> json) =>
+      _$VpnPropsFromJson(json);
 }
 
 @freezed
@@ -494,15 +379,8 @@ abstract class AuthenticationProps with _$AuthenticationProps {
     @Default('') String password,
   }) = _AuthenticationProps;
 
-  factory AuthenticationProps.fromJson(Map<String, Object?>? json) =>
-      json == null
-      ? defaultAuthenticationProps
-      : _$AuthenticationPropsFromJson(json);
-}
-
-extension AuthenticationPropsExt on AuthenticationProps {
-  List<String> get credentials =>
-      enable && username.isNotEmpty ? ['$username:$password'] : [];
+  factory AuthenticationProps.fromJson(Map<String, Object?> json) =>
+      _$AuthenticationPropsFromJson(json);
 }
 
 @freezed
@@ -517,29 +395,8 @@ abstract class NetworkProps with _$NetworkProps {
     @Default(defaultAuthenticationProps) AuthenticationProps authentication,
   }) = _NetworkProps;
 
-  factory NetworkProps.fromJson(Map<String, Object?>? json) =>
-      json == null ? const NetworkProps() : _$NetworkPropsFromJson(json);
-}
-
-/// Reads the styles named `standard`, `icon` and `none` before they became
-/// [ProxiesIconStyle.filled], [ProxiesIconStyle.plain] and
-/// [ProxiesIconStyle.hidden].
-ProxiesIconStyle proxiesIconStyleSafeFromJson(Object? iconStyle) {
-  return switch (iconStyle) {
-    'filled' || 'standard' => ProxiesIconStyle.filled,
-    'plain' || 'icon' => ProxiesIconStyle.plain,
-    'hidden' || 'none' => ProxiesIconStyle.hidden,
-    _ => ProxiesIconStyle.filled,
-  };
-}
-
-ProxyCardType proxyCardTypeSafeFromJson(Object? cardType) {
-  return switch (cardType) {
-    'loose' || 'expand' => ProxyCardType.loose,
-    'standard' || 'shrink' => ProxyCardType.standard,
-    'compact' || 'min' => ProxyCardType.compact,
-    _ => ProxyCardType.standard,
-  };
+  factory NetworkProps.fromJson(Map<String, Object?> json) =>
+      _$NetworkPropsFromJson(json);
 }
 
 @freezed
@@ -548,18 +405,13 @@ abstract class ProxiesStyleProps with _$ProxiesStyleProps {
     @Default(ProxiesType.list) ProxiesType type,
     @Default(ProxiesSortType.none) ProxiesSortType sortType,
     @Default(ProxiesLayout.standard) ProxiesLayout layout,
-    @Default(ProxiesIconStyle.filled)
-    @JsonKey(fromJson: proxiesIconStyleSafeFromJson)
-    ProxiesIconStyle iconStyle,
-    @Default(ProxyCardType.standard)
-    @JsonKey(fromJson: proxyCardTypeSafeFromJson)
-    ProxyCardType cardType,
+    @Default(ProxiesIconStyle.filled) ProxiesIconStyle iconStyle,
+    @Default(ProxyCardType.standard) ProxyCardType cardType,
     @Default(false) bool hideTimeoutProxies,
   }) = _ProxiesStyleProps;
 
-  factory ProxiesStyleProps.fromJson(Map<String, Object?>? json) => json == null
-      ? defaultProxiesStyleProps
-      : _$ProxiesStylePropsFromJson(json);
+  factory ProxiesStyleProps.fromJson(Map<String, Object?> json) =>
+      _$ProxiesStylePropsFromJson(json);
 }
 
 @freezed
@@ -573,57 +425,29 @@ abstract class TextScale with _$TextScale {
       _$TextScaleFromJson(json);
 }
 
-// Older configs name one of Material's nine scheme variants instead.
-Object? _readColorStyle(Map<dynamic, dynamic> json, String key) {
-  if (json.containsKey(key)) {
-    return json[key];
-  }
-  return switch (json['schemeVariant']) {
-    'monochrome' => ColorStyle.monochrome.name,
-    'tonalSpot' || 'neutral' => ColorStyle.soft.name,
-    _ => null,
-  };
-}
-
-// Older configs say whether glass is on.
-Object? _readLiquidGlass(Map<dynamic, dynamic> json, String key) {
-  return switch (json[key]) {
-    true => LiquidGlassMode.standard.name,
-    false => LiquidGlassMode.none.name,
-    final value => value,
-  };
-}
-
 @freezed
 abstract class ThemeProps with _$ThemeProps {
   const factory ThemeProps({
     int? primaryColor,
     @Default(defaultPrimaryColors) List<int> primaryColors,
     @Default(ThemeMode.system) ThemeMode themeMode,
-    @Default(ColorStyle.vivid)
-    @JsonKey(readValue: _readColorStyle)
-    ColorStyle colorStyle,
+    @Default(ColorStyle.vivid) ColorStyle colorStyle,
     @Default(false) bool pureBlack,
     @Default(false) bool sidebarBlur,
     @Default(false) bool filledPrefixIcons,
-    @Default(LiquidGlassMode.none)
-    @JsonKey(readValue: _readLiquidGlass)
-    LiquidGlassMode liquidGlass,
+    @Default(ListStyle.divided) ListStyle listStyle,
+    @Default(LiquidGlassMode.none) LiquidGlassMode liquidGlass,
     @Default(TextScale()) TextScale textScale,
     // `fontFamily` held the names of a removed enum, which old configs may
     // still carry.
     @JsonKey(name: 'systemFontFamily') String? fontFamily,
+    // Worked out of the rest, for a window that opens before Dart runs.
+    int? pageLight,
+    int? pageDark,
   }) = _ThemeProps;
 
   factory ThemeProps.fromJson(Map<String, Object?> json) =>
       _$ThemePropsFromJson(json);
-
-  factory ThemeProps.safeFromJson(Map<String, Object?>? json) {
-    if (json == null) {
-      return defaultThemeProps;
-    }
-    return decodeSalvaging('theme settings', json, ThemeProps.fromJson);
-  }
 }
 
 @freezed
@@ -647,7 +471,6 @@ abstract class Tailscale with _$Tailscale {
     @Default(false) bool ephemeral,
     @Default(false) bool acceptRoutes,
     @Default('') String exitNode,
-    @Default(false) bool exitNodeAllowLanAccess,
     @Default(TailscaleInbound()) TailscaleInbound inbound,
   }) = _Tailscale;
 
@@ -655,151 +478,81 @@ abstract class Tailscale with _$Tailscale {
       _$TailscaleFromJson(json);
 }
 
+@freezed
+abstract class Mcp with _$Mcp {
+  const factory Mcp({
+    @Default(false) bool enable,
+    @Default(defaultMcpPort) @JsonKey(fromJson: _mcpPortFromJson) int port,
+    @Default(false) bool allowLan,
+    @Default(false) bool allowTailscale,
+    @Default('') String token,
+    @Default(false) bool allowEditing,
+  }) = _Mcp;
+
+  factory Mcp.fromJson(Map<String, Object?> json) => _$McpFromJson(json);
+}
+
+const defaultMcpPort = 9191;
+const minMcpPort = 1024;
+const maxMcpPort = 65535;
+
+int _mcpPortFromJson(Object? json) {
+  final port = (json! as num).toInt();
+  return port >= minMcpPort && port <= maxMcpPort ? port : defaultMcpPort;
+}
+
+enum OnDemandAction { run, pause }
+
+@freezed
+abstract class OnDemandNetwork with _$OnDemandNetwork {
+  const factory OnDemandNetwork({
+    required String ssid,
+    required OnDemandAction action,
+  }) = _OnDemandNetwork;
+
+  factory OnDemandNetwork.fromJson(Map<String, Object?> json) =>
+      _$OnDemandNetworkFromJson(json);
+}
+
+@freezed
+abstract class OnDemand with _$OnDemand {
+  const factory OnDemand({
+    @Default(false) bool enable,
+    @Default([]) List<OnDemandNetwork> networks,
+    @Default(OnDemandAction.run) OnDemandAction wifi,
+    @Default(OnDemandAction.run) OnDemandAction cellular,
+    @Default(OnDemandAction.run) OnDemandAction ethernet,
+  }) = _OnDemand;
+
+  factory OnDemand.fromJson(Map<String, Object?> json) =>
+      _$OnDemandFromJson(json);
+}
+
+extension OnDemandExt on OnDemand {
+  OnDemandNetwork? named(String? ssid) =>
+      networks.where((network) => network.ssid == ssid).firstOrNull;
+
+  OnDemand setNamed(String ssid, OnDemandAction action) => copyWith(
+    networks: named(ssid) == null
+        ? [...networks, OnDemandNetwork(ssid: ssid, action: action)]
+        : [
+            for (final network in networks)
+              network.ssid == ssid
+                  ? OnDemandNetwork(ssid: ssid, action: action)
+                  : network,
+          ],
+  );
+
+  OnDemand removeNamed(String ssid) => copyWith(
+    networks: [
+      for (final network in networks)
+        if (network.ssid != ssid) network,
+    ],
+  );
+}
+
 const tailscaleOutbound = 'TAILSCALE';
 
 List<String> meshOutboundsOf(bool tailscale) => [
   if (tailscale) tailscaleOutbound,
 ];
-
-extension TailscaleExt on Tailscale {
-  List<String> get outbounds => meshOutboundsOf(enable);
-
-  TailscaleInbound openInbound({required bool developerBuild}) =>
-      enable && !developerBuild ? inbound : const TailscaleInbound();
-
-  Future<Tailscale> withDefaultHostname(
-    Future<String> Function() defaultHostname,
-  ) async {
-    if (!enable || hostname.isNotEmpty) {
-      return this;
-    }
-    return copyWith(hostname: await defaultHostname());
-  }
-
-  Map<String, Object> coreJson() => {
-    'enable': true,
-    'accept-routes': acceptRoutes,
-    'ephemeral': ephemeral,
-    'exit-node-allow-lan-access': exitNodeAllowLanAccess,
-    if (hostname.isNotEmpty) 'hostname': hostname,
-    if (authKey.isNotEmpty) 'auth-key': authKey,
-    if (controlUrl.isNotEmpty) 'control-url': controlUrl,
-    if (exitNode.isNotEmpty) 'exit-node': exitNode,
-  };
-}
-
-String defaultTailscaleHostname(List<String> deviceNames) => deviceNames
-    .map(_dnsLabel)
-    .firstWhere((label) => label.contains(RegExp('[a-z]')), orElse: () => '');
-
-// `SanitizeLabel` of tailscale's util/dnsname/dnsname.go.
-String _dnsLabel(String name) => String.fromCharCodes(name.codeUnits.take(63))
-    .replaceAll(RegExp(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$'), '')
-    .replaceAll(RegExp('[ .@_]'), '-')
-    .replaceAll(RegExp('[^a-zA-Z0-9-]'), '')
-    .toLowerCase();
-
-@freezed
-abstract class Config with _$Config {
-  const factory Config({
-    int? currentProfileId,
-    @Default([]) List<HotKeyAction> hotKeyActions,
-    @JsonKey(fromJson: AppSettingProps.safeFromJson)
-    @Default(defaultAppSettingProps)
-    AppSettingProps appSettingProps,
-    DAVProps? davProps,
-    @Default(defaultNetworkProps) NetworkProps networkProps,
-    @Default(defaultVpnProps) VpnProps vpnProps,
-    @JsonKey(fromJson: ThemeProps.safeFromJson) required ThemeProps themeProps,
-    @Default(defaultProxiesStyleProps) ProxiesStyleProps proxiesStyleProps,
-    // A new key opens every window once at defaultWindowSize.
-    @Default(defaultWindowProps)
-    @JsonKey(name: 'windowGeometry')
-    WindowProps windowProps,
-    @Default(defaultClashConfig) PatchClashConfig patchClashConfig,
-    @Default([]) List<String> excludeSSIDs,
-    @Default(defaultTailscale) Tailscale tailscale,
-  }) = _Config;
-
-  factory Config.fromJson(Map<String, Object?> json) =>
-      decodeSalvaging('config', json, Config.strictFromJson);
-
-  factory Config.strictFromJson(Map<String, Object?> json) =>
-      _withLegacyOverrideDns(
-        _$ConfigFromJson(_withLegacyTestUrl(_withLegacyRouteMode(json))),
-        json,
-      );
-
-  factory Config.realFromJson(Map<String, Object?>? json) {
-    if (json == null) {
-      return Config(
-        themeProps: defaultThemeProps,
-        hotKeyActions: defaultHotKeyActions,
-        appSettingProps: AppSettingProps(
-          dashboardWidgets: platformDefaultDashboardWidgets,
-        ),
-        networkProps: NetworkProps(bypassDomain: platformDefaultBypassDomain),
-      );
-    }
-    return Config.fromJson(json);
-  }
-}
-
-const _legacyOverrideDnsKey = 'overrideDns';
-
-/// An off `overrideDns` left a profile's own DNS section alone.
-Config _withLegacyOverrideDns(Config config, Map<String, Object?> json) {
-  if (!json.containsKey(_legacyOverrideDnsKey)) {
-    return config;
-  }
-  final keys = json[_legacyOverrideDnsKey] == true
-      ? config.patchClashConfig.dnsOverrideKeys.intersection(
-          DnsOverrideKey.normalProfileKeys,
-        )
-      : <DnsOverrideKey>{};
-  return config.copyWith.patchClashConfig(dnsOverrideKeys: keys);
-}
-
-/// The test URL moved from the app settings into the general overrides.
-Map<String, Object?> _withLegacyTestUrl(Map<String, Object?> json) {
-  final app = json['appSettingProps'];
-  final testUrl = app is Map ? app['testUrl'] : null;
-  final clash = json['patchClashConfig'] ?? const <String, Object?>{};
-  if (testUrl is! String ||
-      testUrl.isEmpty ||
-      clash is! Map ||
-      clash.containsKey(GeneralOverrideKey.testUrl.path)) {
-    return json;
-  }
-  return {
-    ...json,
-    'patchClashConfig': {
-      ...Map<String, Object?>.from(clash),
-      GeneralOverrideKey.testUrl.path: testUrl,
-    },
-  };
-}
-
-Map<String, Object?> _withLegacyRouteMode(Map<String, Object?> json) {
-  final network = json['networkProps'];
-  if (network is! Map ||
-      !network.containsKey('routeMode') ||
-      network.containsKey('bypassPrivateRoute')) {
-    return json;
-  }
-  final bypassPrivate = network['routeMode'] == 'bypassPrivate';
-  final clash = json['patchClashConfig'];
-  final tun = clash is Map ? clash['tun'] : null;
-  return {
-    ...json,
-    'networkProps': {
-      ...Map<String, Object?>.from(network),
-      'bypassPrivateRoute': bypassPrivate,
-    },
-    if (bypassPrivate && clash is Map && tun is Map)
-      'patchClashConfig': {
-        ...Map<String, Object?>.from(clash),
-        'tun': {...Map<String, Object?>.from(tun), 'route-address': <String>[]},
-      },
-  };
-}
