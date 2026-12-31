@@ -55,6 +55,11 @@ Map<String, int> groupDelayRanks({
   required Map<String, String> selectedMap,
   required DelayMap delayMap,
 }) {
+  final unavailable = {
+    for (final group in groups)
+      for (final proxy in group.all)
+        if (proxy.unavailable != null) proxy.name,
+  };
   final ranks = <String, int>{};
   for (final group in groups) {
     final state = computeProxyDelayState(
@@ -63,6 +68,7 @@ Map<String, int> groupDelayRanks({
       groups: groups,
       selectedMap: selectedMap,
       delayMap: delayMap,
+      unavailable: unavailable,
     );
     ranks[group.name] = _delaySortRank(state.delay, isGroup: state.group);
   }
@@ -85,11 +91,16 @@ List<Proxy> fastSortProxiesByDelay({
   var sorted = true;
   var prevRank = 0;
   for (var i = 0; i < n; i++) {
-    final name = proxies[i].name;
+    final Proxy(:name, :unavailable) = proxies[i];
     // Mirrors getRealSelectedProxyState: non-empty leaf names set group=true.
     final rank =
         groupRanks[name] ??
-        _delaySortRank(currentDelayMap?[name] ?? 0, isGroup: name.isNotEmpty);
+        _delaySortRank(
+          unavailable != null
+              ? delayTimedOutValue
+              : currentDelayMap?[name] ?? 0,
+          isGroup: name.isNotEmpty,
+        );
     keys[i] = (rank << _indexBits) | i;
     if (i > 0 && rank < prevRank) {
       sorted = false;

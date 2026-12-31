@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
-import 'package:fl_clash/core/api/core_client.dart';
 import 'package:fl_clash/core/api/rpc_core_api.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -30,7 +29,6 @@ GroupInfo _group(
   testUrl: testUrl,
   hidden: hidden,
   icon: icon,
-  emptyFallback: '',
 );
 
 NodeInfo _node(String name, {String type = 'ss', String? provider}) =>
@@ -79,7 +77,7 @@ Future<List<Group>?> _build(
 /// The first update `proxy.watch` gives for an answer carrying [snapshot]
 /// byte for byte.
 Future<ProxyUpdate> _watched(String snapshot) async {
-  final channel = FakeFrameChannel()..connect();
+  final channel = FakeFrameChannel();
   final client = CoreClient(channel);
   addTearDown(() async {
     await client.close();
@@ -127,16 +125,16 @@ void main() {
             },
           ],
           'nodes': [
-            {'name': 'a', 'type': 'ss'},
+            {'name': 'a', 'type': 'ss', 'unavailable': 'no such plugin'},
           ],
         }),
       ),
     );
 
-    final groups = await _build(worker);
+    final group = (await _build(worker))!.single;
 
-    expect(groups!.single.name, 'G');
-    expect(groups.single.all.single.name, 'a');
+    expect((group.name, group.all.single.name), ('G', 'a'));
+    expect(group.all.single.unavailable, 'no such plugin');
   });
 
   test('the listing reaches the worker undecoded, and one it cannot read '
