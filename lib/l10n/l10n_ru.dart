@@ -949,6 +949,12 @@ class AppLocalizationsRu extends AppLocalizations {
       'Узнайте, какое правило сработает, через какой прокси пойдёт соединение и какие адреса будут получены';
 
   @override
+  String get lookupNoRecent => 'Нет подходящих недавних запросов';
+
+  @override
+  String get lookupNoRecentTip => 'Проверить всё равно можно';
+
+  @override
   String get lookupPaste => 'Вставить и проверить';
 
   @override

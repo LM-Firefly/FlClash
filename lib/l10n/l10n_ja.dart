@@ -908,6 +908,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lookupIdleTip => '一致するルール、経由するノード、解決されたアドレスを確認できます';
 
   @override
+  String get lookupNoRecent => '一致する最近のリクエストはありません';
+
+  @override
+  String get lookupNoRecentTip => 'そのまま照会できます';
+
+  @override
   String get lookupPaste => '貼り付けて照会';
 
   @override

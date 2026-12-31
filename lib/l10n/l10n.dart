@@ -1815,6 +1815,18 @@ abstract class AppLocalizations {
   /// **'See the rule it matches, the proxy it goes through and the addresses it resolves to'**
   String get lookupIdleTip;
 
+  /// No description provided for @lookupNoRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching recent requests'**
+  String get lookupNoRecent;
+
+  /// No description provided for @lookupNoRecentTip.
+  ///
+  /// In en, this message translates to:
+  /// **'You can still look it up'**
+  String get lookupNoRecentTip;
+
   /// No description provided for @lookupPaste.
   ///
   /// In en, this message translates to:

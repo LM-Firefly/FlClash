@@ -953,6 +953,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'See the rule it matches, the proxy it goes through and the addresses it resolves to';
 
   @override
+  String get lookupNoRecent => 'No matching recent requests';
+
+  @override
+  String get lookupNoRecentTip => 'You can still look it up';
+
+  @override
   String get lookupPaste => 'Paste and look up';
 
   @override

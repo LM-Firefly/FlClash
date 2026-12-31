@@ -310,6 +310,48 @@ void main() {
     expect(find.text('Tokyo'), findsNothing);
   });
 
+  testWidgets('text that matches no recent request says so', (tester) async {
+    await pumpLookup(tester, requests: ['a.test']);
+    await tester.enterText(field, 'b');
+    await tester.pumpAndSettle();
+    expect(find.text('a.test'), findsNothing);
+    expect(find.text(currentAppLocalizations.lookupNoRecent), findsOneWidget);
+
+    await tester.enterText(field, 'a');
+    await tester.pumpAndSettle();
+    expect(find.text('a.test'), findsOneWidget);
+    expect(find.text(currentAppLocalizations.lookupNoRecent), findsNothing);
+  });
+
+  testWidgets('edited text lists the recent requests, and the answer comes '
+      'back with the text it was for', (tester) async {
+    await pumpLookup(tester, requests: ['a.test']);
+    await lookUp(tester, 'video.example.com');
+    expect(find.text('Tokyo'), findsOneWidget);
+
+    await tester.enterText(field, 'a.t');
+    await tester.pumpAndSettle();
+    expect(find.text('a.test'), findsOneWidget);
+    expect(find.text('Tokyo'), findsNothing);
+
+    await tester.enterText(field, 'video.example.com');
+    await tester.pumpAndSettle();
+    expect(find.text('Tokyo'), findsOneWidget);
+    expect(find.text('a.test'), findsNothing);
+    verify(() => api.matchRule(any(), port: any(named: 'port'))).called(1);
+  });
+
+  testWidgets('clearing the field after a lookup focuses it', (tester) async {
+    await pumpLookup(tester);
+    await lookUp(tester, 'video.example.com');
+    bool focused() => tester.widget<EditableText>(field).focusNode.hasFocus;
+    expect(focused(), isFalse);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(focused(), isTrue);
+  });
+
   testWidgets('what names no host is refused without asking', (tester) async {
     await pumpLookup(tester);
     await lookUp(tester, 'not a domain');

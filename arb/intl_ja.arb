@@ -284,6 +284,8 @@
   "lookupHint": "ドメイン、IP または URL",
   "lookupIdle": "ドメインまたは IP を照会",
   "lookupIdleTip": "一致するルール、経由するノード、解決されたアドレスを確認できます",
+  "lookupNoRecent": "一致する最近のリクエストはありません",
+  "lookupNoRecentTip": "そのまま照会できます",
   "lookupPaste": "貼り付けて照会",
   "lookupInvalid": "照会できません",
   "lookupInvalidTip": "ドメイン、IP または URL を入力してください",

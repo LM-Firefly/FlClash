@@ -291,6 +291,8 @@
   "lookupHint": "Domain, IP or URL",
   "lookupIdle": "Look up a domain or IP",
   "lookupIdleTip": "See the rule it matches, the proxy it goes through and the addresses it resolves to",
+  "lookupNoRecent": "No matching recent requests",
+  "lookupNoRecentTip": "You can still look it up",
   "lookupPaste": "Paste and look up",
   "lookupInvalid": "Cannot look this up",
   "lookupInvalidTip": "Enter a domain, IP or URL",

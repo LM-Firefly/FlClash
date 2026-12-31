@@ -961,6 +961,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'Mira qué regla coincide, por qué proxy pasa y qué direcciones se obtienen';
 
   @override
+  String get lookupNoRecent => 'Ninguna solicitud reciente coincide';
+
+  @override
+  String get lookupNoRecentTip => 'Puedes consultarlo igualmente';
+
+  @override
   String get lookupPaste => 'Pegar y consultar';
 
   @override

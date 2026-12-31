@@ -909,6 +909,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lookupIdleTip => '일치하는 규칙, 거치는 노드, 확인된 주소를 볼 수 있습니다';
 
   @override
+  String get lookupNoRecent => '일치하는 최근 요청 없음';
+
+  @override
+  String get lookupNoRecentTip => '그대로 조회할 수 있습니다';
+
+  @override
   String get lookupPaste => '붙여넣고 조회';
 
   @override

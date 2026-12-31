@@ -284,6 +284,8 @@
   "lookupHint": "Dominio, IP o URL",
   "lookupIdle": "Consulta un dominio o una IP",
   "lookupIdleTip": "Mira qué regla coincide, por qué proxy pasa y qué direcciones se obtienen",
+  "lookupNoRecent": "Ninguna solicitud reciente coincide",
+  "lookupNoRecentTip": "Puedes consultarlo igualmente",
   "lookupPaste": "Pegar y consultar",
   "lookupInvalid": "No se puede consultar",
   "lookupInvalidTip": "Introduce un dominio, una IP o una URL",

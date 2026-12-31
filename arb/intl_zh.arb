@@ -284,6 +284,8 @@
   "lookupHint": "域名、IP 或网址",
   "lookupIdle": "查询域名或 IP",
   "lookupIdleTip": "查看它命中的规则、经过的节点和解析出的地址",
+  "lookupNoRecent": "最近请求中没有匹配项",
+  "lookupNoRecentTip": "仍可直接查询",
   "lookupPaste": "粘贴并查询",
   "lookupInvalid": "无法查询",
   "lookupInvalidTip": "请输入域名、IP 或网址",

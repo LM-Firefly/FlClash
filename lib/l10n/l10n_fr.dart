@@ -963,6 +963,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Voyez la règle appliquée, le proxy emprunté et les adresses obtenues';
 
   @override
+  String get lookupNoRecent => 'Aucune requête récente correspondante';
+
+  @override
+  String get lookupNoRecentTip => 'Vous pouvez quand même lancer la recherche';
+
+  @override
   String get lookupPaste => 'Coller et rechercher';
 
   @override

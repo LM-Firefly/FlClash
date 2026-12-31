@@ -902,6 +902,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lookupIdleTip => '查看它命中的规则、经过的节点和解析出的地址';
 
   @override
+  String get lookupNoRecent => '最近请求中没有匹配项';
+
+  @override
+  String get lookupNoRecentTip => '仍可直接查询';
+
+  @override
   String get lookupPaste => '粘贴并查询';
 
   @override

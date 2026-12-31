@@ -284,6 +284,8 @@
   "lookupHint": "도메인, IP 또는 URL",
   "lookupIdle": "도메인 또는 IP 조회",
   "lookupIdleTip": "일치하는 규칙, 거치는 노드, 확인된 주소를 볼 수 있습니다",
+  "lookupNoRecent": "일치하는 최근 요청 없음",
+  "lookupNoRecentTip": "그대로 조회할 수 있습니다",
   "lookupPaste": "붙여넣고 조회",
   "lookupInvalid": "조회할 수 없음",
   "lookupInvalidTip": "도메인, IP 또는 URL을 입력하세요",
