@@ -230,7 +230,7 @@ class _PingItemState extends ConsumerState<_PingItem> {
           .api
           .pingPeer(widget.address, timeout: _pingTimeout);
     } catch (e) {
-      error = compactError(e);
+      error = userFacingErrorMessage(e, currentAppLocalizations);
     }
     if (!mounted) {
       return;
@@ -251,7 +251,6 @@ class _PingItemState extends ConsumerState<_PingItem> {
     final path = switch (result.path) {
       MeshPath.direct => appLocalizations.direct,
       MeshPath.relay => appLocalizations.pingRelayed(result.via),
-      MeshPath.peer => appLocalizations.pingViaPeer(result.via),
     };
     return '$path ${result.latency.inMilliseconds} ms';
   }

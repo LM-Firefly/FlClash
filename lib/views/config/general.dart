@@ -5,7 +5,7 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/views/config/on_demand.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/views/config/user_agents.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -264,9 +264,21 @@ ConfigToggleItem _appSettingToggle({
 class GeneralView extends ConsumerWidget {
   const GeneralView({super.key});
 
-  List<Widget> _startupItems(AppLocalizations appLocalizations) {
+  List<Widget> _startupItems(
+    AppLocalizations appLocalizations,
+    Set<HostFeature> features, {
+    required bool canAutoLaunch,
+  }) {
     return [
-      if (system.isDesktop || system.isAndroid)
+      if (canAutoLaunch && system.isDesktop)
+        ConfigToggleItem(
+          title: (l) => l.autoLaunch,
+          selector: startsAtLoginProvider,
+          onChanged: (ref, value) => globalState.safeRun(
+            () => ref.read(startsAtLoginProvider.notifier).set(value),
+          ),
+        )
+      else if (canAutoLaunch)
         _appSettingToggle(
           title: (l) => l.autoLaunch,
           select: (state) => state.autoLaunch,
@@ -283,15 +295,12 @@ class GeneralView extends ConsumerWidget {
         select: (state) => state.autoRun,
         update: (state, value) => state.copyWith(autoRun: value),
       ),
-      ListItem.open(
-        title: Text(appLocalizations.onDemand),
-        widget: const OnDemandView(),
-      ),
-      _appSettingToggle(
-        title: (l) => l.minimizeOnExit,
-        select: (state) => state.minimizeOnExit,
-        update: (state, value) => state.copyWith(minimizeOnExit: value),
-      ),
+      if (features.contains(HostFeature.minimizeOnExit))
+        _appSettingToggle(
+          title: (l) => l.minimizeOnExit,
+          select: (state) => state.minimizeOnExit,
+          update: (state, value) => state.copyWith(minimizeOnExit: value),
+        ),
       if (system.isAndroid) ...[
         _appSettingToggle(
           title: (l) => l.exclude,
@@ -323,13 +332,11 @@ class GeneralView extends ConsumerWidget {
         title: (l) => l.externalController,
         select: (state) =>
             state.externalController == ExternalControllerStatus.open,
-        update: (state, value) => state
-            .copyWith(
-              externalController: value
-                  ? ExternalControllerStatus.open
-                  : ExternalControllerStatus.close,
-            )
-            .ensureControllerSecret(),
+        update: (state, value) => state.copyWith(
+          externalController: value
+              ? ExternalControllerStatus.open
+              : ExternalControllerStatus.close,
+        ),
       ),
       if (externalController) ...[
         const ExternalControllerSecretItem(),
@@ -348,7 +355,7 @@ class GeneralView extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _connectionItems() {
+  List<Widget> _connectionItems(Set<HostFeature> features) {
     return [
       const DelayTestTimeoutItem(),
       _appSettingToggle(
@@ -356,7 +363,7 @@ class GeneralView extends ConsumerWidget {
         select: (state) => state.trafficStatistics,
         update: (state, value) => state.copyWith(trafficStatistics: value),
       ),
-      const FindProcessItem(),
+      if (features.contains(HostFeature.processRules)) const FindProcessItem(),
       _appSettingToggle(
         title: (l) => l.autoCloseConnections,
         select: (state) => state.closeConnections,
@@ -410,6 +417,11 @@ class GeneralView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, ref) {
     final appLocalizations = context.appLocalizations;
+    final features = ref.watch(hostFeaturesProvider);
+    // Login items need macOS 13.
+    final canAutoLaunch = system.isMacOS
+        ? ref.watch(versionProvider) >= 13
+        : system.isDesktop || system.isAndroid;
     final authentication = ref.watch(
       networkSettingProvider.select((state) => state.authentication.enable),
     );
@@ -424,7 +436,11 @@ class GeneralView extends ConsumerWidget {
         children: [
           generateSection(
             title: appLocalizations.startupAndBackground,
-            items: _startupItems(appLocalizations),
+            items: _startupItems(
+              appLocalizations,
+              features,
+              canAutoLaunch: canAutoLaunch,
+            ),
             footer: appLocalizations.autoRunDesc,
           ),
           generateSection(
@@ -446,17 +462,16 @@ class GeneralView extends ConsumerWidget {
           ),
           generateSection(
             title: appLocalizations.connection,
-            items: _connectionItems(),
+            items: _connectionItems(features),
           ),
           OverrideSection(
-            title: appLocalizations.core,
+            title: appLocalizations.generalOverrideTitle,
             spec: _generalOverrideSpec,
             items: _coreItems(),
           ),
           generateSection(
             title: appLocalizations.logsAndDiagnostics,
             items: _logItems(),
-            footer: appLocalizations.logcatDesc,
             last: true,
           ),
         ],

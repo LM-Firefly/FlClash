@@ -137,15 +137,8 @@ ListOverrideField<ProfileTun> _numbersField(
     (tun, value) =>
         update(tun, [for (final item in value) int.parse(item.trim())]),
     itemMaxLength: '$max'.length,
-    itemValidator: (value, l) {
-      final number = int.tryParse(value?.trim() ?? '');
-      if (number == null) {
-        return l.numberTip(label(l));
-      }
-      return number < min || number > max
-          ? l.numberRangeTip(label(l), '$min', '$max')
-          : null;
-    },
+    itemValidator: (value, l) =>
+        numberError(l, value, label: label(l), min: min, max: max),
   );
 }
 

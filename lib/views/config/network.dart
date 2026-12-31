@@ -1,13 +1,12 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/mitm_network.dart';
-import 'package:fl_clash/core/desktop/privilege.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/views/config/override.dart';
@@ -88,7 +87,7 @@ class TUNItem extends ConsumerWidget {
       title: (l) => l.tun,
       selector: patchClashConfigProvider.select((s) => s.tun.enable),
       onChanged: (ref, value) =>
-          ref.read(setupActionProvider.notifier).setTun(value),
+          ref.read(systemActionProvider.notifier).setTun(value),
     );
   }
 }
@@ -352,13 +351,11 @@ class LoopbackItem extends StatelessWidget {
     return ListItem(
       title: Text(context.appLocalizations.loopback),
       onTap: () {
-        final win = windows;
+        final win = windowsElevation;
         if (win != null) {
-          unawaited(
-            win.runas(
-              '"${join(dirname(Platform.resolvedExecutable), "EnableLoopback.exe")}"',
-              '',
-            ),
+          win.run(
+            '"${join(dirname(Platform.resolvedExecutable), "EnableLoopback.exe")}"',
+            '',
           );
         }
       },
@@ -401,15 +398,13 @@ class _NumberItem extends ConsumerWidget {
       suffixText: isSeconds ? appLocalizations.seconds : null,
       maxLength: TextInputLimits.number,
       keyboardType: TextInputType.number,
-      validator: (value) {
-        final number = int.tryParse(value?.trim() ?? '');
-        if (number == null) {
-          return appLocalizations.numberTip(label);
-        }
-        return number < min || number > max
-            ? appLocalizations.numberRangeTip(label, '$min', '$max')
-            : null;
-      },
+      validator: (value) => numberError(
+        appLocalizations,
+        value,
+        label: label,
+        min: min,
+        max: max,
+      ),
       onChanged: (value) {
         if (value == null) {
           return;
@@ -556,24 +551,30 @@ class VpnSections extends ConsumerWidget {
     final authenticationEnable = ref.watch(
       networkSettingProvider.select((state) => state.authentication.enable),
     );
+    final httpProxy = ref
+        .watch(hostFeaturesProvider)
+        .contains(HostFeature.vpnHttpProxy);
     return SectionColumn(
       children: [
-        generateSection(items: const [VPNItem()]),
+        if (!system.hasTunnelExtension)
+          generateSection(items: const [VPNItem()]),
         generateSection(
           title: 'VPN',
-          items: const [
-            VpnSystemProxyItem(),
-            BypassDomainItem(),
-            AllowBypassItem(),
-            _VpnAddressItem(ipv6: false),
-            Ipv6Item(),
-            _VpnAddressItem(ipv6: true),
-            DNSHijackingItem(),
+          items: [
+            if (httpProxy) ...const [VpnSystemProxyItem(), BypassDomainItem()],
+            // VpnService.Builder.allowBypass has no counterpart in a tunnel extension.
+            if (!system.hasTunnelExtension) const AllowBypassItem(),
+            const _VpnAddressItem(ipv6: false),
+            const Ipv6Item(),
+            const _VpnAddressItem(ipv6: true),
+            const DNSHijackingItem(),
           ],
           footer: [
-            if (authenticationEnable)
-              appLocalizations.authenticationSystemProxyDesc,
-            appLocalizations.bypassDomainDesc,
+            if (httpProxy) ...[
+              if (authenticationEnable)
+                appLocalizations.authenticationSystemProxyDesc,
+              appLocalizations.bypassDomainDesc,
+            ],
             appLocalizations.vpnAddressHint,
           ].join('\n'),
         ),
@@ -620,7 +621,6 @@ class NetworkOptionsSection extends ConsumerWidget {
         isDesktop: system.isDesktop,
         isCustomInterfaceName: isCustomInterfaceName,
       ),
-      footer: system.isDesktop ? appLocalizations.tunDesc : null,
     );
   }
 }
@@ -632,7 +632,7 @@ class NetworkListView extends StatelessWidget {
   Widget build(BuildContext context) {
     return SectionsView(
       children: [
-        if (system.isAndroid) const VpnSections(),
+        if (system.isMobile) const VpnSections(),
         if (system.isDesktop) const SystemProxySection(),
         const NetworkOptionsSection(),
         TunSection(

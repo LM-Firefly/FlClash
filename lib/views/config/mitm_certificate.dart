@@ -3,12 +3,14 @@ import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/mitm_trust.dart';
+import 'package:fl_clash/common/mitm_trust_guided.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/providers/mitm_trust.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -27,13 +29,19 @@ Future<bool> ensureMitmCertificate(MitmCa ca, String title) async {
 String? mitmTrustLabel(
   AppLocalizations appLocalizations,
   AsyncValue<MitmTrustCheck> trust,
+  MitmTrustStore? store,
 ) {
   if (trust.hasError) {
     return appLocalizations.mitmTrustUnknown;
   }
   return switch (trust.value?.trust) {
     MitmTrust.ready => appLocalizations.mitmTrustReady,
-    MitmTrust.untrusted => appLocalizations.mitmTrustUntrusted,
+    MitmTrust.untrusted => switch (store) {
+      final GuidedMitmTrustStore guide => guide.untrustedLabel(
+        appLocalizations,
+      ),
+      _ => appLocalizations.mitmTrustUntrusted,
+    },
     MitmTrust.notInstalled => appLocalizations.mitmTrustNotInstalled,
     MitmTrust.notGenerated => appLocalizations.mitmTrustNotGenerated,
     null => null,
@@ -45,7 +53,11 @@ class MitmCertificateItem extends ConsumerWidget {
 
   final bool isAndroid;
 
-  Future<void> _open(BuildContext context, WidgetRef ref) async {
+  static Future<void> open(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isAndroid,
+  }) async {
     final appLocalizations = context.appLocalizations;
     final ca = ref.read(mitmCaProvider.notifier);
     final read = await globalState.safeRun(
@@ -75,7 +87,7 @@ class MitmCertificateItem extends ConsumerWidget {
     }
   }
 
-  Future<bool> _confirmGenerate(BuildContext context) async {
+  static Future<bool> _confirmGenerate(BuildContext context) async {
     final appLocalizations = context.appLocalizations;
     final confirmed = await dialogs.showMessage(
       title: appLocalizations.generateCertificate,
@@ -88,16 +100,21 @@ class MitmCertificateItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
-    final status = mitmTrustLabel(
-      appLocalizations,
-      ref.watch(mitmTrustStateProvider),
-    );
+    // What is shown starts no check while the Core is not connected.
+    ref.listen(mitmTrustStateProvider, (_, _) {});
+    final status = ref.watch(mitmRunStaleProvider)
+        ? appLocalizations.mitmRunStaleTip
+        : mitmTrustLabel(
+            appLocalizations,
+            ref.watch(shownMitmTrustProvider),
+            ref.watch(mitmTrustStoreProvider),
+          );
     return ListItem(
       leading: const GlyphIcon(AppGlyphs.certificate),
       title: Text(appLocalizations.certificate),
-      subtitle: status == null ? null : Text(status),
+      subtitle: Text(status ?? appLocalizations.mitmTrustNotGenerated),
       trailing: const GlyphIcon(Glyphs.chevronForward),
-      onTap: () => _open(context, ref),
+      onTap: () => open(context, ref, isAndroid: isAndroid),
     );
   }
 }
@@ -118,11 +135,34 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
 
   bool get isAndroid => widget.isAndroid;
 
+  GuidedMitmTrustStore? get _guide =>
+      switch (ref.read(mitmTrustStoreProvider)) {
+        final GuidedMitmTrustStore store => store,
+        _ => null,
+      };
+
   @override
   void initState() {
     super.initState();
     // The user may come back from installing the certificate in Settings.
-    _lifecycle = AppLifecycleListener(onResume: _checkTrust);
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(_checkReturned()),
+    );
+  }
+
+  Future<void> _checkReturned() async {
+    final before = ref.read(mitmTrustStateProvider).value?.trust;
+    await ref.read(mitmTrustStateProvider.notifier).refresh();
+    if (!mounted || _guide == null || before == null) {
+      return;
+    }
+    final after = ref.read(mitmTrustStateProvider).value?.trust;
+    if (before != MitmTrust.ready && after == MitmTrust.ready) {
+      dialogs.showBanner(
+        context.appLocalizations.installCertificateSuccess,
+        level: BannerLevel.success,
+      );
+    }
   }
 
   @override
@@ -145,7 +185,8 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
   }
 
   String? _certificateTip(
-    AppLocalizations appLocalizations, {
+    AppLocalizations appLocalizations,
+    MitmCertificate certificate, {
     required bool canTrust,
     required MitmTrustCheck? check,
   }) {
@@ -159,6 +200,9 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
     }
     if (check?.trust == MitmTrust.ready) {
       return null;
+    }
+    if (_guide case final guide?) {
+      return guide.remainingSteps(appLocalizations, certificate);
     }
     final lines = [
       if (check?.certutilInstall case final command?)
@@ -195,6 +239,7 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
   ) async {
     final appLocalizations = context.appLocalizations;
     final systemAction = ref.read(systemActionProvider.notifier);
+    final guide = _guide;
     final outcome = await globalState.loadingRun<MitmRemoveOutcome?>(
       ref.read(mitmTrustStateProvider.notifier).remove,
       tag: LoadingTag.mitm,
@@ -209,6 +254,8 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
           appLocalizations.removeCertificateSuccess,
           level: BannerLevel.success,
         );
+      case MitmRemoveOutcome.userStore when guide != null:
+        await _showRemoveSteps(guide, certificate);
       case MitmRemoveOutcome.userStore:
         final open = await dialogs.showMessage(
           title: appLocalizations.mitmRemoveInSettings,
@@ -239,6 +286,44 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
     }
   }
 
+  Future<void> _showRemoveSteps(
+    GuidedMitmTrustStore guide,
+    MitmCertificate certificate,
+  ) async {
+    final appLocalizations = context.appLocalizations;
+    final title = appLocalizations.mitmRemoveInSettings;
+    final message = TextSpan(
+      text: guide.removeSteps(appLocalizations, certificate),
+    );
+    final openPage = guide.openRemovePage(certificate);
+    if (openPage == null) {
+      await dialogs.showAlert(title: title, message: message);
+      return;
+    }
+    final open = await dialogs.showMessage(
+      title: title,
+      message: message,
+      confirmText: appLocalizations.openSettings,
+    );
+    if (open == true) {
+      await globalState.safeRun(openPage, title: title);
+    }
+  }
+
+  Future<bool> _confirmGuidedInstall(GuidedMitmTrustStore guide) async {
+    final appLocalizations = context.appLocalizations;
+    final ca = await ref.read(mitmCaProvider.future);
+    if (ca == null) {
+      return false;
+    }
+    final confirmed = await dialogs.showMessage(
+      title: appLocalizations.installCertificate,
+      message: TextSpan(text: guide.installSteps(appLocalizations, ca)),
+      confirmText: appLocalizations.installCertificate,
+    );
+    return confirmed == true;
+  }
+
   Future<bool> _confirmAndroidInstall(
     BuildContext context,
     WidgetRef ref,
@@ -261,9 +346,14 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
   Future<void> _install(
     BuildContext context,
     WidgetRef ref, {
-    bool confirm = true,
+    bool androidConfirmed = false,
   }) async {
-    if (isAndroid && confirm && !await _confirmAndroidInstall(context, ref)) {
+    if (isAndroid &&
+        !androidConfirmed &&
+        !await _confirmAndroidInstall(context, ref)) {
+      return;
+    }
+    if (_guide case final guide? when !await _confirmGuidedInstall(guide)) {
       return;
     }
     if (!context.mounted) {
@@ -311,8 +401,32 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
         if (open == true) {
           await systemAction.openCertificateSettings();
         }
-      case MitmInstallOutcome.installed || MitmInstallOutcome.prompted || null:
+      case MitmInstallOutcome.prompted:
+        if (_guide case final guide?) {
+          await _followUp(guide);
+        }
+      case MitmInstallOutcome.installed || null:
         break;
+    }
+  }
+
+  Future<void> _followUp(GuidedMitmTrustStore guide) async {
+    final appLocalizations = context.appLocalizations;
+    final ca = ref.read(mitmCaProvider).value;
+    final next = ca == null ? null : guide.followUp(appLocalizations, ca);
+    if (next == null) {
+      return;
+    }
+    final open = await dialogs.showMessage(
+      title: appLocalizations.installCertificate,
+      message: TextSpan(text: next.message),
+      confirmText: appLocalizations.openSettings,
+    );
+    if (open == true) {
+      await globalState.safeRun(
+        next.openSettings,
+        title: appLocalizations.installCertificate,
+      );
     }
   }
 
@@ -388,14 +502,18 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
         }
         return;
       }
-      await dialogs.showAlert(
-        message: TextSpan(
-          text: appLocalizations.mitmOldCertificateLeftTip(old.subject),
-        ),
-      );
+      if (_guide case final guide?) {
+        await _showRemoveSteps(guide, old);
+      } else {
+        await dialogs.showAlert(
+          message: TextSpan(
+            text: appLocalizations.mitmOldCertificateLeftTip(old.subject),
+          ),
+        );
+      }
     }
     if (canTrust && (!isAndroid || systemStore) && context.mounted) {
-      await _install(context, ref, confirm: false);
+      await _install(context, ref, androidConfirmed: true);
     }
   }
 
@@ -415,7 +533,7 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
     return ListItem(
       title: Text(appLocalizations.status),
       trailing: Text(
-        mitmTrustLabel(appLocalizations, trust) ??
+        mitmTrustLabel(appLocalizations, trust, _guide) ??
             appLocalizations.mitmTrustChecking,
         style: context.listValueStyle.copyWith(color: color),
       ),
@@ -448,7 +566,12 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
           _ => false,
         };
     return [
-      generateSection(items: [_status(context, trust)]),
+      generateSection(
+        items: [_status(context, trust)],
+        footer: ref.watch(mitmRunStaleProvider)
+            ? appLocalizations.mitmRunStaleTip
+            : null,
+      ),
       generateSection(
         items: [
           ListItem(
@@ -494,6 +617,7 @@ class _MitmCertificateSheetState extends ConsumerState<MitmCertificateSheet>
         ],
         footer: _certificateTip(
           appLocalizations,
+          certificate,
           canTrust: canTrust,
           check: trust.value,
         ),
