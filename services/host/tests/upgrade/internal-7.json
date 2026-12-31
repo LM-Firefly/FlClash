@@ -1,0 +1,292 @@
+{
+ "version": 30,
+ "schema": {
+  "index idx_proxy_groups_profile_order": "CREATE INDEX idx_proxy_groups_profile_order ON proxy_groups (profile_id, \"order\")",
+  "index idx_rule_target": "CREATE INDEX idx_rule_target ON rules (rule_target)",
+  "index idx_rules_profile_order": "CREATE INDEX idx_rules_profile_order ON rules (profile_id, \"order\")",
+  "index last_accessed_url": "CREATE INDEX last_accessed_url ON icon_records (last_accessed, url)",
+  "table clash_providers": "CREATE TABLE \"clash_providers\" (\"id\" INTEGER NOT NULL, \"kind\" TEXT NOT NULL, \"label\" TEXT NOT NULL, \"url\" TEXT NOT NULL, \"behavior\" TEXT NULL, \"format\" TEXT NULL, \"order\" INTEGER NULL, PRIMARY KEY (\"id\"))",
+  "table custom_proxies": "CREATE TABLE \"custom_proxies\" (\"id\" INTEGER NOT NULL, \"definition\" TEXT NOT NULL, \"order\" TEXT NULL, \"empty_options\" TEXT NULL, PRIMARY KEY (\"id\"))",
+  "table disabled_rules": "CREATE TABLE \"disabled_rules\" (\"profile_id\" INTEGER NOT NULL REFERENCES profiles (id) ON DELETE CASCADE, \"rule_id\" INTEGER NOT NULL REFERENCES rules (id) ON DELETE CASCADE, PRIMARY KEY (\"profile_id\", \"rule_id\"))",
+  "table icon_records": "CREATE TABLE \"icon_records\" (\"url\" TEXT NOT NULL, \"last_accessed\" INTEGER NOT NULL, PRIMARY KEY (\"url\"))",
+  "table icon_sets": "CREATE TABLE \"icon_sets\" (\"id\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"url\" TEXT NOT NULL, \"icons\" TEXT NOT NULL, \"last_update_time\" INTEGER NULL, \"order\" INTEGER NULL, PRIMARY KEY (\"id\"))",
+  "table ip_qualities": "CREATE TABLE \"ip_qualities\" (\"ip\" TEXT NOT NULL, \"quality\" TEXT NOT NULL, \"checked_at\" INTEGER NOT NULL, PRIMARY KEY (\"ip\"))",
+  "table mitm_modules": "CREATE TABLE \"mitm_modules\" (\"id\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT NOT NULL DEFAULT '', \"url\" TEXT NULL, \"enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"enabled\" IN (0, 1)), \"order\" INTEGER NULL, \"arguments\" TEXT NOT NULL DEFAULT '{}', \"resources\" TEXT NOT NULL DEFAULT '{}', \"system\" TEXT NULL, \"scripts\" INTEGER NOT NULL DEFAULT 0, \"asks_consent\" INTEGER NOT NULL DEFAULT 0 CHECK (\"asks_consent\" IN (0, 1)), \"accepted\" INTEGER NULL CHECK (\"accepted\" IN (0, 1)), \"last_update_time\" INTEGER NOT NULL, \"user_agent\" TEXT NULL, \"icon\" TEXT NULL, PRIMARY KEY (\"id\"))",
+  "table profiles": "CREATE TABLE \"profiles\" (\"id\" INTEGER NOT NULL, \"type\" TEXT NOT NULL, \"label\" TEXT NOT NULL, \"current_group_name\" TEXT NULL, \"url\" TEXT NOT NULL, \"age_secret_key\" TEXT NULL, \"last_update_date\" INTEGER NULL, \"extend_type\" TEXT NOT NULL, \"script_id\" INTEGER NULL, \"match_target\" TEXT NULL, \"exit_targets\" TEXT NULL, \"auto_update_duration_millis\" INTEGER NOT NULL, \"subscription_info\" TEXT NULL, \"auto_update\" INTEGER NOT NULL CHECK (\"auto_update\" IN (0, 1)), \"trust_inbounds\" INTEGER NOT NULL DEFAULT 0 CHECK (\"trust_inbounds\" IN (0, 1)), \"selected_map\" TEXT NOT NULL, \"unfold_set\" TEXT NOT NULL, \"order\" INTEGER NULL, \"overrides\" TEXT NULL, PRIMARY KEY (\"id\"))",
+  "table proxy_dialers": "CREATE TABLE \"proxy_dialers\" (\"profile_id\" INTEGER NOT NULL REFERENCES profiles (id) ON DELETE CASCADE, \"proxy_id\" INTEGER NOT NULL REFERENCES custom_proxies (id) ON DELETE CASCADE, \"target\" TEXT NOT NULL, PRIMARY KEY (\"profile_id\", \"proxy_id\"))",
+  "table proxy_groups": "CREATE TABLE \"proxy_groups\" (\"id\" INTEGER NOT NULL, \"profile_id\" INTEGER NOT NULL REFERENCES profiles (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"type\" TEXT NOT NULL, \"proxies\" TEXT NULL, \"use\" TEXT NULL, \"definition\" TEXT NOT NULL DEFAULT '{}', \"order\" TEXT NULL, PRIMARY KEY (\"id\"))",
+  "table rules": "CREATE TABLE \"rules\" (\"id\" INTEGER NOT NULL, \"profile_id\" INTEGER NULL REFERENCES profiles (id) ON DELETE CASCADE, \"rule_action\" TEXT NOT NULL, \"content\" TEXT NULL, \"rule_target\" TEXT NULL, \"rule_provider\" TEXT NULL, \"sub_rule\" TEXT NULL, \"no_resolve\" INTEGER NOT NULL DEFAULT 0 CHECK (\"no_resolve\" IN (0, 1)), \"src\" INTEGER NOT NULL DEFAULT 0 CHECK (\"src\" IN (0, 1)), \"order\" TEXT NULL, \"custom_exit\" INTEGER NOT NULL DEFAULT 0 CHECK (\"custom_exit\" IN (0, 1)), PRIMARY KEY (\"id\"))",
+  "table scripts": "CREATE TABLE \"scripts\" (\"id\" INTEGER NOT NULL, \"label\" TEXT NOT NULL, \"last_update_time\" INTEGER NOT NULL, PRIMARY KEY (\"id\"))"
+ },
+ "rows": {
+  "clash_providers": [
+   {
+    "id": 1,
+    "kind": "rule",
+    "label": "Ads",
+    "url": "https://example.com/ads.yaml",
+    "behavior": "domain",
+    "format": "yaml",
+    "order": 1
+   },
+   {
+    "id": 2,
+    "kind": "proxy",
+    "label": "Nodes",
+    "url": "https://example.com/n",
+    "behavior": null,
+    "format": null,
+    "order": null
+   },
+   {
+    "id": 3,
+    "kind": "rule",
+    "label": "Local",
+    "url": "",
+    "behavior": null,
+    "format": null,
+    "order": 0
+   }
+  ],
+  "custom_proxies": [],
+  "disabled_rules": [
+   {
+    "profile_id": 1,
+    "rule_id": 10
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 10
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 11
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 12
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 13
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 14
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 15
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 10
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 11
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 12
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 13
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 14
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 15
+   }
+  ],
+  "icon_records": [
+   {
+    "url": "data:image/png;base64,AA==",
+    "last_accessed": 1760000000001
+   },
+   {
+    "url": "https://example.com/a.png",
+    "last_accessed": 1760000000000
+   }
+  ],
+  "icon_sets": [],
+  "ip_qualities": [],
+  "mitm_modules": [],
+  "profiles": [
+   {
+    "id": 1,
+    "type": "url",
+    "label": "Sub",
+    "current_group_name": null,
+    "url": "https://example.com/sub",
+    "age_secret_key": null,
+    "last_update_date": 1760000000,
+    "extend_type": "standard",
+    "script_id": null,
+    "match_target": null,
+    "exit_targets": null,
+    "auto_update_duration_millis": 86400000,
+    "subscription_info": "{\"upload\":1,\"download\":2,\"total\":3,\"expire\":4}",
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": "{\"Select\":\"HK\"}",
+    "unfold_set": "[\"Select\"]",
+    "order": 1,
+    "overrides": null
+   },
+   {
+    "id": 2,
+    "type": "file",
+    "label": "File",
+    "current_group_name": null,
+    "url": "",
+    "age_secret_key": null,
+    "last_update_date": null,
+    "extend_type": "script",
+    "script_id": 5,
+    "match_target": null,
+    "exit_targets": null,
+    "auto_update_duration_millis": 86400000,
+    "subscription_info": null,
+    "auto_update": 0,
+    "trust_inbounds": 0,
+    "selected_map": "{}",
+    "unfold_set": "[]",
+    "order": 0,
+    "overrides": null
+   },
+   {
+    "id": 3,
+    "type": "url",
+    "label": "Gone script",
+    "current_group_name": null,
+    "url": "https://example.com/b",
+    "age_secret_key": null,
+    "last_update_date": 1760000001,
+    "extend_type": "standard",
+    "script_id": null,
+    "match_target": null,
+    "exit_targets": null,
+    "auto_update_duration_millis": 3600000,
+    "subscription_info": null,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": "{}",
+    "unfold_set": "[]",
+    "order": null,
+    "overrides": null
+   }
+  ],
+  "proxy_dialers": [],
+  "proxy_groups": [],
+  "rules": [
+   {
+    "id": 10,
+    "profile_id": null,
+    "rule_action": "DOMAIN_SUFFIX",
+    "content": "example.com",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a010",
+    "custom_exit": 0
+   },
+   {
+    "id": 11,
+    "profile_id": null,
+    "rule_action": "IP_CIDR",
+    "content": "10.0.0.0/8",
+    "rule_target": "REJECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 1,
+    "src": 1,
+    "order": "a011",
+    "custom_exit": 0
+   },
+   {
+    "id": 12,
+    "profile_id": null,
+    "rule_action": "RULE_SET",
+    "content": null,
+    "rule_target": "REJECT",
+    "rule_provider": "ads",
+    "sub_rule": null,
+    "no_resolve": 1,
+    "src": 0,
+    "order": "a012",
+    "custom_exit": 0
+   },
+   {
+    "id": 13,
+    "profile_id": null,
+    "rule_action": "MATCH",
+    "content": null,
+    "rule_target": "Proxy",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a013",
+    "custom_exit": 0
+   },
+   {
+    "id": 14,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "placeholder.example",
+    "rule_target": " match ",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a014",
+    "custom_exit": 1
+   },
+   {
+    "id": 15,
+    "profile_id": null,
+    "rule_action": "SUB_RULE",
+    "content": "(NETWORK,tcp)",
+    "rule_target": "MATCH",
+    "rule_provider": null,
+    "sub_rule": "sub",
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a015",
+    "custom_exit": 0
+   },
+   {
+    "id": 30,
+    "profile_id": 2,
+    "rule_action": "DOMAIN",
+    "content": "added.example",
+    "rule_target": "MATCH",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": null,
+    "custom_exit": 1
+   }
+  ],
+  "scripts": [
+   {
+    "id": 4,
+    "label": "Unused",
+    "last_update_time": 1760000001
+   },
+   {
+    "id": 5,
+    "label": "Script",
+    "last_update_time": 1760000000
+   }
+  ]
+ }
+}

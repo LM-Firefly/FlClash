@@ -1,0 +1,872 @@
+[
+ {
+  "name": "nothing of the user's own",
+  "given": {},
+  "found from": [
+   {},
+   {},
+   {},
+   {},
+   {},
+   {},
+   {},
+   {},
+   {},
+   {}
+  ]
+ },
+ {
+  "name": "a theme of the user's own",
+  "given": {
+   "themeProps": {
+    "primaryColor": 4294916912,
+    "primaryColors": [
+     4278221567,
+     4289680094,
+     4294916912,
+     4294916156,
+     4286141768
+    ],
+    "colorStyle": "monochrome",
+    "sidebarBlur": true,
+    "liquidGlass": "standard"
+   },
+   "appSettingProps": {
+    "statusCardStyle": "classic"
+   }
+  },
+  "found from": [
+   {
+    "/themeProps/liquidGlass": "ultra"
+   },
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4278221567,
+     4291506400,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/liquidGlass": "ultra"
+   },
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4278221567,
+     4291506400,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/liquidGlass": "standard"
+   },
+   {
+    "/themeProps/primaryColor": 4294916912,
+    "/themeProps/primaryColors": [
+     4294199367,
+     4278221567,
+     4289680094,
+     4294916912,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/liquidGlass": "standard"
+   },
+   {
+    "/themeProps/primaryColor": 4294916912,
+    "/themeProps/primaryColors": [
+     4294199367,
+     4278221567,
+     4289680094,
+     4294916912,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/sidebarBlur": true,
+    "/themeProps/liquidGlass": "standard"
+   },
+   {
+    "/themeProps/primaryColor": 4294916912,
+    "/themeProps/primaryColors": [
+     4294199367,
+     4278221567,
+     4289680094,
+     4294916912,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/sidebarBlur": true,
+    "/themeProps/liquidGlass": "standard"
+   },
+   {
+    "/themeProps/primaryColor": 4294916912,
+    "/themeProps/primaryColors": [
+     4278221567,
+     4289680094,
+     4294916912,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/sidebarBlur": true,
+    "/themeProps/liquidGlass": "standard"
+   },
+   {
+    "/appSettingProps/statusCardStyle": "classic",
+    "/themeProps/primaryColor": 4294916912,
+    "/themeProps/primaryColors": [
+     4278221567,
+     4289680094,
+     4294916912,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/sidebarBlur": true,
+    "/themeProps/liquidGlass": "standard"
+   },
+   {
+    "/appSettingProps/statusCardStyle": "classic",
+    "/themeProps/primaryColor": 4294916912,
+    "/themeProps/primaryColors": [
+     4278221567,
+     4289680094,
+     4294916912,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/sidebarBlur": true,
+    "/themeProps/liquidGlass": "standard"
+   },
+   {
+    "/appSettingProps/statusCardStyle": "classic",
+    "/themeProps/primaryColor": 4294916912,
+    "/themeProps/primaryColors": [
+     4278221567,
+     4289680094,
+     4294916912,
+     4294916156,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/sidebarBlur": true,
+    "/themeProps/liquidGlass": "standard"
+   }
+  ]
+ },
+ {
+  "name": "the former default colors",
+  "given": {
+   "themeProps": {
+    "primaryColor": 4278221567,
+    "primaryColors": [
+     4278221567,
+     4291506400,
+     4294913365,
+     4294916156,
+     4294937896,
+     4294953984,
+     4281648985,
+     4287532691
+    ]
+   }
+  },
+  "found from": [
+   {},
+   {},
+   {},
+   {},
+   {},
+   {},
+   {
+    "/themeProps/primaryColor": 4278221567,
+    "/themeProps/primaryColors": [
+     4278221567,
+     4291506400,
+     4294913365,
+     4294937896,
+     4294953984,
+     4281648985,
+     4287532691
+    ]
+   },
+   {
+    "/themeProps/primaryColor": 4278221567,
+    "/themeProps/primaryColors": [
+     4278221567,
+     4291506400,
+     4294913365,
+     4294937896,
+     4294953984,
+     4281648985,
+     4287532691
+    ]
+   },
+   {
+    "/themeProps/primaryColor": 4278221567,
+    "/themeProps/primaryColors": [
+     4278221567,
+     4291506400,
+     4294913365,
+     4294937896,
+     4294953984,
+     4281648985,
+     4287532691
+    ]
+   },
+   {
+    "/themeProps/primaryColor": 4278221567,
+    "/themeProps/primaryColors": [
+     4278221567,
+     4291506400,
+     4294913365,
+     4294916156,
+     4294937896,
+     4294953984,
+     4281648985,
+     4287532691
+    ]
+   }
+  ]
+ },
+ {
+  "name": "the former icon color",
+  "given": {
+   "themeProps": {
+    "primaryColor": 4293938451,
+    "primaryColors": [
+     4293938451,
+     4278221567,
+     4291506400,
+     4294913365,
+     4294916156,
+     4294937896,
+     4294953984,
+     4281648985,
+     4287532691
+    ]
+   }
+  },
+  "found from": [
+   {},
+   {},
+   {},
+   {},
+   {},
+   {},
+   {},
+   {},
+   {
+    "/themeProps/primaryColor": 4293938451,
+    "/themeProps/primaryColors": [
+     4293938451,
+     4278221567,
+     4291506400,
+     4294913365,
+     4294937896,
+     4294953984,
+     4281648985,
+     4287532691
+    ]
+   },
+   {
+    "/themeProps/primaryColor": 4293938451,
+    "/themeProps/primaryColors": [
+     4293938451,
+     4278221567,
+     4291506400,
+     4294913365,
+     4294916156,
+     4294937896,
+     4294953984,
+     4281648985,
+     4287532691
+    ]
+   }
+  ]
+ },
+ {
+  "name": "the red that was dropped",
+  "given": {
+   "themeProps": {
+    "primaryColor": 4294916156,
+    "primaryColors": [
+     4294916156,
+     4286141768
+    ]
+   }
+  },
+  "found from": [
+   {},
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4286141768
+    ]
+   },
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4286141768
+    ]
+   },
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4286141768
+    ]
+   },
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4286141768
+    ]
+   },
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4286141768
+    ]
+   },
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4286141768
+    ]
+   },
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4286141768
+    ]
+   },
+   {
+    "/themeProps/primaryColors": [
+     4294199367,
+     4286141768
+    ]
+   },
+   {
+    "/themeProps/primaryColor": 4294916156,
+    "/themeProps/primaryColors": [
+     4294916156,
+     4286141768
+    ]
+   }
+  ]
+ },
+ {
+  "name": "no color",
+  "given": {
+   "themeProps": {
+    "primaryColor": null,
+    "primaryColors": []
+   }
+  },
+  "found from": [
+   {},
+   {
+    "/themeProps/primaryColor": null,
+    "/themeProps/primaryColors": [
+     4294199367
+    ]
+   },
+   {
+    "/themeProps/primaryColor": null,
+    "/themeProps/primaryColors": [
+     4294199367
+    ]
+   },
+   {
+    "/themeProps/primaryColor": null,
+    "/themeProps/primaryColors": [
+     4294199367
+    ]
+   },
+   {
+    "/themeProps/primaryColor": null,
+    "/themeProps/primaryColors": [
+     4294199367
+    ]
+   },
+   {
+    "/themeProps/primaryColor": null,
+    "/themeProps/primaryColors": [
+     4294199367
+    ]
+   },
+   {
+    "/themeProps/primaryColor": null,
+    "/themeProps/primaryColors": []
+   },
+   {
+    "/themeProps/primaryColor": null,
+    "/themeProps/primaryColors": []
+   },
+   {
+    "/themeProps/primaryColor": null,
+    "/themeProps/primaryColors": []
+   },
+   {
+    "/themeProps/primaryColor": null,
+    "/themeProps/primaryColors": []
+   }
+  ]
+ },
+ {
+  "name": "the former default hosts",
+  "given": {
+   "networkProps": {
+    "bypassDomain": [
+     "10.*",
+     "172.2*",
+     "172.21.*",
+     "own.example"
+    ]
+   },
+   "patchClashConfig": {
+    "dns": {
+     "fake-ip-filter": [
+      "dns.msftnsci.com",
+      "www.msftnsci.com",
+      "www.msftncsi.com"
+     ]
+    }
+   }
+  },
+  "found from": [
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.20.*",
+     "172.22.*",
+     "172.23.*",
+     "172.24.*",
+     "172.25.*",
+     "172.26.*",
+     "172.27.*",
+     "172.28.*",
+     "172.29.*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftncsi.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.20.*",
+     "172.22.*",
+     "172.23.*",
+     "172.24.*",
+     "172.25.*",
+     "172.26.*",
+     "172.27.*",
+     "172.28.*",
+     "172.29.*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftncsi.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.20.*",
+     "172.22.*",
+     "172.23.*",
+     "172.24.*",
+     "172.25.*",
+     "172.26.*",
+     "172.27.*",
+     "172.28.*",
+     "172.29.*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftncsi.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.20.*",
+     "172.22.*",
+     "172.23.*",
+     "172.24.*",
+     "172.25.*",
+     "172.26.*",
+     "172.27.*",
+     "172.28.*",
+     "172.29.*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftncsi.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.20.*",
+     "172.22.*",
+     "172.23.*",
+     "172.24.*",
+     "172.25.*",
+     "172.26.*",
+     "172.27.*",
+     "172.28.*",
+     "172.29.*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftncsi.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.2*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftnsci.com",
+     "www.msftnsci.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.2*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftnsci.com",
+     "www.msftnsci.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.2*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftnsci.com",
+     "www.msftnsci.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.2*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftnsci.com",
+     "www.msftnsci.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   {
+    "/networkProps/bypassDomain": [
+     "10.*",
+     "172.2*",
+     "172.21.*",
+     "own.example"
+    ],
+    "/patchClashConfig/dns/fake-ip-filter": [
+     "dns.msftnsci.com",
+     "www.msftnsci.com",
+     "www.msftncsi.com"
+    ],
+    "/patchClashConfig/dns-override-keys": [
+     "enable",
+     "listen",
+     "use-hosts",
+     "use-system-hosts",
+     "ipv6",
+     "respect-rules",
+     "prefer-h3",
+     "enhanced-mode",
+     "fake-ip-range",
+     "fake-ip-filter",
+     "default-nameserver",
+     "nameserver-policy",
+     "nameserver",
+     "fallback",
+     "proxy-server-nameserver",
+     "fallback-filter.geoip",
+     "fallback-filter.geoip-code",
+     "fallback-filter.geosite",
+     "fallback-filter.ipcidr",
+     "fallback-filter.domain"
+    ],
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   }
+  ]
+ }
+]

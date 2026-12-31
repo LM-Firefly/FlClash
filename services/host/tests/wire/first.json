@@ -1,0 +1,471 @@
+{
+  "rev": 6,
+  "topics": {
+    "app_update": {
+      "state": "idle",
+      "installable": true,
+      "failure": null
+    },
+    "appSettingProps": {
+      "locale": null,
+      "dashboardWidgets": [
+        "currentOutbound",
+        "networkSpeed",
+        "outboundMode",
+        "vpnButton",
+        "networkTakeover",
+        "intranetIp",
+        "serviceStatus",
+        "profiles",
+        "proxyGroups",
+        "connectionStats"
+      ],
+      "dashboardSlots": [
+        "intranetIp",
+        "profiles",
+        "serviceStatus",
+        "memoryInfo"
+      ],
+      "dashboardSwitches": [
+        "systemProxy",
+        "tun"
+      ],
+      "statusCardStyle": "bloom",
+      "statusCardExitAddress": true,
+      "memoryTrend": false,
+      "onlyStatisticsProxy": false,
+      "trafficStatistics": true,
+      "showNotificationStopAction": true,
+      "autoLaunch": false,
+      "silentLaunch": false,
+      "autoRun": false,
+      "openLogs": false,
+      "closeConnections": true,
+      "delayTestTimeout": 8000,
+      "tabAnimation": "fade",
+      "floatingNavigationBar": true,
+      "autoCheckUpdate": true,
+      "updateChannel": "stable",
+      "sidebarExpanded": true,
+      "acceptedDisclaimerVersion": 0,
+      "minimizeOnExit": true,
+      "hidden": false,
+      "developerMode": false,
+      "showTrayTitle": true,
+      "monochromeTrayIcon": true,
+      "checkCertificate": true,
+      "userAgents": [
+        "clash-verge/v2.4.2",
+        "ClashforWindows/0.19.23"
+      ],
+      "filters": [
+        {
+          "label": "Hong Kong",
+          "regex": "(?i)🇭🇰|港|(?<![a-z])hk(?![a-z])|hong\\s*kong"
+        },
+        {
+          "label": "Taiwan",
+          "regex": "(?i)🇹🇼|台湾|台灣|台北|新北|彰化|(?<![a-z])tw(?![a-z])|taiwan"
+        },
+        {
+          "label": "Japan",
+          "regex": "(?i)🇯🇵|日本|东京|東京|大阪|埼玉|(?<![a-z])jp(?![a-z])|japan|tokyo|osaka"
+        },
+        {
+          "label": "Singapore",
+          "regex": "(?i)🇸🇬|新加坡|狮城|獅城|(?<![a-z])sg(?![a-z])|singapore"
+        },
+        {
+          "label": "United States",
+          "regex": "(?i)🇺🇸|美国|美國|美西|美东|美東|洛杉矶|圣何塞|西雅图|硅谷|纽约|(?<![a-z])usa?(?![a-z])|united\\s*states"
+        },
+        {
+          "label": "South Korea",
+          "regex": "(?i)🇰🇷|韩国|韓國|首尔|首爾|(?<![a-z])kr(?![a-z])|korea|seoul"
+        },
+        {
+          "label": "United Kingdom",
+          "regex": "(?i)🇬🇧|英国|英國|伦敦|倫敦|(?<![a-z])(uk|gb)(?![a-z])|united\\s*kingdom|britain|london"
+        },
+        {
+          "label": "Remaining Traffic",
+          "regex": "(?i)剩余|剩餘|已用|流量\\s*[:：]|traffic|remaining"
+        },
+        {
+          "label": "Expiry Date",
+          "regex": "(?i)到期|过期|過期|有效期|expir"
+        },
+        {
+          "label": "Traffic Reset",
+          "regex": "(?i)重置|reset"
+        },
+        {
+          "label": "Website & Notices",
+          "regex": "(?i)官网|官網|网址|網址|域名|公告|套餐|客服|群组|群組|频道|頻道|website|telegram|(?<![a-z])tg(?![a-z])"
+        }
+      ],
+      "hideIp": false,
+      "editorLineWrap": false,
+      "editorFontSize": "standard",
+      "serviceOrder": [],
+      "disabledServices": [],
+      "tableColumnWidths": {},
+      "usagePeriod": "day",
+      "requestsView": {
+        "segment": "connections",
+        "filters": {}
+      }
+    },
+    "autostart": null,
+    "currentProfileId": null,
+    "davProps": null,
+    "hotKeyActions": [
+      {
+        "action": "view",
+        "key": 458777,
+        "modifiers": [
+          "control",
+          "alt"
+        ]
+      },
+      {
+        "action": "start",
+        "key": 458774,
+        "modifiers": [
+          "control",
+          "alt"
+        ]
+      },
+      {
+        "action": "mode",
+        "key": 458768,
+        "modifiers": [
+          "control",
+          "alt"
+        ]
+      },
+      {
+        "action": "proxy",
+        "key": 458771,
+        "modifiers": [
+          "control",
+          "alt"
+        ]
+      },
+      {
+        "action": "delayTest",
+        "key": 458759,
+        "modifiers": [
+          "control",
+          "alt"
+        ]
+      }
+    ],
+    "hotkeys": {},
+    "mcp": {
+      "enable": false,
+      "port": 9191,
+      "allowLan": false,
+      "token": "",
+      "allowEditing": false
+    },
+    "mcp_fault": null,
+    "network": null,
+    "networkProps": {
+      "systemProxy": true,
+      "bypassDomain": [
+        "*zhihu.com",
+        "*zhimg.com",
+        "*jd.com",
+        "100ime-iat-api.xfyun.cn",
+        "*360buyimg.com",
+        "localhost",
+        "*.local",
+        "127.*",
+        "10.*",
+        "172.16.*",
+        "172.17.*",
+        "172.18.*",
+        "172.19.*",
+        "172.20.*",
+        "172.21.*",
+        "172.22.*",
+        "172.23.*",
+        "172.24.*",
+        "172.25.*",
+        "172.26.*",
+        "172.27.*",
+        "172.28.*",
+        "172.29.*",
+        "172.30.*",
+        "172.31.*",
+        "192.168.*"
+      ],
+      "pacMode": false,
+      "pacScript": "function FindProxyForURL(url, host) {\n  if (isPlainHostName(host)) {\n    return \"DIRECT\";\n  }\n  return \"PROXY 127.0.0.1:%mixed-port%; SOCKS5 127.0.0.1:%mixed-port%; DIRECT\";\n}\n",
+      "bypassPrivateRoute": true,
+      "appendSystemDns": false,
+      "authentication": {
+        "enable": false,
+        "username": "",
+        "password": ""
+      }
+    },
+    "notices": [],
+    "onDemand": {
+      "enable": false,
+      "networks": [],
+      "wifi": "run",
+      "cellular": "run",
+      "ethernet": "run"
+    },
+    "on_demand": null,
+    "password": null,
+    "patchClashConfig": {
+      "mixed-port": 7890,
+      "socks-port": 0,
+      "port": 0,
+      "redir-port": 0,
+      "tproxy-port": 0,
+      "mode": "rule",
+      "allow-lan": false,
+      "log-level": "error",
+      "ipv6": false,
+      "find-process-mode": "strict",
+      "interface-name-mode": "clear",
+      "interface-name": "",
+      "keep-alive-interval": 30,
+      "keep-alive-idle": 15,
+      "disable-keep-alive": false,
+      "routing-mark": 0,
+      "unified-delay": true,
+      "tcp-concurrent": true,
+      "tun": {
+        "enable": false,
+        "device": "FlClash",
+        "route-address": [],
+        "mtu": 9000,
+        "congestion-controller": "cubic",
+        "route-exclude-address": []
+      },
+      "dns": {
+        "enable": false,
+        "listen": "",
+        "listen-routing-mark": 0,
+        "prefer-h3": false,
+        "use-hosts": true,
+        "use-system-hosts": true,
+        "respect-rules": false,
+        "ipv6": false,
+        "ipv6-timeout": 100,
+        "cache-algorithm": "lru",
+        "cache-max-size": 4096,
+        "default-nameserver": [
+          "114.114.114.114",
+          "223.5.5.5",
+          "8.8.8.8",
+          "1.0.0.1"
+        ],
+        "enhanced-mode": "redir-host",
+        "fake-ip-range": "198.18.0.1/16",
+        "fake-ip-range6": "",
+        "fake-ip-filter": [
+          "dns.msftncsi.com",
+          "www.msftncsi.com",
+          "www.msftconnecttest.com"
+        ],
+        "fake-ip-filter-mode": "blacklist",
+        "fake-ip-ttl": 1,
+        "nameserver-policy": {},
+        "nameserver": [
+          "https://doh.pub/dns-query",
+          "tls://223.5.5.5:853"
+        ],
+        "fallback": [],
+        "fallback-lazy-query": false,
+        "proxy-server-nameserver": [],
+        "proxy-server-nameserver-policy": {},
+        "direct-nameserver": [],
+        "direct-nameserver-follow-policy": false,
+        "fallback-filter": {
+          "geoip": false,
+          "geoip-code": "",
+          "geosite": [],
+          "ipcidr": [],
+          "domain": []
+        }
+      },
+      "dns-override-keys": [],
+      "tun-override": {
+        "mtu": 9000,
+        "congestion-controller": "cubic",
+        "strict-route": false,
+        "route-address": [],
+        "route-exclude-address": [],
+        "dns-hijack": [
+          "any:53"
+        ],
+        "udp-timeout": 300,
+        "disable-icmp-forwarding": false,
+        "include-interface": [],
+        "exclude-interface": [],
+        "include-uid": [],
+        "exclude-uid": [],
+        "exclude-src-port": [],
+        "exclude-dst-port": []
+      },
+      "tun-override-keys": [],
+      "geox-url": {
+        "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+        "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+        "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+      },
+      "global-ua": null,
+      "external-controller": "",
+      "secret": "",
+      "external-controller-cors": true,
+      "hosts": {},
+      "geo-auto-update": true,
+      "geo-update-interval": 24,
+      "test-url": "https://www.gstatic.com/generate_204",
+      "general-override-keys": [],
+      "mitm": {
+        "enable": false,
+        "hostname": [],
+        "skip-server-cert-verify": false,
+        "auto-quic-block": true,
+        "h2": false,
+        "decrypt-untrusted": false,
+        "trusted-fingerprint": null,
+        "capture": false,
+        "capture-entries": null
+      }
+    },
+    "port_reset": null,
+    "probes": {
+      "services": {},
+      "outbounds": {},
+      "qualities": {}
+    },
+    "profiles": [],
+    "proxiesStyleProps": {
+      "type": "list",
+      "sortType": "none",
+      "layout": "standard",
+      "iconStyle": "filled",
+      "cardType": "standard",
+      "hideTimeoutProxies": false
+    },
+    "remembered": {},
+    "run": {
+      "core": "disconnected",
+      "session": 0,
+      "stopped_by": null,
+      "running": false,
+      "pending_run": null,
+      "ready": false,
+      "stale": false,
+      "started_at": null,
+      "suspended": false,
+      "network": null,
+      "resumed": false,
+      "can_resume": false,
+      "applying": false,
+      "applied": {
+        "state": "nothing"
+      },
+      "applies": 0,
+      "config_edits": 0,
+      "ignored_inbounds": 0,
+      "skipped_rules": [],
+      "warnings": [],
+      "unloaded_rule_sets": [],
+      "faults": [],
+      "tun": {
+        "state": "off"
+      },
+      "proxy": {
+        "state": "off"
+      },
+      "proxy_is_ours": false,
+      "tailnet_applied": false,
+      "unapplied": false
+    },
+    "tables": {},
+    "tailscale": {
+      "enable": false,
+      "hostname": "",
+      "authKey": "",
+      "controlUrl": "",
+      "ephemeral": false,
+      "acceptRoutes": false,
+      "exitNode": "",
+      "inbound": {
+        "tcp": [],
+        "udp": []
+      }
+    },
+    "themeProps": {
+      "primaryColor": 4294199367,
+      "primaryColors": [
+        4294199367,
+        4278221567,
+        4291506400,
+        4294913365,
+        4294937896,
+        4294953984,
+        4281648985,
+        4287532691
+      ],
+      "themeMode": "system",
+      "colorStyle": "vivid",
+      "pureBlack": false,
+      "sidebarBlur": false,
+      "filledPrefixIcons": false,
+      "liquidGlass": "none",
+      "textScale": {
+        "enable": false,
+        "scale": 1.0
+      },
+      "systemFontFamily": null
+    },
+    "unsaved": null,
+    "updating": [],
+    "usage": 0,
+    "vpn_options": null,
+    "vpnProps": {
+      "enable": true,
+      "systemProxy": true,
+      "ipv6": false,
+      "allowBypass": true,
+      "dnsHijacking": false,
+      "inet4Address": "",
+      "inet6Address": "",
+      "accessControlProps": {
+        "enable": false,
+        "mode": "rejectSelected",
+        "acceptList": [],
+        "rejectList": [],
+        "sort": "none",
+        "isFilterSystemApp": true,
+        "isFilterNonInternetApp": true
+      }
+    },
+    "web_dav": {
+      "files": null,
+      "is_listing": false,
+      "fault": null,
+      "upload": null,
+      "restore": null,
+      "is_uploaded": false
+    },
+    "windowGeometry": {
+      "width": 0.0,
+      "height": 0.0,
+      "top": null,
+      "left": null,
+      "scale": null,
+      "maximized": false
+    }
+  }
+}

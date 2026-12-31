@@ -1,0 +1,41 @@
+{
+ "calls": [
+  {
+   "method": "scripts.create",
+   "params": {
+    "row": {
+     "id": 9,
+     "label": "New",
+     "last_update_time": 1750000000,
+     "url": null,
+     "order": null
+    }
+   }
+  }
+ ],
+ "after": {
+  "scripts": [
+   {
+    "id": 7,
+    "label": "Remote",
+    "last_update_time": 1750000000,
+    "url": "https://scripts.example/a.js",
+    "order": null
+   },
+   {
+    "id": 8,
+    "label": "Local",
+    "last_update_time": 1750000000,
+    "url": null,
+    "order": null
+   },
+   {
+    "id": 9,
+    "label": "New",
+    "last_update_time": 1750000000,
+    "url": null,
+    "order": null
+   }
+  ]
+ }
+}

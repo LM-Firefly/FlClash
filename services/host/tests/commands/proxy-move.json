@@ -1,0 +1,33 @@
+{
+ "calls": [
+  {
+   "method": "proxies.move",
+   "params": {
+    "id": 52
+   }
+  }
+ ],
+ "after": {
+  "custom_proxies": [
+   {
+    "id": 51,
+    "definition": {
+     "name": "HK",
+     "type": "direct"
+    },
+    "order": "a0",
+    "empty_options": []
+   },
+   {
+    "id": 52,
+    "definition": {
+     "name": "JP",
+     "type": "direct",
+     "udp": true
+    },
+    "order": "Zz",
+    "empty_options": []
+   }
+  ]
+ }
+}

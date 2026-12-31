@@ -1,0 +1,3198 @@
+{
+ "version": 30,
+ "schema": {
+  "index idx_proxy_groups_profile_order": "CREATE INDEX idx_proxy_groups_profile_order ON proxy_groups (profile_id, \"order\")",
+  "index idx_rule_target": "CREATE INDEX idx_rule_target ON rules (rule_target)",
+  "index idx_rules_profile_order": "CREATE INDEX idx_rules_profile_order ON rules (profile_id, \"order\")",
+  "table clash_providers": "CREATE TABLE \"clash_providers\" (\"id\" INTEGER NOT NULL, \"kind\" TEXT NOT NULL, \"label\" TEXT NOT NULL, \"url\" TEXT NOT NULL, \"behavior\" TEXT NULL, \"format\" TEXT NULL, \"order\" INTEGER NULL, PRIMARY KEY (\"id\"))",
+  "table custom_proxies": "CREATE TABLE \"custom_proxies\" (\"id\" INTEGER NOT NULL, \"definition\" TEXT NOT NULL, \"order\" TEXT NULL, \"empty_options\" TEXT NULL, PRIMARY KEY (\"id\"))",
+  "table disabled_rules": "CREATE TABLE \"disabled_rules\" (\"profile_id\" INTEGER NOT NULL REFERENCES profiles (id) ON DELETE CASCADE, \"rule_id\" INTEGER NOT NULL REFERENCES rules (id) ON DELETE CASCADE, PRIMARY KEY (\"profile_id\", \"rule_id\"))",
+  "table icon_records": "CREATE TABLE \"icon_records\" (\"url\" TEXT NOT NULL, \"last_accessed\" INTEGER NOT NULL, PRIMARY KEY (\"url\"))",
+  "table icon_sets": "CREATE TABLE \"icon_sets\" (\"id\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"url\" TEXT NOT NULL, \"icons\" TEXT NOT NULL, \"last_update_time\" INTEGER NULL, \"order\" INTEGER NULL, PRIMARY KEY (\"id\"))",
+  "table ip_qualities": "CREATE TABLE \"ip_qualities\" (\"ip\" TEXT NOT NULL, \"quality\" TEXT NOT NULL, \"checked_at\" INTEGER NOT NULL, PRIMARY KEY (\"ip\"))",
+  "table mitm_modules": "CREATE TABLE \"mitm_modules\" (\"id\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT NOT NULL DEFAULT '', \"url\" TEXT NULL, \"enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"enabled\" IN (0, 1)), \"order\" INTEGER NULL, \"arguments\" TEXT NOT NULL DEFAULT '{}', \"resources\" TEXT NOT NULL DEFAULT '{}', \"system\" TEXT NULL, \"scripts\" INTEGER NOT NULL DEFAULT 0, \"asks_consent\" INTEGER NOT NULL DEFAULT 0 CHECK (\"asks_consent\" IN (0, 1)), \"accepted\" INTEGER NULL CHECK (\"accepted\" IN (0, 1)), \"last_update_time\" INTEGER NOT NULL, \"user_agent\" TEXT NULL, \"icon\" TEXT NULL, PRIMARY KEY (\"id\"))",
+  "table profiles": "CREATE TABLE \"profiles\" (\"id\" INTEGER NOT NULL, \"type\" TEXT NOT NULL, \"label\" TEXT NOT NULL, \"current_group_name\" TEXT NULL, \"url\" TEXT NOT NULL, \"age_secret_key\" TEXT NULL, \"last_update_date\" INTEGER NULL, \"extend_type\" TEXT NOT NULL, \"script_id\" INTEGER NULL, \"match_target\" TEXT NULL, \"exit_targets\" TEXT NULL, \"auto_update_duration_millis\" INTEGER NOT NULL, \"subscription_info\" TEXT NULL, \"auto_update\" INTEGER NOT NULL CHECK (\"auto_update\" IN (0, 1)), \"trust_inbounds\" INTEGER NOT NULL DEFAULT 0 CHECK (\"trust_inbounds\" IN (0, 1)), \"selected_map\" TEXT NOT NULL, \"unfold_set\" TEXT NOT NULL, \"order\" INTEGER NULL, \"overrides\" TEXT NULL, PRIMARY KEY (\"id\"))",
+  "table proxy_dialers": "CREATE TABLE \"proxy_dialers\" (\"profile_id\" INTEGER NOT NULL REFERENCES profiles (id) ON DELETE CASCADE, \"proxy_id\" INTEGER NOT NULL REFERENCES custom_proxies (id) ON DELETE CASCADE, \"target\" TEXT NOT NULL, PRIMARY KEY (\"profile_id\", \"proxy_id\"))",
+  "table proxy_groups": "CREATE TABLE \"proxy_groups\" (\"id\" INTEGER NOT NULL, \"profile_id\" INTEGER NOT NULL REFERENCES profiles (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"type\" TEXT NOT NULL, \"proxies\" TEXT NULL, \"use\" TEXT NULL, \"definition\" TEXT NOT NULL DEFAULT '{}', \"order\" TEXT NULL, PRIMARY KEY (\"id\"))",
+  "table rules": "CREATE TABLE \"rules\" (\"id\" INTEGER NOT NULL, \"profile_id\" INTEGER NULL REFERENCES profiles (id) ON DELETE CASCADE, \"rule_action\" TEXT NOT NULL, \"content\" TEXT NULL, \"rule_target\" TEXT NULL, \"rule_provider\" TEXT NULL, \"sub_rule\" TEXT NULL, \"no_resolve\" INTEGER NOT NULL DEFAULT 0 CHECK (\"no_resolve\" IN (0, 1)), \"src\" INTEGER NOT NULL DEFAULT 0 CHECK (\"src\" IN (0, 1)), \"order\" TEXT NULL, \"custom_exit\" INTEGER NOT NULL DEFAULT 0 CHECK (\"custom_exit\" IN (0, 1)), PRIMARY KEY (\"id\"))",
+  "table scripts": "CREATE TABLE \"scripts\" (\"id\" INTEGER NOT NULL, \"label\" TEXT NOT NULL, \"last_update_time\" INTEGER NOT NULL, \"url\" TEXT NULL, \"order\" INTEGER NULL, PRIMARY KEY (\"id\"))"
+ },
+ "rows": {
+  "clash_providers": [],
+  "custom_proxies": [],
+  "disabled_rules": [
+   {
+    "profile_id": 1,
+    "rule_id": 10
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 10
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 11
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 12
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 13
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 14
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 15
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 16
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 17
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 18
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 19
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 20
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 21
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 22
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 23
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 24
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 25
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1001
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1002
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1003
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1004
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1005
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1006
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1007
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1008
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1009
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1010
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1011
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1012
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1013
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1014
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1015
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1016
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1017
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1018
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1019
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1020
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1021
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1022
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1023
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1024
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1025
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1026
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1027
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1028
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1029
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1030
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1031
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1032
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1033
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1034
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1035
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1036
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1037
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1038
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1039
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1040
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1041
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1042
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1043
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1044
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1045
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1046
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1047
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1048
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1049
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1050
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1051
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1052
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1053
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1054
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1055
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1056
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1057
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1058
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1059
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1060
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1061
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1062
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1063
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1064
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1065
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1066
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1067
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1068
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1069
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1070
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1071
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1072
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1073
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1074
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1075
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1076
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1077
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1078
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1079
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1080
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1081
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1082
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1083
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1084
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1085
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1086
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1087
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1088
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1089
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1090
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1091
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1092
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1093
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1094
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1095
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1096
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1097
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1098
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1099
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1100
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1101
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1102
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1103
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1104
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1105
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1106
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1107
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1108
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1109
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1110
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1111
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1112
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1113
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1114
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1115
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1116
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1117
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1118
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1119
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1120
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1121
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1122
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1123
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1124
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1125
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1126
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1127
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1128
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1129
+   },
+   {
+    "profile_id": 2,
+    "rule_id": 1130
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 10
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 11
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 12
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 13
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 14
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 15
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 16
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 17
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 18
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 19
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 20
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 21
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 22
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 23
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 24
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 25
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1001
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1002
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1003
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1004
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1005
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1006
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1007
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1008
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1009
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1010
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1011
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1012
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1013
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1014
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1015
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1016
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1017
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1018
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1019
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1020
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1021
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1022
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1023
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1024
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1025
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1026
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1027
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1028
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1029
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1030
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1031
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1032
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1033
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1034
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1035
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1036
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1037
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1038
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1039
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1040
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1041
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1042
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1043
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1044
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1045
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1046
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1047
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1048
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1049
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1050
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1051
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1052
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1053
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1054
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1055
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1056
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1057
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1058
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1059
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1060
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1061
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1062
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1063
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1064
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1065
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1066
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1067
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1068
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1069
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1070
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1071
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1072
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1073
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1074
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1075
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1076
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1077
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1078
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1079
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1080
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1081
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1082
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1083
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1084
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1085
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1086
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1087
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1088
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1089
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1090
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1091
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1092
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1093
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1094
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1095
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1096
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1097
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1098
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1099
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1100
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1101
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1102
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1103
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1104
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1105
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1106
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1107
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1108
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1109
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1110
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1111
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1112
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1113
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1114
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1115
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1116
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1117
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1118
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1119
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1120
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1121
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1122
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1123
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1124
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1125
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1126
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1127
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1128
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1129
+   },
+   {
+    "profile_id": 3,
+    "rule_id": 1130
+   }
+  ],
+  "icon_records": [],
+  "icon_sets": [],
+  "ip_qualities": [],
+  "mitm_modules": [],
+  "profiles": [
+   {
+    "id": 1,
+    "type": "url",
+    "label": "Sub",
+    "current_group_name": null,
+    "url": "https://example.com/sub",
+    "age_secret_key": null,
+    "last_update_date": 1760000000,
+    "extend_type": "standard",
+    "script_id": null,
+    "match_target": null,
+    "exit_targets": null,
+    "auto_update_duration_millis": 86400000,
+    "subscription_info": "{\"upload\":1,\"download\":2,\"total\":3,\"expire\":4}",
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": "{\"Select\":\"HK\"}",
+    "unfold_set": "[\"Select\"]",
+    "order": 1,
+    "overrides": null
+   },
+   {
+    "id": 2,
+    "type": "file",
+    "label": "File",
+    "current_group_name": null,
+    "url": "",
+    "age_secret_key": null,
+    "last_update_date": null,
+    "extend_type": "script",
+    "script_id": 5,
+    "match_target": null,
+    "exit_targets": null,
+    "auto_update_duration_millis": 86400000,
+    "subscription_info": null,
+    "auto_update": 0,
+    "trust_inbounds": 0,
+    "selected_map": "{}",
+    "unfold_set": "[]",
+    "order": 0,
+    "overrides": null
+   },
+   {
+    "id": 3,
+    "type": "url",
+    "label": "Gone script",
+    "current_group_name": null,
+    "url": "https://example.com/b",
+    "age_secret_key": null,
+    "last_update_date": 1760000001,
+    "extend_type": "standard",
+    "script_id": null,
+    "match_target": null,
+    "exit_targets": null,
+    "auto_update_duration_millis": 3600000,
+    "subscription_info": null,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": "{}",
+    "unfold_set": "[]",
+    "order": null,
+    "overrides": null
+   }
+  ],
+  "proxy_dialers": [],
+  "proxy_groups": [],
+  "rules": [
+   {
+    "id": 10,
+    "profile_id": null,
+    "rule_action": "DOMAIN_SUFFIX",
+    "content": "example.com",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1L",
+    "custom_exit": 0
+   },
+   {
+    "id": 11,
+    "profile_id": null,
+    "rule_action": "IP_CIDR",
+    "content": "10.0.0.0/8",
+    "rule_target": "REJECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 1,
+    "src": 1,
+    "order": "b1K",
+    "custom_exit": 0
+   },
+   {
+    "id": 12,
+    "profile_id": null,
+    "rule_action": "RULE_SET",
+    "content": null,
+    "rule_target": "REJECT",
+    "rule_provider": "ads",
+    "sub_rule": null,
+    "no_resolve": 1,
+    "src": 0,
+    "order": "b1J",
+    "custom_exit": 0
+   },
+   {
+    "id": 13,
+    "profile_id": null,
+    "rule_action": "MATCH",
+    "content": null,
+    "rule_target": "Proxy",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1I",
+    "custom_exit": 0
+   },
+   {
+    "id": 14,
+    "profile_id": null,
+    "rule_action": "AND",
+    "content": "((DOMAIN,a.example),(NETWORK,UDP))",
+    "rule_target": "REJECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1H",
+    "custom_exit": 0
+   },
+   {
+    "id": 15,
+    "profile_id": null,
+    "rule_action": "SUB_RULE",
+    "content": "(NETWORK,tcp)",
+    "rule_target": null,
+    "rule_provider": null,
+    "sub_rule": "sub",
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1G",
+    "custom_exit": 0
+   },
+   {
+    "id": 16,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": null,
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1F",
+    "custom_exit": 0
+   },
+   {
+    "id": 17,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "a.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1E",
+    "custom_exit": 0
+   },
+   {
+    "id": 18,
+    "profile_id": null,
+    "rule_action": "PROCESS_NAME",
+    "content": "微信",
+    "rule_target": "代理",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1D",
+    "custom_exit": 0
+   },
+   {
+    "id": 19,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": null,
+    "rule_target": null,
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1C",
+    "custom_exit": 0
+   },
+   {
+    "id": 20,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": null,
+    "rule_target": null,
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1B",
+    "custom_exit": 0
+   },
+   {
+    "id": 21,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "b.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1A",
+    "custom_exit": 0
+   },
+   {
+    "id": 22,
+    "profile_id": null,
+    "rule_action": "NOT",
+    "content": "((DOMAIN",
+    "rule_target": "c.example))",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b19",
+    "custom_exit": 0
+   },
+   {
+    "id": 23,
+    "profile_id": null,
+    "rule_action": "GEOIP",
+    "content": "CN",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b18",
+    "custom_exit": 0
+   },
+   {
+    "id": 24,
+    "profile_id": null,
+    "rule_action": "MATCH",
+    "content": null,
+    "rule_target": null,
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b17",
+    "custom_exit": 0
+   },
+   {
+    "id": 25,
+    "profile_id": null,
+    "rule_action": "AND",
+    "content": null,
+    "rule_target": null,
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b16",
+    "custom_exit": 0
+   },
+   {
+    "id": 30,
+    "profile_id": 1,
+    "rule_action": "DOMAIN",
+    "content": "added.example",
+    "rule_target": "REJECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b1O",
+    "custom_exit": 0
+   },
+   {
+    "id": 1001,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host1.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b15",
+    "custom_exit": 0
+   },
+   {
+    "id": 1002,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host2.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b14",
+    "custom_exit": 0
+   },
+   {
+    "id": 1003,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host3.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b13",
+    "custom_exit": 0
+   },
+   {
+    "id": 1004,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host4.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b12",
+    "custom_exit": 0
+   },
+   {
+    "id": 1005,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host5.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b11",
+    "custom_exit": 0
+   },
+   {
+    "id": 1006,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host6.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b10",
+    "custom_exit": 0
+   },
+   {
+    "id": 1007,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host7.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0z",
+    "custom_exit": 0
+   },
+   {
+    "id": 1008,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host8.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0y",
+    "custom_exit": 0
+   },
+   {
+    "id": 1009,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host9.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0x",
+    "custom_exit": 0
+   },
+   {
+    "id": 1010,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host10.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0w",
+    "custom_exit": 0
+   },
+   {
+    "id": 1011,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host11.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0v",
+    "custom_exit": 0
+   },
+   {
+    "id": 1012,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host12.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0u",
+    "custom_exit": 0
+   },
+   {
+    "id": 1013,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host13.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0t",
+    "custom_exit": 0
+   },
+   {
+    "id": 1014,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host14.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0s",
+    "custom_exit": 0
+   },
+   {
+    "id": 1015,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host15.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0r",
+    "custom_exit": 0
+   },
+   {
+    "id": 1016,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host16.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0q",
+    "custom_exit": 0
+   },
+   {
+    "id": 1017,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host17.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0p",
+    "custom_exit": 0
+   },
+   {
+    "id": 1018,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host18.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0o",
+    "custom_exit": 0
+   },
+   {
+    "id": 1019,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host19.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0n",
+    "custom_exit": 0
+   },
+   {
+    "id": 1020,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host20.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0m",
+    "custom_exit": 0
+   },
+   {
+    "id": 1021,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host21.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0l",
+    "custom_exit": 0
+   },
+   {
+    "id": 1022,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host22.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0k",
+    "custom_exit": 0
+   },
+   {
+    "id": 1023,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host23.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0j",
+    "custom_exit": 0
+   },
+   {
+    "id": 1024,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host24.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0i",
+    "custom_exit": 0
+   },
+   {
+    "id": 1025,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host25.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0h",
+    "custom_exit": 0
+   },
+   {
+    "id": 1026,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host26.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0g",
+    "custom_exit": 0
+   },
+   {
+    "id": 1027,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host27.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0f",
+    "custom_exit": 0
+   },
+   {
+    "id": 1028,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host28.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0e",
+    "custom_exit": 0
+   },
+   {
+    "id": 1029,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host29.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0d",
+    "custom_exit": 0
+   },
+   {
+    "id": 1030,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host30.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0c",
+    "custom_exit": 0
+   },
+   {
+    "id": 1031,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host31.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0b",
+    "custom_exit": 0
+   },
+   {
+    "id": 1032,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host32.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0a",
+    "custom_exit": 0
+   },
+   {
+    "id": 1033,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host33.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0Z",
+    "custom_exit": 0
+   },
+   {
+    "id": 1034,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host34.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0Y",
+    "custom_exit": 0
+   },
+   {
+    "id": 1035,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host35.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0X",
+    "custom_exit": 0
+   },
+   {
+    "id": 1036,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host36.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0W",
+    "custom_exit": 0
+   },
+   {
+    "id": 1037,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host37.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0V",
+    "custom_exit": 0
+   },
+   {
+    "id": 1038,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host38.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0U",
+    "custom_exit": 0
+   },
+   {
+    "id": 1039,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host39.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0T",
+    "custom_exit": 0
+   },
+   {
+    "id": 1040,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host40.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0S",
+    "custom_exit": 0
+   },
+   {
+    "id": 1041,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host41.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0R",
+    "custom_exit": 0
+   },
+   {
+    "id": 1042,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host42.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0Q",
+    "custom_exit": 0
+   },
+   {
+    "id": 1043,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host43.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0P",
+    "custom_exit": 0
+   },
+   {
+    "id": 1044,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host44.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0O",
+    "custom_exit": 0
+   },
+   {
+    "id": 1045,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host45.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0N",
+    "custom_exit": 0
+   },
+   {
+    "id": 1046,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host46.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0M",
+    "custom_exit": 0
+   },
+   {
+    "id": 1047,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host47.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0L",
+    "custom_exit": 0
+   },
+   {
+    "id": 1048,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host48.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0K",
+    "custom_exit": 0
+   },
+   {
+    "id": 1049,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host49.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0J",
+    "custom_exit": 0
+   },
+   {
+    "id": 1050,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host50.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0I",
+    "custom_exit": 0
+   },
+   {
+    "id": 1051,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host51.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0H",
+    "custom_exit": 0
+   },
+   {
+    "id": 1052,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host52.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0G",
+    "custom_exit": 0
+   },
+   {
+    "id": 1053,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host53.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0F",
+    "custom_exit": 0
+   },
+   {
+    "id": 1054,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host54.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0E",
+    "custom_exit": 0
+   },
+   {
+    "id": 1055,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host55.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0D",
+    "custom_exit": 0
+   },
+   {
+    "id": 1056,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host56.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0C",
+    "custom_exit": 0
+   },
+   {
+    "id": 1057,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host57.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0B",
+    "custom_exit": 0
+   },
+   {
+    "id": 1058,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host58.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b0A",
+    "custom_exit": 0
+   },
+   {
+    "id": 1059,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host59.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b09",
+    "custom_exit": 0
+   },
+   {
+    "id": 1060,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host60.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b08",
+    "custom_exit": 0
+   },
+   {
+    "id": 1061,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host61.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b07",
+    "custom_exit": 0
+   },
+   {
+    "id": 1062,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host62.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b06",
+    "custom_exit": 0
+   },
+   {
+    "id": 1063,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host63.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b05",
+    "custom_exit": 0
+   },
+   {
+    "id": 1064,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host64.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b04",
+    "custom_exit": 0
+   },
+   {
+    "id": 1065,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host65.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b03",
+    "custom_exit": 0
+   },
+   {
+    "id": 1066,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host66.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b02",
+    "custom_exit": 0
+   },
+   {
+    "id": 1067,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host67.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b01",
+    "custom_exit": 0
+   },
+   {
+    "id": 1068,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host68.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "b00",
+    "custom_exit": 0
+   },
+   {
+    "id": 1069,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host69.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "az",
+    "custom_exit": 0
+   },
+   {
+    "id": 1070,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host70.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ay",
+    "custom_exit": 0
+   },
+   {
+    "id": 1071,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host71.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ax",
+    "custom_exit": 0
+   },
+   {
+    "id": 1072,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host72.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aw",
+    "custom_exit": 0
+   },
+   {
+    "id": 1073,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host73.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "av",
+    "custom_exit": 0
+   },
+   {
+    "id": 1074,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host74.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "au",
+    "custom_exit": 0
+   },
+   {
+    "id": 1075,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host75.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "at",
+    "custom_exit": 0
+   },
+   {
+    "id": 1076,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host76.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "as",
+    "custom_exit": 0
+   },
+   {
+    "id": 1077,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host77.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ar",
+    "custom_exit": 0
+   },
+   {
+    "id": 1078,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host78.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aq",
+    "custom_exit": 0
+   },
+   {
+    "id": 1079,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host79.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ap",
+    "custom_exit": 0
+   },
+   {
+    "id": 1080,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host80.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ao",
+    "custom_exit": 0
+   },
+   {
+    "id": 1081,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host81.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "an",
+    "custom_exit": 0
+   },
+   {
+    "id": 1082,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host82.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "am",
+    "custom_exit": 0
+   },
+   {
+    "id": 1083,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host83.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "al",
+    "custom_exit": 0
+   },
+   {
+    "id": 1084,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host84.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ak",
+    "custom_exit": 0
+   },
+   {
+    "id": 1085,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host85.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aj",
+    "custom_exit": 0
+   },
+   {
+    "id": 1086,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host86.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ai",
+    "custom_exit": 0
+   },
+   {
+    "id": 1087,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host87.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ah",
+    "custom_exit": 0
+   },
+   {
+    "id": 1088,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host88.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ag",
+    "custom_exit": 0
+   },
+   {
+    "id": 1089,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host89.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "af",
+    "custom_exit": 0
+   },
+   {
+    "id": 1090,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host90.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ae",
+    "custom_exit": 0
+   },
+   {
+    "id": 1091,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host91.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ad",
+    "custom_exit": 0
+   },
+   {
+    "id": 1092,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host92.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ac",
+    "custom_exit": 0
+   },
+   {
+    "id": 1093,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host93.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "ab",
+    "custom_exit": 0
+   },
+   {
+    "id": 1094,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host94.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aa",
+    "custom_exit": 0
+   },
+   {
+    "id": 1095,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host95.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aZ",
+    "custom_exit": 0
+   },
+   {
+    "id": 1096,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host96.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aY",
+    "custom_exit": 0
+   },
+   {
+    "id": 1097,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host97.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aX",
+    "custom_exit": 0
+   },
+   {
+    "id": 1098,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host98.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aW",
+    "custom_exit": 0
+   },
+   {
+    "id": 1099,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host99.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aV",
+    "custom_exit": 0
+   },
+   {
+    "id": 1100,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host100.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aU",
+    "custom_exit": 0
+   },
+   {
+    "id": 1101,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host101.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aT",
+    "custom_exit": 0
+   },
+   {
+    "id": 1102,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host102.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aS",
+    "custom_exit": 0
+   },
+   {
+    "id": 1103,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host103.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aR",
+    "custom_exit": 0
+   },
+   {
+    "id": 1104,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host104.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aQ",
+    "custom_exit": 0
+   },
+   {
+    "id": 1105,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host105.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aP",
+    "custom_exit": 0
+   },
+   {
+    "id": 1106,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host106.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aO",
+    "custom_exit": 0
+   },
+   {
+    "id": 1107,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host107.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aN",
+    "custom_exit": 0
+   },
+   {
+    "id": 1108,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host108.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aM",
+    "custom_exit": 0
+   },
+   {
+    "id": 1109,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host109.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aL",
+    "custom_exit": 0
+   },
+   {
+    "id": 1110,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host110.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aK",
+    "custom_exit": 0
+   },
+   {
+    "id": 1111,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host111.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aJ",
+    "custom_exit": 0
+   },
+   {
+    "id": 1112,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host112.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aI",
+    "custom_exit": 0
+   },
+   {
+    "id": 1113,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host113.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aH",
+    "custom_exit": 0
+   },
+   {
+    "id": 1114,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host114.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aG",
+    "custom_exit": 0
+   },
+   {
+    "id": 1115,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host115.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aF",
+    "custom_exit": 0
+   },
+   {
+    "id": 1116,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host116.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aE",
+    "custom_exit": 0
+   },
+   {
+    "id": 1117,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host117.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aD",
+    "custom_exit": 0
+   },
+   {
+    "id": 1118,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host118.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aC",
+    "custom_exit": 0
+   },
+   {
+    "id": 1119,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host119.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aB",
+    "custom_exit": 0
+   },
+   {
+    "id": 1120,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host120.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "aA",
+    "custom_exit": 0
+   },
+   {
+    "id": 1121,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host121.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a9",
+    "custom_exit": 0
+   },
+   {
+    "id": 1122,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host122.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a8",
+    "custom_exit": 0
+   },
+   {
+    "id": 1123,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host123.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a7",
+    "custom_exit": 0
+   },
+   {
+    "id": 1124,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host124.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a6",
+    "custom_exit": 0
+   },
+   {
+    "id": 1125,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host125.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a5",
+    "custom_exit": 0
+   },
+   {
+    "id": 1126,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host126.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a4",
+    "custom_exit": 0
+   },
+   {
+    "id": 1127,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host127.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a3",
+    "custom_exit": 0
+   },
+   {
+    "id": 1128,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host128.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a2",
+    "custom_exit": 0
+   },
+   {
+    "id": 1129,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host129.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a1",
+    "custom_exit": 0
+   },
+   {
+    "id": 1130,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "host130.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a0",
+    "custom_exit": 0
+   }
+  ],
+  "scripts": [
+   {
+    "id": 4,
+    "label": "Unused",
+    "last_update_time": 1760000001,
+    "url": null,
+    "order": null
+   },
+   {
+    "id": 5,
+    "label": "Script",
+    "last_update_time": 1760000000,
+    "url": null,
+    "order": null
+   }
+  ]
+ }
+}

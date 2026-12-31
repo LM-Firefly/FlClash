@@ -1,0 +1,60 @@
+{
+ "calls": [
+  {
+   "method": "proxies.insert",
+   "params": {
+    "runs": [
+     {
+      "after": 52,
+      "rows": [
+       {
+        "id": 53,
+        "definition": {
+         "name": "US",
+         "type": "socks5"
+        },
+        "empty_options": [
+         "username"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "after": {
+  "custom_proxies": [
+   {
+    "id": 51,
+    "definition": {
+     "name": "HK",
+     "type": "direct"
+    },
+    "order": "a0",
+    "empty_options": []
+   },
+   {
+    "id": 52,
+    "definition": {
+     "name": "JP",
+     "type": "direct",
+     "udp": true
+    },
+    "order": "a1",
+    "empty_options": []
+   },
+   {
+    "id": 53,
+    "definition": {
+     "name": "US",
+     "type": "socks5"
+    },
+    "order": "a2",
+    "empty_options": [
+     "username"
+    ]
+   }
+  ]
+ }
+}

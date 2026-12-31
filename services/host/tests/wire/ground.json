@@ -1,0 +1,26 @@
+{
+  "steps": [
+    {
+      "asked": {"id": 1, "ask": "permission"},
+      "told": {"tell": "answer", "id": 1, "ok": {"notifications": "GRANTED"}}
+    },
+    {
+      "asked": {"id": 2, "ask": "consent", "quiet": false},
+      "told": {"tell": "answer", "id": 2, "ok": {"vpn": true}}
+    },
+    {
+      "asked": {"id": 3, "ask": "establish", "options": {}, "paused": false},
+      "told": {"tell": "answer", "id": 3, "ok": {}}
+    },
+    {
+      "asked": {"id": 4, "ask": "leave"},
+      "told": {
+        "tell": "answer",
+        "id": 4,
+        "failed": {"code": "service_stop", "message": "The VPN is still running."}
+      }
+    }
+  ],
+  "lost": {"tell": "lost", "id": 3},
+  "abandoned": {"tell": "answer", "id": 1, "ok": {"notifications": "ABANDONED"}}
+}

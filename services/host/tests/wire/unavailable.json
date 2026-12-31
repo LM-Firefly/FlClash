@@ -1,0 +1,5 @@
+{
+  "disk": {"kind": "unavailable", "target": "disk"},
+  "erase": {"kind": "unavailable", "target": "erase"},
+  "storage": {"kind": "unavailable", "target": "storage"}
+}

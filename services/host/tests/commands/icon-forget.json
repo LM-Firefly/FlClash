@@ -1,0 +1,13 @@
+{
+ "calls": [
+  {
+   "method": "icons.forget",
+   "params": {
+    "url": "https://icons.example/used.png"
+   }
+  }
+ ],
+ "after": {
+  "icon_records": []
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "calls": [
+  {
+   "method": "rules.disable",
+   "params": {
+    "profile": 2,
+    "rule": 42,
+    "disabled": true
+   }
+  },
+  {
+   "method": "rules.disable",
+   "params": {
+    "profile": 2,
+    "rule": 41,
+    "disabled": false
+   }
+  }
+ ],
+ "after": {
+  "disabled_rules": [
+   {
+    "profile_id": 2,
+    "rule_id": 42
+   }
+  ]
+ }
+}

@@ -1,0 +1,24 @@
+{
+  "run": {
+    "epoch": 3,
+    "request": "a",
+    "token": "t",
+    "startedAt": 4,
+    "network": "n",
+    "onDemand": {
+      "paused": true,
+      "network": {"kind": "wifi", "ssid": "Home"},
+      "resumed": false
+    },
+    "mcpFault": "port_taken"
+  },
+  "ends": [
+    {"epoch": 1, "reason": "stopped", "code": null},
+    {"epoch": 2, "reason": "lost", "code": "tun"}
+  ],
+  "failure": {
+    "request": "0123456789abcdef0123456789abcdef",
+    "code": "replay",
+    "message": "none"
+  }
+}

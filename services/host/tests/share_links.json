@@ -1,0 +1,20 @@
+[
+  "hysteria://h.example:443?auth=p&upmbps=10&downmbps=50&peer=s.example#n",
+  "hysteria2://p@h.example:443#n",
+  "hy2://p@h.example:443#n",
+  "hysteria2+realm://t@r.example:8443/realm-1?auth=p#n",
+  "hy2+realm://t@r.example:8443/realm-1?auth=p#n",
+  "tuic://b831381d-6324-4d53-ad4f-8cda48b30811:p@t.example:443#n",
+  "trojan://p@t.example:443#n",
+  "vless://b831381d-6324-4d53-ad4f-8cda48b30811@v.example:443?security=tls#n",
+  "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6InYuZXhhbXBsZSIsInBvcnQiOiI0NDMiLCJpZCI6ImI4MzEzODFkLTYzMjQtNGQ1My1hZDRmLThjZGE0OGIzMDgxMSIsImFpZCI6IjAiLCJuZXQiOiJ0Y3AifQ==",
+  "ss://aes-128-gcm:p@s.example:8388#n",
+  "ssr://cy5leGFtcGxlOjQ0MzpvcmlnaW46YWVzLTEyOC1jZmI6cGxhaW46Y0hjLz9yZW1hcmtzPWJn",
+  "socks://s.example:1080#n",
+  "socks5://s.example:1080#n",
+  "socks5h://s.example:1080#n",
+  "anytls://p@a.example:443#n",
+  "naive+https://u:p@n.example:443#n",
+  "naive+quic://u:p@n.example:443#n",
+  "mierus://u:p@m.example?port=3000&protocol=TCP&profile=n#n"
+]

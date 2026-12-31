@@ -1,0 +1,420 @@
+{
+ "currentProfileId": [
+  "switched"
+ ],
+ "hotKeyActions": [],
+ "appSettingProps/locale": [],
+ "appSettingProps/dashboardWidgets": [],
+ "appSettingProps/dashboardSlots": [],
+ "appSettingProps/statusCardStyle": [],
+ "appSettingProps/statusCardExitAddress": [],
+ "appSettingProps/memoryTrend": [],
+ "appSettingProps/onlyStatisticsProxy": [],
+ "appSettingProps/trafficStatistics": [
+  "patch"
+ ],
+ "appSettingProps/showNotificationStopAction": [],
+ "appSettingProps/autoLaunch": [],
+ "appSettingProps/silentLaunch": [],
+ "appSettingProps/autoRun": [],
+ "appSettingProps/openLogs": [],
+ "appSettingProps/closeConnections": [],
+ "appSettingProps/delayTestTimeout": [
+  "patch"
+ ],
+ "appSettingProps/tabAnimation": [],
+ "appSettingProps/floatingNavigationBar": [],
+ "appSettingProps/autoCheckUpdate": [],
+ "appSettingProps/updateChannel": [],
+ "appSettingProps/sidebarExpanded": [],
+ "appSettingProps/acceptedDisclaimerVersion": [],
+ "appSettingProps/minimizeOnExit": [],
+ "appSettingProps/hidden": [],
+ "appSettingProps/developerMode": [],
+ "appSettingProps/showTrayTitle": [],
+ "appSettingProps/monochromeTrayIcon": [],
+ "appSettingProps/checkCertificate": [
+  "patch"
+ ],
+ "appSettingProps/userAgents": [],
+ "appSettingProps/filters": [],
+ "appSettingProps/hideIp": [],
+ "appSettingProps/editorLineWrap": [],
+ "appSettingProps/editorFontSize": [],
+ "appSettingProps/serviceOrder": [],
+ "appSettingProps/disabledServices": [],
+ "appSettingProps/tableColumnWidths": [],
+ "appSettingProps/usagePeriod": [],
+ "appSettingProps/requestsView/segment": [],
+ "appSettingProps/requestsView/filters": [],
+ "davProps": [],
+ "networkProps/systemProxy": [],
+ "networkProps/bypassDomain": [],
+ "networkProps/pacMode": [],
+ "networkProps/pacScript": [],
+ "networkProps/bypassPrivateRoute": [
+  "apply"
+ ],
+ "networkProps/appendSystemDns": [
+  "apply"
+ ],
+ "networkProps/authentication/enable": [
+  "patch"
+ ],
+ "networkProps/authentication/username": [
+  "patch"
+ ],
+ "networkProps/authentication/password": [
+  "patch"
+ ],
+ "vpnProps/enable": [],
+ "vpnProps/systemProxy": [],
+ "vpnProps/ipv6": [],
+ "vpnProps/allowBypass": [],
+ "vpnProps/dnsHijacking": [],
+ "vpnProps/inet4Address": [],
+ "vpnProps/inet6Address": [],
+ "vpnProps/accessControlProps/enable": [],
+ "vpnProps/accessControlProps/mode": [],
+ "vpnProps/accessControlProps/acceptList": [],
+ "vpnProps/accessControlProps/rejectList": [],
+ "vpnProps/accessControlProps/sort": [],
+ "vpnProps/accessControlProps/isFilterSystemApp": [],
+ "vpnProps/accessControlProps/isFilterNonInternetApp": [],
+ "themeProps/primaryColor": [],
+ "themeProps/primaryColors": [],
+ "themeProps/themeMode": [],
+ "themeProps/colorStyle": [],
+ "themeProps/pureBlack": [],
+ "themeProps/sidebarBlur": [],
+ "themeProps/filledPrefixIcons": [],
+ "themeProps/liquidGlass": [],
+ "themeProps/textScale/enable": [],
+ "themeProps/textScale/scale": [],
+ "themeProps/systemFontFamily": [],
+ "themeProps/pageLight": [],
+ "themeProps/pageDark": [],
+ "proxiesStyleProps/type": [],
+ "proxiesStyleProps/sortType": [],
+ "proxiesStyleProps/layout": [],
+ "proxiesStyleProps/iconStyle": [],
+ "proxiesStyleProps/cardType": [],
+ "proxiesStyleProps/hideTimeoutProxies": [],
+ "windowGeometry/width": [],
+ "windowGeometry/height": [],
+ "windowGeometry/top": [],
+ "windowGeometry/left": [],
+ "windowGeometry/scale": [],
+ "windowGeometry/maximized": [],
+ "patchClashConfig/mixed-port": [
+  "patch"
+ ],
+ "patchClashConfig/socks-port": [
+  "apply"
+ ],
+ "patchClashConfig/port": [
+  "apply"
+ ],
+ "patchClashConfig/redir-port": [
+  "apply"
+ ],
+ "patchClashConfig/tproxy-port": [
+  "apply"
+ ],
+ "patchClashConfig/mode": [
+  "patch"
+ ],
+ "patchClashConfig/allow-lan": [
+  "patch"
+ ],
+ "patchClashConfig/log-level": [
+  "patch"
+ ],
+ "patchClashConfig/ipv6": [
+  "patch"
+ ],
+ "patchClashConfig/find-process-mode": [
+  "patch"
+ ],
+ "patchClashConfig/interface-name-mode": [
+  "apply"
+ ],
+ "patchClashConfig/interface-name": [
+  "apply"
+ ],
+ "patchClashConfig/keep-alive-interval": [
+  "apply"
+ ],
+ "patchClashConfig/keep-alive-idle": [
+  "apply"
+ ],
+ "patchClashConfig/disable-keep-alive": [
+  "apply"
+ ],
+ "patchClashConfig/routing-mark": [
+  "apply"
+ ],
+ "patchClashConfig/unified-delay": [
+  "patch"
+ ],
+ "patchClashConfig/tcp-concurrent": [
+  "patch"
+ ],
+ "patchClashConfig/tun/enable": [
+  "patch"
+ ],
+ "patchClashConfig/tun/device": [
+  "patch"
+ ],
+ "patchClashConfig/tun/route-address": [],
+ "patchClashConfig/tun/mtu": [],
+ "patchClashConfig/tun/congestion-controller": [],
+ "patchClashConfig/tun/route-exclude-address": [],
+ "patchClashConfig/dns/enable": [
+  "apply"
+ ],
+ "patchClashConfig/dns/listen": [
+  "apply"
+ ],
+ "patchClashConfig/dns/listen-routing-mark": [
+  "apply"
+ ],
+ "patchClashConfig/dns/prefer-h3": [
+  "apply"
+ ],
+ "patchClashConfig/dns/use-hosts": [
+  "apply"
+ ],
+ "patchClashConfig/dns/use-system-hosts": [
+  "apply"
+ ],
+ "patchClashConfig/dns/respect-rules": [
+  "apply"
+ ],
+ "patchClashConfig/dns/ipv6": [
+  "apply"
+ ],
+ "patchClashConfig/dns/ipv6-timeout": [
+  "apply"
+ ],
+ "patchClashConfig/dns/cache-algorithm": [
+  "apply"
+ ],
+ "patchClashConfig/dns/cache-max-size": [
+  "apply"
+ ],
+ "patchClashConfig/dns/default-nameserver": [
+  "apply"
+ ],
+ "patchClashConfig/dns/enhanced-mode": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fake-ip-range": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fake-ip-range6": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fake-ip-filter": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fake-ip-filter-mode": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fake-ip-ttl": [
+  "apply"
+ ],
+ "patchClashConfig/dns/nameserver-policy": [
+  "apply"
+ ],
+ "patchClashConfig/dns/nameserver": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fallback": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fallback-lazy-query": [
+  "apply"
+ ],
+ "patchClashConfig/dns/proxy-server-nameserver": [
+  "apply"
+ ],
+ "patchClashConfig/dns/proxy-server-nameserver-policy": [
+  "apply"
+ ],
+ "patchClashConfig/dns/direct-nameserver": [
+  "apply"
+ ],
+ "patchClashConfig/dns/direct-nameserver-follow-policy": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fallback-filter/geoip": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fallback-filter/geoip-code": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fallback-filter/geosite": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fallback-filter/ipcidr": [
+  "apply"
+ ],
+ "patchClashConfig/dns/fallback-filter/domain": [
+  "apply"
+ ],
+ "patchClashConfig/dns-override-keys": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/mtu": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/congestion-controller": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/strict-route": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/route-address": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/route-exclude-address": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/dns-hijack": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/udp-timeout": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/disable-icmp-forwarding": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/include-interface": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/exclude-interface": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/include-uid": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/exclude-uid": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/exclude-src-port": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override/exclude-dst-port": [
+  "apply"
+ ],
+ "patchClashConfig/tun-override-keys": [
+  "apply"
+ ],
+ "patchClashConfig/geox-url/mmdb": [
+  "patch"
+ ],
+ "patchClashConfig/geox-url/asn": [
+  "patch"
+ ],
+ "patchClashConfig/geox-url/geosite": [
+  "patch"
+ ],
+ "patchClashConfig/global-ua": [
+  "apply"
+ ],
+ "patchClashConfig/external-controller": [
+  "patch"
+ ],
+ "patchClashConfig/secret": [
+  "patch"
+ ],
+ "patchClashConfig/external-controller-cors": [
+  "patch"
+ ],
+ "patchClashConfig/hosts": [
+  "apply"
+ ],
+ "patchClashConfig/geo-auto-update": [
+  "patch"
+ ],
+ "patchClashConfig/geo-update-interval": [
+  "patch"
+ ],
+ "patchClashConfig/test-url": [
+  "patch"
+ ],
+ "patchClashConfig/general-override-keys": [
+  "patch",
+  "apply"
+ ],
+ "patchClashConfig/mitm/enable": [
+  "apply"
+ ],
+ "patchClashConfig/mitm/hostname": [
+  "apply"
+ ],
+ "patchClashConfig/mitm/skip-server-cert-verify": [
+  "apply"
+ ],
+ "patchClashConfig/mitm/auto-quic-block": [
+  "apply"
+ ],
+ "patchClashConfig/mitm/h2": [
+  "apply"
+ ],
+ "patchClashConfig/mitm/decrypt-untrusted": [
+  "apply"
+ ],
+ "patchClashConfig/mitm/trusted-fingerprint": [
+  "apply"
+ ],
+ "patchClashConfig/mitm/capture": [
+  "patch"
+ ],
+ "patchClashConfig/mitm/capture-entries": [
+  "apply"
+ ],
+ "onDemand/enable": [
+  "listening"
+ ],
+ "onDemand/networks": [
+  "listening"
+ ],
+ "onDemand/wifi": [
+  "listening"
+ ],
+ "onDemand/cellular": [
+  "listening"
+ ],
+ "onDemand/ethernet": [
+  "listening"
+ ],
+ "tailscale/enable": [
+  "apply"
+ ],
+ "tailscale/hostname": [
+  "apply"
+ ],
+ "tailscale/authKey": [
+  "apply"
+ ],
+ "tailscale/controlUrl": [
+  "apply"
+ ],
+ "tailscale/ephemeral": [
+  "apply"
+ ],
+ "tailscale/acceptRoutes": [
+  "apply"
+ ],
+ "tailscale/exitNode": [
+  "apply"
+ ],
+ "tailscale/inbound/tcp": [
+  "apply"
+ ],
+ "tailscale/inbound/udp": [
+  "apply"
+ ]
+}

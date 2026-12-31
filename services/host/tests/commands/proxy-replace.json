@@ -1,0 +1,49 @@
+{
+ "calls": [
+  {
+   "method": "proxies.replace",
+   "params": {
+    "rows": [
+     {
+      "id": 55,
+      "definition": {
+       "name": "TW",
+       "type": "direct"
+      },
+      "empty_options": []
+     },
+     {
+      "id": 51,
+      "definition": {
+       "name": "HK",
+       "type": "http"
+      },
+      "empty_options": []
+     }
+    ]
+   }
+  }
+ ],
+ "after": {
+  "custom_proxies": [
+   {
+    "id": 51,
+    "definition": {
+     "name": "HK",
+     "type": "http"
+    },
+    "order": "a1",
+    "empty_options": []
+   },
+   {
+    "id": 55,
+    "definition": {
+     "name": "TW",
+     "type": "direct"
+    },
+    "order": "a0",
+    "empty_options": []
+   }
+  ]
+ }
+}

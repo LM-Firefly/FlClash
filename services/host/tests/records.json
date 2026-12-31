@@ -1,0 +1,440 @@
+{
+  "limits": {"closed": 2000, "queries": 1024, "lines": 1024, "gatheredMs": 1000},
+  "cases": [
+    {
+      "name": "a connection keeps its place and its end once it is closed",
+      "core": [
+        {"session": null},
+        {
+          "listed": {
+            "connections": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ]
+          }
+        },
+        {
+          "changed": {
+            "change": {
+              "opened": [
+                {"id": 2, "start": 1002, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "two.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+              ],
+              "counters": [{"id": 2, "upload": 10, "download": 20}],
+              "ended": [{"id": 2, "reason": "remote", "endedAt": 2000}],
+              "closed": [2]
+            },
+            "dropped": 3
+          }
+        },
+        {
+          "queries": {
+            "entries": [
+              {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+            ],
+            "dropped": 2
+          }
+        },
+        {"lines": [{"level": "info", "time": 1000, "text": "core"}]},
+        {"own": {"level": "info", "time": 1000, "text": "[APP] own"}}
+      ],
+      "changes": [
+        {"kind": "startedOver"},
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ],
+            "counters": [],
+            "ended": [],
+            "closed": []
+          },
+          "dropped": 0
+        },
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 2, "start": 1002, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "two.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+            ],
+            "counters": [{"id": 2, "upload": 10, "download": 20}],
+            "ended": [{"id": 2, "reason": "remote", "endedAt": 2000}],
+            "closed": [2]
+          },
+          "dropped": 3
+        },
+        {
+          "kind": "queries",
+          "entries": [
+            {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+          ],
+          "dropped": 2
+        },
+        {"kind": "lines", "entries": [{"level": "info", "time": 1000, "text": "core"}], "own": false},
+        {"kind": "lines", "entries": [{"level": "info", "time": 1000, "text": "[APP] own"}], "own": true}
+      ],
+      "snapshot": {
+        "open": [
+          {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+        ],
+        "closed": [
+          {"info": {"id": 2, "start": 1002, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "two.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}, "closedAt": 0, "total": {"id": 2, "upload": 10, "download": 20}, "end": {"id": 2, "reason": "remote", "endedAt": 2000}}
+        ],
+        "queries": [
+          {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+        ],
+        "lines": [
+          {"level": "info", "time": 1000, "text": "core"},
+          {"level": "info", "time": 1000, "text": "[APP] own"}
+        ],
+        "connectionCount": 5,
+        "queryCount": 3
+      },
+      "shown": {
+        "open": [1],
+        "closed": [2],
+        "queries": [1],
+        "lines": ["core", "[APP] own"],
+        "connectionCount": 5,
+        "queryCount": 3
+      }
+    },
+    {
+      "name": "a list asked for again closes what is missing from it",
+      "core": [
+        {"session": null},
+        {
+          "listed": {
+            "connections": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ]
+          }
+        },
+        {
+          "changed": {
+            "change": {
+              "opened": [
+                {"id": 2, "start": 1002, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "two.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+              ],
+              "counters": [],
+              "ended": [],
+              "closed": []
+            },
+            "dropped": 0
+          }
+        },
+        {
+          "listed": {
+            "connections": [
+              {"id": 2, "start": 1002, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "two.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0},
+              {"id": 3, "start": 1003, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "three.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+            ]
+          }
+        }
+      ],
+      "changes": [
+        {"kind": "startedOver"},
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ],
+            "counters": [],
+            "ended": [],
+            "closed": []
+          },
+          "dropped": 0
+        },
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 2, "start": 1002, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "two.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+            ],
+            "counters": [],
+            "ended": [],
+            "closed": []
+          },
+          "dropped": 0
+        },
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 3, "start": 1003, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "three.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+            ],
+            "counters": [],
+            "ended": [],
+            "closed": [1]
+          },
+          "dropped": 0
+        }
+      ],
+      "snapshot": {
+        "open": [
+          {"id": 2, "start": 1002, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "two.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0},
+          {"id": 3, "start": 1003, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "three.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+        ],
+        "closed": [
+          {"info": {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}, "closedAt": 0}
+        ],
+        "queries": [],
+        "lines": [],
+        "connectionCount": 3,
+        "queryCount": 0
+      },
+      "shown": {"open": [2, 3], "closed": [1], "queries": [], "lines": [], "connectionCount": 3, "queryCount": 0}
+    },
+    {
+      "name": "a Core that is gone leaves what it told, all of it closed",
+      "core": [
+        {"session": null},
+        {
+          "listed": {
+            "connections": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ]
+          }
+        },
+        {
+          "queries": {
+            "entries": [
+              {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+            ],
+            "dropped": 0
+          }
+        },
+        {"lines": [{"level": "info", "time": 1000, "text": "core"}]},
+        {"gone": null}
+      ],
+      "changes": [
+        {"kind": "startedOver"},
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ],
+            "counters": [],
+            "ended": [],
+            "closed": []
+          },
+          "dropped": 0
+        },
+        {
+          "kind": "queries",
+          "entries": [
+            {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+          ],
+          "dropped": 0
+        },
+        {"kind": "lines", "entries": [{"level": "info", "time": 1000, "text": "core"}], "own": false},
+        {"kind": "ended"}
+      ],
+      "snapshot": {
+        "open": [],
+        "closed": [
+          {"info": {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}, "closedAt": 0}
+        ],
+        "queries": [
+          {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+        ],
+        "lines": [{"level": "info", "time": 1000, "text": "core"}],
+        "connectionCount": 1,
+        "queryCount": 1
+      },
+      "shown": {"open": [], "closed": [1], "queries": [1], "lines": ["core"], "connectionCount": 1, "queryCount": 1}
+    },
+    {
+      "name": "another Core starts over but for the log and the counts",
+      "core": [
+        {"session": null},
+        {
+          "listed": {
+            "connections": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ]
+          }
+        },
+        {
+          "queries": {
+            "entries": [
+              {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+            ],
+            "dropped": 0
+          }
+        },
+        {"lines": [{"level": "info", "time": 1000, "text": "core"}]},
+        {"gone": null},
+        {"session": null},
+        {
+          "listed": {
+            "connections": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "other.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+            ]
+          }
+        }
+      ],
+      "changes": [
+        {"kind": "startedOver"},
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ],
+            "counters": [],
+            "ended": [],
+            "closed": []
+          },
+          "dropped": 0
+        },
+        {
+          "kind": "queries",
+          "entries": [
+            {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+          ],
+          "dropped": 0
+        },
+        {"kind": "lines", "entries": [{"level": "info", "time": 1000, "text": "core"}], "own": false},
+        {"kind": "ended"},
+        {"kind": "startedOver"},
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "other.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+            ],
+            "counters": [],
+            "ended": [],
+            "closed": []
+          },
+          "dropped": 0
+        }
+      ],
+      "snapshot": {
+        "open": [
+          {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "other.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+        ],
+        "closed": [],
+        "queries": [],
+        "lines": [{"level": "info", "time": 1000, "text": "core"}],
+        "connectionCount": 2,
+        "queryCount": 1
+      },
+      "shown": {"open": [1], "closed": [], "queries": [], "lines": ["core"], "connectionCount": 2, "queryCount": 1}
+    },
+    {
+      "name": "another profile leaves only what is still open",
+      "core": [
+        {"session": null},
+        {
+          "listed": {
+            "connections": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ]
+          }
+        },
+        {
+          "changed": {
+            "change": {
+              "opened": [
+                {"id": 2, "start": 1002, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "two.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+              ],
+              "counters": [{"id": 2, "upload": 10, "download": 20}],
+              "ended": [{"id": 2, "reason": "remote", "endedAt": 2000}],
+              "closed": [2]
+            },
+            "dropped": 0
+          }
+        },
+        {
+          "queries": {
+            "entries": [
+              {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+            ],
+            "dropped": 0
+          }
+        },
+        {"lines": [{"level": "info", "time": 1000, "text": "core"}]},
+        {"profile": null}
+      ],
+      "changes": [
+        {"kind": "startedOver"},
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+            ],
+            "counters": [],
+            "ended": [],
+            "closed": []
+          },
+          "dropped": 0
+        },
+        {
+          "kind": "connections",
+          "change": {
+            "opened": [
+              {"id": 2, "start": 1002, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "two.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0}
+            ],
+            "counters": [{"id": 2, "upload": 10, "download": 20}],
+            "ended": [{"id": 2, "reason": "remote", "endedAt": 2000}],
+            "closed": [2]
+          },
+          "dropped": 0
+        },
+        {
+          "kind": "queries",
+          "entries": [
+            {"id": 1, "domain": "1.test", "type": "A", "initiator": "app", "answers": [], "delay": 1, "time": 1001}
+          ],
+          "dropped": 0
+        },
+        {"kind": "lines", "entries": [{"level": "info", "time": 1000, "text": "core"}], "own": false},
+        {"kind": "cleared"}
+      ],
+      "snapshot": {
+        "open": [
+          {"id": 1, "start": 1001, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 1, "destinationPort": 443, "host": "one.test", "inboundType": "tun", "chains": ["DIRECT"], "rule": "MATCH", "upload": 0, "download": 0, "dnsQueries": [1]}
+        ],
+        "closed": [],
+        "queries": [],
+        "lines": [],
+        "connectionCount": 0,
+        "queryCount": 0
+      },
+      "shown": {"open": [1], "closed": [], "queries": [], "lines": [], "connectionCount": 0, "queryCount": 0}
+    },
+    {
+      "name": "lines the Core held back take their place by time",
+      "core": [
+        {"session": null},
+        {"lines": [{"level": "info", "time": 1000, "text": "first"}]},
+        {"own": {"level": "info", "time": 1900, "text": "[APP] own"}},
+        {"lines": [{"level": "info", "time": 1100, "text": "held"}, {"level": "info", "time": 2000, "text": "last"}]}
+      ],
+      "changes": [
+        {"kind": "startedOver"},
+        {"kind": "lines", "entries": [{"level": "info", "time": 1000, "text": "first"}], "own": false},
+        {"kind": "lines", "entries": [{"level": "info", "time": 1900, "text": "[APP] own"}], "own": true},
+        {"kind": "lines", "entries": [{"level": "info", "time": 1100, "text": "held"}, {"level": "info", "time": 2000, "text": "last"}], "own": false}
+      ],
+      "snapshot": {
+        "open": [],
+        "closed": [],
+        "queries": [],
+        "lines": [
+          {"level": "info", "time": 1000, "text": "first"},
+          {"level": "info", "time": 1100, "text": "held"},
+          {"level": "info", "time": 1900, "text": "[APP] own"},
+          {"level": "info", "time": 2000, "text": "last"}
+        ],
+        "connectionCount": 0,
+        "queryCount": 0
+      },
+      "shown": {"open": [], "closed": [], "queries": [], "lines": ["first", "held", "[APP] own", "last"], "connectionCount": 0, "queryCount": 0}
+    }
+  ]
+}

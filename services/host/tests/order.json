@@ -1,0 +1,689 @@
+[
+ {
+  "low": null,
+  "high": null,
+  "count": 1,
+  "keys": [
+   "a0"
+  ]
+ },
+ {
+  "low": null,
+  "high": null,
+  "count": 2,
+  "keys": [
+   "a0",
+   "a1"
+  ]
+ },
+ {
+  "low": null,
+  "high": null,
+  "count": 7,
+  "keys": [
+   "a0",
+   "a1",
+   "a2",
+   "a3",
+   "a4",
+   "a5",
+   "a6"
+  ]
+ },
+ {
+  "low": null,
+  "high": "a0",
+  "count": 1,
+  "keys": [
+   "Zz"
+  ]
+ },
+ {
+  "low": null,
+  "high": "a0",
+  "count": 2,
+  "keys": [
+   "Zy",
+   "Zz"
+  ]
+ },
+ {
+  "low": null,
+  "high": "a0",
+  "count": 7,
+  "keys": [
+   "Zt",
+   "Zu",
+   "Zv",
+   "Zw",
+   "Zx",
+   "Zy",
+   "Zz"
+  ]
+ },
+ {
+  "low": null,
+  "high": "a0V",
+  "count": 1,
+  "keys": [
+   "a0"
+  ]
+ },
+ {
+  "low": null,
+  "high": "a0V",
+  "count": 2,
+  "keys": [
+   "Zz",
+   "a0"
+  ]
+ },
+ {
+  "low": null,
+  "high": "a0V",
+  "count": 7,
+  "keys": [
+   "Zu",
+   "Zv",
+   "Zw",
+   "Zx",
+   "Zy",
+   "Zz",
+   "a0"
+  ]
+ },
+ {
+  "low": null,
+  "high": "Zz",
+  "count": 1,
+  "keys": [
+   "Zy"
+  ]
+ },
+ {
+  "low": null,
+  "high": "Zz",
+  "count": 2,
+  "keys": [
+   "Zx",
+   "Zy"
+  ]
+ },
+ {
+  "low": null,
+  "high": "Zz",
+  "count": 7,
+  "keys": [
+   "Zs",
+   "Zt",
+   "Zu",
+   "Zv",
+   "Zw",
+   "Zx",
+   "Zy"
+  ]
+ },
+ {
+  "low": null,
+  "high": "Y00",
+  "count": 1,
+  "keys": [
+   "Xzzz"
+  ]
+ },
+ {
+  "low": null,
+  "high": "Y00",
+  "count": 2,
+  "keys": [
+   "Xzzy",
+   "Xzzz"
+  ]
+ },
+ {
+  "low": null,
+  "high": "Y00",
+  "count": 7,
+  "keys": [
+   "Xzzt",
+   "Xzzu",
+   "Xzzv",
+   "Xzzw",
+   "Xzzx",
+   "Xzzy",
+   "Xzzz"
+  ]
+ },
+ {
+  "low": null,
+  "high": "b00",
+  "count": 1,
+  "keys": [
+   "az"
+  ]
+ },
+ {
+  "low": null,
+  "high": "b00",
+  "count": 2,
+  "keys": [
+   "ay",
+   "az"
+  ]
+ },
+ {
+  "low": null,
+  "high": "b00",
+  "count": 7,
+  "keys": [
+   "at",
+   "au",
+   "av",
+   "aw",
+   "ax",
+   "ay",
+   "az"
+  ]
+ },
+ {
+  "low": null,
+  "high": "A00000000000000000000000000V",
+  "count": 1,
+  "keys": [
+   "A00000000000000000000000000G"
+  ]
+ },
+ {
+  "low": null,
+  "high": "A00000000000000000000000000V",
+  "count": 2,
+  "keys": [
+   "A000000000000000000000000008",
+   "A00000000000000000000000000G"
+  ]
+ },
+ {
+  "low": null,
+  "high": "A00000000000000000000000000V",
+  "count": 7,
+  "keys": [
+   "A000000000000000000000000000G",
+   "A000000000000000000000000000V",
+   "A000000000000000000000000001",
+   "A000000000000000000000000002",
+   "A000000000000000000000000004",
+   "A000000000000000000000000008",
+   "A00000000000000000000000000G"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": null,
+  "count": 1,
+  "keys": [
+   "a1"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": null,
+  "count": 2,
+  "keys": [
+   "a1",
+   "a2"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": null,
+  "count": 7,
+  "keys": [
+   "a1",
+   "a2",
+   "a3",
+   "a4",
+   "a5",
+   "a6",
+   "a7"
+  ]
+ },
+ {
+  "low": "az",
+  "high": null,
+  "count": 1,
+  "keys": [
+   "b00"
+  ]
+ },
+ {
+  "low": "az",
+  "high": null,
+  "count": 2,
+  "keys": [
+   "b00",
+   "b01"
+  ]
+ },
+ {
+  "low": "az",
+  "high": null,
+  "count": 7,
+  "keys": [
+   "b00",
+   "b01",
+   "b02",
+   "b03",
+   "b04",
+   "b05",
+   "b06"
+  ]
+ },
+ {
+  "low": "Zz",
+  "high": null,
+  "count": 1,
+  "keys": [
+   "a0"
+  ]
+ },
+ {
+  "low": "Zz",
+  "high": null,
+  "count": 2,
+  "keys": [
+   "a0",
+   "a1"
+  ]
+ },
+ {
+  "low": "Zz",
+  "high": null,
+  "count": 7,
+  "keys": [
+   "a0",
+   "a1",
+   "a2",
+   "a3",
+   "a4",
+   "a5",
+   "a6"
+  ]
+ },
+ {
+  "low": "Yzz",
+  "high": null,
+  "count": 1,
+  "keys": [
+   "Z0"
+  ]
+ },
+ {
+  "low": "Yzz",
+  "high": null,
+  "count": 2,
+  "keys": [
+   "Z0",
+   "Z1"
+  ]
+ },
+ {
+  "low": "Yzz",
+  "high": null,
+  "count": 7,
+  "keys": [
+   "Z0",
+   "Z1",
+   "Z2",
+   "Z3",
+   "Z4",
+   "Z5",
+   "Z6"
+  ]
+ },
+ {
+  "low": "zzzzzzzzzzzzzzzzzzzzzzzzzzz",
+  "high": null,
+  "count": 1,
+  "keys": [
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzV"
+  ]
+ },
+ {
+  "low": "zzzzzzzzzzzzzzzzzzzzzzzzzzz",
+  "high": null,
+  "count": 2,
+  "keys": [
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzV",
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzl"
+  ]
+ },
+ {
+  "low": "zzzzzzzzzzzzzzzzzzzzzzzzzzz",
+  "high": null,
+  "count": 7,
+  "keys": [
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzV",
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzl",
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzt",
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzx",
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzzV",
+   "zzzzzzzzzzzzzzzzzzzzzzzzzzzzl"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": "a1",
+  "count": 1,
+  "keys": [
+   "a0V"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": "a1",
+  "count": 2,
+  "keys": [
+   "a0G",
+   "a0V"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": "a1",
+  "count": 7,
+  "keys": [
+   "a08",
+   "a0G",
+   "a0O",
+   "a0V",
+   "a0d",
+   "a0l",
+   "a0t"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": "a2",
+  "count": 1,
+  "keys": [
+   "a1"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": "a2",
+  "count": 2,
+  "keys": [
+   "a0V",
+   "a1"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": "a2",
+  "count": 7,
+  "keys": [
+   "a0G",
+   "a0V",
+   "a0l",
+   "a1",
+   "a1G",
+   "a1V",
+   "a1l"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": "a0V",
+  "count": 1,
+  "keys": [
+   "a0G"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": "a0V",
+  "count": 2,
+  "keys": [
+   "a08",
+   "a0G"
+  ]
+ },
+ {
+  "low": "a0",
+  "high": "a0V",
+  "count": 7,
+  "keys": [
+   "a04",
+   "a08",
+   "a0C",
+   "a0G",
+   "a0K",
+   "a0O",
+   "a0S"
+  ]
+ },
+ {
+  "low": "a0V",
+  "high": "a1",
+  "count": 1,
+  "keys": [
+   "a0l"
+  ]
+ },
+ {
+  "low": "a0V",
+  "high": "a1",
+  "count": 2,
+  "keys": [
+   "a0d",
+   "a0l"
+  ]
+ },
+ {
+  "low": "a0V",
+  "high": "a1",
+  "count": 7,
+  "keys": [
+   "a0Z",
+   "a0d",
+   "a0h",
+   "a0l",
+   "a0p",
+   "a0t",
+   "a0x"
+  ]
+ },
+ {
+  "low": "a0V",
+  "high": "a0W",
+  "count": 1,
+  "keys": [
+   "a0VV"
+  ]
+ },
+ {
+  "low": "a0V",
+  "high": "a0W",
+  "count": 2,
+  "keys": [
+   "a0VG",
+   "a0VV"
+  ]
+ },
+ {
+  "low": "a0V",
+  "high": "a0W",
+  "count": 7,
+  "keys": [
+   "a0V8",
+   "a0VG",
+   "a0VO",
+   "a0VV",
+   "a0Vd",
+   "a0Vl",
+   "a0Vt"
+  ]
+ },
+ {
+  "low": "a0z",
+  "high": "a1",
+  "count": 1,
+  "keys": [
+   "a0zV"
+  ]
+ },
+ {
+  "low": "a0z",
+  "high": "a1",
+  "count": 2,
+  "keys": [
+   "a0zG",
+   "a0zV"
+  ]
+ },
+ {
+  "low": "a0z",
+  "high": "a1",
+  "count": 7,
+  "keys": [
+   "a0z8",
+   "a0zG",
+   "a0zO",
+   "a0zV",
+   "a0zd",
+   "a0zl",
+   "a0zt"
+  ]
+ },
+ {
+  "low": "Zz",
+  "high": "a0",
+  "count": 1,
+  "keys": [
+   "ZzV"
+  ]
+ },
+ {
+  "low": "Zz",
+  "high": "a0",
+  "count": 2,
+  "keys": [
+   "ZzG",
+   "ZzV"
+  ]
+ },
+ {
+  "low": "Zz",
+  "high": "a0",
+  "count": 7,
+  "keys": [
+   "Zz8",
+   "ZzG",
+   "ZzO",
+   "ZzV",
+   "Zzd",
+   "Zzl",
+   "Zzt"
+  ]
+ },
+ {
+  "low": "Zz",
+  "high": "a01",
+  "count": 1,
+  "keys": [
+   "a0"
+  ]
+ },
+ {
+  "low": "Zz",
+  "high": "a01",
+  "count": 2,
+  "keys": [
+   "ZzV",
+   "a0"
+  ]
+ },
+ {
+  "low": "Zz",
+  "high": "a01",
+  "count": 7,
+  "keys": [
+   "ZzG",
+   "ZzV",
+   "Zzl",
+   "a0",
+   "a00G",
+   "a00V",
+   "a00l"
+  ]
+ },
+ {
+  "low": "a1",
+  "high": "b00",
+  "count": 1,
+  "keys": [
+   "a2"
+  ]
+ },
+ {
+  "low": "a1",
+  "high": "b00",
+  "count": 2,
+  "keys": [
+   "a1V",
+   "a2"
+  ]
+ },
+ {
+  "low": "a1",
+  "high": "b00",
+  "count": 7,
+  "keys": [
+   "a1G",
+   "a1V",
+   "a1l",
+   "a2",
+   "a2V",
+   "a3",
+   "a4"
+  ]
+ },
+ {
+  "low": "a1",
+  "high": "a0",
+  "count": 1,
+  "keys": null
+ },
+ {
+  "low": "a0",
+  "high": "a0",
+  "count": 1,
+  "keys": null
+ },
+ {
+  "low": "a00",
+  "high": null,
+  "count": 1,
+  "keys": null
+ },
+ {
+  "low": "",
+  "high": null,
+  "count": 1,
+  "keys": null
+ },
+ {
+  "low": null,
+  "high": "b0",
+  "count": 1,
+  "keys": null
+ },
+ {
+  "low": null,
+  "high": "-1",
+  "count": 1,
+  "keys": null
+ }
+]

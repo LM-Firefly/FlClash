@@ -1,0 +1,48 @@
+{
+ "calls": [
+  {
+   "method": "rule_sets.create",
+   "params": {
+    "row": {
+     "id": 63,
+     "label": "new",
+     "url": "https://a.example",
+     "behavior": "classical",
+     "format": "yaml",
+     "order": null
+    }
+   }
+  }
+ ],
+ "after": {
+  "clash_providers": [
+   {
+    "id": 61,
+    "kind": "rule",
+    "label": "ads",
+    "url": "https://rules.example/ads.mrs",
+    "behavior": "domain",
+    "format": "mrs",
+    "order": 0
+   },
+   {
+    "id": 62,
+    "kind": "rule",
+    "label": "lan",
+    "url": "",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": null
+   },
+   {
+    "id": 63,
+    "kind": "rule",
+    "label": "new",
+    "url": "https://a.example",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": null
+   }
+  ]
+ }
+}

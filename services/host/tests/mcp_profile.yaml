@@ -1,0 +1,92 @@
+# s3cr3t-comment of the file
+mixed-port: 7890
+mode: rule
+secret: s3cr3t-01 # s3cr3t-comment behind a value
+external-controller: 127.0.0.1:9090
+authentication: ["user:s3cr3t-02", 'bob:s3cr3t-03']
+template: &template {type: ss, server: t.example, port: 1, cipher: aes-128-gcm, password: s3cr3t-04}
+dns:
+  enable: true
+  nameserver:
+    - https://1.1.1.1/dns-query
+    - https://dns.example/s3cr3t-05
+    - tls://8.8.8.8
+  nameserver-policy: {"+.example.org": "https://dns.example/s3cr3t-06/dns-query"}
+proxies:
+  - {name: direct, type: direct, udp: true}
+  - {name: reject, type: reject}
+  - {name: dns, type: dns}
+  - {name: rematch, type: rematch, target-rematch-name: "s3cr3t: not a known field"}
+  - name: ss # s3cr3t-comment in a node
+    <<: *template
+    plugin: v2ray-plugin
+    plugin-opts: {mode: websocket, host: cdn.example, path: /s3cr3t-10, password: s3cr3t-11, headers: {Host: cdn.example, X-Auth: s3cr3t-12}}
+  - {name: vmess, type: vmess, server: a.example, port: 443, uuid: s3cr3t-13, alterId: 0, cipher: auto, network: ws, ws-opts: {path: /s3cr3t-14, headers: {Host: cdn.example, Cookie: s3cr3t-15}}}
+  - {name: vless, type: vless, server: a.example, port: 443, uuid: s3cr3t-16, tls: true, flow: xtls-rprx-vision, encryption: s3cr3t-17, reality-opts: {public-key: s3cr3t-18, short-id: s3cr3t-19}, ech-opts: {enable: true, config: s3cr3t-20}}
+  - {name: trojan, type: trojan, server: a.example, port: 443, password: s3cr3t-21, sni: a.example, ss-opts: {enabled: true, method: aes-128-gcm, password: s3cr3t-22}}
+  - {name: hysteria2, type: hysteria2, server: a.example, port: 443, password: s3cr3t-23, obfs: salamander, obfs-password: s3cr3t-24, realm-opts: {token: s3cr3t-25, realm-id: s3cr3t-26, server-url: "https://r.example/s3cr3t-27"}}
+  - {name: tuic, type: tuic, server: a.example, port: 443, uuid: s3cr3t-28, password: s3cr3t-29, token: s3cr3t-30, congestion-controller: bbr}
+  - {name: anytls, type: anytls, server: a.example, port: 443, password: s3cr3t-31, private-key: s3cr3t-32, certificate: s3cr3t-33}
+  - {name: socks5, type: socks5, server: a.example, port: 1080, username: s3cr3t-34, password: s3cr3t-35}
+  - {name: http, type: http, server: a.example, port: 8080, username: s3cr3t-36, password: s3cr3t-37, headers: {Proxy-Authorization: s3cr3t-38}}
+  - name: wireguard
+    type: wireguard
+    server: a.example
+    port: 51820
+    ip: 10.0.0.2
+    private-key: s3cr3t-39
+    public-key: s3cr3t-40
+    pre-shared-key: s3cr3t-41
+    peers: [{server: b.example, port: 1, public-key: s3cr3t-42, pre-shared-key: s3cr3t-43, allowed-ips: [0.0.0.0/0]}]
+    amnezia-wg-option: {jc: s3cr3t-44, i1: s3cr3t-45, header-protection-key: s3cr3t-46}
+  - {name: masque, type: masque, server: a.example, port: 443, private-key: s3cr3t-47, public-key: s3cr3t-48, uri: "https://m.example/s3cr3t-49"}
+  - name: openvpn
+    type: openvpn
+    server: a.example
+    port: 1194
+    username: s3cr3t-50
+    password: s3cr3t-51
+    ca: |
+      -----BEGIN CERTIFICATE-----
+      s3cr3t-52
+      -----END CERTIFICATE-----
+    cert: "s3cr3t-53\n\
+      s3cr3t-54"
+    key: |-
+      s3cr3t-55
+
+      s3cr3t-56
+    tls-auth: >
+      s3cr3t-57
+    tls-crypt: s3cr3t-58
+      s3cr3t-59 on a second line
+  - {name: hysteria, type: hysteria, server: a.example, port: 443, auth-str: s3cr3t-60, auth: s3cr3t-61, obfs: s3cr3t-62, up: 10, down: 20}
+  - {name: ssr, type: ssr, server: a.example, port: 443, cipher: aes-128-cfb, password: s3cr3t-63, obfs: tls1.2_ticket_auth, obfs-param: s3cr3t-64, protocol: auth_sha1_v4, protocol-param: s3cr3t-65}
+  - {name: snell, type: snell, server: a.example, port: 443, psk: s3cr3t-66, userkey: s3cr3t-67, version: 4, obfs-opts: {mode: tls, host: cdn.example}}
+  - {name: mieru, type: mieru, server: a.example, port: 443, username: s3cr3t-68, password: s3cr3t-69, traffic-pattern: s3cr3t-70}
+  - {name: ssh, type: ssh, server: a.example, port: 22, username: s3cr3t-71, password: s3cr3t-72, private-key: s3cr3t-73, private-key-passphrase: s3cr3t-74, host-key: [s3cr3t-75]}
+  - {name: shadowquic, type: shadowquic, server: a.example, port: 443, username: s3cr3t-76, password: s3cr3t-77, jls-opts: {username: s3cr3t-78, password: s3cr3t-79}}
+  - {name: gost-relay, type: gost-relay, server: a.example, port: 443, username: s3cr3t-80, password: s3cr3t-81, ws-opts: {path: /s3cr3t-82}}
+  - {name: naive, type: naive, server: a.example, port: 443, username: s3cr3t-83, password: s3cr3t-84}
+  - {name: easytier, type: easytier, network-name: s3cr3t-85, network-secret: s3cr3t-86, peers: ["tcp://a.example:1/s3cr3t-87"]}
+  - {name: trusttunnel, type: trusttunnel, server: a.example, port: 443, username: s3cr3t-88, password: s3cr3t-89}
+  - {name: tailscale, type: tailscale, hostname: phone, auth-key: s3cr3t-90, control-url: "https://c.example/s3cr3t-91", state-dir: s3cr3t-92}
+  - {name: zerotier, type: zerotier, identity: s3cr3t-93}
+  - {name: sudoku, type: sudoku, server: a.example, port: 443, key: s3cr3t-94}
+  - {name: "a # b", type: of-tomorrow, server: a.example, key: s3cr3t-95, brand-new: {nested: [s3cr3t-96]}, left-empty: }
+proxy-providers:
+  # s3cr3t-comment between providers
+  sub: {type: http, url: "https://user:s3cr3t-100@sub.example/s3cr3t-101?token=s3cr3t-102", header: {Authorization: [s3cr3t-103]}, interval: 3600, payload: [{name: z, type: trojan, password: s3cr3t-104}]}
+proxy-groups:
+  - {name: Auto, type: url-test, proxies: [ss, "a # b"], url: "https://t.example/generate_204?key=s3cr3t-105", interval: 300}
+rule-providers:
+  rules: {type: http, behavior: domain, url: "https://r.example/s3cr3t-106", header: {X-Key: [s3cr3t-107]}}
+listeners:
+  - {name: tuic-in, type: tuic, port: 9, users: {s3cr3t-108: s3cr3t-109}, private-key: s3cr3t-110}
+  - {name: mixed-in, type: mixed, port: 9, users: [{username: s3cr3t-111, password: s3cr3t-112}]}
+tls: {certificate: s3cr3t-113, private-key: s3cr3t-114}
+ss-config: "ss://s3cr3t-115@:1"
+brand-new-section: {nested: {value: s3cr3t-116}}
+rules:
+  - DOMAIN-SUFFIX,example.org,Auto
+  - MATCH,"a # b"

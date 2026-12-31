@@ -1,0 +1,868 @@
+[
+ {
+  "name": "a new install",
+  "given": {
+   "config": null,
+   "clash_config": null,
+   "version": 0,
+   "upgradeVersion": 0
+  },
+  "found": {
+   "rows": null,
+   "files": {},
+   "settings": {
+    "/hotKeyActions": [
+     {
+      "action": "view",
+      "key": 458777,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     },
+     {
+      "action": "start",
+      "key": 458774,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     },
+     {
+      "action": "mode",
+      "key": 458768,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     },
+     {
+      "action": "proxy",
+      "key": 458771,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     },
+     {
+      "action": "delayTest",
+      "key": 458759,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     }
+    ]
+   },
+   "saved": true,
+   "clearsClash": false,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "a new install that was closed at once",
+  "given": {
+   "config": null,
+   "clash_config": null,
+   "version": 1,
+   "upgradeVersion": 9
+  },
+  "found": {
+   "rows": null,
+   "files": {},
+   "settings": {
+    "/hotKeyActions": [
+     {
+      "action": "view",
+      "key": 458777,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     },
+     {
+      "action": "start",
+      "key": 458774,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     },
+     {
+      "action": "mode",
+      "key": 458768,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     },
+     {
+      "action": "proxy",
+      "key": 458771,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     },
+     {
+      "action": "delayTest",
+      "key": 458759,
+      "modifiers": [
+       "control",
+       "alt"
+      ]
+     }
+    ]
+   },
+   "saved": false,
+   "clearsClash": false,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "Core settings of their own",
+  "given": {
+   "config": {
+    "currentProfileId": 7
+   },
+   "clash_config": {
+    "mixed-port": 7891,
+    "mode": "global"
+   },
+   "version": 0,
+   "upgradeVersion": 0
+  },
+  "found": {
+   "rows": null,
+   "files": {},
+   "settings": {
+    "/currentProfileId": 7,
+    "/patchClashConfig/mixed-port": 7891,
+    "/patchClashConfig/mode": "global",
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   "saved": true,
+   "clearsClash": true,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "Core settings of their own beside newer ones",
+  "given": {
+   "config": {
+    "patchClashConfig": {
+     "mixed-port": 7892
+    }
+   },
+   "clash_config": {
+    "mixed-port": 7891
+   },
+   "version": 0,
+   "upgradeVersion": 0
+  },
+  "found": {
+   "rows": null,
+   "files": {},
+   "settings": {
+    "/patchClashConfig/mixed-port": 7892,
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   "saved": true,
+   "clearsClash": true,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "Core settings alone",
+  "given": {
+   "config": null,
+   "clash_config": {
+    "mixed-port": 7891
+   },
+   "version": 0,
+   "upgradeVersion": 0
+  },
+  "found": {
+   "rows": null,
+   "files": {},
+   "settings": {
+    "/patchClashConfig/mixed-port": 7891,
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6"
+    ]
+   },
+   "saved": true,
+   "clearsClash": true,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "the oldest",
+  "given": {
+   "config": {
+    "currentProfileId": "second",
+    "proxiesStyle": {
+     "type": "tab",
+     "iconStyle": "icon",
+     "cardType": "min"
+    },
+    "appSetting": {
+     "locale": "en",
+     "recoveryStrategy": "override",
+     "isAnimateToPage": false,
+     "testUrl": "https://test.example"
+    },
+    "isAccessControl": true,
+    "accessControl": {
+     "mode": "acceptSelected",
+     "acceptList": [
+      "com.example.one"
+     ]
+    },
+    "vpnProps": {
+     "enable": false
+    },
+    "dav": {
+     "uri": "https://dav.example",
+     "user": "someone",
+     "password": "sample"
+    },
+    "overrideDns": true,
+    "networkProps": {
+     "systemProxy": false,
+     "routeMode": "bypassPrivate"
+    },
+    "themeProps": {
+     "primaryColor": 4286141768,
+     "schemeVariant": "tonalSpot"
+    },
+    "scripts": [
+     {
+      "id": "script",
+      "label": "Script",
+      "content": "function main() {}"
+     },
+     {
+      "id": "no text",
+      "label": "Script"
+     }
+    ],
+    "rules": [
+     {
+      "id": "global",
+      "value": "DOMAIN,global.example,DIRECT"
+     }
+    ],
+    "profiles": [
+     {
+      "id": "first",
+      "label": "First",
+      "url": "https://sub.example/first",
+      "autoUpdateDuration": 3600000000,
+      "lastUpdateDate": "2024-05-01T12:34:56.789Z",
+      "autoUpdate": false,
+      "currentGroupName": "Proxy",
+      "selectedMap": {
+       "Proxy": "HK"
+      },
+      "unfoldSet": [
+       "Proxy"
+      ],
+      "subscriptionInfo": {
+       "upload": 1,
+       "download": 2,
+       "total": 10
+      },
+      "overwrite": {
+       "type": "standard",
+       "standardOverwrite": {
+        "addedRules": [
+         {
+          "id": "own",
+          "value": "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve"
+         }
+        ],
+        "disabledRuleIds": [
+         "global",
+         "gone"
+        ]
+       }
+      }
+     },
+     {
+      "id": "second",
+      "label": "Second",
+      "autoUpdateDuration": 0,
+      "overwrite": {
+       "type": "script",
+       "scriptOverwrite": {
+        "scriptId": "script"
+       }
+      }
+     },
+     {
+      "label": "without an id"
+     }
+    ]
+   },
+   "clash_config": {
+    "mixed-port": 7891,
+    "tun": {
+     "enable": true
+    }
+   },
+   "version": 0,
+   "upgradeVersion": 0
+  },
+  "found": {
+   "rows": {
+    "profiles": [
+     {
+      "id": 1,
+      "type": "url",
+      "label": "First",
+      "current_group_name": "Proxy",
+      "url": "https://sub.example/first",
+      "age_secret_key": null,
+      "last_update_date": 1714566896,
+      "auto_update_duration_millis": 3600000,
+      "subscription_info": {
+       "upload": 1,
+       "download": 2,
+       "total": 10,
+       "expire": 0
+      },
+      "auto_update": false,
+      "trust_inbounds": false,
+      "selected_map": {
+       "Proxy": "HK"
+      },
+      "unfold_set": [
+       "Proxy"
+      ],
+      "script_id": null,
+      "exit_targets": {},
+      "order": null,
+      "overrides": null
+     },
+     {
+      "id": 2,
+      "type": "file",
+      "label": "Second",
+      "current_group_name": null,
+      "url": "",
+      "age_secret_key": null,
+      "last_update_date": null,
+      "auto_update_duration_millis": 0,
+      "subscription_info": null,
+      "auto_update": true,
+      "trust_inbounds": false,
+      "selected_map": {},
+      "unfold_set": [],
+      "script_id": 3,
+      "exit_targets": {},
+      "order": null,
+      "overrides": null
+     }
+    ],
+    "rules": [
+     {
+      "id": 4,
+      "rule_action": "DOMAIN",
+      "content": "global.example",
+      "rule_target": "DIRECT",
+      "rule_provider": null,
+      "sub_rule": null,
+      "no_resolve": false,
+      "src": false,
+      "custom_exit": false,
+      "profile_id": null
+     },
+     {
+      "id": 5,
+      "rule_action": "IP_CIDR",
+      "content": "10.0.0.0/8",
+      "rule_target": "DIRECT",
+      "rule_provider": null,
+      "sub_rule": null,
+      "no_resolve": true,
+      "src": false,
+      "custom_exit": false,
+      "profile_id": 1
+     }
+    ],
+    "scripts": [
+     {
+      "id": 3,
+      "label": "Script",
+      "last_update_time": 0,
+      "url": null,
+      "order": null
+     }
+    ],
+    "disabled_rules": [
+     {
+      "profile_id": 1,
+      "rule_id": 4
+     },
+     {
+      "profile_id": 2,
+      "rule_id": 4
+     }
+    ]
+   },
+   "files": {
+    "profiles/1.yaml": "# first",
+    "profiles/2.yaml": "# second",
+    "scripts/3.js": "function main() {}"
+   },
+   "settings": {
+    "/currentProfileId": 2,
+    "/appSettingProps/locale": "en",
+    "/davProps": {
+     "uri": "https://dav.example",
+     "user": "someone",
+     "password": "sample",
+     "fileName": "backup.zip"
+    },
+    "/networkProps/systemProxy": false,
+    "/vpnProps/enable": false,
+    "/vpnProps/accessControlProps/enable": true,
+    "/vpnProps/accessControlProps/mode": "acceptSelected",
+    "/vpnProps/accessControlProps/acceptList": [
+     "com.example.one"
+    ],
+    "/proxiesStyleProps/type": "tab",
+    "/proxiesStyleProps/iconStyle": "plain",
+    "/proxiesStyleProps/cardType": "compact",
+    "/patchClashConfig/mixed-port": 7891,
+    "/patchClashConfig/tun/enable": true,
+    "/patchClashConfig/test-url": "https://test.example",
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6",
+     "test-url"
+    ]
+   },
+   "saved": true,
+   "clearsClash": true,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "the oldest with its scripts elsewhere",
+  "given": {
+   "config": {
+    "proxiesStyle": {},
+    "scriptProps": {
+     "scripts": [
+      {
+       "id": "script",
+       "label": "Script",
+       "content": ""
+      }
+     ]
+    },
+    "vpnProps": {
+     "accessControl": {
+      "enable": true
+     }
+    }
+   },
+   "clash_config": null,
+   "version": 0,
+   "upgradeVersion": 0
+  },
+  "found": {
+   "rows": {
+    "profiles": [],
+    "rules": [],
+    "scripts": [
+     {
+      "id": 1,
+      "label": "Script",
+      "last_update_time": 0,
+      "url": null,
+      "order": null
+     }
+    ],
+    "disabled_rules": []
+   },
+   "files": {
+    "scripts/1.js": ""
+   },
+   "settings": {
+    "/vpnProps/accessControlProps/enable": true
+   },
+   "saved": true,
+   "clearsClash": false,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "the oldest without rows",
+  "given": {
+   "config": {
+    "proxiesStyle": {},
+    "accessControl": {}
+   },
+   "clash_config": null,
+   "version": 0,
+   "upgradeVersion": 0
+  },
+  "found": {
+   "rows": null,
+   "files": {},
+   "settings": {},
+   "saved": true,
+   "clearsClash": false,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "the oldest under the newer number",
+  "given": {
+   "config": {
+    "currentProfileId": "second",
+    "proxiesStyle": {
+     "type": "tab",
+     "iconStyle": "icon",
+     "cardType": "min"
+    },
+    "appSetting": {
+     "locale": "en",
+     "recoveryStrategy": "override",
+     "isAnimateToPage": false,
+     "testUrl": "https://test.example"
+    },
+    "isAccessControl": true,
+    "accessControl": {
+     "mode": "acceptSelected",
+     "acceptList": [
+      "com.example.one"
+     ]
+    },
+    "vpnProps": {
+     "enable": false
+    },
+    "dav": {
+     "uri": "https://dav.example",
+     "user": "someone",
+     "password": "sample"
+    },
+    "overrideDns": true,
+    "networkProps": {
+     "systemProxy": false,
+     "routeMode": "bypassPrivate"
+    },
+    "themeProps": {
+     "primaryColor": 4286141768,
+     "schemeVariant": "tonalSpot"
+    },
+    "scripts": [
+     {
+      "id": "script",
+      "label": "Script",
+      "content": "function main() {}"
+     },
+     {
+      "id": "no text",
+      "label": "Script"
+     }
+    ],
+    "rules": [
+     {
+      "id": "global",
+      "value": "DOMAIN,global.example,DIRECT"
+     }
+    ],
+    "profiles": [
+     {
+      "id": "first",
+      "label": "First",
+      "url": "https://sub.example/first",
+      "autoUpdateDuration": 3600000000,
+      "lastUpdateDate": "2024-05-01T12:34:56.789Z",
+      "autoUpdate": false,
+      "currentGroupName": "Proxy",
+      "selectedMap": {
+       "Proxy": "HK"
+      },
+      "unfoldSet": [
+       "Proxy"
+      ],
+      "subscriptionInfo": {
+       "upload": 1,
+       "download": 2,
+       "total": 10
+      },
+      "overwrite": {
+       "type": "standard",
+       "standardOverwrite": {
+        "addedRules": [
+         {
+          "id": "own",
+          "value": "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve"
+         }
+        ],
+        "disabledRuleIds": [
+         "global",
+         "gone"
+        ]
+       }
+      }
+     },
+     {
+      "id": "second",
+      "label": "Second",
+      "autoUpdateDuration": 0,
+      "overwrite": {
+       "type": "script",
+       "scriptOverwrite": {
+        "scriptId": "script"
+       }
+      }
+     },
+     {
+      "label": "without an id"
+     }
+    ]
+   },
+   "clash_config": null,
+   "version": 1,
+   "upgradeVersion": 0
+  },
+  "found": {
+   "rows": {
+    "profiles": [
+     {
+      "id": 1,
+      "type": "url",
+      "label": "First",
+      "current_group_name": "Proxy",
+      "url": "https://sub.example/first",
+      "age_secret_key": null,
+      "last_update_date": 1714566896,
+      "auto_update_duration_millis": 3600000,
+      "subscription_info": {
+       "upload": 1,
+       "download": 2,
+       "total": 10,
+       "expire": 0
+      },
+      "auto_update": false,
+      "trust_inbounds": false,
+      "selected_map": {
+       "Proxy": "HK"
+      },
+      "unfold_set": [
+       "Proxy"
+      ],
+      "script_id": null,
+      "exit_targets": {},
+      "order": null,
+      "overrides": null
+     },
+     {
+      "id": 2,
+      "type": "file",
+      "label": "Second",
+      "current_group_name": null,
+      "url": "",
+      "age_secret_key": null,
+      "last_update_date": null,
+      "auto_update_duration_millis": 0,
+      "subscription_info": null,
+      "auto_update": true,
+      "trust_inbounds": false,
+      "selected_map": {},
+      "unfold_set": [],
+      "script_id": 3,
+      "exit_targets": {},
+      "order": null,
+      "overrides": null
+     }
+    ],
+    "rules": [
+     {
+      "id": 4,
+      "rule_action": "DOMAIN",
+      "content": "global.example",
+      "rule_target": "DIRECT",
+      "rule_provider": null,
+      "sub_rule": null,
+      "no_resolve": false,
+      "src": false,
+      "custom_exit": false,
+      "profile_id": null
+     },
+     {
+      "id": 5,
+      "rule_action": "IP_CIDR",
+      "content": "10.0.0.0/8",
+      "rule_target": "DIRECT",
+      "rule_provider": null,
+      "sub_rule": null,
+      "no_resolve": true,
+      "src": false,
+      "custom_exit": false,
+      "profile_id": 1
+     }
+    ],
+    "scripts": [
+     {
+      "id": 3,
+      "label": "Script",
+      "last_update_time": 0,
+      "url": null,
+      "order": null
+     }
+    ],
+    "disabled_rules": [
+     {
+      "profile_id": 1,
+      "rule_id": 4
+     },
+     {
+      "profile_id": 2,
+      "rule_id": 4
+     }
+    ]
+   },
+   "files": {
+    "profiles/1.yaml": "# first",
+    "profiles/2.yaml": "# second",
+    "scripts/3.js": "function main() {}"
+   },
+   "settings": {
+    "/currentProfileId": 2,
+    "/appSettingProps/locale": "en",
+    "/davProps": {
+     "uri": "https://dav.example",
+     "user": "someone",
+     "password": "sample",
+     "fileName": "backup.zip"
+    },
+    "/networkProps/systemProxy": false,
+    "/vpnProps/enable": false,
+    "/vpnProps/accessControlProps/enable": true,
+    "/vpnProps/accessControlProps/mode": "acceptSelected",
+    "/vpnProps/accessControlProps/acceptList": [
+     "com.example.one"
+    ],
+    "/proxiesStyleProps/type": "tab",
+    "/proxiesStyleProps/iconStyle": "plain",
+    "/proxiesStyleProps/cardType": "compact",
+    "/patchClashConfig/test-url": "https://test.example",
+    "/patchClashConfig/general-override-keys": [
+     "unified-delay",
+     "tcp-concurrent",
+     "ipv6",
+     "test-url"
+    ]
+   },
+   "saved": true,
+   "clearsClash": false,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "the oldest name in settings that read",
+  "given": {
+   "config": {
+    "proxiesStyle": {},
+    "currentProfileId": 7
+   },
+   "clash_config": null,
+   "version": 1,
+   "upgradeVersion": 0
+  },
+  "found": {
+   "rows": null,
+   "files": {},
+   "settings": {
+    "/currentProfileId": 7
+   },
+   "saved": false,
+   "clearsClash": false,
+   "version": 1,
+   "upgradeVersion": 9
+  }
+ },
+ {
+  "name": "a newer number",
+  "given": {
+   "config": {
+    "currentProfileId": 7
+   },
+   "clash_config": null,
+   "version": 2,
+   "upgradeVersion": 0
+  },
+  "found": "refused"
+ },
+ {
+  "name": "a newer upgrade",
+  "given": {
+   "config": {
+    "themeProps": {
+     "primaryColor": 4294916912,
+     "primaryColors": [
+      4278221567,
+      4289680094,
+      4294916912,
+      4294916156,
+      4286141768
+     ],
+     "colorStyle": "monochrome",
+     "sidebarBlur": true,
+     "liquidGlass": "standard"
+    }
+   },
+   "clash_config": null,
+   "version": 1,
+   "upgradeVersion": 12
+  },
+  "found": {
+   "rows": null,
+   "files": {},
+   "settings": {
+    "/themeProps/primaryColor": 4294916912,
+    "/themeProps/primaryColors": [
+     4278221567,
+     4289680094,
+     4294916912,
+     4294916156,
+     4286141768
+    ],
+    "/themeProps/colorStyle": "monochrome",
+    "/themeProps/sidebarBlur": true,
+    "/themeProps/liquidGlass": "standard"
+   },
+   "saved": false,
+   "clearsClash": false,
+   "version": 1,
+   "upgradeVersion": 12
+  }
+ }
+]

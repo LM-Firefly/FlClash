@@ -1,0 +1,10 @@
+[
+ "ASN.mmdb",
+ "GEOIP.metadb",
+ "GEOSITE.dat",
+ "FlClash.lock",
+ "shared_preferences.json",
+ "usage.sqlite",
+ "usage.sqlite-shm",
+ "usage.sqlite-wal"
+]

@@ -1,0 +1,87 @@
+{
+ "profiles": [
+  {
+   "id": 1,
+   "type": "url",
+   "label": "Old",
+   "current_group_name": null,
+   "url": "https://example.com/sub",
+   "age_secret_key": null,
+   "last_update_date": null,
+   "auto_update_duration_millis": 0,
+   "subscription_info": null,
+   "auto_update": true,
+   "trust_inbounds": false,
+   "selected_map": {},
+   "unfold_set": [],
+   "script_id": null,
+   "exit_targets": {},
+   "order": null,
+   "overrides": null
+  },
+  {
+   "id": 2,
+   "type": "file",
+   "label": "Scripted",
+   "current_group_name": null,
+   "url": "",
+   "age_secret_key": null,
+   "last_update_date": null,
+   "auto_update_duration_millis": 3600000,
+   "subscription_info": null,
+   "auto_update": true,
+   "trust_inbounds": false,
+   "selected_map": {},
+   "unfold_set": [],
+   "script_id": 3,
+   "exit_targets": {},
+   "order": null,
+   "overrides": null
+  }
+ ],
+ "rules": [
+  {
+   "id": 4,
+   "rule_action": "DOMAIN",
+   "content": "global.example",
+   "rule_target": "DIRECT",
+   "rule_provider": null,
+   "sub_rule": null,
+   "no_resolve": false,
+   "src": false,
+   "custom_exit": false,
+   "profile_id": null
+  },
+  {
+   "id": 5,
+   "rule_action": "IP_CIDR",
+   "content": "10.0.0.0/8",
+   "rule_target": "DIRECT",
+   "rule_provider": null,
+   "sub_rule": null,
+   "no_resolve": true,
+   "src": false,
+   "custom_exit": false,
+   "profile_id": 1
+  }
+ ],
+ "scripts": [
+  {
+   "id": 3,
+   "label": "Script",
+   "last_update_time": 0,
+   "url": null,
+   "order": null
+  }
+ ],
+ "disabled_rules": [
+  {
+   "profile_id": 1,
+   "rule_id": 4
+  },
+  {
+   "profile_id": 2,
+   "rule_id": 4
+  }
+ ]
+}

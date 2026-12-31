@@ -1,0 +1,961 @@
+[
+ {
+  "name": "the defaults",
+  "config": {},
+  "tun_allowed": true,
+  "developer_build": false,
+  "params": {
+   "options": {
+    "testUrl": "https://www.gstatic.com/generate_204",
+    "skipCertVerify": false,
+    "delayTestTimeout": 8000,
+    "mitmCapture": false
+   },
+   "host": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential"
+   },
+   "tailscaleInbound": {
+    "tcp": [],
+    "udp": []
+   },
+   "patch": {
+    "tun": {
+     "enable": false,
+     "device": "FlClash",
+     "autoRoute": true
+    },
+    "allowLan": false,
+    "mixedPort": 7890,
+    "findProcessMode": "always",
+    "mode": "rule",
+    "logLevel": "error",
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "authentication": [],
+    "geoAutoUpdate": true,
+    "geoUpdateInterval": 24,
+    "geoxUrl": {
+     "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+     "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+     "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+    },
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   },
+   "unchanged": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   }
+  }
+ },
+ {
+  "name": "everything",
+  "config": {
+   "appSettingProps": {
+    "trafficStatistics": true,
+    "checkCertificate": false,
+    "delayTestTimeout": 1234
+   },
+   "networkProps": {
+    "authentication": {
+     "enable": true,
+     "username": "a",
+     "password": "b:c"
+    }
+   },
+   "tailscale": {
+    "enable": true,
+    "inbound": {
+     "tcp": [
+      22,
+      80
+     ],
+     "udp": [
+      53
+     ]
+    }
+   },
+   "patchClashConfig": {
+    "external-controller": "127.0.0.1:9090",
+    "secret": "sample",
+    "external-controller-cors": true,
+    "tun": {
+     "enable": true,
+     "device": "utun7"
+    },
+    "general-override-keys": [
+     "ipv6",
+     "tcp-concurrent",
+     "unified-delay"
+    ],
+    "ipv6": true,
+    "tcp-concurrent": false,
+    "unified-delay": true,
+    "mode": "global",
+    "log-level": "debug",
+    "mixed-port": 7999,
+    "allow-lan": true,
+    "find-process-mode": "off",
+    "geo-auto-update": false,
+    "geo-update-interval": 48,
+    "test-url": "https://test.example/",
+    "mitm": {
+     "capture": true
+    }
+   }
+  },
+  "tun_allowed": true,
+  "developer_build": false,
+  "params": {
+   "options": {
+    "testUrl": "https://test.example/",
+    "skipCertVerify": true,
+    "delayTestTimeout": 1234,
+    "mitmCapture": true
+   },
+   "host": {
+    "externalController": "127.0.0.1:9090",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential"
+   },
+   "tailscaleInbound": {
+    "tcp": [
+     22,
+     80
+    ],
+    "udp": [
+     53
+    ]
+   },
+   "patch": {
+    "tun": {
+     "enable": true,
+     "device": "utun7",
+     "autoRoute": true
+    },
+    "allowLan": true,
+    "mixedPort": 7999,
+    "findProcessMode": "always",
+    "mode": "global",
+    "logLevel": "debug",
+    "ipv6": true,
+    "tcpConcurrent": false,
+    "externalController": "127.0.0.1:9090",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "unifiedDelay": true,
+    "authentication": [
+     "a:b:c"
+    ],
+    "geoAutoUpdate": false,
+    "geoUpdateInterval": 48,
+    "geoxUrl": {
+     "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+     "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+     "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+    },
+    "options": {
+     "testUrl": "https://test.example/",
+     "skipCertVerify": true,
+     "delayTestTimeout": 1234,
+     "mitmCapture": true
+    }
+   },
+   "unchanged": {
+    "externalController": "127.0.0.1:9090",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "options": {
+     "testUrl": "https://test.example/",
+     "skipCertVerify": true,
+     "delayTestTimeout": 1234,
+     "mitmCapture": true
+    }
+   }
+  }
+ },
+ {
+  "name": "a refused TUN",
+  "config": {
+   "appSettingProps": {
+    "trafficStatistics": true,
+    "checkCertificate": false,
+    "delayTestTimeout": 1234
+   },
+   "networkProps": {
+    "authentication": {
+     "enable": true,
+     "username": "a",
+     "password": "b:c"
+    }
+   },
+   "tailscale": {
+    "enable": true,
+    "inbound": {
+     "tcp": [
+      22,
+      80
+     ],
+     "udp": [
+      53
+     ]
+    }
+   },
+   "patchClashConfig": {
+    "external-controller": "127.0.0.1:9090",
+    "secret": "sample",
+    "external-controller-cors": true,
+    "tun": {
+     "enable": true,
+     "device": "utun7"
+    },
+    "general-override-keys": [
+     "ipv6",
+     "tcp-concurrent",
+     "unified-delay"
+    ],
+    "ipv6": true,
+    "tcp-concurrent": false,
+    "unified-delay": true,
+    "mode": "global",
+    "log-level": "debug",
+    "mixed-port": 7999,
+    "allow-lan": true,
+    "find-process-mode": "off",
+    "geo-auto-update": false,
+    "geo-update-interval": 48,
+    "test-url": "https://test.example/",
+    "mitm": {
+     "capture": true
+    }
+   }
+  },
+  "tun_allowed": false,
+  "developer_build": false,
+  "params": {
+   "options": {
+    "testUrl": "https://test.example/",
+    "skipCertVerify": true,
+    "delayTestTimeout": 1234,
+    "mitmCapture": true
+   },
+   "host": {
+    "externalController": "127.0.0.1:9090",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential"
+   },
+   "tailscaleInbound": {
+    "tcp": [
+     22,
+     80
+    ],
+    "udp": [
+     53
+    ]
+   },
+   "patch": {
+    "tun": {
+     "enable": false,
+     "device": "utun7",
+     "autoRoute": true
+    },
+    "allowLan": true,
+    "mixedPort": 7999,
+    "findProcessMode": "always",
+    "mode": "global",
+    "logLevel": "debug",
+    "ipv6": true,
+    "tcpConcurrent": false,
+    "externalController": "127.0.0.1:9090",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "unifiedDelay": true,
+    "authentication": [
+     "a:b:c"
+    ],
+    "geoAutoUpdate": false,
+    "geoUpdateInterval": 48,
+    "geoxUrl": {
+     "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+     "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+     "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+    },
+    "options": {
+     "testUrl": "https://test.example/",
+     "skipCertVerify": true,
+     "delayTestTimeout": 1234,
+     "mitmCapture": true
+    }
+   },
+   "unchanged": {
+    "externalController": "127.0.0.1:9090",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "options": {
+     "testUrl": "https://test.example/",
+     "skipCertVerify": true,
+     "delayTestTimeout": 1234,
+     "mitmCapture": true
+    }
+   }
+  }
+ },
+ {
+  "name": "a developer build",
+  "config": {
+   "appSettingProps": {
+    "trafficStatistics": true,
+    "checkCertificate": false,
+    "delayTestTimeout": 1234
+   },
+   "networkProps": {
+    "authentication": {
+     "enable": true,
+     "username": "a",
+     "password": "b:c"
+    }
+   },
+   "tailscale": {
+    "enable": true,
+    "inbound": {
+     "tcp": [
+      22,
+      80
+     ],
+     "udp": [
+      53
+     ]
+    }
+   },
+   "patchClashConfig": {
+    "external-controller": "127.0.0.1:9090",
+    "secret": "sample",
+    "external-controller-cors": true,
+    "tun": {
+     "enable": true,
+     "device": "utun7"
+    },
+    "general-override-keys": [
+     "ipv6",
+     "tcp-concurrent",
+     "unified-delay"
+    ],
+    "ipv6": true,
+    "tcp-concurrent": false,
+    "unified-delay": true,
+    "mode": "global",
+    "log-level": "debug",
+    "mixed-port": 7999,
+    "allow-lan": true,
+    "find-process-mode": "off",
+    "geo-auto-update": false,
+    "geo-update-interval": 48,
+    "test-url": "https://test.example/",
+    "mitm": {
+     "capture": true
+    }
+   }
+  },
+  "tun_allowed": true,
+  "developer_build": true,
+  "params": {
+   "options": {
+    "testUrl": "https://test.example/",
+    "skipCertVerify": true,
+    "delayTestTimeout": 1234,
+    "mitmCapture": true
+   },
+   "host": {
+    "externalController": "",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential"
+   },
+   "tailscaleInbound": {
+    "tcp": [],
+    "udp": []
+   },
+   "patch": {
+    "tun": {
+     "enable": false,
+     "device": "utun7",
+     "autoRoute": true
+    },
+    "allowLan": true,
+    "mixedPort": 7999,
+    "findProcessMode": "always",
+    "mode": "global",
+    "logLevel": "debug",
+    "ipv6": true,
+    "tcpConcurrent": false,
+    "externalController": "",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "unifiedDelay": true,
+    "authentication": [
+     "a:b:c"
+    ],
+    "geoAutoUpdate": false,
+    "geoUpdateInterval": 48,
+    "geoxUrl": {
+     "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+     "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+     "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+    },
+    "options": {
+     "testUrl": "https://test.example/",
+     "skipCertVerify": true,
+     "delayTestTimeout": 1234,
+     "mitmCapture": true
+    }
+   },
+   "unchanged": {
+    "externalController": "",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "options": {
+     "testUrl": "https://test.example/",
+     "skipCertVerify": true,
+     "delayTestTimeout": 1234,
+     "mitmCapture": true
+    }
+   }
+  }
+ },
+ {
+  "name": "an open controller",
+  "config": {
+   "patchClashConfig": {
+    "external-controller": "127.0.0.1:9090",
+    "secret": "sample",
+    "external-controller-cors": true,
+    "tun": {
+     "enable": true,
+     "device": "utun7"
+    }
+   }
+  },
+  "tun_allowed": true,
+  "developer_build": false,
+  "params": {
+   "options": {
+    "testUrl": "https://www.gstatic.com/generate_204",
+    "skipCertVerify": false,
+    "delayTestTimeout": 8000,
+    "mitmCapture": false
+   },
+   "host": {
+    "externalController": "127.0.0.1:9090",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential"
+   },
+   "tailscaleInbound": {
+    "tcp": [],
+    "udp": []
+   },
+   "patch": {
+    "tun": {
+     "enable": true,
+     "device": "utun7",
+     "autoRoute": true
+    },
+    "allowLan": false,
+    "mixedPort": 7890,
+    "findProcessMode": "always",
+    "mode": "rule",
+    "logLevel": "error",
+    "ipv6": false,
+    "tcpConcurrent": true,
+    "externalController": "127.0.0.1:9090",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "unifiedDelay": true,
+    "authentication": [],
+    "geoAutoUpdate": true,
+    "geoUpdateInterval": 24,
+    "geoxUrl": {
+     "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+     "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+     "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+    },
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   },
+   "unchanged": {
+    "externalController": "127.0.0.1:9090",
+    "secret": "sample",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   }
+  }
+ },
+ {
+  "name": "a controller with no secret",
+  "config": {
+   "patchClashConfig": {
+    "external-controller": "127.0.0.1:9090",
+    "external-controller-cors": true
+   }
+  },
+  "tun_allowed": true,
+  "developer_build": false,
+  "params": {
+   "options": {
+    "testUrl": "https://www.gstatic.com/generate_204",
+    "skipCertVerify": false,
+    "delayTestTimeout": 8000,
+    "mitmCapture": false
+   },
+   "host": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential"
+   },
+   "tailscaleInbound": {
+    "tcp": [],
+    "udp": []
+   },
+   "patch": {
+    "tun": {
+     "enable": false,
+     "device": "FlClash",
+     "autoRoute": true
+    },
+    "allowLan": false,
+    "mixedPort": 7890,
+    "findProcessMode": "always",
+    "mode": "rule",
+    "logLevel": "error",
+    "ipv6": false,
+    "tcpConcurrent": true,
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "unifiedDelay": true,
+    "authentication": [],
+    "geoAutoUpdate": true,
+    "geoUpdateInterval": 24,
+    "geoxUrl": {
+     "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+     "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+     "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+    },
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   },
+   "unchanged": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   }
+  }
+ },
+ {
+  "name": "a login with no name",
+  "config": {
+   "networkProps": {
+    "authentication": {
+     "enable": true,
+     "username": "",
+     "password": "b"
+    }
+   }
+  },
+  "tun_allowed": true,
+  "developer_build": false,
+  "params": {
+   "options": {
+    "testUrl": "https://www.gstatic.com/generate_204",
+    "skipCertVerify": false,
+    "delayTestTimeout": 8000,
+    "mitmCapture": false
+   },
+   "host": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential"
+   },
+   "tailscaleInbound": {
+    "tcp": [],
+    "udp": []
+   },
+   "patch": {
+    "tun": {
+     "enable": false,
+     "device": "FlClash",
+     "autoRoute": true
+    },
+    "allowLan": false,
+    "mixedPort": 7890,
+    "findProcessMode": "always",
+    "mode": "rule",
+    "logLevel": "error",
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "authentication": [],
+    "geoAutoUpdate": true,
+    "geoUpdateInterval": 24,
+    "geoxUrl": {
+     "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+     "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+     "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+    },
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   },
+   "unchanged": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   }
+  }
+ },
+ {
+  "name": "a login that is off",
+  "config": {
+   "networkProps": {
+    "authentication": {
+     "enable": false,
+     "username": "a",
+     "password": "b"
+    }
+   }
+  },
+  "tun_allowed": true,
+  "developer_build": false,
+  "params": {
+   "options": {
+    "testUrl": "https://www.gstatic.com/generate_204",
+    "skipCertVerify": false,
+    "delayTestTimeout": 8000,
+    "mitmCapture": false
+   },
+   "host": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential"
+   },
+   "tailscaleInbound": {
+    "tcp": [],
+    "udp": []
+   },
+   "patch": {
+    "tun": {
+     "enable": false,
+     "device": "FlClash",
+     "autoRoute": true
+    },
+    "allowLan": false,
+    "mixedPort": 7890,
+    "findProcessMode": "always",
+    "mode": "rule",
+    "logLevel": "error",
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "authentication": [],
+    "geoAutoUpdate": true,
+    "geoUpdateInterval": 24,
+    "geoxUrl": {
+     "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+     "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+     "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+    },
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   },
+   "unchanged": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   }
+  }
+ },
+ {
+  "name": "a mesh that is off",
+  "config": {
+   "tailscale": {
+    "enable": false,
+    "inbound": {
+     "tcp": [
+      22
+     ]
+    }
+   }
+  },
+  "tun_allowed": true,
+  "developer_build": false,
+  "params": {
+   "options": {
+    "testUrl": "https://www.gstatic.com/generate_204",
+    "skipCertVerify": false,
+    "delayTestTimeout": 8000,
+    "mitmCapture": false
+   },
+   "host": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential"
+   },
+   "tailscaleInbound": {
+    "tcp": [],
+    "udp": []
+   },
+   "patch": {
+    "tun": {
+     "enable": false,
+     "device": "FlClash",
+     "autoRoute": true
+    },
+    "allowLan": false,
+    "mixedPort": 7890,
+    "findProcessMode": "always",
+    "mode": "rule",
+    "logLevel": "error",
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "authentication": [],
+    "geoAutoUpdate": true,
+    "geoUpdateInterval": 24,
+    "geoxUrl": {
+     "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+     "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+     "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+    },
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   },
+   "unchanged": {
+    "externalController": "",
+    "secret": "",
+    "externalControllerCors": {
+     "allowOrigins": [
+      "*"
+     ],
+     "allowPrivateNetwork": true
+    },
+    "hostCredential": "credential",
+    "options": {
+     "testUrl": "https://www.gstatic.com/generate_204",
+     "skipCertVerify": false,
+     "delayTestTimeout": 8000,
+     "mitmCapture": false
+    }
+   }
+  }
+ }
+]

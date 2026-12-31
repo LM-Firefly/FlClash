@@ -1,0 +1,22 @@
+{
+ "calls": [
+  {
+   "method": "icon_sets.delete",
+   "params": {
+    "id": 81
+   }
+  }
+ ],
+ "after": {
+  "icon_sets": [
+   {
+    "id": 82,
+    "name": "Empty",
+    "url": "",
+    "icons": [],
+    "last_update_time": null,
+    "order": null
+   }
+  ]
+ }
+}

@@ -1,0 +1,209 @@
+{
+ "profile": 3,
+ "developerBuild": false,
+ "tunAllowed": true,
+ "userAgent": "FlClash/v0.0.0 clash-verge",
+ "hostname": "this-device",
+ "language": "zh-Hans-CN",
+ "settings": {
+  "networkProps": {
+   "appendSystemDns": "yes",
+   "bypassPrivateRoute": false,
+   "authentication": {
+    "enable": true,
+    "username": "u",
+    "password": 5
+   }
+  },
+  "tailscale": {
+   "enable": true,
+   "hostname": "mine",
+   "exitNode": 4
+  },
+  "appSettingProps": {
+   "trafficStatistics": 0
+  },
+  "patchClashConfig": {
+   "mixed-port": 70000,
+   "socks-port": 7001.9,
+   "mode": "script",
+   "log-level": 3,
+   "find-process-mode": "off",
+   "interface-name-mode": "unknown",
+   "interface-name": "en0",
+   "tcp-concurrent": null,
+   "tun": {
+    "enable": true,
+    "device": false
+   },
+   "dns": {
+    "nameserver": [
+     "1.1.1.1",
+     2,
+     "3.3.3.3"
+    ],
+    "fallback": [
+     1
+    ],
+    "default-nameserver": [],
+    "ipv6": "no"
+   },
+   "dns-override-keys": [
+    "nameserver",
+    "fallback",
+    "default-nameserver",
+    "ipv6",
+    "gone",
+    3
+   ],
+   "tun-override": {
+    "congestion-controller": "vegas",
+    "mtu": 1500.0
+   },
+   "tun-override-keys": [
+    "mtu",
+    "congestion-controller"
+   ],
+   "geox-url": {
+    "geoip": "https://geo.example/old",
+    "geo-site": "https://geo.example/site",
+    "other": "https://geo.example/other"
+   },
+   "hosts": {
+    "a.example": "192.0.2.1",
+    "b.example": 4
+   },
+   "general-override-keys": [
+    "ipv6",
+    "tcp-concurrent"
+   ],
+   "mitm": {
+    "hostname": [
+     "a.example",
+     false
+    ],
+    "capture-entries": 9.7
+   }
+  }
+ },
+ "rows": {
+  "profiles": [
+   {
+    "id": 3,
+    "type": "custom",
+    "label": "Custom",
+    "url": "",
+    "extend_type": "standard",
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": [],
+    "overrides": {
+     "dns": {
+      "nameserver-policy": {
+       "a.example": "1.1.1.1",
+       "b.example": 1
+      },
+      "cache-max-size": 5.9,
+      "enable": true
+     },
+     "dns-override-keys": [
+      "enable",
+      "nameserver-policy",
+      "cache-max-size"
+     ],
+     "ntp": "broken",
+     "ntp-override-keys": [
+      "server",
+      "port"
+     ],
+     "sniffer": {
+      "sniff": {
+       "HTTP": {
+        "ports": [
+         80,
+         "8080-8880",
+         1.5
+        ]
+       },
+       "TLS": {
+        "ports": 443,
+        "override-destination": false
+       },
+       "QUIC": 5
+      }
+     },
+     "sniffer-override-keys": [
+      "sniff.TLS",
+      "sniff.HTTP",
+      "sniff.QUIC"
+     ],
+     "tun-override-keys": "mtu",
+     "proxy-providers": {
+      "File": {
+       "filter": "HK",
+       "override": {
+        "udp": 1,
+        "ip-version": "ipv9"
+       },
+       "health-check": {
+        "interval": "1",
+        "timeout": 900
+       }
+      }
+     },
+     "tailscale-dialer-proxy": 8
+    }
+   },
+   {
+    "id": 6,
+    "type": "file",
+    "label": "File",
+    "url": "",
+    "extend_type": "standard",
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": []
+   }
+  ],
+  "proxy_groups": [
+   {
+    "id": 31,
+    "profile_id": 3,
+    "name": "G",
+    "type": "load-balance",
+    "proxies": [
+     "DIRECT"
+    ],
+    "use": [
+     "File"
+    ],
+    "definition": {
+     "interval": "300",
+     "timeout": 5000.5,
+     "strategy": "random",
+     "use-position": {
+      "File": -1,
+      "Other": "x"
+     },
+     "include-all": true,
+     "include-all-proxies": 7,
+     "hidden": "no",
+     "icon": "i"
+    }
+   }
+  ]
+ },
+ "files": {},
+ "made": {
+  "macos": {
+   "recipe": "{\"source\":{\"path\":\"{home}/profiles/sources/3.yaml\"},\"patch\":[{\"op\":\"replace\",\"path\":\"/interface-name\",\"value\":\"\"},{\"op\":\"replace\",\"path\":\"/tcp-concurrent\",\"value\":true},{\"op\":\"replace\",\"path\":\"/ipv6\",\"value\":false},{\"op\":\"replace\",\"path\":\"/log-level\",\"value\":\"error\"},{\"op\":\"replace\",\"path\":\"/keep-alive-interval\",\"value\":30},{\"op\":\"replace\",\"path\":\"/keep-alive-idle\",\"value\":15},{\"op\":\"replace\",\"path\":\"/disable-keep-alive\",\"value\":false},{\"op\":\"replace\",\"path\":\"/routing-mark\",\"value\":0},{\"op\":\"replace\",\"path\":\"/mixed-port\",\"value\":7890},{\"op\":\"replace\",\"path\":\"/port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/socks-port\",\"value\":7001},{\"op\":\"replace\",\"path\":\"/redir-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/tproxy-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/allow-lan\",\"value\":false},{\"op\":\"replace\",\"path\":\"/authentication\",\"value\":[\"u:\"]},{\"op\":\"replace\",\"path\":\"/skip-auth-prefixes\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/find-process-mode\",\"value\":\"always\"},{\"op\":\"replace\",\"path\":\"/mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/geo-auto-update\",\"value\":true},{\"op\":\"replace\",\"path\":\"/geo-update-interval\",\"value\":24},{\"op\":\"replace\",\"path\":\"/tun/dns-hijack\",\"value\":[\"any:53\"]},{\"op\":\"replace\",\"path\":\"/tun/mtu\",\"value\":1500},{\"op\":\"replace\",\"path\":\"/tun/congestion-controller\",\"value\":\"cubic\"},{\"op\":\"replace\",\"path\":\"/tun/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/device\",\"value\":\"FlClash\"},{\"op\":\"replace\",\"path\":\"/tun/auto-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/auto-detect-interface\",\"value\":true},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/HTTP\",\"value\":{\"ports\":[\"80\",\"8080-8880\",\"1.5\"]}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/TLS\",\"value\":{\"ports\":[],\"override-destination\":false}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/QUIC\",\"value\":{\"ports\":[]}},{\"op\":\"replace\",\"path\":\"/mitm\",\"value\":{\"enable\":false,\"skip-server-cert-verify\":false,\"auto-quic-block\":true,\"h2\":false,\"hostname\":[\"a.example\"],\"url-rewrite\":[],\"header-rewrite\":[],\"body-rewrite\":[],\"map-local\":[],\"request-body-mock\":[],\"client-source-address\":[],\"skip-server-cert-verify-hostname\":[],\"script\":[],\"decrypt-tls\":false,\"ca-fingerprint\":\"\",\"limits\":{\"capture-entries\":9}}},{\"op\":\"replace\",\"path\":\"/profile/store-selected\",\"value\":false},{\"op\":\"replace\",\"path\":\"/geox-url\",\"value\":{\"geosite\":\"https://geo.example/site\"}},{\"op\":\"replace\",\"path\":\"/global-ua\",\"value\":\"FlClash/v0.0.0 clash-verge\"},{\"op\":\"merge\",\"path\":\"/hosts\",\"value\":{\"a.example\":\"192.0.2.1\"}},{\"op\":\"replace\",\"path\":\"/dns/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns\",\"value\":{\"enable\":true,\"enhanced-mode\":\"fake-ip\",\"fake-ip-range\":\"28.0.0.0/8\",\"fake-ip-filter\":[\"+.stun.*.*\",\"+.stun.*.*.*\",\"+.stun.*.*.*.*\",\"+.stun.*.*.*.*.*\",\"lens.l.google.com\",\"*.n.n.srv.nintendo.net\",\"+.stun.playstation.net\",\"xbox.*.*.microsoft.com\",\"*.*.xboxlive.com\",\"*.msftncsi.com\",\"*.msftconnecttest.com\",\"*.mcdn.bilivideo.cn\",\"WORKGROUP\"],\"nameserver\":[\"223.5.5.5\",\"119.29.29.29\",\"8.8.4.4\",\"1.0.0.1\",\"system://\"]},\"if\":{\"path\":\"/dns/enable\",\"is-not\":true}},{\"op\":\"replace\",\"path\":\"/dns/cache-max-size\",\"value\":5},{\"op\":\"replace\",\"path\":\"/dns/nameserver-policy\",\"value\":{\"a.example\":\"1.1.1.1\"}},{\"op\":\"replace\",\"path\":\"/ntp/server\",\"value\":\"time.apple.com\"},{\"op\":\"replace\",\"path\":\"/ntp/port\",\"value\":123},{\"op\":\"replace\",\"path\":\"/mesh\",\"value\":{\"tailscale\":{\"enable\":true,\"accept-routes\":false,\"ephemeral\":false,\"hostname\":\"mine\"}}}]}",
+   "source": "proxies: []\nproxy-groups:\n  - name: \"G\"\n    type: \"load-balance\"\n    proxies:\n      - \"DIRECT\"\n    use:\n      - \"File\"\n    use-position:\n      File: 0\n    timeout: 5000\n    include-all-proxies: true\n    include-all-providers: true\n    icon: \"i\"\nrules: []\nproxy-providers:\n  File:\n    type: \"file\"\n    path: \"{home}/profiles/6.yaml\"\n    health-check:\n      enable: true\n      url: \"https://www.gstatic.com/generate_204\"\n      timeout: 900\n    filter: \"HK\"\n"
+  }
+ }
+}

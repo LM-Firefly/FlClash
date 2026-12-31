@@ -1,0 +1,23 @@
+{
+ "calls": [
+  {
+   "method": "rule_sets.delete",
+   "params": {
+    "id": 61
+   }
+  }
+ ],
+ "after": {
+  "clash_providers": [
+   {
+    "id": 62,
+    "kind": "rule",
+    "label": "lan",
+    "url": "",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": null
+   }
+  ]
+ }
+}

@@ -1,0 +1,85 @@
+{
+ "calls": [
+  {
+   "method": "groups.move",
+   "params": {
+    "id": 21,
+    "after": 22
+   }
+  }
+ ],
+ "after": {
+  "proxy_groups": [
+   {
+    "id": 21,
+    "profile_id": 2,
+    "name": "Auto",
+    "type": "url-test",
+    "proxies": [
+     "HK",
+     "JP"
+    ],
+    "use": [
+     "Airport",
+     "Local"
+    ],
+    "definition": {
+     "use-position": {
+      "Airport": 1
+     },
+     "interval": 300
+    },
+    "order": "a1V"
+   },
+   {
+    "id": 22,
+    "profile_id": 2,
+    "name": "Proxy",
+    "type": "select",
+    "proxies": [
+     "Auto",
+     "DIRECT"
+    ],
+    "use": null,
+    "definition": {
+     "default-selected": "Auto",
+     "empty-fallback": "Auto"
+    },
+    "order": "a1"
+   },
+   {
+    "id": 23,
+    "profile_id": 2,
+    "name": "Media",
+    "type": "select",
+    "proxies": null,
+    "use": [
+     "Local"
+    ],
+    "definition": {},
+    "order": "a2"
+   },
+   {
+    "id": 24,
+    "profile_id": 3,
+    "name": "Auto",
+    "type": "url-test",
+    "proxies": [
+     "HK",
+     "JP"
+    ],
+    "use": [
+     "Airport",
+     "Local"
+    ],
+    "definition": {
+     "use-position": {
+      "Airport": 1
+     },
+     "interval": 300
+    },
+    "order": "a0"
+   }
+  ]
+ }
+}

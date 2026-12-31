@@ -1,0 +1,40 @@
+{
+  "topics": {
+    "idle": {"state": "idle", "installable": true, "failure": null},
+    "checking": {"state": "checking", "installable": true, "failure": null},
+    "downloading": {
+      "state": "downloading",
+      "tag": "v1.2.3",
+      "received": 500,
+      "total": 1000,
+      "installable": true,
+      "failure": null
+    },
+    "ready": {"state": "ready", "tag": "v1.2.3", "installable": true, "failure": null}
+  },
+  "found": [
+    {"found": "release", "tag": "v1.2.3", "notes": "notes"},
+    {"found": "nothing"},
+    {"found": "downloaded"}
+  ],
+  "installed": ["started", "needs_permission", "not_started", "stopped", "settled"],
+  "failures": [
+    "update_file_missing",
+    "update_not_verified",
+    "system_download",
+    "update_not_installed",
+    "update_not_unpacked"
+  ],
+  "work": [
+    {
+      "id": "a-1",
+      "download": {
+        "url": "https://example.com/FlClash.apk",
+        "path": "/update/a-1/FlClash.apk",
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {"id": "a-2", "install": "a-1"}
+  ],
+  "results": ["ok", "failed", "needs_permission", "no_window", "aborted"]
+}
