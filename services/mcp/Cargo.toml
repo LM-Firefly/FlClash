@@ -1,0 +1,28 @@
+[package]
+name = "mcp"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100"
+
+[lib]
+doctest = false
+
+[features]
+default = ["serve"]
+# Takes requests. Without it there is only the form of the tools.
+serve = ["dep:base64", "dep:http-body-util", "dep:hyper", "dep:hyper-util", "dep:sha2", "dep:tokio"]
+# What passes between an app and its VPN extension.
+errand = ["dep:tokio", "tokio/io-util"]
+# For the types `host` writes the Dart interface from.
+schema = ["dep:schemars"]
+
+[dependencies]
+base64 = { version = "0.22", optional = true }
+http-body-util = { version = "0.1", optional = true }
+hyper = { version = "1", features = ["http1", "server"], optional = true }
+hyper-util = { version = "0.1", features = ["tokio"], optional = true }
+schemars = { version = "1", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = { version = "0.11", optional = true }
+tokio = { version = "1", default-features = false, features = ["macros", "net", "rt", "sync", "time"], optional = true }
