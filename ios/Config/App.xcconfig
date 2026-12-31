@@ -1,0 +1,8 @@
+APP_NAME = FlClash
+APP_BUNDLE_ID = com.follow.clash
+APP_GROUP_IDENTIFIER = group.$(APP_BUNDLE_ID)
+
+ARCHS = arm64
+
+// Your own team, and identifiers it can register, go in this file, which git ignores.
+#include? "Signing.local.xcconfig"
