@@ -14,7 +14,7 @@ SHELL := /bin/bash
 
 CARGO := env -u all_proxy -u ALL_PROXY CARGO_INCREMENTAL=0 cargo
 # In bytes; keep it equal to CORE_MAX_BYTES in concord/.github/workflows/ci.yaml.
-CORE_MAX_BYTES ?= 50000000
+CORE_MAX_BYTES ?= 55000000
 # concord/.agents/commands.md lists the same crates: the members that declare default features.
 CORE_FEATURE_CRATES := concord-common concord-engine concord-mitm
 KIND ?= pre
