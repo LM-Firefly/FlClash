@@ -4,13 +4,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use clap::CommandFactory;
-use concord_ipc::{respond, FramedChannel, Token};
+use concord_ipc::{respond, Connection, FramedChannel, Token};
 use concord_message::{Incoming, MessageChannel, MessageReader, MessageWriter};
 use door::resident::{own, Door};
 use tempfile::TempDir;
-use tokio::net::{TcpListener, TcpStream};
 use tokio::task::yield_now;
-use tokio::time::{advance, pause, resume, Instant};
+use tokio::time::{pause, resume, Instant};
 
 use super::*;
 use crate::args::{Call, Listed};
@@ -51,9 +50,20 @@ impl Bench {
         answer: Result<Json, Json>,
     ) -> Self {
         let bench = Bench::empty();
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        #[cfg(unix)]
+        let (listener, address) = {
+            let at = bench.home.path().join("socket");
+            let listener = tokio::net::UnixListener::bind(&at).unwrap();
+            (listener, at.display().to_string())
+        };
+        #[cfg(not(unix))]
+        let (listener, address) = {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            (listener, port.to_string())
+        };
         let door = Door {
-            address: listener.local_addr().unwrap().port().to_string(),
+            address,
             token: "a".repeat(32),
             build: "another".into(),
             programs: own(bench.home.path()),
@@ -107,7 +117,7 @@ impl Bench {
 }
 
 impl Fake {
-    async fn serve(mut self, mut peer: TcpStream, token: Token) {
+    async fn serve(mut self, mut peer: impl Connection, token: Token) {
         respond(&mut peer, &token).await.unwrap();
         let (mut reader, mut writer) = FramedChannel::new(peer).split();
         let mut shown_since = None;
@@ -621,6 +631,8 @@ async fn a_start_right_after_a_stop_does_not_take_the_last_run_for_its_own() {
     assert!(done.text.starts_with("Started."), "{}", done.text);
 }
 
+/// A Unix socket has what was sent at once, so the paused clock leaps over no call.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_start_does_not_count_the_wait_for_the_user() {
     let mut asking = status(true, true, "pending");
@@ -633,20 +645,7 @@ async fn a_start_does_not_count_the_wait_for_the_user() {
     let bench = Bench::with(&statuses, Ok(Json::Null)).await;
     pause();
     let since = Instant::now();
-    // With nothing to run, a paused clock leaps to the limit over a call on its way.
-    let ticking = async {
-        loop {
-            let real = std::time::Instant::now();
-            while real.elapsed() < Duration::from_millis(2) {
-                yield_now().await;
-            }
-            advance(Duration::from_millis(250)).await;
-        }
-    };
-    let failure = tokio::select! {
-        failure = bench.failure(&["start"]) => failure,
-        () = ticking => unreachable!(),
-    };
+    let failure = bench.failure(&["start"]).await;
     assert_eq!((failure.exit, &*failure.code), (1, "timeout"));
     assert!(since.elapsed().as_secs() >= 85, "{:?}", since.elapsed());
 }
