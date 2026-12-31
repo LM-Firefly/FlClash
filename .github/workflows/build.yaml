@@ -21,13 +21,9 @@ env:
   # See CI Caches in .agents/commands.md.
   BRANCH_CACHE: ${{ !startsWith(github.ref, 'refs/tags/') }}
   FLUTTER_VERSION: '3.50.3'
-  GO_VERSION: '1.27.3'
-  LLVM_MINGW_VERSION: '20261104'
-  LLVM_MINGW_SHA256: 7d7f8387a8706639b0b47a629d6e23f8b3ef9acce67e9832b8cd4c5bb2816eab
+  FLUTTER_OHOS_VERSION: '3.50.0+ohos-0.0.1-pre'
+  FLUTTER_OHOS_COMMIT: 9b4e3db89ed77afbfe625e074e78b70e4c6d928e
   NDK_VERSION: r28c
-  # Pinned by hash, so a new bundle from https://curl.se/docs/caextract.html is a reviewed bump.
-  CA_BUNDLE: cacert-2026-09-25.pem
-  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
 
 jobs:
   dart:
@@ -44,12 +40,21 @@ jobs:
           submodules: true
 
       - name: Test git hooks
-        run: bash tool/hooks/test.sh
+        run: make hooks-test
+
+      # It loads TypeScript as it is, which older Node releases do not.
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Test the HarmonyOS extension
+        run: make ohos-test CXX=clang++
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: plugins/native/rust
+          workspaces: plugins/bridge/rust
           cache-directories: .dart_tool/hooks_runner
           save-if: ${{ env.BRANCH_CACHE }}
 
@@ -69,24 +74,21 @@ jobs:
         run: flutter pub get
 
       - name: Check format
-        run: dart format --output=none --set-exit-if-changed lib test tool plugins
+        run: make fmt-check
 
       - name: Analyze
-        run: flutter analyze --no-fatal-infos
-
-      - name: Skip the Core build hook
-        run: |
-          yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
+        run: make analyze
 
       - name: Verify changelog
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
-        run: dart run tool/changelog.dart verify
+        env:
+          CARGO_FLCLASH_SKIP_CORE: 1
+        run: make changelog-verify
 
-      - name: Run tests
-        run: dart run tool/test.dart -- --reporter expanded --coverage
-
-      - name: Check coverage
-        run: dart run tool/check_coverage.dart coverage/lcov.info 75
+      - name: Run tests and check coverage
+        env:
+          CARGO_FLCLASH_SKIP_CORE: 1
+        run: make coverage
 
   plugins:
     name: Plugins
@@ -106,14 +108,10 @@ jobs:
           cache: ${{ env.BRANCH_CACHE }}
 
       - name: Validate local Flutter packages
-        run: bash tool/check_plugins.sh
+        run: make plugins-check
 
       - name: Validate setup hooks package
-        working-directory: plugins/setup/setup_hooks
-        run: |
-          dart pub get
-          dart analyze
-          dart test
+        run: make setup-hooks-check
 
   desktop:
     name: Desktop ${{ matrix.platform }}
@@ -139,10 +137,7 @@ jobs:
       - &fetch-ca
         name: Fetch CA certificates
         shell: bash
-        run: |
-          bundle=concord/assets/ca-certificates.crt
-          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
-          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+        run: bash concord/tool/fetch_ca_bundle.sh
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
@@ -150,7 +145,11 @@ jobs:
           key: desktop-${{ matrix.platform }}
           workspaces: |
             services/helper
-            plugins/native/rust
+            services/door
+            services/cli
+            services/host
+            services/tunnel
+            plugins/bridge/rust
           cache-directories: .dart_tool/hooks_runner
 
       - name: Enable git long paths (Windows)
@@ -168,7 +167,7 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libgtk-3-dev libsecret-1-dev
+          sudo apt-get install -y ninja-build libgtk-3-dev
 
       - name: Setup Xcode
         if: matrix.platform == 'macos'
@@ -185,14 +184,6 @@ jobs:
           choco install nasm --no-progress -y > /dev/null
           echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
           echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
-
-      - &setup-go
-        name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: ${{ env.BRANCH_CACHE }}
-          cache-dependency-path: concord/crates/tsnet/go/go.sum
 
       - name: Install dependencies
         run: flutter pub get
@@ -237,8 +228,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - *setup-go
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -258,7 +247,7 @@ jobs:
           cp -R "$wrapper/." .
           chmod +x gradlew
           # `:core` builds the Rust library, so one ABI of it is built.
-          ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest :core:testDebugUnitTest :observer:testDebugUnitTest \
+          ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest :core:testDebugUnitTest :observer:testDebugUnitTest :system:testDebugUnitTest \
             -Ptarget-platform=android-arm64 \
             -x :app:compileFlutterBuildDebug -x :app:copyFlutterAssetsDebug
 
@@ -269,13 +258,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
             services/helper
-            plugins/native/rust
+            services/door
+            services/cli
+            services/host
+            services/tunnel
+            plugins/bridge/rust
           save-if: ${{ env.BRANCH_CACHE }}
 
       - name: Install Linux build dependencies
@@ -283,17 +278,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev
 
-      - name: Check format
-        run: |
-          cargo fmt --manifest-path services/helper/Cargo.toml -- --check
-          cargo fmt --manifest-path plugins/native/rust/Cargo.toml -- --check
-          cargo fmt --manifest-path android/core/jni/Cargo.toml -- --check
-
-      - name: Run tests
-        run: |
-          cargo test --manifest-path services/helper/Cargo.toml
-          cargo test --manifest-path plugins/native/rust/Cargo.toml
-          cargo test --manifest-path android/core/jni/Cargo.toml --lib
+      - name: Check format and run tests
+        run: make rust-check
 
   rust-core:
     name: Rust core
@@ -301,10 +287,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CARGO_TERM_COLOR: always
-      # The release budget in bytes for the desktop Core; keep it equal to
-      # CORE_MAX_BYTES in concord/.github/workflows/ci.yaml.
-      CORE_MAX_BYTES: 40000000
-      CONCORD_REQUIRE_APP_TREE: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -324,46 +306,20 @@ jobs:
 
       - *fetch-ca
 
-      - name: Check format
-        working-directory: concord
-        run: cargo fmt --check
-
-      - name: Clippy
-        working-directory: concord
-        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Check format, lints, crate layers and schema
+        run: make core-check
 
       - name: Run tests
-        working-directory: concord
-        run: cargo test --workspace
-
-      - name: Check crate layers
-        working-directory: concord
-        run: cargo run -p xtask -- check-layers
+        run: make core-test
 
       - name: Setup Dart
         uses: dart-lang/setup-dart@v1
 
       - name: Check the config the app sends
-        run: dart tool/check_sent_config.dart
+        run: make core-sent-config
 
-      - name: Check generated schema
-        working-directory: concord
-        run: cargo run -p xtask -- schema --check
-
-      - name: Check dependencies
-        working-directory: concord
-        run: cargo deny check
-
-      - name: Build release core
-        working-directory: concord
-        env:
-          CFLAGS: -DNDEBUG
-          CXXFLAGS: -DNDEBUG
-        run: cargo build --release --locked -p concord-desktop
-
-      - name: Check binary size
-        working-directory: concord
-        run: cargo run -p xtask -- check-size target/release/concord "$CORE_MAX_BYTES"
+      - name: Check dependencies, fuzz targets and the release build's size
+        run: make core-release-check
 
   windows-helper-test:
     name: Windows helper test
@@ -378,9 +334,6 @@ jobs:
         with:
           workspaces: services/helper
           save-if: ${{ env.BRANCH_CACHE }}
-
-      - name: Check format
-        run: cargo fmt --manifest-path services/helper/Cargo.toml -- --check
 
       - name: Run Windows service tests
         run: cargo test --manifest-path services/helper/Cargo.toml --features windows-service -- --include-ignored
@@ -427,6 +380,12 @@ jobs:
         include:
           - platform: android
             os: ubuntu-latest
+          - platform: ios
+            os: macos-latest
+            arch: arm64
+          - platform: ohos
+            os: macos-latest
+            arch: arm64
           - platform: windows
             os: Windows-2022
             arch: amd64
@@ -509,7 +468,7 @@ jobs:
           cache: ${{ env.BRANCH_CACHE }}
 
       - name: Setup Xcode
-        if: startsWith(matrix.platform,'macos')
+        if: matrix.platform == 'macos' || matrix.platform == 'ios'
         run: |
           sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app
           xcodebuild -version
@@ -523,25 +482,39 @@ jobs:
           add-to-path: true
           link-to-sdk: true
 
-      - *setup-go
-
-      # GITHUB_PATH puts each line ahead of the last: bindgen must keep finding LLVM's, not llvm-mingw's.
-      - name: Setup llvm-mingw
-        if: startsWith(matrix.os, 'windows-11-arm')
-        shell: pwsh
-        run: |
-          $name = "llvm-mingw-$env:LLVM_MINGW_VERSION-ucrt-aarch64"
-          $zip = "$env:RUNNER_TEMP\$name.zip"
-          Invoke-WebRequest -Uri "https://github.com/mstorsjo/llvm-mingw/releases/download/$env:LLVM_MINGW_VERSION/$name.zip" -OutFile $zip
-          if ((Get-FileHash -Algorithm SHA256 $zip).Hash -ne $env:LLVM_MINGW_SHA256) { throw "$name.zip does not match LLVM_MINGW_SHA256" }
-          tar -xf $zip -C $env:RUNNER_TEMP
-          Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\$name\bin"
-          Add-Content $env:GITHUB_PATH 'C:\Program Files\LLVM\bin'
-
       - name: Get Flutter Dependency
         run: |
           flutter --version
           flutter pub get
+
+      - name: Add the iPhone's Rust target
+        if: matrix.platform == 'ios'
+        working-directory: concord
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-ios
+
+      - name: Setup the HarmonyOS SDK
+        if: matrix.platform == 'ohos'
+        uses: ErBWs/setup-ohos@v2
+        with:
+          version: 26.0.1.450
+
+      - name: Setup the HarmonyOS port of Flutter and the Rust target
+        if: matrix.platform == 'ohos'
+        run: |
+          # The runner promises 14 GB of disk, and the action leaves its 2.7 GB archive behind.
+          rm -f "$HOME"/ohos-sdk/ohos-sdk-*.zip
+          port="$RUNNER_TEMP/flutter-ohos"
+          git init -q "$port"
+          git -C "$port" remote add origin https://gitcode.com/CPF-Flutter/flutter_flutter.git
+          git -C "$port" fetch --depth 10 origin "$FLUTTER_OHOS_COMMIT" \
+            "refs/tags/$FLUTTER_OHOS_VERSION:refs/tags/$FLUTTER_OHOS_VERSION"
+          git -C "$port" checkout -q "$FLUTTER_OHOS_COMMIT"
+          echo "FLUTTER_OHOS=$port/bin/flutter" >> "$GITHUB_ENV"
+          for workspace in concord plugins/bridge/rust services/tunnel; do
+            (cd "$workspace" && rustup toolchain install && rustup target add aarch64-unknown-linux-ohos)
+          done
 
       # See .agents/flutter-upgrade.md before bumping FLUTTER_VERSION.
       - name: Disable Impeller on Intel macOS
@@ -553,7 +526,7 @@ jobs:
       - name: Setup
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-        # `dart run` first runs every build hook for this runner, Linux GTK and the Go core included; the packager builds them for the target itself.
+        # `dart run` first runs every build hook for this runner, Linux GTK and the Core included; the packager builds them for the target itself.
         run: dart tool/package.dart ${{ matrix.platform }} ${{ matrix.platform == 'macos' && format('--arch {0}', matrix.arch) || '' }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }} -v
 
       - name: Upload
@@ -597,11 +570,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Skip native build hooks
-        run: |
-          yq -i '.hooks.user_defines.setup.build_assets = false | .hooks.user_defines.native.build_assets = false' pubspec.yaml
-
       - name: Merge the build manifests
+        env:
+          CARGO_FLCLASH_SKIP_CORE: 1
+          CARGO_FLCLASH_SKIP_BRIDGE: 1
         run: dart run tool/package.dart merge artifacts/* --out dist
 
       - name: Generate release notes
@@ -609,6 +581,8 @@ jobs:
         env:
           IS_STABLE: ${{ env.IS_STABLE }}
           TAG: ${{ github.ref_name }}
+          CARGO_FLCLASH_SKIP_CORE: 1
+          CARGO_FLCLASH_SKIP_BRIDGE: 1
         run: |
           target=()
           if [[ "$IS_STABLE" == 'true' ]]; then
@@ -627,6 +601,9 @@ jobs:
             ./.github/release_template.md >> release.md
 
       - name: Check every file the release is looked up by
+        env:
+          CARGO_FLCLASH_SKIP_CORE: 1
+          CARGO_FLCLASH_SKIP_BRIDGE: 1
         run: dart run tool/package.dart check dist
 
       - name: Release

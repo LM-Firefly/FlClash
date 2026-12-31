@@ -24,6 +24,18 @@
             </td>
         </tr>
         <tr>
+            <td>iPhone and iPad (sign it yourself)</td>
+            <td>
+                <a href="https://github.com/concord-net/FlClash/releases/download/TAG/FlClash-VERSION-ios-arm64.ipa"><img src="https://img.shields.io/badge/IPA-Unsigned-%23000000.svg?logo=apple"></a>
+            </td>
+        </tr>
+        <tr>
+            <td>HarmonyOS (sign it yourself)</td>
+            <td>
+                <a href="https://github.com/concord-net/FlClash/releases/download/TAG/FlClash-VERSION-ohos-arm64.hap"><img src="https://img.shields.io/badge/HAP-Unsigned-%23000000.svg?logo=harmonyos"></a>
+            </td>
+        </tr>
+        <tr>
             <td>Windows</td>
             <td>
                 <a href="https://github.com/concord-net/FlClash/releases/download/TAG/FlClash-VERSION-windows-amd64-setup.exe"><img src="https://img.shields.io/badge/Setup-x64-2d7d9a.svg?logo=windows"></a><br>
@@ -52,6 +64,10 @@
         </tr>
     </tbody>
 </table>
+
+**iPhone and iPad:** the IPA is not signed, so it does not install as it is. Sign the app and its two extensions with your own provisioning profiles, which need Network Extensions and App Groups. That takes a paid Apple Developer account: a copy signed with a free account cannot connect the VPN.
+
+**HarmonyOS:** the HAP is not signed, so it does not install as it is. Sign it with your own certificate and a profile for `com.follow.clash`, both from AppGallery Connect. If you cannot get a profile for that name, [build it under your own](https://github.com/concord-net/FlClash/blob/main/.agents/commands.md#harmonyos). Sign updates with the same certificate and profile.
 
 
 </div>

@@ -146,3 +146,20 @@ test('giving the title clears the label once nothing else is missing', async () 
     ['removeLabel'],
   );
 });
+
+test('only an issue the gate covers is closed after a week with the label', async () => {
+  const closed = [];
+  const issues = {
+    listForRepo: async () => [
+      { number: 1, created_at: '2026-11-19T23:59:59Z' },
+      { number: 2, created_at: '2026-11-20T00:00:00Z' },
+    ],
+    listEvents: async () => [
+      { event: 'labeled', label: { name: 'needs-info' }, created_at: '2026-11-21T00:00:00Z' },
+    ],
+    update: async ({ issue_number }) => closed.push(issue_number),
+  };
+  const stub = { rest: { issues }, paginate: (list, params) => list(params) };
+  await gate.sweep({ github: stub, context: { repo }, now: Date.parse('2026-12-01T00:00:00Z') });
+  assert.deepEqual(closed, [2]);
+});
