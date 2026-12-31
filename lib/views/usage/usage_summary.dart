@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/models/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/usage.dart';
@@ -206,6 +206,7 @@ class UsageBar extends StatelessWidget {
     required this.proxy,
     required this.direct,
     this.emptyHeight = 0,
+    this.emptyColor,
   });
 
   final UsageSum sum;
@@ -217,10 +218,11 @@ class UsageBar extends StatelessWidget {
 
   /// How much of an hour or day with no traffic is still drawn.
   final double emptyHeight;
+  final Color? emptyColor;
 
   @override
   Widget build(BuildContext context) {
-    final track = DashboardColors.of(context).track;
+    final track = emptyColor ?? DashboardColors.of(context).track;
     final total = sum.total == 0
         ? emptyHeight
         : math.max(3.0, height * sum.total / peak);
