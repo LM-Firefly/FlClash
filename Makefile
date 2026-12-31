@@ -27,7 +27,8 @@ COMMENT_FILES = $(or $(FILES),$(shell git diff HEAD --name-only --diff-filter=d;
 .PHONY: help setup submodules ca-bundle pub-get doctor hooks worktrees \
 	gen gen-watch l10n icons status-icons frb system-api site \
 	fmt fmt-check analyze test coverage lint hooks-test comment-density plugins-check setup-hooks-check ohos-test \
-	rust-check changelog-verify check precommit \
+	rust-check rust-check-fmt rust-check-helper rust-check-host rust-check-tunnel rust-check-bridge rust-check-jni \
+	changelog-verify check precommit \
 	core-build core-fmt core-check core-test core-sent-config core-release-check core-gate core-schema \
 	package package-android package-ios package-ohos package-windows package-macos package-linux package-dry ohos ohos-install manifest \
 	run release-plan clean clean-core
@@ -130,7 +131,9 @@ ohos-test: ## Test the HarmonyOS extension's logic with node and a C++17 compile
 		-o build/ohos/native_test
 	build/ohos/native_test
 
-rust-check: ## Format check and test the Helper, `door`, `cli`, `host`, `mcp`, `query`, `tunnel`, `bridge` and Android JNI glue crates, as CI does
+rust-check: rust-check-fmt rust-check-helper rust-check-host rust-check-tunnel rust-check-bridge rust-check-jni ## Format check and test our crates; CI runs each of the parts as a job
+
+rust-check-fmt: ## Format check the Helper, `door`, `cli`, `host`, `mcp`, `query`, `tunnel`, `bridge` and Android JNI glue crates
 	$(CARGO) fmt --manifest-path services/helper/Cargo.toml -- --check
 	$(CARGO) fmt --manifest-path services/door/Cargo.toml -- --check
 	$(CARGO) fmt --manifest-path services/cli/Cargo.toml -- --check
@@ -140,12 +143,22 @@ rust-check: ## Format check and test the Helper, `door`, `cli`, `host`, `mcp`, `
 	$(CARGO) fmt --manifest-path services/tunnel/Cargo.toml -- --check
 	$(CARGO) fmt --manifest-path plugins/bridge/rust/Cargo.toml -- --check
 	$(CARGO) fmt --manifest-path android/core/jni/Cargo.toml -- --check
+
+rust-check-helper: ## Test the Helper, `door` and `cli`
 	$(CARGO) test --manifest-path services/helper/Cargo.toml
 	cd services/door && $(CARGO) test
 	cd services/cli && $(CARGO) test
+
+rust-check-host: ## Test `host`
 	cd services/host && $(CARGO) test
+
+rust-check-tunnel: ## Test `tunnel`
 	cd services/tunnel && $(CARGO) test
+
+rust-check-bridge: ## Test `bridge`, which on Linux needs GTK 3
 	$(CARGO) test --manifest-path plugins/bridge/rust/Cargo.toml
+
+rust-check-jni: ## Test the Android JNI glue
 	$(CARGO) test --manifest-path android/core/jni/Cargo.toml --lib
 
 changelog-verify: ## Check changelog.json and CHANGELOG.md against the commits

@@ -252,9 +252,28 @@ jobs:
             -x :app:compileFlutterBuildDebug -x :app:copyFlutterAssetsDebug
 
   rust:
-    name: Rust
+    name: Rust (${{ matrix.part }})
     if: *checks
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # A part without workspaces builds nothing worth a cache.
+        include:
+          - part: fmt
+          - part: helper
+            workspaces: |
+              services/helper
+              services/door
+              services/cli
+          - part: host
+            workspaces: services/host
+          - part: tunnel
+            workspaces: services/tunnel
+          - part: bridge
+            workspaces: plugins/bridge/rust
+            packages: libgtk-3-dev
+          - part: jni
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -262,24 +281,21 @@ jobs:
           submodules: true
 
       - name: Setup Rust cache
+        if: matrix.workspaces
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            services/helper
-            services/door
-            services/cli
-            services/host
-            services/tunnel
-            plugins/bridge/rust
+          key: ${{ matrix.part }}
+          workspaces: ${{ matrix.workspaces }}
           save-if: ${{ env.BRANCH_CACHE }}
 
       - name: Install Linux build dependencies
+        if: matrix.packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev
+          sudo apt-get install -y ${{ matrix.packages }}
 
-      - name: Check format and run tests
-        run: make rust-check
+      - name: Check
+        run: make rust-check-${{ matrix.part }}
 
   rust-core:
     name: Rust core
