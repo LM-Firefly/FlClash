@@ -180,7 +180,11 @@
     page.y = live && Math.abs(gap) > 0.4 && Math.abs(gap) < page.h * 3 ? page.y + gap * (1 - Math.exp(-step / page.pace)) : page.scroll;
     for (const tween of tweens) tween(time);
     if (first || tweens.size || page.y !== from) draw(false);
-    else running().forEach((scene) => play(scene));
+    else {
+      const own = running();
+      own.forEach((scene) => play(scene));
+      if (own.includes(themeScene)) paintTheme();
+    }
     page.step = 0;
     if (tweens.size || page.y !== page.scroll || running().length) frame = requestAnimationFrame(tick);
     else frame = lastTime = 0;
@@ -364,19 +368,20 @@
   }
 
   // A picked color is the whole page's, and stays the one the theme section was left with.
-  const wornBy = (step) => (theme.picked ? theme.shown : step ?? theme.shown);
+  const wornBy = (step) => (theme.picked ? theme.shown : step);
 
-  // What is out of view takes a new color one section a frame, as all of them at once would drop one. Returns whether
-  // some are left.
-  function paintTheme(all = !live) {
+  // What is out of view takes a new color one section a frame, as all of them at once would drop one. The root alone
+  // drops one, so it waits until the page rests; nothing of it shows before.
+  function paintTheme(all) {
     const aside = [];
     for (const { el, step, top, height } of zones) {
       const accent = step === null ? skinAt(page.w / 2, page.h / 2) : wornBy(step);
       if (all || step === null || near(top, height)) wear(el, accent);
       else if (el.dataset.accent !== accent) aside.push([el, accent]);
     }
-    if (theme.picked && root.dataset.accent !== theme.shown) aside.push([root, theme.shown]);
-    for (const [el, accent] of all ? aside : aside.slice(0, 1)) wear(el, accent);
+    const late = theme.picked && root.dataset.accent !== theme.shown;
+    if (aside.length) wear(...aside[0]);
+    else if (theme.picked && (all || (late && page.y === page.scroll && dressed.length === 1))) wear(root, theme.shown);
     if (core.worn !== core.el.dataset.accent) {
       core.worn = core.el.dataset.accent;
       core.engine.refresh();
@@ -389,7 +394,7 @@
       theme.checked = theme.shown;
       for (const swatch of $$('.swatch')) swatch.setAttribute('aria-checked', String(swatch.dataset.accent === theme.shown));
     }
-    return aside.length > 1;
+    if (aside.length || late) themeScene.busy = 2;
   }
 
   // Only what is on screen eases to a new theme. The scroll keeps it marked, as the system changes its mode before any
@@ -1078,7 +1083,8 @@
       const partly = depth > 0 && k < 1;
       el.style.opacity = depth < 0 ? 0 : 1;
       el.style.zIndex = Math.max(depth, 0);
-      el.classList.toggle('eases', depth >= 0 && !partly);
+      // Not in the frame it takes its color in, or it would come from the one it had before.
+      el.classList.toggle('eases', depth >= 0 && k > 0);
       rim.style.visibility = partly ? '' : 'hidden';
       layer.reach = Infinity;
       if (!partly) {
@@ -1139,7 +1145,7 @@
       growSkins();
       dress(theme.shown, now.fresh || !live);
       paintSkins();
-      if (paintTheme() || dressed.length > 1) this.busy = 2;
+      if (dressed.length > 1) this.busy = 2;
     },
   });
 

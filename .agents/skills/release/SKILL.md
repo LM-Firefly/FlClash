@@ -199,12 +199,13 @@ the accent of its `data-accent-step`, or the one before it when it names none, f
 the way restyles the whole section in the middle of a scroll. Only the theme section changes with its items, and each
 part of it wears the colour that has grown over its place (`skinAt`), so text, buttons and ground change together. A
 colour the reader picks there goes to the whole page for the rest of the visit, a section out of view changing in a
-frame of its own; the items after it take the next ones in the row of swatches, and going back returns to it. The
-tokens are registered `@property` colours, so that change eases. The levels taken apart in the interface section keep
-them too: the app's steps are small, so the sheets stand on a `primary-container` form, leave a flat print where they
-rest on the level below, and each wears a primary ring from when it is lit. Wider tones, thick slabs and names on the
-sheets were tried there and looked worse. `test/tool/site_palette_test.dart` fails when the file drifts from the app, and
-`flutter test --update-goldens test/tool/site_palette_test.dart` rewrites it.
+frame of its own; the items after it take the next ones in the row of swatches, and going back returns to it. Picking
+only a style does the same from the colour on show. The tokens are registered `@property` colours, so that change
+eases. The levels taken apart in the interface section keep them too: the app's steps are small, so the sheets stand on
+a `primary-container` form, leave a flat print where they rest on the level below, and each wears a primary ring from
+when it is lit. Wider tones, thick slabs and names on the sheets were tried there and looked worse.
+`test/tool/site_palette_test.dart` fails when the file drifts from the app, and `flutter test --update-goldens
+test/tool/site_palette_test.dart` rewrites it.
 
 `site/assets/shapes.js` holds the outlines of the `MaterialShapes` the page uses as cubics, which
 `site/assets/forms.js` turns into paths and morphs; `test/tool/site_shapes_test.dart` builds them, with Compose's
