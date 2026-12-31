@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
@@ -12,6 +13,13 @@ import 'widgets/widgets.dart';
 // the card stacks them in one.
 const _servicePairColumnMin = 290.0;
 
+final _pairedSwitches = [
+  for (final widget in DashboardWidget.values)
+    if (widget.switchKind case final kind?
+        when DashboardSwitchKind.cells.contains(kind))
+      kind,
+];
+
 extension DashboardWidgetGrid on DashboardWidget {
   bool get fillsRow => switch (this) {
     DashboardWidget.currentOutbound ||
@@ -19,6 +27,10 @@ extension DashboardWidgetGrid on DashboardWidget {
     DashboardWidget.outboundMode ||
     DashboardWidget.vpnButton ||
     DashboardWidget.networkTakeover => true,
+    DashboardWidget.tailscale ||
+    DashboardWidget.httpsDecryption ||
+    DashboardWidget.httpCapture ||
+    DashboardWidget.trafficStatistics ||
     DashboardWidget.serviceStatus ||
     DashboardWidget.profiles ||
     DashboardWidget.proxyGroups ||
@@ -33,7 +45,11 @@ extension DashboardWidgetGrid on DashboardWidget {
     DashboardWidget.networkSpeed => heights.top,
     DashboardWidget.outboundMode ||
     DashboardWidget.vpnButton ||
-    DashboardWidget.networkTakeover => heights.control,
+    DashboardWidget.networkTakeover ||
+    DashboardWidget.tailscale ||
+    DashboardWidget.httpsDecryption ||
+    DashboardWidget.httpCapture ||
+    DashboardWidget.trafficStatistics => heights.control,
     DashboardWidget.serviceStatus ||
     DashboardWidget.profiles ||
     DashboardWidget.intranetIp ||
@@ -49,6 +65,10 @@ extension DashboardWidgetGrid on DashboardWidget {
     DashboardWidget.vpnButton ||
     DashboardWidget.networkTakeover => false,
     DashboardWidget.currentOutbound ||
+    DashboardWidget.tailscale ||
+    DashboardWidget.httpsDecryption ||
+    DashboardWidget.httpCapture ||
+    DashboardWidget.trafficStatistics ||
     DashboardWidget.serviceStatus ||
     DashboardWidget.profiles ||
     DashboardWidget.proxyGroups ||
@@ -78,10 +98,26 @@ extension DashboardWidgetGrid on DashboardWidget {
         const SpeedCard(direction: TrafficDirection.download),
       ),
       DashboardWidget.outboundMode => const OutboundModeBar(),
-      DashboardWidget.vpnButton => const VpnTile(),
+      DashboardWidget.vpnButton => const DashboardSwitchTile(
+        DashboardSwitchKind.vpn,
+        siblings: [DashboardSwitchKind.vpn],
+      ),
       DashboardWidget.networkTakeover => pair(
-        const NetworkTakeoverTile(TakeoverSwitch.systemProxy),
-        const NetworkTakeoverTile(TakeoverSwitch.tun),
+        const DashboardSwitchTile(
+          DashboardSwitchKind.systemProxy,
+          siblings: defaultDashboardSwitches,
+        ),
+        const DashboardSwitchTile(
+          DashboardSwitchKind.tun,
+          siblings: defaultDashboardSwitches,
+        ),
+      ),
+      DashboardWidget.tailscale ||
+      DashboardWidget.httpsDecryption ||
+      DashboardWidget.httpCapture ||
+      DashboardWidget.trafficStatistics => DashboardSwitchTile(
+        switchKind!,
+        siblings: _pairedSwitches,
       ),
       DashboardWidget.serviceStatus => WidthBuilder(
         builder: (context, width) {
@@ -102,20 +138,21 @@ extension DashboardWidgetGrid on DashboardWidget {
 }
 
 /// The rows of the two column grid. A card that fills half a row sits beside
-/// the earlier one still without a partner, whatever rows lie between.
+/// the earlier one still without a partner, whatever rows lie between, a switch
+/// only beside a switch, which is lower than the other cards.
 List<List<DashboardWidget>> dashboardFlowRows(
   Iterable<DashboardWidget> widgets,
 ) {
   final rows = <List<DashboardWidget>>[];
-  List<DashboardWidget>? unpaired;
+  final unpaired = <bool, List<DashboardWidget>>{};
   for (final widget in widgets) {
+    final isSwitch = widget.switchKind != null;
     if (widget.fillsRow) {
       rows.add([widget]);
-    } else if (unpaired != null) {
-      unpaired.add(widget);
-      unpaired = null;
+    } else if (unpaired.remove(isSwitch) case final row?) {
+      row.add(widget);
     } else {
-      rows.add(unpaired = [widget]);
+      rows.add(unpaired[isSwitch] = [widget]);
     }
   }
   return rows;
