@@ -19,15 +19,13 @@ const _disposableTypes = {
 /// Fields the analyzer would flag that are deliberately never released, keyed by
 /// `<path>#<field>`. Everything here has to outlive the process, not a widget.
 const _allowed = {
-  // `CoreEventManager` is a private-constructor singleton that fans core events
-  // out for the whole run; closing its controller would end event delivery.
-  // `App` is the process-wide Android plugin; the notifier relays keyboard
-  // state from the platform channel for the whole run.
-  'lib/plugins/app.dart#floatingKeyboard',
-  'lib/plugins/app.dart#_networkChanges',
   // `Window` is the process-wide desktop window singleton; the notifier tracks
   // whether it is shown for the whole run.
   'lib/common/window.dart#_shown',
+  // `SnapshotTunnelHost` is the platform's one tunnel for the whole run; the
+  // backends that listen to it come and go.
+  'lib/core/tunnel/snapshot_host.dart#_events',
+  'lib/core/tunnel/snapshot_host.dart#_snapshots',
 };
 
 final _declaration = RegExp(

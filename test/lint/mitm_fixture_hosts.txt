@@ -7,3 +7,4 @@ lib/common/mitm_module.dart push-apple.com.akadns.net # Surge's built-in SYSTEM 
 test/common/mitm_module_test.dart link.stash.ws # Stash install links come from this host.
 lib/common/mitm_module_file.dart link.stash.ws # Stash install links come from this host.
 test/common/mitm_module_file_test.dart link.stash.ws # Stash install links come from this host.
+lib/common/mitm_trust_guided.dart www.apple.com # The document type every Apple property list names.

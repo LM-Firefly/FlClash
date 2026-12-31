@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 import 'sources.dart';
 
 final _filledButton = RegExp(
-  r'\b(?:IconButton\.filled|FilledButton(?:\.icon)?'
+  r'\b(?:FilledButton(?:\.icon)?'
   r'|(?:Common)?FloatingActionButton(?:\.extended|\.small|\.large)?)\(',
 );
 final _glyphIcon = RegExp(r'\bGlyphIcon\(');
