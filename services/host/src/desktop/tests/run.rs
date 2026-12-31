@@ -928,19 +928,20 @@ struct Installed {
     app: App,
 }
 
-fn exits(host: &Arc<Host>) -> JoinHandle<Duration> {
+/// When it ended.
+fn exits(host: &Arc<Host>) -> JoinHandle<Instant> {
     let host = host.clone();
     spawn_blocking(move || {
-        let since = Instant::now();
         host.exit();
-        since.elapsed()
+        Instant::now()
     })
 }
 
 #[tokio::test]
 async fn an_exit_clears_the_proxy_and_waits_for_the_app_only_so_long() {
     let mut bench = installed(vec![]).await;
-    let (first, again) = (exits(&bench.host), exits(&bench.host));
+    let since = Instant::now();
+    let both = [exits(&bench.host), exits(&bench.host)];
     until(|| lock(&bench.base.platform.proxies).len() == 2).await;
     let edit = json!({"set": {"/patchClashConfig/mixed-port": 7999}});
     bench.app.result("settings.edit", edit).await;
@@ -948,16 +949,19 @@ async fn an_exit_clears_the_proxy_and_waits_for_the_app_only_so_long() {
         bench.app.result(method, json!({})).await;
     }
     let late = Duration::from_secs(3)..Duration::from_secs(9);
-    assert!(late.contains(&first.await.unwrap()));
-    assert!(late.contains(&again.await.unwrap()));
+    for exit in both {
+        let took = exit.await.unwrap() - since;
+        assert!(late.contains(&took), "{took:?}");
+    }
     bench.host.released().await.unwrap();
     assert_eq!(bench.cores.running.load(Ordering::Relaxed), 0);
     assert_eq!(lock(&bench.base.platform.proxies)[1..], ["cleared"]);
 
     let bench = installed(vec![]).await;
+    let since = Instant::now();
     let exit = exits(&bench.host);
     bench.host.released().await.unwrap();
-    assert!(exit.await.unwrap() < Duration::from_secs(3));
+    assert!(exit.await.unwrap() - since < Duration::from_secs(3));
     assert_eq!(bench.cores.running.load(Ordering::Relaxed), 0);
     assert_eq!(lock(&bench.base.platform.proxies)[1..], ["cleared"]);
 }
