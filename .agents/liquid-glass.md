@@ -44,12 +44,6 @@ over it, as iOS's does, and lets go 0.2 s after the change, as LiquidGlassKit's 
   81/255 of change. What `standard` still adds is the shader drawing each pane, about as dear there with one sample as
   with all of it, and a capture of 2.5 to 4.7 ms each frame content moves under a pane; an alert also fades through an
   offscreen layer (6.5 ms).
-- While whole pages move, by a push, a pop, a drag back or a tab switch, the host draws its glass plainly
-  (`LiquidGlassMotion`), since a phone's GPU is then busiest: `ultra` draws as `standard`, and glass with a frost and no
-  haze, as a bar's buttons have, is a bare tint that reads no capture. It turns plain over 80 ms, as in one frame the
-  text showing through the dock would vanish, and eases back over 200 ms from wherever it stands. That waits until
-  every page rests and the dock's lens has landed, as easing back under a lens still settling dropped most of the
-  frames of a tab switch; a lens the finger holds or a dock muted under a pushed page does not keep it waiting.
 - A pane over one painted before it in the same root reads a second image, a level up, with the first drawn in as
   glass, unless both stand in one `LiquidGlassGroup`: as iOS's GlassEffectContainer keeps glass from sampling glass,
   the later one there reads what lies under the first, on the same level. Over means within 2.5 sigmas of its frost

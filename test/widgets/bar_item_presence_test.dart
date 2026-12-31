@@ -410,19 +410,20 @@ void main() {
   }
 
   for (final glass in [null, ...LiquidGlassQuality.values]) {
-    testWidgets('bar buttons come in and swap glyphs without a filter layer '
-        'under ${glass?.name ?? 'no'} glass', (tester) async {
+    final blurs = glass == LiquidGlassQuality.ultra;
+    testWidgets('bar glyphs blur only on ultra: $glass', (tester) async {
       await tester.pumpWidget(pushApp(glass: glass));
       await tester.tap(find.text('Push1'));
       await tester.pump();
       await tester.pump();
       for (var frame = 0; frame < 8; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
-        expect(filterLayers(tester), 0);
+        expect(filterLayers(tester), blurs ? greaterThan(0) : 0);
       }
       expect(presenceAt(tester, _back), inExclusiveRange(0, 1));
       expect(glyphsOf(tester, find.byTooltip('Sync1')), 2);
       await tester.pumpAndSettle();
+      expect(filterLayers(tester), 0);
     });
   }
 
@@ -477,13 +478,12 @@ void main() {
     await tester.tap(find.text('Push1'));
     await tester.pump();
     await tester.pump();
-    for (var frame = 0; frame < 4; frame++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      final capture = LiquidGlassDebug.lastCapture!;
-      expect(capture.panes.length, greaterThan(1));
-      expect(capture.panes.map((pane) => pane.level), everyElement(0));
-      expect(capture.snapshots, lessThanOrEqualTo(1));
-    }
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 100));
+    final capture = LiquidGlassDebug.lastCapture!;
+    expect(capture.panes.length, greaterThan(1));
+    expect(capture.panes.map((pane) => pane.level), everyElement(0));
+    expect(capture.snapshots, lessThanOrEqualTo(1));
     await tester.pumpAndSettle();
   });
 

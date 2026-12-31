@@ -288,7 +288,6 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
   @override
   void initState() {
     super.initState();
-    _switching.addListener(_handleSwitching);
     _pageController = PageController(initialPage: _pageIndex);
     ref.listenManual(currentPageLabelProvider, (prev, next) {
       if (prev != next) {
@@ -306,17 +305,6 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
     )) {
       _order = null;
       _updatePageController();
-    }
-  }
-
-  LiquidGlassMotion? _glassMotion;
-
-  void _handleSwitching() {
-    if (_switching.value) {
-      _glassMotion = LiquidGlassHost.motionOf(context)?..start(this);
-    } else {
-      _glassMotion?.stop(this);
-      _glassMotion = null;
     }
   }
 
@@ -392,7 +380,6 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
 
   @override
   void dispose() {
-    _glassMotion?.stop(this);
     _pageController.dispose();
     _switching.dispose();
     super.dispose();
