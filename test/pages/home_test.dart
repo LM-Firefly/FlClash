@@ -31,15 +31,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart' show when;
 import 'package:riverpod/misc.dart' show Override;
 
 import '../helpers/app_paths.dart';
-import '../helpers/core_mocks.dart';
 import '../helpers/fake_desktop_window.dart';
 import '../helpers/glyph_finders.dart';
 import '../helpers/host_scaffold.dart';
 import '../helpers/mitm_fakes.dart';
+import '../helpers/record_host.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 import '../plugins/code_forge/support.dart';
@@ -1980,12 +1979,8 @@ void main() {
         expect(editor(tester).text, first + second);
       }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
 
-      Future<void> stageFile(WidgetTester tester, CoreMocks mocks) async {
-        await editFirst(
-          tester,
-          _ProfileValidation(),
-          overrides: [coreHandlerProvider.overrideWithValue(mocks.controller)],
-        );
+      Future<void> stageFile(WidgetTester tester) async {
+        await editFirst(tester, _ProfileValidation());
         await tester.tap(find.byTooltip(currentAppLocalizations.save));
         await settle(tester, 16);
         expect(find.byType(CodeForge), findsNothing);
@@ -1995,22 +1990,16 @@ void main() {
       testWidgets('pending profile save blocks reentry and back', (
         tester,
       ) async {
-        final pending = Completer<void>();
-        final mocks = coreMocks();
-        var calls = 0;
-        when(() => mocks.api.checkFile()).thenAnswer((_) async {
-          calls++;
-          await pending.future;
-          return const ProfilePreview();
-        });
-        await stageFile(tester, mocks);
+        final pending = Completer<JsonMap?>();
+        final host = RecordHost()..refusal = () => pending.future;
+        await stageFile(tester);
         final l = currentAppLocalizations;
         final save = tester.getCenter(find.byTooltip(l.save));
         await tester.tapAt(save);
         await tester.tapAt(save);
         await tester.tapAt(tester.getCenter(find.text(l.profile)));
         await settle(tester, 12);
-        expect(calls, 1);
+        expect(host.checks, 1);
         expect(find.byType(CodeForge), findsNothing);
         await tester.tapAt(tester.getCenter(find.text(l.profile)));
         await settle(tester, 22);
@@ -2021,9 +2010,9 @@ void main() {
         await settle(tester, 12);
         expect(find.byType(AlertDialog), findsNothing);
         expect(find.byType(EditProfileView), findsOneWidget);
-        pending.complete();
+        pending.complete(null);
         await settle(tester, 24);
-        expect(calls, 1);
+        expect(host.checks, 1);
         expect(file.readAsStringSync(), first);
         expect(find.byType(EditProfileView), findsNothing);
       });
@@ -2031,24 +2020,18 @@ void main() {
       testWidgets('profile save after back only closes its own route', (
         tester,
       ) async {
-        final pending = Completer<void>();
-        final mocks = coreMocks();
-        var calls = 0;
-        when(() => mocks.api.checkFile()).thenAnswer((_) async {
-          calls++;
-          await pending.future;
-          return const ProfilePreview();
-        });
-        await stageFile(tester, mocks);
+        final pending = Completer<JsonMap?>();
+        final host = RecordHost()..refusal = () => pending.future;
+        await stageFile(tester);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         await tester.tap(find.text(currentAppLocalizations.confirm));
         await settle(tester, 12);
-        expect(calls, 1);
+        expect(host.checks, 1);
         final context = tester.element(find.byType(EditProfileView));
         unawaited(BaseNavigator.push<void>(context, const Text('Cover')));
         await tester.pumpAndSettle();
-        pending.complete();
+        pending.complete(null);
         await settle(tester, 24);
         expect(file.readAsStringSync(), first);
         expect(find.text('Cover'), findsOneWidget);
@@ -2061,25 +2044,26 @@ void main() {
       testWidgets('failed profile save keeps the draft and allows retry', (
         tester,
       ) async {
-        final mocks = coreMocks();
-        var calls = 0;
-        when(() => mocks.api.checkFile()).thenAnswer((_) async {
-          if (++calls == 1) throw const FormatException('invalid');
-          return const ProfilePreview();
-        });
-        await stageFile(tester, mocks);
+        JsonMap? refused = {
+          'code': -32000,
+          'message': 'invalid',
+          'data': {'kind': 'rejected'},
+        };
+        final host = RecordHost()..refusal = () async => refused;
+        await stageFile(tester);
         final save = find.byTooltip(currentAppLocalizations.save);
         await tester.tap(save);
         await settle(tester, 24);
-        expect(calls, 1);
+        expect(host.checks, 1);
         expect(file.readAsStringSync(), source);
         await openFile(tester);
         expect(editor(tester).text, first);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
+        refused = null;
         await tester.tap(save);
         await settle(tester, 24);
-        expect(calls, 2);
+        expect(host.checks, 2);
         expect(file.readAsStringSync(), first);
         expect(find.byType(EditProfileView), findsNothing);
       });
