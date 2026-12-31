@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/providers/app_data.dart';
-import 'package:fl_clash/plugins/service.dart';
+import 'package:fl_clash/host/service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart';
@@ -28,8 +28,8 @@ void main() {
     if (home.existsSync()) home.deleteSync(recursive: true);
   });
 
-  test('clearing the data removes the traffic statistics the service kept, so '
-      'that a reopen has nothing to import', () async {
+  test('clearing the data removes the traffic statistics an earlier version '
+      'kept, so that a reopen has nothing to import', () async {
     await mockPreferences();
     spool.createSync(recursive: true);
     File(join(spool.path, '1796556672021.json')).writeAsStringSync(
@@ -37,11 +37,10 @@ void main() {
       '"domain":"example.com","host":"a.example.com","node":"HK",'
       '"direct":false,"up":40,"down":2}]}',
     );
-    expect(await Service().listUsage(), ['1796556672021.json']);
+    expect(await Service().usageDirectory(), spool.path);
 
     await clearAppData();
 
-    expect(await Service().listUsage(), isEmpty);
     expect(spool.existsSync(), isFalse);
   });
 }

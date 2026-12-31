@@ -3,10 +3,19 @@ import 'dart:isolate';
 
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'core_mocks.dart';
+
+extension StoredModuleChange on MitmModules {
+  /// Changes the row the list shows into [module].
+  Future<void> changeShown(MitmModule module) => change(
+    module,
+    previous: value.firstWhere((item) => item.id == module.id),
+  );
+}
 
 /// What `mitm.readModule` answers, in the Core's JSON; only what a test sets
 /// differs from a module that adds nothing.
@@ -78,7 +87,7 @@ MitmModuleDetails moduleDetails(String text, JsonMap read) {
   return mitmModuleDetailsOf(
     text,
     MitmModuleRead.fromJson(read),
-    ModelApi.mitmCheckOf(read),
+    ModelTools.mitmCheckOf(read),
   );
 }
 
@@ -86,17 +95,26 @@ MitmModuleDetails moduleDetails(String text, JsonMap read) {
 /// one, so a mapper that cannot cross fails the test instead of falling back.
 void stubModuleReads(
   MockCoreApi api,
-  JsonMap Function(String text, Map<String, String> arguments) read,
-) {
+  JsonMap Function(String text, Map<String, String> arguments) read, {
+  void Function(JsonMap params)? onRead,
+}) {
   when(
     () => api.readMitmModule<MitmModuleDetails>(
       any(),
       arguments: any(named: 'arguments'),
       attachments: any(named: 'attachments'),
       language: any(named: 'language'),
+      systemVersion: any(named: 'systemVersion'),
       read: any(named: 'read'),
     ),
   ).thenAnswer((invocation) {
+    onRead?.call({
+      'text': invocation.positionalArguments.first,
+      'arguments': invocation.namedArguments[#arguments],
+      'attachments': invocation.namedArguments[#attachments],
+      'language': invocation.namedArguments[#language],
+      'systemVersion': invocation.namedArguments[#systemVersion],
+    });
     final answer = read(
       invocation.positionalArguments.first as String,
       invocation.namedArguments[#arguments] as Map<String, String>? ?? const {},

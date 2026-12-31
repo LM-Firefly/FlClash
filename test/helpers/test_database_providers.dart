@@ -1,6 +1,8 @@
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 
+export 'host.dart' show hostWidgets;
+
 class TestScripts extends Scripts {
   final List<Script> initial;
 

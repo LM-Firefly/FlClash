@@ -1,27 +1,12 @@
 import 'dart:io';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/constant.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
 
-import '../helpers/app_paths.dart';
-
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  late Directory home;
-  late Set<String> files;
-
-  setUpAll(() async {
-    home = Directory.systemTemp.createTempSync('flclash-backup-rules-');
-    await useAppPaths(home);
-    final name = basename(await appPath.usageDatabasePath);
-    files = {name, '$name-wal', '$name-shm', '$name-journal'};
-  });
-
-  tearDownAll(() {
-    if (home.existsSync()) home.deleteSync(recursive: true);
-  });
+  const name = 'usage.sqlite';
+  const files = {name, '$name-wal', '$name-shm', '$name-journal'};
 
   String read(String path) =>
       File(join('android/app/src/main', path)).readAsStringSync();
@@ -44,10 +29,33 @@ void main() {
 
     expect(
       excluded(read('res/xml/backup_rules.xml'), 'full-backup-content'),
-      files,
+      containsAll(files),
     );
     final extraction = read('res/xml/data_extraction_rules.xml');
-    expect(excluded(extraction, 'cloud-backup'), files);
-    expect(excluded(extraction, 'device-transfer'), files);
+    expect(excluded(extraction, 'cloud-backup'), containsAll(files));
+    expect(excluded(extraction, 'device-transfer'), containsAll(files));
+  });
+
+  test('what the smart groups learned stays on the device', () {
+    const learned = 'smart.cache';
+    final extraction = read('res/xml/data_extraction_rules.xml');
+    expect(
+      excluded(read('res/xml/backup_rules.xml'), 'full-backup-content'),
+      contains(learned),
+    );
+    expect(excluded(extraction, 'cloud-backup'), contains(learned));
+    expect(excluded(extraction, 'device-transfer'), contains(learned));
+  });
+
+  test('the geo databases leave the cloud backup its room', () {
+    const left = {'GEOIP.dat', 'geoip.metadb', 'GeoIP.dat', 'GeoSite.dat'};
+    const geo = {MMDB, GEOSITE, ASN, ...left};
+    expect(
+      excluded(read('res/xml/backup_rules.xml'), 'full-backup-content'),
+      containsAll(geo),
+    );
+    final extraction = read('res/xml/data_extraction_rules.xml');
+    expect(excluded(extraction, 'cloud-backup'), containsAll(geo));
+    expect(excluded(extraction, 'device-transfer').intersection(geo), isEmpty);
   });
 }

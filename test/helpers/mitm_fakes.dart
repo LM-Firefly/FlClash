@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/mitm_trust.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -14,29 +16,31 @@ import 'package:mocktail/mocktail.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import 'core_mocks.dart';
+import 'host.dart';
 import 'test_app.dart';
-import 'test_database_providers.dart';
+import 'test_database_providers.dart' hide hostWidgets;
 import 'test_profiles.dart';
 
 final noMitmCertificate = mitmCaProvider.overrideWithBuild(
   (_, _) async => null,
 );
 
-class FakeMitmTrustStore implements MitmTrustStore {
+class FakeMitmTrustStore implements AppMitmTrustStore {
   FakeMitmTrustStore(
     this.trust, {
     this.installTrust = MitmTrust.ready,
     this.installError,
     this.removeOutcome = MitmRemoveOutcome.removed,
-    this.removeError,
   });
 
   MitmTrust trust;
   final MitmTrust installTrust;
   final Exception? installError;
   final MitmRemoveOutcome removeOutcome;
-  final Exception? removeError;
   var checks = 0;
+
+  /// Holds a check back until it completes.
+  Completer<void>? look;
   final installed = <MitmCertificate>[];
   final removed = <MitmCertificate>[];
 
@@ -46,7 +50,10 @@ class FakeMitmTrustStore implements MitmTrustStore {
     Future<String> Function() issueLeaf,
   ) async {
     checks++;
-    return MitmTrustCheck(trust);
+    await look?.future;
+    return trust == MitmTrust.ready
+        ? MitmTrustCheck.ready(ca.fingerprint)
+        : MitmTrustCheck.byHost(trust);
   }
 
   @override
@@ -62,9 +69,6 @@ class FakeMitmTrustStore implements MitmTrustStore {
   @override
   Future<MitmRemoveOutcome> remove(MitmCertificate ca) async {
     removed.add(ca);
-    if (removeError case final error?) {
-      throw error;
-    }
     if (removeOutcome == MitmRemoveOutcome.removed) {
       trust = MitmTrust.notInstalled;
     }
@@ -84,6 +88,32 @@ final renewedMitmCertificate = testMitmCertificate.copyWith(
   fingerprint: 'EF:01',
   subject: 'FlClash CA 0000EF01',
 );
+
+/// The host as it makes a CA and is told of the trust in one, for [caWidgets].
+final class FakeCaMaker {
+  var asked = 0;
+  Object? trusted;
+  FutureOr<MitmCertificate> Function() make = () => testMitmCertificate;
+
+  void serve(FakeRun run) {
+    run.answers['mitm.make_ca'] = (_) async {
+      asked++;
+      return {'certificate': (await make()).toJson()};
+    };
+    run.answers['trust.found'] = (params) {
+      trusted = params['fingerprint'];
+      return null;
+    };
+  }
+}
+
+late FakeCaMaker caMaker;
+
+void caWidgets(String description, WidgetTesterCallback body) =>
+    hostWidgets(description, (tester) {
+      caMaker = FakeCaMaker()..serve(widgetStore.run);
+      return body(tester);
+    });
 
 class MitmViewHarness {
   late ProviderContainer container;
@@ -123,9 +153,6 @@ class MitmViewHarness {
     when(
       () => mocks.api.mitmCertificate(),
     ).thenAnswer((_) async => certificate?.toJson());
-    when(
-      () => mocks.api.generateMitmCertificate(),
-    ).thenAnswer((_) async => testMitmCertificate.toJson());
     when(() => mocks.api.validateMitm(any())).thenAnswer((invocation) async {
       final config = invocation.positionalArguments.single as Map;
       return {

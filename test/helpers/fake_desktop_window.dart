@@ -1,6 +1,6 @@
+import 'package:bridge/window.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:native/window.dart';
 
 /// Records every window call as a [MethodCall] and answers queries through
 /// [responder]; a query it leaves unanswered reads as false.
@@ -41,6 +41,10 @@ class FakeDesktopWindow extends DesktopWindow {
   Future<void> ensureInitialized() => _call('ensureInitialized');
 
   @override
+  bool get isBlank =>
+      responder?.call(const MethodCall('isBlank')) as bool? ?? false;
+
+  @override
   Future<void> show() => _call('show');
 
   @override
@@ -51,6 +55,9 @@ class FakeDesktopWindow extends DesktopWindow {
 
   @override
   Future<void> focus() => _call('focus');
+
+  @override
+  Future<void> yieldForeground() => _call('yieldForeground');
 
   @override
   Future<void> close() => _call('close');

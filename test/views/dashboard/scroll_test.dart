@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/shown_run.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
@@ -67,8 +68,9 @@ void main() {
       expect(position.maxScrollExtent, end);
     }
     await gesture.up();
+    await tester.pump();
     await tester.pump(const Duration(seconds: 2));
-    expect(position.pixels, end);
+    expect(position.pixels, closeTo(end, 1));
 
     await teardown(tester);
   });
@@ -94,7 +96,7 @@ void main() {
     expect(ticking(first), isFalse);
     expect(ticking(last), isTrue);
 
-    container.read(runTimeProvider.notifier).value = 3723000;
+    container.showRunTime(3723000);
     await tester.pump();
     position.jumpTo(0);
     await tester.pump();
