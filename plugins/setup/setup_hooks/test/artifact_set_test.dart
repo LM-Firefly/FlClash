@@ -48,7 +48,7 @@ void main() {
 
   Map<String, String> set(String version) => {
     'FlClashCore': source('FlClashCore', 'core-$version', executable: true),
-    'libconcord_tsnet.so': source('libconcord_tsnet.so', 'library-$version'),
+    'FlClashHost': source('FlClashHost', 'host-$version'),
   };
 
   test('installers copy what the manifest of the current set lists', () async {
@@ -57,12 +57,10 @@ void main() {
     expect(setDir(), published);
     expect(installed(), {
       'FlClashCore': 'core-a',
-      'libconcord_tsnet.so': 'library-a',
+      'FlClashHost': 'host-a',
       manifestName: allOf(
         contains('"coreSha256":"$coreSha256"'),
-        contains(
-          '"files":["FlClashCore","libconcord_tsnet.so","$manifestName"]',
-        ),
+        contains('"files":["FlClashCore","FlClashHost","$manifestName"]'),
       ),
     });
     if (!Platform.isWindows) {
@@ -74,10 +72,7 @@ void main() {
   test('without a Helper the manifest lists the set but not itself', () async {
     await publishSet(dir, set('a'));
 
-    expect(installed(), {
-      'FlClashCore': 'core-a',
-      'libconcord_tsnet.so': 'library-a',
-    });
+    expect(installed(), {'FlClashCore': 'core-a', 'FlClashHost': 'host-a'});
   });
 
   test(
@@ -85,25 +80,31 @@ void main() {
     () async {
       await publishSet(dir, set('a'));
 
-      // The second name's directory does not exist in a new set, so its copy
-      // fails after the Core's.
+      // The second name's directory is a file by then, so its copy fails after
+      // the Core's.
       await expectLater(
         publishSet(dir, {
           'FlClashCore': source('FlClashCore', 'core-b'),
-          'missing/libconcord_tsnet.so': source('lib', 'library-b'),
+          'FlClashCore/FlClashHost': source('FlClashHost', 'host-b'),
         }),
         throwsA(isA<FileSystemException>()),
       );
 
-      expect(installed(), {
-        'FlClashCore': 'core-a',
-        'libconcord_tsnet.so': 'library-a',
-      });
+      expect(installed(), {'FlClashCore': 'core-a', 'FlClashHost': 'host-a'});
 
       await publishSet(dir, set('b'));
       expect(installed()['FlClashCore'], 'core-b');
     },
   );
+
+  test('a member may be in a directory of its own', () async {
+    await publishSet(dir, {
+      ...set('a'),
+      windowsHostName: source('FlClashHost', 'host-a'),
+    });
+
+    expect(installed()[windowsHostName], 'host-a');
+  });
 
   test('a new set leaves the sets published before it', () async {
     final old = await publishSet(dir, set('a'));
@@ -138,9 +139,9 @@ void main() {
   group('a set that no longer holds what it was published with fails', () {
     final damages = <String, void Function(String set)>{
       'a member removed': (set) =>
-          File(p.join(set, 'libconcord_tsnet.so')).deleteSync(),
+          File(p.join(set, 'FlClashHost')).deleteSync(),
       'a member with other bytes': (set) =>
-          File(p.join(set, 'libconcord_tsnet.so')).writeAsStringSync('other'),
+          File(p.join(set, 'FlClashHost')).writeAsStringSync('other'),
       'the manifest removed': (set) =>
           File(p.join(set, manifestName)).deleteSync(),
       if (!Platform.isWindows)

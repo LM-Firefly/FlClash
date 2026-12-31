@@ -12,7 +12,7 @@ import 'util.dart';
 
 final _log = Logger('dist');
 
-/// The deployment target of macos/Runner.xcodeproj, for everything the Core loads.
+/// The deployment target of macos/Runner.xcodeproj.
 const macosDeploymentTarget = '12.0';
 
 class Dist {
@@ -22,7 +22,6 @@ class Dist {
   final DistManifest manifest;
 
   String get core => p.join(out, manifest.core.file);
-  String get library => p.join(out, manifest.library);
 }
 
 String _cacheDir(String rootDir) =>
@@ -47,7 +46,7 @@ Future<Dist> runDist({
       out: out,
       infoPlist: macos ? writeInfoPlist(rootDir, config.coreBundleId) : null,
     ),
-    workingDirectory: p.join(rootDir, config.concordDir),
+    workingDirectory: p.join(rootDir, concordDir),
     environment: distEnvironment(
       config,
       sdkRoot: macos ? macosSdkRoot() : null,
@@ -101,13 +100,11 @@ String writeInfoPlist(String rootDir, String bundleId) {
 class DistManifest {
   const DistManifest({
     required this.core,
-    required this.library,
     required this.files,
     required this.directories,
   });
 
   final ({String file, String sha256}) core;
-  final String library;
   final List<String> files;
   final List<String> directories;
 
@@ -121,7 +118,6 @@ class DistManifest {
     if (json case {
       'schema': 1,
       'core': {'file': final String coreFile, 'sha256': final String coreSha},
-      'tsnet': {'file': final String library},
       'inputs': {
         'files': final List<Object?> files,
         'directories': final List<Object?> directories,
@@ -129,7 +125,6 @@ class DistManifest {
     } when [...files, ...directories].every((name) => name is String)) {
       return DistManifest(
         core: (file: coreFile, sha256: coreSha),
-        library: library,
         files: files.cast<String>(),
         directories: directories.cast<String>(),
       );

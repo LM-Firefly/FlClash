@@ -1,14 +1,13 @@
 import 'dart:io';
 
+import 'package:code_assets/code_assets.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import 'artifact_set.dart';
-import 'build_cache.dart';
 import 'dist.dart';
-import 'fingerprint.dart';
 import 'options.dart';
-import 'rust_builder.dart';
+import 'service_builder.dart';
 import 'target.dart';
 
 final _log = Logger('setup_hooks');
@@ -53,13 +52,12 @@ Future<BuildReport> buildPlatform(BuildRequest request) async {
   final target = request.target;
   final rootDir = request.rootDir;
   final config = BuildConfig.load(rootDir: rootDir);
-  final cache = BuildCache(rootDir: rootDir);
   final harnessInputs = switch (request.harnessDir) {
     null => const <String>[],
-    final dir => collectPackageInputs(dir),
+    final dir => _packageInputs(dir),
   };
 
-  return cache.locked(target.key, () async {
+  return _locked(rootDir, target.key, () async {
     final dist = await runDist(
       rootDir: rootDir,
       config: config,
@@ -72,22 +70,35 @@ Future<BuildReport> buildPlatform(BuildRequest request) async {
       if (File(configFile).existsSync()) configFile,
     };
     final ext = target.executableExtension;
-    final files = {
-      '$coreName$ext': dist.core,
-      dist.manifest.library: dist.library,
-    };
+    final files = {'$coreName$ext': dist.core};
+
+    final inputDirectories = {...dist.manifest.directories};
+    void reads(Set<Uri> built) {
+      for (final input in built) {
+        final path = input.toFilePath();
+        (FileSystemEntity.isDirectorySync(path) ? inputDirectories : inputs)
+            .add(path);
+      }
+    }
 
     final coreSha256 = target.hasHelper ? dist.manifest.core.sha256 : null;
     if (coreSha256 != null) {
-      final helper = await RustBuilder(
+      final helper = await buildHelper(
         rootDir: rootDir,
-        config: config,
-        cache: cache,
-        harnessInputs: harnessInputs,
-      ).build(target, coreSha256, dist.manifest.library);
+        helperDir: config.helperDir,
+        target: target,
+        coreSha256: coreSha256,
+      );
       files['$helperName$ext'] = helper.path;
-      inputs.addAll(helper.inputs);
+      reads(helper.inputs);
     }
+    final host = await buildHost(rootDir: rootDir, target: target);
+    files[target.os == OS.windows ? windowsHostName : hostName] = host.path;
+    reads(host.inputs);
+    final cli = await buildCli(rootDir: rootDir, target: target);
+    final isFlat = target.os == OS.macOS;
+    files[isFlat ? cliName : '$cliDir/$cliName$ext'] = cli.path;
+    reads(cli.inputs);
 
     final set = await publishSet(
       p.join(rootDir, artifactsDir, target.key),
@@ -97,9 +108,41 @@ Future<BuildReport> buildPlatform(BuildRequest request) async {
     _log.info('Done in ${stopwatch.elapsed}: $set');
     return BuildReport(
       inputs: inputs.toList()..sort(),
-      inputDirectories: dist.manifest.directories.toList()..sort(),
+      inputDirectories: inputDirectories.toList()..sort(),
       outputDirectory: set,
       current: p.join(p.dirname(set), currentName),
     );
   });
+}
+
+List<String> _packageInputs(String packageDir) => [
+  for (final entry in Directory(
+    p.join(packageDir, 'lib'),
+  ).listSync(recursive: true))
+    if (entry is File) entry.path,
+  for (final name in const ['pubspec.yaml', 'pubspec.lock'])
+    if (File(p.join(packageDir, name)) case final file when file.existsSync())
+      file.path,
+];
+
+Future<T> _locked<T>(
+  String rootDir,
+  String key,
+  Future<T> Function() action,
+) async {
+  final file = File(
+    p.join(rootDir, '.dart_tool', 'setup_build_cache', '$key.lock'),
+  )..createSync(recursive: true);
+  final lock = await file.open(mode: FileMode.append);
+  try {
+    try {
+      await lock.lock(FileLock.exclusive);
+    } on FileSystemException {
+      _log.info('Waiting for another build of $key');
+      await lock.lock(FileLock.blockingExclusive);
+    }
+    return await action();
+  } finally {
+    await lock.close();
+  }
 }

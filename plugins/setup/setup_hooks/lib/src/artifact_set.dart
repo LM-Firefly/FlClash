@@ -12,6 +12,10 @@ final _log = Logger('artifact_set');
 const artifactsDir = 'libclash';
 const coreName = 'FlClashCore';
 const helperName = 'FlClashHelperService';
+const hostName = 'FlClashHost';
+const windowsHostName = 'host/FlClash.exe';
+const cliName = 'flc';
+const cliDir = 'bin';
 const currentName = 'current';
 const manifestName = 'manifest.json';
 const _partialName = '.partial';
@@ -70,7 +74,9 @@ Future<String> publishSet(
     if (partial.existsSync()) partial.deleteSync(recursive: true);
     partial.createSync(recursive: true);
     for (final name in names) {
-      File(files[name]!).copySync(p.join(partial.path, name));
+      final member = File(p.join(partial.path, name));
+      member.parent.createSync(recursive: true);
+      File(files[name]!).copySync(member.path);
     }
     File(p.join(partial.path, manifestName)).writeAsBytesSync(manifest);
     partial.renameSync(set.path);

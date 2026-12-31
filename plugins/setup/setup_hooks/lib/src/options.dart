@@ -6,21 +6,20 @@ import 'package:yaml/yaml.dart';
 
 final _log = Logger('options');
 
+const concordDir = 'concord';
+
 class BuildConfig {
   const BuildConfig({
-    required this.concordDir,
     required this.coreBundleId,
     required this.productName,
     required this.helperDir,
   });
 
-  final String concordDir;
   final String coreBundleId;
   final String productName;
   final String helperDir;
 
   static const _defaults = BuildConfig(
-    concordDir: 'concord',
     coreBundleId: 'com.follow.clash.core',
     productName: 'FlClash',
     helperDir: 'services/helper',
@@ -35,17 +34,9 @@ class BuildConfig {
     final yaml = loadYaml(file.readAsStringSync()) as YamlMap?;
     if (yaml == null) return _defaults;
     return BuildConfig(
-      concordDir: yaml['concord_dir'] as String? ?? _defaults.concordDir,
       coreBundleId: yaml['core_bundle_id'] as String? ?? _defaults.coreBundleId,
       productName: yaml['product_name'] as String? ?? _defaults.productName,
       helperDir: yaml['helper_dir'] as String? ?? _defaults.helperDir,
     );
   }
-
-  Map<String, String> toFingerprintMap() => {
-    'concord_dir': concordDir,
-    'core_bundle_id': coreBundleId,
-    'product_name': productName,
-    'helper_dir': helperDir,
-  };
 }

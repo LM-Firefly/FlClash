@@ -14,6 +14,7 @@ Map<String, String> trimmedPathEnvironment({
   required String toolchainDir,
   required String targetTriple,
   Map<String, String>? environment,
+  List<String> rustflags = const [],
 }) {
   final env = environment ?? Platform.environment;
   final prefixes = _pathPrefixes(
@@ -23,6 +24,7 @@ Map<String, String> trimmedPathEnvironment({
   );
   return {
     ..._rustflags(env, targetTriple, [
+      ...rustflags,
       for (final (from, to) in prefixes) '--remap-path-prefix=$from=$to',
     ]),
     for (final name in const ['CFLAGS', 'CXXFLAGS'])
@@ -92,14 +94,14 @@ List<(String, String)> _spellings(String path, String placeholder) {
 Map<String, String> _rustflags(
   Map<String, String> env,
   String triple,
-  List<String> remaps,
+  List<String> added,
 ) {
   final target =
       'CARGO_TARGET_${triple.toUpperCase().replaceAll('-', '_')}_RUSTFLAGS';
-  final flags = [..._userRustflags(env, target), ...remaps];
+  final flags = [..._userRustflags(env, target), ...added];
   if (env.containsKey('CARGO_ENCODED_RUSTFLAGS') ||
       env.containsKey('RUSTFLAGS') ||
-      remaps.any(_splitsOnWhitespace)) {
+      added.any(_splitsOnWhitespace)) {
     return {'CARGO_ENCODED_RUSTFLAGS': flags.join('\x1f')};
   }
   return {target: flags.join(' ')};
