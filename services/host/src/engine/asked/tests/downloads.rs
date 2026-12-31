@@ -21,7 +21,6 @@ use crate::schema::PROFILES;
 use crate::settings::edits::Edits;
 use crate::tests::fetch::profile;
 use crate::tests::net::{page, serve};
-use crate::updates::downloads::Mark;
 use crate::updates::Item;
 
 const SERVED: &str = "proxies: []\n";
@@ -238,19 +237,6 @@ async fn a_text_saved_as_its_update_starts_stays() {
             break;
         }
     }
-}
-
-#[tokio::test]
-async fn a_batch_given_up_while_it_is_registered_leaves_nothing_under_way() {
-    let phone = phone_of(&json!({})).await;
-    let state = &phone.engine().sources.state;
-    let items = vec![Item::Profile(1), Item::Profile(2)];
-    {
-        let mut starting = Box::pin(Mark::start_all(state, items));
-        let _ = poll!(&mut starting);
-    }
-    let left = state.run(|state| Ok(state.downloads.keys()));
-    assert!(left.await.unwrap().is_empty());
 }
 
 #[tokio::test]

@@ -264,40 +264,41 @@ impl<N: Now> Updates<N> {
 
     /// Everything but the subscriptions, which have an update of their own.
     pub async fn update_all(&self, report: &impl Report) -> Answer<()> {
-        let items = self.read(|state| {
+        let pick = |state: &mut State| {
             let mut items = due::items(&state.database.conn, Due::All)?;
             items.retain(|item| !matches!(item, Item::Profile(_)));
-            Ok(items)
-        });
-        let geo = GEO_FILES.into_iter().map(Item::Geo);
-        let items = geo.chain(items.await?).collect();
-        self.update_each(items, report).await
+            let geo = GEO_FILES.into_iter().map(Item::Geo);
+            Ok(geo.chain(items).collect())
+        };
+        self.update_each(pick, report).await
     }
 
     pub async fn update_profiles(&self, report: &impl Report) -> Answer<()> {
         let Ok(_turn) = self.updating_profiles.try_lock() else {
             return Ok(());
         };
-        let profiles = self.read(|state| {
+        let pick = |state: &mut State| {
             let sql = "SELECT id FROM profiles WHERE type = 'url'";
-            ids(&state.database.conn, sql)
-        });
-        let profiles = profiles.await?.into_iter().map(Item::Profile).collect();
-        let mark = |under_way| {
-            self.now.state().change(move |state| {
-                state.downloads.all_profiles = under_way;
-                Ok(())
-            })
+            let profiles = ids(&state.database.conn, sql)?;
+            state.downloads.all_profiles = true;
+            Ok(profiles.into_iter().map(Item::Profile).collect())
         };
-        mark(true).await?;
-        let updated = self.update_each(profiles, report).await;
-        mark(false).await?;
+        let updated = self.update_each(pick, report).await;
+        let ended = self.now.state().change(|state| {
+            state.downloads.all_profiles = false;
+            Ok(())
+        });
+        ended.await?;
         updated
     }
 
     /// Begun at once, so that a save ends the one it replaces also while that waits for its turn.
-    async fn update_each(&self, items: Vec<Item>, report: &impl Report) -> Answer<()> {
-        let marks = Mark::start_all(self.now.state(), items).await?;
+    async fn update_each(
+        &self,
+        pick: impl FnOnce(&mut State) -> Result<Vec<Item>> + Send + 'static,
+        report: &impl Report,
+    ) -> Answer<()> {
+        let marks = Mark::start_all(self.now.state(), pick).await?;
         let updates = marks.into_iter().map(|mark| async move {
             let download = mark.download;
             let is_left = self.read(move |state| Ok(state.downloads.has(download)));

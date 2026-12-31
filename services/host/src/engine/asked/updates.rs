@@ -164,7 +164,8 @@ async fn batch(
         Updated::Item(item) => Some(*item),
         Updated::Provider { .. } => None,
     });
-    let marks = Mark::start_all(&engine.sources.state, items.collect()).await?;
+    let items = items.collect();
+    let marks = Mark::start_all(&engine.sources.state, move |_| Ok(items)).await?;
     let marks = marks
         .into_iter()
         .map(|mark| (Updated::Item(mark.download.0), mark));

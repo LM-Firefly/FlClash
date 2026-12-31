@@ -180,23 +180,17 @@ impl<'a> Mark<'a> {
     /// Without those under way, which are left to who began them.
     pub async fn start_all(
         state: &'a Worker<State>,
-        items: Vec<Item>,
+        pick: impl FnOnce(&mut State) -> crate::Result<Vec<Item>> + Send + 'static,
     ) -> Result<Vec<Self>, ApiError> {
-        let marks: Vec<_> = items
-            .into_iter()
-            .map(|item| Mark::new(state, item))
-            .collect();
-        let downloads: Vec<_> = marks.iter().map(|mark| mark.download).collect();
+        let number = next();
         let started = state.change(move |state| {
-            let begun = downloads.into_iter();
-            let begun = begun.map(|download| state.downloads.begin(download));
-            Ok(begun.collect::<Vec<_>>())
+            let mut items = pick(state)?;
+            items.retain(|item| state.downloads.begin((*item, number)));
+            Ok(items)
         });
-        let begun = started.await?;
-        let marks = marks.into_iter().zip(begun);
-        Ok(marks
-            .filter_map(|(mark, begun)| begun.then_some(mark))
-            .collect())
+        let items = started.await?;
+        let downloads = items.into_iter().map(|item| (item, number));
+        Ok(downloads.map(|download| Mark { state, download }).collect())
     }
 }
 
