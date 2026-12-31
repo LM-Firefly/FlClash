@@ -4,15 +4,18 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/tailnet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/views/dashboard/widgets/tailnet_hero.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'tailnet_hero.dart';
 import 'tailscale_devices.dart';
 
 part 'tailscale_inbound.dart';
@@ -20,49 +23,61 @@ part 'tailscale_status.dart';
 
 Future<void> _updateTailscale(
   WidgetRef ref,
-  Object Function(Tailscale) select,
-  Tailscale Function(Tailscale) update, {
-  TailnetPick? pick,
-}) {
-  final context = ref.context;
+  Tailscale Function(Tailscale) update,
+) {
+  final seen = ref.read(tailscaleSettingProvider);
+  final next = update(seen);
+  if (next == seen) return Future.value();
+  return _askThenChange(
+    ref.context,
+    (agreed) => host.client.setTailnet(seen, next, agreed: agreed),
+  );
+}
+
+Future<void> setTailscaleEnabled(WidgetRef ref, bool value) =>
+    _updateTailscale(ref, (state) => state.copyWith(enable: value));
+
+/// Asks again for as long as what the user agreed to is no longer the case.
+Future<void> _askThenChange(
+  BuildContext context,
+  Future<TailnetQuestion?> Function(TailnetQuestion? agreed) change,
+) => globalState.safeRun<void>(() async {
+  TailnetQuestion? asked;
+  do {
+    asked = await change(asked);
+  } while (asked != null && context.mounted && await _agrees(context, asked));
+});
+
+Future<bool> _agrees(BuildContext context, TailnetQuestion asked) async {
   final l = context.appLocalizations;
-  return ref
-      .read(setupActionProvider.notifier)
-      .updateTailnet(
-        select,
-        update,
-        pick: pick,
-        confirm: (state, disabling, identity) async {
-          if (!context.mounted) return false;
-          final joining =
-              state == MeshState.needsLogin ||
-              state == MeshState.needsApproval ||
-              state == MeshState.starting;
-          final text = disabling
-              ? l.tailnetStopTip
-              : [
-                  if (joining)
-                    l.tailnetJoinAgain
-                  else if (state == MeshState.running)
-                    l.tailnetReconnectTip
-                  else
-                    l.tailnetMayInterrupt,
-                  if (identity && !joining) l.tailnetSignInAgain,
-                ].join(' ');
-          return await dialogs.showMessage(
-                context: context,
-                title: disabling ? l.tailnetTurnOff : l.tailnetChange,
-                message: TextSpan(text: text),
-                confirmText: disabling
-                    ? l.turnOff
-                    : state == MeshState.running
-                    ? l.tailnetReconnect
-                    : l.save,
-                destructive: disabling,
-              ) ==
-              true;
-        },
-      );
+  final TailnetQuestion(:phase, :disabling, :newIdentity) = asked;
+  final joining =
+      phase == MeshState.needsLogin ||
+      phase == MeshState.needsApproval ||
+      phase == MeshState.starting;
+  final text = disabling
+      ? l.tailnetStopTip
+      : [
+          if (joining)
+            l.tailnetJoinAgain
+          else if (phase == MeshState.running)
+            l.tailnetReconnectTip
+          else
+            l.tailnetMayInterrupt,
+          if (newIdentity && !joining) l.tailnetSignInAgain,
+        ].join(' ');
+  return await dialogs.showMessage(
+        context: context,
+        title: disabling ? l.tailnetTurnOff : l.tailnetChange,
+        message: TextSpan(text: text),
+        confirmText: disabling
+            ? l.turnOff
+            : phase == MeshState.running
+            ? l.tailnetReconnect
+            : l.save,
+        destructive: disabling,
+      ) ==
+      true;
 }
 
 ConfigToggleItem _tailscaleToggle({
@@ -76,7 +91,7 @@ ConfigToggleItem _tailscaleToggle({
     title: title,
     selector: tailscaleSettingProvider.select(select),
     onChanged: (ref, value) =>
-        _updateTailscale(ref, select, (state) => update(state, value)),
+        _updateTailscale(ref, (state) => update(state, value)),
   );
 }
 
@@ -101,9 +116,9 @@ class TailscaleEntry extends StatelessWidget {
 }
 
 class TailscaleView extends StatelessWidget {
-  const TailscaleView({super.key, this.isAndroid});
+  const TailscaleView({super.key, this.isMobile});
 
-  final bool? isAndroid;
+  final bool? isMobile;
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +130,7 @@ class TailscaleView extends StatelessWidget {
         children: [
           Consumer(
             builder: (context, ref, _) {
-              final tun = (isAndroid ?? system.isAndroid)
+              final tun = (isMobile ?? system.isMobile)
                   ? ref.watch(vpnSettingProvider.select((s) => s.enable))
                   : ref.watch(
                       patchClashConfigProvider.select((s) => s.tun.enable),
@@ -153,11 +168,6 @@ class TailscaleView extends StatelessWidget {
                 title: (l) => l.acceptSubnetRoutes,
                 select: (s) => s.acceptRoutes,
                 update: (s, value) => s.copyWith(acceptRoutes: value),
-              ),
-              _tailscaleToggle(
-                title: (l) => l.exitNodeLanAccess,
-                select: (s) => s.exitNodeAllowLanAccess,
-                update: (s, value) => s.copyWith(exitNodeAllowLanAccess: value),
               ),
             ],
           ),
@@ -232,7 +242,7 @@ class _TailnetProxy extends ConsumerWidget {
     return generateSection(
       footer: profile == null
           ? l.tailnetProxyNoProfile
-          : l.tailnetProxyNote(profile.realLabel),
+          : l.currentProfileOnly(profile.realLabel),
       items: [profile == null ? Opacity(opacity: 0.38, child: row) : row],
     );
   }
@@ -261,6 +271,7 @@ class _TailnetProxy extends ConsumerWidget {
             final names = data.value;
             return SelectionSheet<String>(
               title: l.tailnetProxy,
+              foldsSections: true,
               loadingStatus: data.isLoading
                   ? const NullStatus(
                       illustration: NullStatusIllustration.proxies,
@@ -292,14 +303,14 @@ class _TailnetProxy extends ConsumerWidget {
       if (choice == null || choice == name || hold.closed || !context.mounted) {
         return;
       }
-      await _updateTailscale(
-        ref,
-        (s) => s.enable,
-        (s) => s,
-        pick: (
-          profile: profile,
-          name: choice.isEmpty ? null : choice,
-          valid: () => context.mounted && !hold.closed,
+      final seen = ref.read(tailscaleSettingProvider);
+      await _askThenChange(
+        context,
+        (agreed) => host.client.setTailnetDialer(
+          seen,
+          profile,
+          choice.isEmpty ? null : choice,
+          agreed: agreed,
         ),
       );
     } finally {
@@ -354,7 +365,6 @@ class _ServerOrName extends ConsumerWidget {
         final text = input.trim();
         _updateTailscale(
           ref,
-          select,
           (s) => hostname
               ? s.copyWith(hostname: text)
               : s.copyWith(controlUrl: text),
@@ -364,23 +374,15 @@ class _ServerOrName extends ConsumerWidget {
   }
 }
 
-({Record identity, bool retiresKey, CoreApi api})? _runningNode(
-  WidgetRef ref,
-  MeshStatus? status,
-) {
-  final active = appliedTailnet;
-  if (active == null ||
-      !active.enable ||
+Record? _runningNode(WidgetRef ref, MeshStatus? status) {
+  if (!ref.read(tailnetAppliedProvider) ||
       status == null ||
       status.state != MeshState.running) {
     return null;
   }
-  final core = ref.read(coreHandlerProvider);
-  return (
-    identity: (active.registration, status.localNode, core.session),
-    retiresKey: active.authKey.isNotEmpty && !active.ephemeral,
-    api: core.api,
-  );
+  final saved = ref.read(tailscaleSettingProvider);
+  final session = ref.read(runStateProvider).session;
+  return (saved.registration, status.localNode, session);
 }
 
 class _SignOutSection extends ConsumerWidget {
@@ -401,8 +403,9 @@ class _SignOutSection extends ConsumerWidget {
         message: TextSpan(
           text: [
             l.signOutTailscaleTip,
-            if (node.retiresKey) l.signOutAuthKeyTip,
-          ].join('\n\n'),
+            if (ref.read(tailscaleSettingProvider).authKey.isNotEmpty)
+              l.signOutTailscaleKeyKept,
+          ].join('\n'),
         ),
         confirmText: l.signOut,
         destructive: true,
@@ -417,9 +420,12 @@ class _SignOutSection extends ConsumerWidget {
       watch.close();
     }
     try {
-      await node.api.logoutTailnet();
+      await host.client.send(HostApi.tailnetLogout());
     } catch (error) {
-      dialogs.showBanner(compactError(error), level: BannerLevel.error);
+      dialogs.showBanner(
+        userFacingErrorMessage(error, currentAppLocalizations),
+        level: BannerLevel.error,
+      );
     }
   }
 
@@ -465,7 +471,6 @@ class _AuthKeyItem extends ConsumerWidget {
     }
     await _updateTailscale(
       ref,
-      (s) => s.authKey,
       (state) => state.copyWith(authKey: result.trim()),
     );
   }
