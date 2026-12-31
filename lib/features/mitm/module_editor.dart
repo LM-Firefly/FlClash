@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io' show PathNotFoundException;
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -12,7 +15,6 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' show join;
 
 String mitmNetworkChangeTitle(
   AppLocalizations appLocalizations,
@@ -88,9 +90,7 @@ Future<bool> answerMitmModule(WidgetRef ref, MitmModule module) async {
         change,
         overrides: overrides,
         hosts: config.hosts,
-        androidExclusions: system.isAndroid
-            ? config.tun.routeExcludeAddress
-            : null,
+        vpnExclusions: system.isMobile ? config.tun.routeExcludeAddress : null,
       ))
         '  ${appLocalizations.mitmChangeOverridesYours}',
     ].join('\n');
@@ -152,9 +152,7 @@ Future<void> openMitmModuleEditor(
 }) async {
   final appLocalizations = context.appLocalizations;
   final action = ref.read(mitmModulesActionProvider.notifier);
-  final path = module == null
-      ? null
-      : join(await appPath.mitmModulesDirPath, module.fileName);
+  final path = await module?.path;
   Future<EditorSaved?> save(String _, EditorContent content) async {
     final text = await content.readText();
     final saved = await globalState.loadingRun(() async {
@@ -190,4 +188,25 @@ Future<void> openMitmModuleEditor(
   if (saved != null && ref.context.mounted) {
     await offerMitmModule(ref, saved);
   }
+}
+
+/// Shows the text of [module] as last stored, read-only.
+void openMitmModulePreview(BuildContext context, MitmModule module) {
+  final missing = context.appLocalizations.mitmModuleFileMissing;
+  unawaited(
+    BaseNavigator.push(
+      context,
+      EditorPage(
+        title: module.name,
+        language: Language.ini,
+        load: () async {
+          try {
+            return await CodeForgeDocument.openFile(await module.path);
+          } on PathNotFoundException {
+            throw MessageException(missing);
+          }
+        },
+      ),
+    ),
+  );
 }
