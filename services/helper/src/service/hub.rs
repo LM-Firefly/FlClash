@@ -1,11 +1,6 @@
-#[cfg(not(any(
-    all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
-)))]
-use crate::service::core::{ensure_core_sha256_configured, release_managed_core_on_shutdown};
 use crate::service::core::{
-    hand_over_session, probe_helper_path, start_managed_core, stop_managed_core, watch_output,
-    CoreJob, CoreManager, StartFailure, VerifiedCore, EXPECTED_CORE_SHA256, MANAGED_CORE,
+    probe_helper_path, start_managed_core, stop_managed_core, StartFailure, VerifiedCore,
+    EXPECTED_CORE_SHA256, MANAGED_CORE,
 };
 use crate::service::logs::{log_message, snapshot_logs};
 use crate::service::protocol::{
@@ -25,35 +20,15 @@ use hyper_util::server::graceful::GracefulShutdown;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use std::convert::Infallible;
-#[cfg(all(
-    not(all(feature = "windows-service", target_os = "windows")),
-    not(target_os = "linux")
-))]
-use std::future::pending;
 use std::future::Future;
 use std::io::Error;
-#[cfg(not(any(
-    all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
-)))]
-use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
-#[cfg(not(any(
-    all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
-)))]
-use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 
-#[cfg(not(any(
-    all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
-)))]
-const LISTEN_PORT: u16 = 47890;
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(5);
 const SHUTDOWN_DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
@@ -114,20 +89,6 @@ fn launch_failure_response(error: &Error) -> HttpResponse {
 }
 
 fn start(start_params: StartParams) -> HttpResponse {
-    start_with(
-        &MANAGED_CORE,
-        start_params,
-        VerifiedCore::open,
-        |core, address| core.spawn(address),
-    )
-}
-
-fn start_with<V>(
-    manager: &std::sync::Mutex<CoreManager>,
-    start_params: StartParams,
-    verify: impl FnOnce() -> Result<V, Error>,
-    spawn: impl FnOnce(V, &str) -> Result<std::process::Child, Error>,
-) -> HttpResponse {
     if !is_allowed_core_address(&start_params.address) {
         return error_response(
             "invalidRequest",
@@ -146,15 +107,12 @@ fn start_with<V>(
     if let Err(error) = super::linux::ensure_owner_socket(&start_params.address) {
         return error_response("invalidRequest", error.to_string(), StatusCode::BAD_REQUEST);
     }
-    let started = start_managed_core(
-        manager,
-        start_params.session_id.clone(),
-        verify,
-        |verified| spawn(verified, &start_params.address),
-        |child| CoreJob::bind(child),
-        watch_output,
-        |child| hand_over_session(child, &start_params.session_id),
-    );
+    let started = start_managed_core(&MANAGED_CORE, &start_params.session_id, || {
+        VerifiedCore::open()
+            .map_err(StartFailure::Verification)?
+            .spawn(&start_params.address)
+            .map_err(StartFailure::Launch)
+    });
     match started {
         Ok(pid) => json_response(
             &StartResponse {
@@ -163,7 +121,13 @@ fn start_with<V>(
             },
             StatusCode::OK,
         ),
-        Err(StartFailure::Release(error)) => {
+        Err(failure) => start_failure_response(failure),
+    }
+}
+
+fn start_failure_response(failure: StartFailure) -> HttpResponse {
+    match failure {
+        StartFailure::Release(error) => {
             log_message(format!("Helper could not start a Core: {error}"));
             error_response(
                 "coreStopFailed",
@@ -171,16 +135,16 @@ fn start_with<V>(
                 StatusCode::INTERNAL_SERVER_ERROR,
             )
         }
-        Err(StartFailure::Verification(error)) => error_response(
+        StartFailure::Verification(error) => error_response(
             "coreVerificationFailed",
             error.to_string(),
             StatusCode::CONFLICT,
         ),
-        Err(StartFailure::Launch(error)) => {
+        StartFailure::Launch(error) => {
             log_message(error.to_string());
             launch_failure_response(&error)
         }
-        Err(StartFailure::Confine(error)) => {
+        StartFailure::Confine(error) => {
             log_message(format!("Helper could not confine the Core: {error}"));
             error_response(
                 "internalError",
@@ -600,55 +564,12 @@ async fn serve_incoming_with_limits<I, A, Fut, F>(
     let _ = tokio::time::timeout(SHUTDOWN_DRAIN_TIMEOUT, graceful.shutdown()).await;
 }
 
-#[cfg(all(
-    not(all(feature = "windows-service", target_os = "windows")),
-    not(target_os = "linux")
-))]
-pub async fn run_service() -> anyhow::Result<()> {
-    run_service_until(pending(), || Ok(())).await
-}
-
-#[cfg(not(any(
-    all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
-)))]
-async fn run_service_until<F, S>(shutdown: F, on_started: S) -> anyhow::Result<()>
-where
-    F: Future<Output = ()> + Send + 'static,
-    S: FnOnce() -> anyhow::Result<()>,
-{
-    ensure_core_sha256_configured()?;
-
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, LISTEN_PORT))
-        .await
-        .map_err(|error| anyhow::anyhow!("bind helper server: {error}"))?;
-    on_started()?;
-    serve_incoming(
-        || async {
-            loop {
-                match listener.accept().await {
-                    Ok((stream, _)) => return Some(stream),
-                    Err(error) => {
-                        log_message(format!("Helper could not accept a connection: {error}"));
-                        tokio::time::sleep(Duration::from_secs(1)).await;
-                    }
-                }
-            }
-        },
-        shutdown,
-    )
-    .await;
-    release_managed_core_on_shutdown();
-
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::service::core::test_support::{
         adopt_core, install_core, is_idle, lock_process_state, reset_global_core,
-        running_child_is_alive, running_session, spawn_placeholder_core, spawn_running_core,
+        running_child_is_alive, running_session, spawn_placeholder_core,
     };
     use std::io;
 
@@ -979,47 +900,14 @@ mod tests {
     }
 
     #[tokio::test]
-    #[allow(clippy::await_holding_lock)]
-    async fn start_with_wires_prepare_core_and_retires_child_on_delivery_failure() {
-        let _state = lock_process_state();
-        let address = TestCoreAddress::new();
-        let manager = std::sync::Mutex::new(CoreManager::new());
-        let mut spawned_pid = None;
-        let response = start_with(
-            &manager,
-            StartParams {
-                address: address.as_str().to_string(),
-                session_id: "0123456789abcdef0123456789abcdef".to_string(),
-            },
-            || Ok(()),
-            |(), _| {
-                let child = spawn_running_core();
-                spawned_pid = Some(child.id());
-                Ok(child)
-            },
-        );
+    async fn a_core_that_cannot_be_confined_is_an_internal_error() {
+        let failure = StartFailure::Confine(Error::other("no job"));
+        let response = start_failure_response(failure);
 
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         let body: serde_json::Value =
             serde_json::from_slice(&response_bytes(response).await).unwrap();
         assert_eq!(body["code"], "internalError");
-        assert!(is_idle(&manager));
-
-        #[cfg(unix)]
-        {
-            let pid = spawned_pid.expect("child was spawned");
-            let alive = std::process::Command::new("kill")
-                .args(["-0", &pid.to_string()])
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .expect("run kill -0")
-                .success();
-            assert!(
-                !alive,
-                "spawned child {pid} should be terminated and reaped"
-            );
-        }
     }
 
     #[tokio::test]

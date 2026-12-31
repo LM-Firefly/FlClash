@@ -1,5 +1,3 @@
-#[cfg(any(all(feature = "windows-service", target_os = "windows"), test))]
-pub mod acl;
 mod core;
 #[cfg(any(all(feature = "windows-service", target_os = "windows"), test))]
 pub mod firewall;
