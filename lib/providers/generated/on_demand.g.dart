@@ -13,7 +13,7 @@ part of '../on_demand.dart';
 final locationPermissionsProvider = LocationPermissionsProvider._();
 
 final class LocationPermissionsProvider
-    extends $NotifierProvider<LocationPermissions, WifiSsidPermission> {
+    extends $NotifierProvider<LocationPermissions, WifiSsidPermission?> {
   LocationPermissionsProvider._()
     : super(
         from: null,
@@ -33,28 +33,28 @@ final class LocationPermissionsProvider
   LocationPermissions create() => LocationPermissions();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(WifiSsidPermission value) {
+  Override overrideWithValue(WifiSsidPermission? value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<WifiSsidPermission>(value),
+      providerOverride: $SyncValueProvider<WifiSsidPermission?>(value),
     );
   }
 }
 
 String _$locationPermissionsHash() =>
-    r'0ab0c580a7050ebbe4c3b6fb309ce1f7228debb0';
+    r'20bd1982f570b9455b2f7d5210f4d43627e75b28';
 
-abstract class _$LocationPermissions extends $Notifier<WifiSsidPermission> {
-  WifiSsidPermission build();
+abstract class _$LocationPermissions extends $Notifier<WifiSsidPermission?> {
+  WifiSsidPermission? build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<WifiSsidPermission, WifiSsidPermission>;
+    final ref = this.ref as $Ref<WifiSsidPermission?, WifiSsidPermission?>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<WifiSsidPermission, WifiSsidPermission>,
-              WifiSsidPermission,
+              AnyNotifier<WifiSsidPermission?, WifiSsidPermission?>,
+              WifiSsidPermission?,
               Object?,
               Object?
             >;
@@ -88,7 +88,7 @@ final class BatteryOptimizationIgnoredProvider
 }
 
 String _$batteryOptimizationIgnoredHash() =>
-    r'57dec1c4aa0a54c5af1a6934a3d4f78407df8013';
+    r'54fe993c6e970d689963966ce500e48b691a0ae4';
 
 abstract class _$BatteryOptimizationIgnored extends $StreamNotifier<bool> {
   Stream<bool> build();

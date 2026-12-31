@@ -1,4 +1,3 @@
-import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -121,26 +120,6 @@ void main() {
       container.read(davSettingProvider.notifier).update((_) => davProps);
 
       expect(container.read(davSettingProvider), davProps);
-      expect(container.read(configProvider).davProps?.password, 'secret');
-    });
-  });
-
-  group('ExcludeSSIDs provider', () {
-    test('reorders with final insertion index semantics', () {
-      container
-          .read(excludeSSIDsProvider.notifier)
-          .update((_) => ['Home', 'Office', 'Cafe', 'Hotel']);
-
-      container.read(excludeSSIDsProvider.notifier).update((value) {
-        return value.copyAndReorder(1, 3);
-      });
-
-      expect(container.read(excludeSSIDsProvider), [
-        'Home',
-        'Cafe',
-        'Hotel',
-        'Office',
-      ]);
     });
   });
 
@@ -179,90 +158,6 @@ void main() {
       expect(
         container.read(proxiesStyleSettingProvider).sortType,
         ProxiesSortType.delay,
-      );
-    });
-  });
-
-  group('configProvider (composite)', () {
-    test('composes all sub-providers with defaults', () {
-      final config = container.read(configProvider);
-      expect(config.appSettingProps.onlyStatisticsProxy, false);
-      expect(config.windowProps.width, 0);
-      expect(config.vpnProps.enable, true);
-      expect(config.networkProps.systemProxy, true);
-      expect(config.currentProfileId, null);
-      expect(config.hotKeyActions, isEmpty);
-      expect(config.patchClashConfig, const PatchClashConfig());
-      expect(config.excludeSSIDs, isEmpty);
-    });
-
-    test('reflects updated sub-provider values', () {
-      container.read(currentProfileIdProvider.notifier).update((_) => 99);
-      container
-          .read(patchClashConfigProvider.notifier)
-          .update((_) => const PatchClashConfig(mixedPort: 7890));
-      container
-          .read(excludeSSIDsProvider.notifier)
-          .update((_) => ['Office Wi-Fi']);
-
-      final config = container.read(configProvider);
-      expect(config.currentProfileId, 99);
-      expect(config.patchClashConfig.mixedPort, 7890);
-      expect(config.excludeSSIDs, ['Office Wi-Fi']);
-    });
-  });
-
-  group('PatchClashConfig provider', () {
-    test('keeps its mixed port over a 0 and takes the rest', () {
-      final notifier = container.read(patchClashConfigProvider.notifier);
-      notifier.update((state) => state.copyWith(mixedPort: 7899));
-
-      notifier.update((state) => state.copyWith(mixedPort: 0, allowLan: true));
-      notifier.value = notifier.value.copyWith(mixedPort: 0, ipv6: true);
-
-      final config = container.read(patchClashConfigProvider);
-      expect(config.mixedPort, 7899);
-      expect(config.allowLan, isTrue);
-      expect(config.ipv6, isTrue);
-    });
-  });
-
-  group('writeConfig', () {
-    test('never leaves a restored open controller without a secret', () {
-      final ref = container.read(Provider<Ref>((ref) => ref));
-
-      writeConfig(
-        ref,
-        const Config(
-          themeProps: ThemeProps(),
-          patchClashConfig: PatchClashConfig(
-            externalController: ExternalControllerStatus.open,
-          ),
-        ),
-      );
-
-      expect(container.read(patchClashConfigProvider).secret, hasLength(32));
-    });
-  });
-
-  group('buildConfigOverrides', () {
-    test('produces correct overrides', () {
-      const config = Config(themeProps: ThemeProps(), currentProfileId: 7);
-      final overrides = buildConfigOverrides(config);
-      expect(overrides.length, 12);
-
-      final overrideContainer = ProviderContainer(overrides: overrides);
-      addTearDown(overrideContainer.dispose);
-
-      expect(overrideContainer.read(currentProfileIdProvider), 7);
-      expect(
-        overrideContainer.read(patchClashConfigProvider),
-        config.patchClashConfig,
-      );
-      expect(overrideContainer.read(excludeSSIDsProvider), config.excludeSSIDs);
-      expect(
-        overrideContainer.read(appSettingProvider).onlyStatisticsProxy,
-        false,
       );
     });
   });

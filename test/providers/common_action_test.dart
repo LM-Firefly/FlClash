@@ -41,39 +41,6 @@ void main() {
     return container;
   }
 
-  group('CommonAction.updateMode', () {
-    test('advances through every mode and wraps back to the first', () {
-      final container = buildContainer();
-      final action = container.read(commonActionProvider.notifier);
-      container
-          .read(patchClashConfigProvider.notifier)
-          .update((state) => state.copyWith(mode: Mode.values.first));
-
-      final seen = <Mode>[container.read(patchClashConfigProvider).mode];
-      for (var i = 0; i < Mode.values.length; i++) {
-        action.updateMode();
-        seen.add(container.read(patchClashConfigProvider).mode);
-      }
-
-      expect(seen.sublist(0, Mode.values.length), Mode.values);
-      expect(seen.last, Mode.values.first, reason: 'wraps after the last mode');
-    });
-  });
-
-  group('CommonAction.updateSpeedStatistics', () {
-    test('toggles the tray title flag both ways', () {
-      final container = buildContainer();
-      final action = container.read(commonActionProvider.notifier);
-      final initial = container.read(appSettingProvider).showTrayTitle;
-
-      action.updateSpeedStatistics();
-      expect(container.read(appSettingProvider).showTrayTitle, !initial);
-
-      action.updateSpeedStatistics();
-      expect(container.read(appSettingProvider).showTrayTitle, initial);
-    });
-  });
-
   group('CommonAction.setTrafficFeed', () {
     late StreamController<TrafficSample> feed;
 
@@ -92,7 +59,6 @@ void main() {
         () => mocks.api.watchTraffic(
           intervalMs: any(named: 'intervalMs'),
           onlyProxy: any(named: 'onlyProxy'),
-          changesOnly: any(named: 'changesOnly'),
         ),
       ).thenAnswer((_) => feed.stream);
     }
@@ -125,11 +91,7 @@ void main() {
         const Traffic(up: 100, down: 200),
       );
       verify(
-        () => mocks.api.watchTraffic(
-          intervalMs: 1000,
-          onlyProxy: true,
-          changesOnly: false,
-        ),
+        () => mocks.api.watchTraffic(intervalMs: 1000, onlyProxy: true),
       ).called(1);
     });
 
@@ -174,35 +136,8 @@ void main() {
         () => mocks.api.watchTraffic(
           intervalMs: any(named: 'intervalMs'),
           onlyProxy: any(named: 'onlyProxy'),
-          changesOnly: any(named: 'changesOnly'),
         ),
       ).called(1);
-    });
-
-    test('a feed of changes asks for changed samples only, and moving '
-        'between feeds subscribes again', () async {
-      final container = buildFeedContainer();
-      final action = container.read(commonActionProvider.notifier);
-
-      action.setTrafficFeed(TrafficFeed.changesOnly);
-      verify(
-        () => mocks.api.watchTraffic(
-          intervalMs: 1000,
-          onlyProxy: any(named: 'onlyProxy'),
-          changesOnly: true,
-        ),
-      ).called(1);
-
-      action.setTrafficFeed(TrafficFeed.everySecond);
-      verify(
-        () => mocks.api.watchTraffic(
-          intervalMs: 1000,
-          onlyProxy: any(named: 'onlyProxy'),
-          changesOnly: false,
-        ),
-      ).called(1);
-      await pumpEventQueue();
-      expect(feed.hasListener, isTrue);
     });
 
     test('resubscribes with the new filter when it changes', () async {
@@ -216,11 +151,7 @@ void main() {
           .update((state) => state.copyWith(onlyStatisticsProxy: true));
 
       verify(
-        () => mocks.api.watchTraffic(
-          intervalMs: 1000,
-          onlyProxy: true,
-          changesOnly: false,
-        ),
+        () => mocks.api.watchTraffic(intervalMs: 1000, onlyProxy: true),
       ).called(1);
     });
 

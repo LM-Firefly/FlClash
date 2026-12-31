@@ -5,14 +5,16 @@ import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
+import 'package:fl_clash/providers/core_report.dart';
+import 'package:fl_clash/providers/run.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:riverpod/riverpod.dart';
 
 import '../helpers/core_mocks.dart';
+import '../helpers/shown_run.dart';
 
 void main() {
   late ProviderContainer container;
@@ -41,25 +43,24 @@ void main() {
     });
     final container = ProviderContainer(
       overrides: [
-        coreHandlerProvider.overrideWithValue(
-          CoreController.scoped(mocks.backend),
-        ),
+        coreHandlerProvider.overrideWithValue(CoreController(mocks.backend)),
+        runStateProvider.overrideWith(ShownRun.new),
       ],
     );
     addTearDown(container.dispose);
     container.listen(activeRulesProvider, (_, _) {}, onError: (_, _) {});
-    final status = container.read(coreStatusProvider.notifier);
+    final run = container.shownRun;
 
     await expectLater(
       container.read(activeRulesProvider.future),
       throwsStateError,
     );
-    status.value = CoreStatus.connecting;
-    status.value = CoreStatus.connected;
+    run.showCore(CoreStatus.connecting);
+    run.showCore(CoreStatus.connected);
     final rules = await container.read(activeRulesProvider.future);
     expect(rules.holds(0, type: 'MATCH', payload: ''), isTrue);
 
-    status.value = CoreStatus.disconnected;
+    run.showCore(CoreStatus.disconnected);
     await Future<void>.delayed(Duration.zero);
     expect(container.read(activeRulesProvider).value, same(rules));
     expect(calls, 2);
@@ -299,26 +300,6 @@ void main() {
   });
 
   group('append-backed buffers notify on every arrival', () {
-    test('Logs.add advances the generation and reaches listeners', () {
-      container.read(logsProvider.notifier).value = FixedList(3);
-      final revisions = <int>[];
-      final subscription = container.listen(
-        logsProvider.select((state) => state.revision),
-        (_, next) => revisions.add(next),
-      );
-      addTearDown(subscription.close);
-
-      final notifier = container.read(logsProvider.notifier);
-      notifier.add(Log.app('a'));
-      notifier.add(Log.app('b'));
-
-      expect(revisions.length, 2, reason: 'one notification per log line');
-      expect(container.read(logsProvider).list.map((log) => log.payload), [
-        'a',
-        'b',
-      ]);
-    });
-
     test('Requests.addRequest reaches listeners', () {
       container.read(requestsProvider.notifier).value = ConnectionLog(3);
       var notifications = 0;
@@ -463,11 +444,9 @@ void main() {
 
   group('DelayDataSource provider', () {
     test('sets delay by url and proxy name', () {
-      container
-          .read(delayDataSourceProvider.notifier)
-          .setDelay(
-            const Delay(name: 'Proxy', url: 'https://test.example', value: 120),
-          );
+      container.read(delayDataSourceProvider.notifier).setDelays([
+        const Delay(name: 'Proxy', url: 'https://test.example', value: 120),
+      ]);
 
       expect(container.read(delayDataSourceProvider), {
         'https://test.example': {'Proxy': 120},
@@ -477,10 +456,10 @@ void main() {
     test('keeps same state instance when delay value is unchanged', () {
       final notifier = container.read(delayDataSourceProvider.notifier);
       const delay = Delay(name: 'Proxy', url: 'https://test.example', value: 1);
-      notifier.setDelay(delay);
+      notifier.setDelays([delay]);
       final state = container.read(delayDataSourceProvider);
 
-      notifier.setDelay(delay);
+      notifier.setDelays([delay]);
 
       expect(identical(container.read(delayDataSourceProvider), state), isTrue);
     });
@@ -488,10 +467,10 @@ void main() {
     test('a reset of the state is not undone by the next delay', () {
       const url = 'https://test.example';
       final notifier = container.read(delayDataSourceProvider.notifier);
-      notifier.setDelay(const Delay(name: 'A', url: url, value: 10));
+      notifier.setDelays([const Delay(name: 'A', url: url, value: 10)]);
 
       notifier.value = {};
-      notifier.setDelay(const Delay(name: 'B', url: url, value: 20));
+      notifier.setDelays([const Delay(name: 'B', url: url, value: 20)]);
 
       expect(container.read(delayDataSourceProvider), {
         url: {'B': 20},
@@ -583,93 +562,37 @@ void main() {
       expect(container.read(isUpdatingProvider(key)), isTrue);
     });
 
-    test('a core disconnect only discards the core scope', () {
+    test('a core disconnect ends every update the Core does', () {
       final notifier = container.read(updatingKeysProvider.notifier);
       container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      notifier.start('geo_resource_MMDB', scope: UpdatingScope.core);
-      notifier.start('provider_geo', scope: UpdatingScope.core);
-      notifier.start('profile_1');
+      notifier.start('geo_resource_MMDB');
+      notifier.start('provider_geo');
 
       container.read(coreStatusProvider.notifier).value =
           CoreStatus.disconnected;
 
       expect(container.read(isUpdatingProvider('geo_resource_MMDB')), isFalse);
       expect(container.read(isUpdatingProvider('provider_geo')), isFalse);
-      expect(container.read(isUpdatingProvider('profile_1')), isTrue);
     });
   });
 
-  group('CoreStatus provider', () {
-    test('default is disconnected', () {
-      expect(container.read(coreStatusProvider), CoreStatus.disconnected);
-    });
-  });
-  group('ConfigWarningsState provider', () {
-    const warning = ConfigWarning(
-      level: ConfigWarningLevel.warning,
-      path: 'proxies[1]',
-      message: 'removed',
-    );
-
-    test('live warnings show warning-level items regardless of openLogs', () {
-      container.listen(appSettingProvider, (_, _) {});
-      container.listen(liveConfigWarningsProvider, (_, _) {});
-      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      const note = ConfigWarning(
-        level: ConfigWarningLevel.info,
-        path: 'experimental',
-        message: 'ignored',
-      );
-      container.read(configWarningsStateProvider.notifier).report([
-        warning,
-        note,
-      ]);
-      expect(container.read(appSettingProvider).openLogs, isFalse);
-      expect(container.read(liveConfigWarningsProvider), [warning]);
-      final settings = container.read(appSettingProvider.notifier);
-      settings.value = settings.value.copyWith(openLogs: true);
-      expect(container.read(liveConfigWarningsProvider), [warning]);
-      settings.value = settings.value.copyWith(openLogs: false);
-      expect(container.read(liveConfigWarningsProvider), [warning]);
-      expect(container.read(configWarningsStateProvider), [warning, note]);
-    });
-
-    test('the warnings end with the connection to the core', () {
-      container.read(configWarningsStateProvider);
-      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      container.read(configWarningsStateProvider.notifier).value = [warning];
-      expect(container.read(configWarningsStateProvider), [warning]);
-
-      container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
-
-      expect(container.read(configWarningsStateProvider), isEmpty);
-    });
-
-    test('warnings that land once the core stopped are not kept', () {
-      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      container.read(coreStatusProvider.notifier).value =
-          CoreStatus.disconnected;
-
-      container.read(configWarningsStateProvider.notifier).report([warning]);
-
-      expect(container.read(configWarningsStateProvider), isEmpty);
-    });
-
-    test('a starting core keeps the warnings of its setup', () {
-      container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
-
-      container.read(configWarningsStateProvider.notifier).report([warning]);
-      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-
-      expect(container.read(configWarningsStateProvider), [warning]);
-    });
-
+  group('What the Core reports', () {
     test('why the core stopped is kept until it starts again', () {
-      container.read(coreStopReasonProvider.notifier).value = 'pipe reset';
+      final container = ProviderContainer(
+        overrides: [runStateProvider.overrideWith(ShownRun.new)],
+      );
+      addTearDown(container.dispose);
+      container.listen(coreStopReasonProvider, (_, _) {});
+      final run = container.shownRun..showCore(CoreStatus.connected);
+
+      run.showCore(CoreStatus.disconnected, {
+        'stopped_by': {'code': null, 'message': 'pipe reset'},
+      });
+      expect(container.read(coreStopReasonProvider), 'pipe reset');
+      run.showCore(CoreStatus.disconnected);
       expect(container.read(coreStopReasonProvider), 'pipe reset');
 
-      container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
-
+      run.showCore(CoreStatus.connecting);
       expect(container.read(coreStopReasonProvider), isNull);
     });
 

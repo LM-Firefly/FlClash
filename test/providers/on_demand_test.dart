@@ -1,46 +1,74 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/constant.dart';
-import 'package:fl_clash/plugins/battery.dart';
-import 'package:fl_clash/plugins/wifi_ssid.dart';
+import 'package:fl_clash/host/wifi_permission.dart';
+import 'package:fl_clash/models/config.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/on_demand.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riverpod/misc.dart' show Override;
 import 'package:riverpod/riverpod.dart';
+import 'package:system/system.dart';
+
+import '../helpers/on_demand.dart';
+
+class _AskedPermissions extends LocationPermissions {
+  _AskedPermissions(this._answer);
+
+  final Future<WifiSsidPermission> Function(String call) _answer;
+
+  @override
+  WifiPermission get wifi =>
+      (check: () => _answer('check'), request: () => _answer('request'));
+}
+
+class _Permissions extends Fake implements PermissionsApi {
+  _Permissions(this._exempt, this._request);
+
+  final Stream<bool> _exempt;
+  final Future<void> Function() _request;
+
+  @override
+  Stream<bool> batteryExempt() => _exempt;
+
+  @override
+  Future<void> requestBatteryExemption() => _request();
+}
 
 class _AndroidBatteryOptimizationIgnored extends BatteryOptimizationIgnored {
+  _AndroidBatteryOptimizationIgnored(this.permissions);
+
   @override
-  BatteryOptimization? get plugin => BatteryOptimization.instance;
+  final PermissionsApi permissions;
 }
 
 void main() {
-  setUpAll(() {
-    wifiSsidManager.resetForTesting(const AndroidWifiSsidHost());
-  });
-
-  TestWidgetsFlutterBinding.ensureInitialized();
-  final messenger =
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-
   group('location permission', () {
-    const channel = MethodChannel('$packageName/wifi_ssid');
     late ProviderContainer container;
     late List<String> calls;
 
-    void answer(Future<Object?> Function(MethodCall call) handler) {
-      messenger.setMockMethodCallHandler(channel, (call) {
-        calls.add(call.method);
-        return handler(call);
-      });
-    }
+    late Future<WifiSsidPermission> Function(String call) handler;
 
-    ProviderContainer excluding(List<String> ssids) {
+    void answer(Future<WifiSsidPermission> Function(String call) next) =>
+        handler = next;
+
+    ProviderContainer asking([List<Override> overrides = const []]) {
       return ProviderContainer(
-        overrides: [excludeSSIDsProvider.overrideWithValue(ssids)],
+        overrides: [
+          locationPermissionsProvider.overrideWith(
+            () => _AskedPermissions((call) {
+              calls.add(call);
+              return handler(call);
+            }),
+          ),
+          ...overrides,
+        ],
       );
     }
+
+    ProviderContainer excluding(List<String> ssids) =>
+        asking([onDemandSettingProvider.overrideWithValue(pausedIn(ssids))]);
 
     LocationPermissions notifier() {
       return container.read(locationPermissionsProvider.notifier);
@@ -51,22 +79,19 @@ void main() {
       container = excluding(const ['Office Wi-Fi']);
     });
 
-    tearDown(() {
-      messenger.setMockMethodCallHandler(channel, null);
-      container.dispose();
-    });
+    tearDown(() => container.dispose());
 
     test('asks for the permission once a network is excluded', () async {
       answer(
-        (call) async => switch (call.method) {
-          'checkPermission' => 1,
-          _ => 0,
+        (call) async => switch (call) {
+          'check' => WifiSsidPermission.denied,
+          _ => WifiSsidPermission.granted,
         },
       );
 
       await notifier().refresh();
 
-      expect(calls, ['checkPermission', 'requestPermission']);
+      expect(calls, ['check', 'request']);
       expect(
         container.read(locationPermissionsProvider),
         WifiSsidPermission.granted,
@@ -75,80 +100,101 @@ void main() {
 
     test('a Developer build neither checks nor requests location', () async {
       container.dispose();
-      container = ProviderContainer(
-        overrides: [
-          excludeSSIDsProvider.overrideWithValue(const ['Office Wi-Fi']),
-          isDeveloperBuildProvider.overrideWithValue(true),
-        ],
-      );
-      answer((_) async => 0);
+      container = asking([
+        onDemandSettingProvider.overrideWithValue(
+          pausedIn(const ['Office Wi-Fi']),
+        ),
+        isDeveloperBuildProvider.overrideWithValue(true),
+      ]);
+      answer((_) async => WifiSsidPermission.granted);
 
       await notifier().refresh();
 
       expect(calls, isEmpty);
+      expect(container.read(locationPermissionsProvider), isNull);
+    });
+
+    test('a permission is unknown until a check is over, and one that fails '
+        'counts as denied', () async {
+      final checked = Completer<WifiSsidPermission>();
+      answer((_) => checked.future);
+      final refreshed = notifier().refresh();
+      expect(container.read(locationPermissionsProvider), isNull);
+
+      checked.completeError(PlatformException(code: 'UNAVAILABLE'));
+      await refreshed;
       expect(
         container.read(locationPermissionsProvider),
         WifiSsidPermission.denied,
+      );
+
+      answer((_) async => WifiSsidPermission.granted);
+      await notifier().refresh();
+      answer((_) async => throw PlatformException(code: 'UNAVAILABLE'));
+      await notifier().refresh();
+      expect(
+        container.read(locationPermissionsProvider),
+        WifiSsidPermission.granted,
       );
     });
 
     test('nothing is asked while no network is excluded', () async {
       container.dispose();
       container = excluding(const []);
-      answer((_) async => 1);
+      answer((_) async => WifiSsidPermission.denied);
 
       await notifier().refresh();
 
-      expect(calls, ['checkPermission']);
+      expect(calls, ['check']);
     });
 
     test('auto-requests at most once per session while denied', () async {
-      answer((_) async => 1);
+      answer((_) async => WifiSsidPermission.denied);
 
       await notifier().refresh();
       await notifier().refresh();
 
-      expect(calls.where((call) => call == 'requestPermission').length, 1);
+      expect(calls.where((call) => call == 'request').length, 1);
     });
 
-    test('an empty excluded list re-arms the auto-request', () async {
+    test('turning on demand off re-arms the auto-request', () async {
       container.dispose();
-      container = ProviderContainer();
-      answer((_) async => 1);
+      container = asking();
+      answer((_) async => WifiSsidPermission.denied);
 
       await notifier().refresh();
-      container.read(excludeSSIDsProvider.notifier).value = const ['Office'];
+      pauseIn(container, ['Office']);
       await notifier().refresh();
       await notifier().refresh();
-      container.read(excludeSSIDsProvider.notifier).value = const [];
+      container.read(onDemandSettingProvider.notifier).value = const OnDemand();
       await notifier().refresh();
-      container.read(excludeSSIDsProvider.notifier).value = const ['Office'];
+      pauseIn(container, ['Office']);
       await notifier().refresh();
 
-      expect(calls.where((call) => call == 'requestPermission').length, 2);
+      expect(calls.where((call) => call == 'request').length, 2);
     });
 
     test('a failed auto-request is retried on the next refresh', () async {
       answer((call) async {
-        if (call.method == 'requestPermission') {
+        if (call == 'request') {
           throw PlatformException(code: 'IN_PROGRESS');
         }
-        return 1;
+        return WifiSsidPermission.denied;
       });
 
       await expectLater(notifier().refresh(), completes);
       await notifier().refresh();
 
-      expect(calls.where((call) => call == 'requestPermission').length, 2);
+      expect(calls.where((call) => call == 'request').length, 2);
     });
 
     test('a check keeps a permanent denial until it sees the grant', () async {
       container.dispose();
       container = excluding(const []);
-      var checked = 1;
+      var checked = WifiSsidPermission.denied;
       answer(
-        (call) async => switch (call.method) {
-          'requestPermission' => 2,
+        (call) async => switch (call) {
+          'request' => WifiSsidPermission.permanentlyDenied,
           _ => checked,
         },
       );
@@ -160,7 +206,7 @@ void main() {
         WifiSsidPermission.permanentlyDenied,
       );
 
-      checked = 0;
+      checked = WifiSsidPermission.granted;
       await notifier().refresh();
       expect(
         container.read(locationPermissionsProvider),
@@ -169,33 +215,24 @@ void main() {
     });
 
     test('a request made while one is showing answers null', () async {
-      final prompt = Completer<Object?>();
+      final prompt = Completer<WifiSsidPermission>();
       answer((_) => prompt.future);
 
       final first = notifier().request();
       final second = await notifier().request();
-      prompt.complete(0);
+      prompt.complete(WifiSsidPermission.granted);
 
       expect(second, isNull);
       expect(await first, WifiSsidPermission.granted);
-      expect(calls, ['requestPermission']);
+      expect(calls, ['request']);
     });
   });
 
   group('battery optimization', () {
-    const methodChannel = MethodChannel('$packageName/battery');
-    const eventChannel = EventChannel('$packageName/battery/optimization');
     late ProviderContainer container;
-    late List<String> calls;
-    late MockStreamHandlerEventSink events;
-    late bool listening;
-
-    void answer(Future<Object?> Function(MethodCall call) handler) {
-      messenger.setMockMethodCallHandler(methodChannel, (call) {
-        calls.add(call.method);
-        return handler(call);
-      });
-    }
+    late StreamController<bool> exempt;
+    late Future<void> Function() ask;
+    var requests = 0;
 
     Future<void> watch() async {
       container.listen(batteryOptimizationIgnoredProvider, (_, _) {});
@@ -205,55 +242,46 @@ void main() {
     bool? ignored() => container.read(batteryOptimizationIgnoredProvider).value;
 
     setUp(() {
-      calls = [];
-      listening = false;
-      messenger.setMockStreamHandler(
-        eventChannel,
-        MockStreamHandler.inline(
-          onListen: (_, sink) {
-            listening = true;
-            events = sink;
-            sink.success(false);
-          },
-          onCancel: (_) => listening = false,
-        ),
-      );
+      requests = 0;
+      ask = () async {};
+      exempt = StreamController<bool>()..add(false);
       container = ProviderContainer(
         overrides: [
           batteryOptimizationIgnoredProvider.overrideWith(
-            _AndroidBatteryOptimizationIgnored.new,
+            () => _AndroidBatteryOptimizationIgnored(
+              _Permissions(exempt.stream, () {
+                requests++;
+                return ask();
+              }),
+            ),
           ),
         ],
       );
     });
 
     tearDown(() {
-      messenger.setMockMethodCallHandler(methodChannel, null);
-      messenger.setMockStreamHandler(eventChannel, null);
       container.dispose();
+      unawaited(exempt.close());
     });
 
     test('follows the allowlist while watched and stops after', () async {
       await watch();
       expect(ignored(), isFalse);
 
-      events.success(true);
+      exempt.add(true);
       await pumpEventQueue();
       expect(ignored(), isTrue);
 
       container.dispose();
       await pumpEventQueue();
-      expect(listening, isFalse);
+      expect(exempt.hasListener, isFalse);
       container = ProviderContainer();
     });
 
     test(
       'a request waits for the user and the answer comes from the stream',
       () async {
-        answer((_) async {
-          events.success(true);
-          return null;
-        });
+        ask = () async => exempt.add(true);
         await watch();
 
         await container
@@ -261,14 +289,14 @@ void main() {
             .request();
         await pumpEventQueue();
 
-        expect(calls, ['requestIgnoreOptimizations']);
+        expect(requests, 1);
         expect(ignored(), isTrue);
       },
     );
 
     test('a second tap while the prompt is up asks once', () async {
-      final prompt = Completer<Object?>();
-      answer((_) => prompt.future);
+      final prompt = Completer<void>();
+      ask = () => prompt.future;
       await watch();
       final notifier = container.read(
         batteryOptimizationIgnoredProvider.notifier,
@@ -279,18 +307,17 @@ void main() {
       prompt.complete();
       await first;
 
-      expect(calls, ['requestIgnoreOptimizations']);
+      expect(requests, 1);
     });
 
     test('coming back to the app leaves the state to the stream', () async {
-      answer((_) async => null);
       await watch();
 
       container.read(appVisibleProvider.notifier).value = false;
       container.read(appVisibleProvider.notifier).value = true;
       await pumpEventQueue();
 
-      expect(calls, isEmpty);
+      expect(requests, 0);
       expect(ignored(), isFalse);
     });
 
@@ -301,7 +328,7 @@ void main() {
       await watch();
 
       expect(ignored(), isTrue);
-      expect(listening, isFalse);
+      expect(exempt.hasListener, isFalse);
     });
   });
 }

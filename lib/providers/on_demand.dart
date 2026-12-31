@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/plugins/battery.dart';
-import 'package:fl_clash/plugins/wifi_ssid.dart';
+import 'package:fl_clash/host/wifi_permission.dart';
+import 'package:fl_clash/ui/ui.dart' show BannerLevel;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:system/system.dart';
 
 import 'app.dart';
 import 'config.dart';
@@ -18,8 +20,11 @@ class LocationPermissions extends _$LocationPermissions {
   bool _requesting = false;
   bool _autoRequested = false;
 
+  @protected
+  WifiPermission get wifi => wifiPermission;
+
   @override
-  WifiSsidPermission build() => WifiSsidPermission.denied;
+  WifiSsidPermission? build() => null;
 
   /// Only a request can tell a permanent denial apart, so a check leaves that
   /// answer in place until it sees the grant.
@@ -29,19 +34,21 @@ class LocationPermissions extends _$LocationPermissions {
     }
     final WifiSsidPermission permission;
     try {
-      permission = await wifiSsidManager.checkPermission();
+      permission = await wifi.check();
     } catch (error) {
       commonPrint.log(
         'checkPermission error $error',
         logLevel: LogLevel.warning,
       );
+      state ??= WifiSsidPermission.denied;
       return;
     }
     if (permission == WifiSsidPermission.granted ||
         state != WifiSsidPermission.permanentlyDenied) {
       state = permission;
     }
-    if (ref.read(excludeSSIDsProvider).isEmpty) {
+    final onDemand = ref.read(onDemandSettingProvider);
+    if (!onDemand.enable || onDemand.networks.isEmpty) {
       _autoRequested = false;
       return;
     }
@@ -59,16 +66,22 @@ class LocationPermissions extends _$LocationPermissions {
   }
 
   /// Null while another request is showing, so only the caller that raised
-  /// the prompt follows up on the answer.
+  /// the prompt follows up on the answer, and where the host could not ask.
   Future<WifiSsidPermission?> request() async {
     if (_requesting) {
       return null;
     }
     _requesting = true;
     try {
-      final permission = await wifiSsidManager.requestPermission();
+      final permission = await wifi.request();
       state = permission;
       return permission;
+    } on CoreMethodException catch (error) {
+      dialogs.showBanner(
+        userFacingErrorMessage(error, currentAppLocalizations),
+        level: BannerLevel.error,
+      );
+      return null;
     } finally {
       _requesting = false;
     }
@@ -80,19 +93,19 @@ class BatteryOptimizationIgnored extends _$BatteryOptimizationIgnored {
   bool _requesting = false;
 
   @protected
-  BatteryOptimization? get plugin => batteryOptimization;
+  PermissionsApi? get permissions => systemPermissions;
 
   @override
-  Stream<bool> build() => plugin?.onChanged ?? Stream.value(true);
+  Stream<bool> build() => permissions?.batteryExempt() ?? Stream.value(true);
 
   Future<void> request() async {
-    final plugin = this.plugin;
-    if (plugin == null || _requesting) {
+    final permissions = this.permissions;
+    if (permissions == null || _requesting) {
       return;
     }
     _requesting = true;
     try {
-      await plugin.requestIgnore();
+      await permissions.requestBatteryExemption();
     } on PlatformException catch (error) {
       commonPrint.log(
         'requestIgnoreOptimizations error $error',

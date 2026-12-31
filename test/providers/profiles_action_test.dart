@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:fl_clash/common/age_secret_key_dialog.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/api/dto.dart';
+import 'package:fl_clash/core/api/errors.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
@@ -13,11 +17,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:package_info_plus/package_info_plus.dart';
+import 'package:prism_ui/prism_ui.dart';
 import 'package:yaml/yaml.dart';
 
 import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
+import '../helpers/host.dart';
+import '../helpers/local_network.dart';
+import '../helpers/record_host.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -26,6 +33,7 @@ void main() {
 
   late Directory home;
   late CoreMocks mocks;
+  late RecordHost host;
   late ProviderContainer container;
 
   setUpAll(() async {
@@ -40,9 +48,7 @@ void main() {
 
   setUp(() {
     mocks = coreMocks();
-    when(
-      () => mocks.api.checkFile(),
-    ).thenAnswer((_) async => const ProfilePreview());
+    host = RecordHost();
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
@@ -96,7 +102,7 @@ void main() {
       expect(await savedProxies(profile), [
         {'name': 'HK', 'type': 'vless', 'server': 'hk.example.com'},
       ]);
-      verify(() => mocks.api.checkFile()).called(1);
+      expect(host.checks, 1);
     });
 
     test('names an unnamed proxy after its server', () async {
@@ -143,7 +149,112 @@ void main() {
 
       expect(find.text(currentAppLocalizations.shareLinksInvalid), findsOne);
       expect(container.read(profilesProvider), isEmpty);
-      verifyNever(() => mocks.api.checkFile());
+      expect(host.checks, 0);
+    });
+  });
+
+  test('an encrypted file without its password asks for it', () async {
+    host.refusal = () async => {
+      'code': -32602,
+      'message': 'the subscription is encrypted and has no key',
+      'data': {'kind': 'invalid_params', 'path': 'age_secret_key'},
+    };
+    final saving = container
+        .read(profilesActionProvider.notifier)
+        .saveContent(Profile.normal(label: 'a'), Uint8List(1));
+    await expectLater(saving, throwsA(isA<AgeSecretKeyRequiredException>()));
+    expect(container.read(profilesProvider), isEmpty);
+  });
+
+  group('an encrypted subscription', () {
+    late List<Object?> keys;
+    late Completer<void> landing;
+    late Future<void> importing;
+
+    Future<void> submit(WidgetTester tester, String key) async {
+      await tester.enterText(find.byType(EditableText), key);
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> import(WidgetTester tester) async {
+      keys = [];
+      landing = Completer();
+      widgetStore.run.answers['resources.add'] = (params) async {
+        final key = (params['row'] as JsonMap)['age_secret_key'];
+        keys.add(key);
+        final (code, details) = switch (key) {
+          null => ('invalid_params', {'path': 'age_secret_key'}),
+          'typo' => ('rejected', {'reason': 'age_key_invalid'}),
+          'other' => ('rejected', {'reason': 'age_undecryptable'}),
+          _ => (null, null),
+        };
+        if (code != null) {
+          final data = {'kind': code, ...?details};
+          throw CoreMethodException(code: code, message: 'x', details: data);
+        }
+        await landing.future;
+        return null;
+      };
+      await pumpHost(tester);
+      container.read(initProvider.notifier).value = true;
+      importing = container
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink('https://a.test/sub');
+      await tester.pumpAndSettle();
+    }
+
+    final box = find.byType(AgeSecretKeyDialog);
+
+    hostWidgets('asks again, saying why, until a key decrypts it', (
+      tester,
+    ) async {
+      await import(tester);
+      final l = currentAppLocalizations;
+      await submit(tester, 'typo');
+      expect(find.text(l.ageSecretKeyInvalid), findsOneWidget);
+      await submit(tester, 'other');
+      expect(find.text(l.ageSecretKeyInvalid), findsNothing);
+      expect(find.text(l.ageUndecryptable), findsOneWidget);
+
+      landing.complete();
+      await submit(tester, 'right');
+      await importing;
+      await tester.pumpAndSettle();
+      expect(keys, [null, 'typo', 'other', 'right']);
+      expect(find.byType(AlertDialog), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    hostWidgets('is given up only by cancelling', (tester) async {
+      await import(tester);
+      await submit(tester, 'typo');
+      expect(box, findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await importing;
+      await tester.pumpAndSettle();
+      expect(box, findsNothing);
+      expect(keys, [null, 'typo']);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    hostWidgets('closes its own box, not one that opened above it', (
+      tester,
+    ) async {
+      await import(tester);
+      await submit(tester, 'right');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(box, findsOneWidget);
+
+      unawaited(dialogs.showMessage(message: const TextSpan(text: 'above')));
+      await tester.pumpAndSettle();
+      landing.complete();
+      await importing;
+      await tester.pumpAndSettle();
+      expect(box, findsNothing);
+      expect(find.text('above'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
     });
   });
 
@@ -195,42 +306,35 @@ void main() {
       addTearDown(() => debugPrint = previous);
       debugPrint = (message, {wrapWidth}) => logs.add(message ?? '');
       await pumpHost(tester);
+      container.read(initProvider.notifier).value = true;
 
-      await tester.runAsync(
-        () => container
-            .read(profilesActionProvider.notifier)
-            .addProfilesFromLinks(links),
-      );
+      await container
+          .read(profilesActionProvider.notifier)
+          .addProfilesFromLinks(links);
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
       expect(logs.join(), contains('#1'));
     }
 
-    testWidgets(
+    hostWidgets(
       'keeps the task number in the log and message when a subscription fails',
       (tester) async {
-        globalState.packageInfo = PackageInfo(
-          appName: 'FlClash',
-          packageName: 'com.follow.clash',
-          version: '1.0.0',
-          buildNumber: '1',
+        widgetStore.run.answers['resources.add'] = (_) =>
+            throw const CoreMethodException(
+              code: 'unavailable',
+              message: 'no such host',
+            );
+        await expectBatchFailure(tester, ['https://a.test/sub']);
+        final l10n = currentAppLocalizations;
+        expect(
+          find.text(
+            l10n.failedItem('#1', l10n.networkRequestFailed('no such host')),
+          ),
+          findsOne,
         );
-        await expectBatchFailure(tester, [
-          'https://user:pass@a.test/sub?token=first-secret',
-        ]);
-        expect(find.textContaining('#1:'), findsOne);
       },
     );
-
-    testWidgets('a malformed subscription shows the parse error', (
-      tester,
-    ) async {
-      await expectBatchFailure(tester, [
-        'https://user:pass@[bad/sub?token=first-secret',
-      ]);
-      expect(find.textContaining('FormatException'), findsOne);
-    });
 
     testWidgets('a decoder failure reports its reason', (tester) async {
       when(
@@ -262,7 +366,125 @@ void main() {
         findsOne,
       );
       expect(container.read(profilesProvider), isEmpty);
-      verifyNever(() => mocks.api.checkFile());
+      expect(host.checks, 0);
+    });
+  });
+
+  group('the local network permission', () {
+    const local = 'http://192.168.1.2/sub';
+    const public = 'http://example.com/sub';
+    late List<String> events;
+
+    Future<void> import(
+      WidgetTester tester,
+      Future<void> Function(ProfilesAction action) run, {
+      bool? granted,
+    }) async {
+      events = [];
+      widgetStore.run.answers['resources.add'] = (params) {
+        events.add((params['row'] as JsonMap)['url'] as String);
+        return null;
+      };
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          if (granted != null)
+            systemActionProvider.overrideWith(
+              () => LocalNetworkSystemAction(events, granted: granted),
+            ),
+        ],
+      );
+      globalState.container = container;
+      container.read(initProvider.notifier).value = true;
+      await pumpHost(tester);
+      await run(container.read(profilesActionProvider.notifier));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+
+    Finder denied() =>
+        find.text(currentAppLocalizations.localImportPermissionDenied);
+
+    hostWidgets('is asked for before a local link downloads', (tester) async {
+      await import(
+        tester,
+        (action) => action.addProfileFromLink(local),
+        granted: true,
+      );
+
+      expect(events, ['ask', local]);
+      expect(denied(), findsNothing);
+    });
+
+    hostWidgets('once denied sends nothing and offers the settings', (
+      tester,
+    ) async {
+      await import(
+        tester,
+        (action) => action.addProfileFromLink(local),
+        granted: false,
+      );
+
+      expect(events, ['ask']);
+      expect(denied(), findsOne);
+
+      await tester.tap(find.text(currentAppLocalizations.settings));
+      await tester.pumpAndSettle();
+      expect(events, ['ask', 'settings']);
+    });
+
+    hostWidgets('is not asked for by a public or a share link', (tester) async {
+      const share = 'trojan://pass@192.168.1.2:443#LAN';
+      decodesTo(share, [
+        {'name': 'LAN', 'type': 'trojan', 'server': '192.168.1.2'},
+      ]);
+      await import(
+        tester,
+        (action) => tester.runAsync(() async {
+          await action.addProfileFromLink(public);
+          await action.addProfileFromLink(share);
+          await action.addProfilesFromLinks([public, share]);
+        }),
+        granted: false,
+      );
+
+      expect(events, [public, public]);
+      expect(container.read(profilesProvider), hasLength(2));
+      expect(denied(), findsNothing);
+    });
+
+    hostWidgets('does not stand in the way off Android', (tester) async {
+      await import(tester, (action) => action.addProfileFromLink(local));
+
+      expect(events, [local]);
+    });
+
+    const batch = [local, public, 'http://nas.local/sub'];
+
+    hostWidgets('is asked for once by a batch', (tester) async {
+      await import(
+        tester,
+        (action) => action.addProfilesFromLinks(batch),
+        granted: true,
+      );
+
+      expect(events.first, 'ask');
+      expect(events.skip(1), unorderedEquals(batch));
+    });
+
+    hostWidgets('once denied leaves the public links of a batch', (
+      tester,
+    ) async {
+      await import(
+        tester,
+        (action) => action.addProfilesFromLinks(batch),
+        granted: false,
+      );
+
+      expect(events, ['ask', public]);
+      expect(denied(), findsOne);
     });
   });
 }

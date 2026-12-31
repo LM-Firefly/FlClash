@@ -1,189 +1,193 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/host_cache.dart';
+import 'package:fl_clash/host/settings.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/config.g.dart';
 
-@riverpod
-class AppSetting extends _$AppSetting with AutoDisposeNotifierMixin {
-  @override
-  AppSettingProps build() {
-    return const AppSettingProps();
+/// [usual] stands in only where the host could not open.
+T followTopic<T>(
+  Ref ref,
+  HostTopic<T> topic, {
+  required T usual,
+  required void Function(T value) show,
+}) {
+  if (!hasHost || !host.cache.isComplete) {
+    return usual;
   }
+  final held = host.cache.of(topic);
+  void changed() => show(held.value as T);
+  held.addListener(changed);
+  ref.onDispose(() => held.removeListener(changed));
+  return held.value as T;
+}
+
+/// Shows a group of the settings as the host has it, and hands it each edit.
+mixin HostSettingMixin<T> on AutoDisposeNotifierMixin<T> {
+  HostTopic<T> get topic;
+
+  T follow(T usual) =>
+      followTopic(ref, topic, usual: usual, show: (value) => state = value);
+
+  @override
+  set value(T value) {
+    final held = state;
+    super.value = value;
+    if (value == held || !hasHost) {
+      return;
+    }
+    unawaited(
+      host.set(topic, held, value).catchError((Object error) {
+        commonPrint.log(
+          '${topic.name} was not changed: ${compactError(error)}',
+          logLevel: LogLevel.warning,
+        );
+        dialogs.showSettingsNotSaved();
+      }),
+    );
+  }
+}
+
+@riverpod
+class AppSetting extends _$AppSetting
+    with AutoDisposeNotifierMixin, HostSettingMixin {
+  @override
+  HostTopic<AppSettingProps> get topic => appSettingTopic;
+
+  @override
+  AppSettingProps build() => follow(const AppSettingProps());
 }
 
 @Riverpod(keepAlive: true)
-class WindowSetting extends _$WindowSetting with AutoDisposeNotifierMixin {
+class WindowSetting extends _$WindowSetting
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  WindowProps build() {
-    return const WindowProps();
-  }
+  HostTopic<WindowProps> get topic => windowTopic;
+
+  @override
+  WindowProps build() => follow(const WindowProps());
 }
 
 @riverpod
-class VpnSetting extends _$VpnSetting with AutoDisposeNotifierMixin {
+class VpnSetting extends _$VpnSetting
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  VpnProps build() {
-    return const VpnProps();
-  }
+  HostTopic<VpnProps> get topic => vpnTopic;
+
+  @override
+  VpnProps build() => follow(const VpnProps());
 }
 
 @riverpod
-class NetworkSetting extends _$NetworkSetting with AutoDisposeNotifierMixin {
+class NetworkSetting extends _$NetworkSetting
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  NetworkProps build() {
-    return const NetworkProps();
-  }
+  HostTopic<NetworkProps> get topic => networkTopic;
+
+  @override
+  NetworkProps build() => follow(const NetworkProps());
 }
 
 @riverpod
 class TailscaleSetting extends _$TailscaleSetting
-    with AutoDisposeNotifierMixin {
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  Tailscale build() {
-    return const Tailscale();
-  }
+  HostTopic<Tailscale> get topic => tailscaleTopic;
+
+  @override
+  Tailscale build() => follow(const Tailscale());
 }
 
 @riverpod
-class ThemeSetting extends _$ThemeSetting with AutoDisposeNotifierMixin {
+class McpSetting extends _$McpSetting
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  ThemeProps build() {
-    return const ThemeProps();
-  }
+  HostTopic<Mcp> get topic => mcpTopic;
+
+  @override
+  Mcp build() => follow(const Mcp());
+}
+
+@riverpod
+class ThemeSetting extends _$ThemeSetting
+    with AutoDisposeNotifierMixin, HostSettingMixin {
+  @override
+  HostTopic<ThemeProps> get topic => themeTopic;
+
+  @override
+  ThemeProps build() => follow(const ThemeProps());
 }
 
 @riverpod
 class CurrentProfileId extends _$CurrentProfileId
-    with AutoDisposeNotifierMixin {
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  int? build() {
-    return null;
-  }
+  HostTopic<int?> get topic => currentProfileTopic;
+
+  @override
+  int? build() => follow(null);
 }
 
 @riverpod
-class DavSetting extends _$DavSetting with AutoDisposeNotifierMixin {
+class DavSetting extends _$DavSetting
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  DAVProps? build() {
-    return null;
-  }
+  HostTopic<DAVProps?> get topic => davTopic;
+
+  @override
+  DAVProps? build() => follow(null);
 }
 
 @riverpod
-class HotKeyActions extends _$HotKeyActions with AutoDisposeNotifierMixin {
+class HotKeyActions extends _$HotKeyActions
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  List<HotKeyAction> build() {
-    return [];
-  }
+  HostTopic<List<HotKeyAction>> get topic => hotKeysTopic;
+
+  @override
+  List<HotKeyAction> build() => follow([]);
 }
 
 @riverpod
 class ProxiesStyleSetting extends _$ProxiesStyleSetting
-    with AutoDisposeNotifierMixin {
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  ProxiesStyleProps build() {
-    return const ProxiesStyleProps();
-  }
+  HostTopic<ProxiesStyleProps> get topic => proxiesStyleTopic;
+
+  @override
+  ProxiesStyleProps build() => follow(const ProxiesStyleProps());
 }
+
+final floatingBarProvider = appSettingProvider.select(
+  (state) => state.floatingNavigationBar,
+);
+
+final hasLiquidGlassProvider = themeSettingProvider.select(
+  (state) => state.liquidGlass != LiquidGlassMode.none,
+);
 
 @Riverpod(name: 'patchClashConfigProvider')
 class _PatchClashConfig extends _$PatchClashConfig
-    with AutoDisposeNotifierMixin {
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  PatchClashConfig build() {
-    return const PatchClashConfig();
-  }
+  HostTopic<PatchClashConfig> get topic => patchClashTopic;
 
   @override
-  set value(PatchClashConfig value) {
-    if (isUsableMixedPort(value.mixedPort)) {
-      state = value;
-      return;
-    }
-    commonPrint.log(
-      'mixed-port ${value.mixedPort} refused, kept ${state.mixedPort}',
-      logLevel: LogLevel.warning,
-    );
-    state = value.copyWith(mixedPort: state.mixedPort);
-  }
+  PatchClashConfig build() => follow(const PatchClashConfig());
 }
 
 @riverpod
-class ExcludeSSIDs extends _$ExcludeSSIDs with AutoDisposeNotifierMixin {
+class OnDemandSetting extends _$OnDemandSetting
+    with AutoDisposeNotifierMixin, HostSettingMixin {
   @override
-  List<String> build() {
-    return [];
-  }
-}
+  HostTopic<OnDemand> get topic => onDemandTopic;
 
-@Riverpod(name: 'configProvider')
-Config _config(Ref ref) {
-  final appSettingProps = ref.watch(appSettingProvider);
-  final windowProps = ref.watch(windowSettingProvider);
-  final vpnProps = ref.watch(vpnSettingProvider);
-  final networkProps = ref.watch(networkSettingProvider);
-  final themeProps = ref.watch(themeSettingProvider);
-  final currentProfileId = ref.watch(currentProfileIdProvider);
-  final davProps = ref.watch(davSettingProvider);
-  final hotKeyActions = ref.watch(hotKeyActionsProvider);
-  final proxiesStyleProps = ref.watch(proxiesStyleSettingProvider);
-  final patchClashConfig = ref.watch(patchClashConfigProvider);
-  final excludeSSIDs = ref.watch(excludeSSIDsProvider);
-  final tailscale = ref.watch(tailscaleSettingProvider);
-  return Config(
-    appSettingProps: appSettingProps,
-    windowProps: windowProps,
-    vpnProps: vpnProps,
-    networkProps: networkProps,
-    themeProps: themeProps,
-    currentProfileId: currentProfileId,
-    davProps: davProps,
-    hotKeyActions: hotKeyActions,
-    proxiesStyleProps: proxiesStyleProps,
-    patchClashConfig: patchClashConfig,
-    excludeSSIDs: excludeSSIDs,
-    tailscale: tailscale,
-  );
-}
-
-void writeConfig(Ref ref, Config config) {
-  ref.read(appSettingProvider.notifier).value = config.appSettingProps;
-  ref.read(windowSettingProvider.notifier).value = config.windowProps;
-  ref.read(vpnSettingProvider.notifier).value = config.vpnProps;
-  ref.read(networkSettingProvider.notifier).value = config.networkProps;
-  ref.read(themeSettingProvider.notifier).value = config.themeProps;
-  ref.read(currentProfileIdProvider.notifier).value = config.currentProfileId;
-  ref.read(davSettingProvider.notifier).value = config.davProps;
-  ref.read(hotKeyActionsProvider.notifier).value = config.hotKeyActions;
-  ref.read(proxiesStyleSettingProvider.notifier).value =
-      config.proxiesStyleProps;
-  ref.read(patchClashConfigProvider.notifier).value = config.patchClashConfig
-      .ensureControllerSecret();
-  ref.read(excludeSSIDsProvider.notifier).value = config.excludeSSIDs;
-  ref.read(tailscaleSettingProvider.notifier).value = config.tailscale;
-}
-
-List<Override> buildConfigOverrides(Config config) {
-  return [
-    appSettingProvider.overrideWithBuild((_, _) => config.appSettingProps),
-    windowSettingProvider.overrideWithBuild((_, _) => config.windowProps),
-    vpnSettingProvider.overrideWithBuild((_, _) => config.vpnProps),
-    networkSettingProvider.overrideWithBuild((_, _) => config.networkProps),
-    themeSettingProvider.overrideWithBuild((_, _) => config.themeProps),
-    currentProfileIdProvider.overrideWithBuild(
-      (_, _) => config.currentProfileId,
-    ),
-    davSettingProvider.overrideWithBuild((_, _) => config.davProps),
-    hotKeyActionsProvider.overrideWithBuild((_, _) => config.hotKeyActions),
-    proxiesStyleSettingProvider.overrideWithBuild(
-      (_, _) => config.proxiesStyleProps,
-    ),
-    patchClashConfigProvider.overrideWithBuild(
-      (_, _) => config.patchClashConfig,
-    ),
-    excludeSSIDsProvider.overrideWithBuild((_, _) => config.excludeSSIDs),
-    tailscaleSettingProvider.overrideWithBuild((_, _) => config.tailscale),
-  ];
+  @override
+  OnDemand build() => follow(const OnDemand());
 }

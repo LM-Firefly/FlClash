@@ -40,7 +40,7 @@ final class CommonActionProvider extends $NotifierProvider<CommonAction, void> {
   }
 }
 
-String _$commonActionHash() => r'3fad172f9ae327d696cd7a9c46c2504e93e0ed08';
+String _$commonActionHash() => r'd53d50361f560037ceccfbdcb66bd03a6426aff5';
 
 abstract class _$CommonAction extends $Notifier<void> {
   void build();
@@ -91,7 +91,7 @@ final class SetupActionProvider extends $NotifierProvider<SetupAction, void> {
   }
 }
 
-String _$setupActionHash() => r'0bf42de95d8567abf5fbca62b74fdd41ae1f2cbc';
+String _$setupActionHash() => r'41d5d0575d5daa08f7d514230edd2031adde5ba3';
 
 abstract class _$SetupAction extends $Notifier<void> {
   void build();
@@ -142,67 +142,9 @@ final class RunClockProvider extends $NotifierProvider<RunClock, void> {
   }
 }
 
-String _$runClockHash() => r'd4cb8fbdefd21ab6fe98b5c296cd1940393a6a27';
+String _$runClockHash() => r'ee98f8f3844b422f22750cce7efbf943e1768625';
 
 abstract class _$RunClock extends $Notifier<void> {
-  void build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<void, void>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<void, void>,
-              void,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-/// Takes the general settings the Core reports into the saved ones.
-
-@ProviderFor(CoreGeneralAction)
-final coreGeneralActionProvider = CoreGeneralActionProvider._();
-
-/// Takes the general settings the Core reports into the saved ones.
-final class CoreGeneralActionProvider
-    extends $NotifierProvider<CoreGeneralAction, void> {
-  /// Takes the general settings the Core reports into the saved ones.
-  CoreGeneralActionProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'coreGeneralActionProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$coreGeneralActionHash();
-
-  @$internal
-  @override
-  CoreGeneralAction create() => CoreGeneralAction();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(void value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<void>(value),
-    );
-  }
-}
-
-String _$coreGeneralActionHash() => r'c49d33733a89369befca0b6b75c11b42fe3f340e';
-
-/// Takes the general settings the Core reports into the saved ones.
-
-abstract class _$CoreGeneralAction extends $Notifier<void> {
   void build();
   @$mustCallSuper
   @override
@@ -251,7 +193,7 @@ final class BackupActionProvider extends $NotifierProvider<BackupAction, void> {
   }
 }
 
-String _$backupActionHash() => r'52f62f519deebc642d326fef1639bc3f5bc1af5b';
+String _$backupActionHash() => r'0032f7c88334721754a99ecef57456390d1fe9db';
 
 abstract class _$BackupAction extends $Notifier<void> {
   void build();
@@ -302,7 +244,7 @@ final class CoreActionProvider extends $NotifierProvider<CoreAction, void> {
   }
 }
 
-String _$coreActionHash() => r'855e072064857df4ce04e778dc4e2adb0ecdef4c';
+String _$coreActionHash() => r'69b0b2c3832b37d5b24bfae00210695b06918180';
 
 abstract class _$CoreAction extends $Notifier<void> {
   void build();
@@ -353,7 +295,7 @@ final class SystemActionProvider extends $NotifierProvider<SystemAction, void> {
   }
 }
 
-String _$systemActionHash() => r'849ec6973708a2245a42dd39e90f0c8b45383925';
+String _$systemActionHash() => r'e563134edca1d81933deab82a2b4ebade95f2e19';
 
 abstract class _$SystemAction extends $Notifier<void> {
   void build();
@@ -404,7 +346,7 @@ final class StoreActionProvider extends $NotifierProvider<StoreAction, void> {
   }
 }
 
-String _$storeActionHash() => r'9e6251e2ee175210da67e8a229aea06e7c4b5aaa';
+String _$storeActionHash() => r'719b227edfa5d1feb1fc58eec9a556354bb1a44e';
 
 abstract class _$StoreAction extends $Notifier<void> {
   void build();
@@ -455,7 +397,7 @@ final class ThemeActionProvider extends $NotifierProvider<ThemeAction, void> {
   }
 }
 
-String _$themeActionHash() => r'f33484cafdb1c8dec472f86f03ed4136c12770a0';
+String _$themeActionHash() => r'b324afb0f449a0e4071de6f0ca8e31108a5d0e32';
 
 abstract class _$ThemeAction extends $Notifier<void> {
   void build();
@@ -507,7 +449,7 @@ final class ProxiesActionProvider
   }
 }
 
-String _$proxiesActionHash() => r'a0426c318fcc96c434d2171209724e741d517cce';
+String _$proxiesActionHash() => r'7e7437cea9d61626ce10fda7275c671812a0bd6b';
 
 abstract class _$ProxiesAction extends $Notifier<void> {
   void build();
@@ -559,7 +501,7 @@ final class ProfilesActionProvider
   }
 }
 
-String _$profilesActionHash() => r'f2909754147a8e439b9bc96366aadfc7c6e10495';
+String _$profilesActionHash() => r'6358c2fb5ff3546923b92889e68af15f93eacf6b';
 
 abstract class _$ProfilesAction extends $Notifier<void> {
   void build();
@@ -611,7 +553,7 @@ final class ScriptsActionProvider
   }
 }
 
-String _$scriptsActionHash() => r'b8b26d947fc75e44733dffc4ce1000008fd0dbeb';
+String _$scriptsActionHash() => r'b21c8151692a1f758cbb193e00549a86ff91e403';
 
 abstract class _$ScriptsAction extends $Notifier<void> {
   void build();
@@ -663,7 +605,7 @@ final class MitmModulesActionProvider
   }
 }
 
-String _$mitmModulesActionHash() => r'773d5ee363cf06b7081473dad708cb59af41f192';
+String _$mitmModulesActionHash() => r'5495f9c2874e1c2caa1ad383c6f32ae2c255be37';
 
 abstract class _$MitmModulesAction extends $Notifier<void> {
   void build();
@@ -716,7 +658,7 @@ final class ClashProvidersActionProvider
 }
 
 String _$clashProvidersActionHash() =>
-    r'e687707d78bff2be6570ab6f551bc8905274423f';
+    r'ca94e78b52c0d36f7a0e92d57b3e3d057385340d';
 
 abstract class _$ClashProvidersAction extends $Notifier<void> {
   void build();
@@ -768,7 +710,7 @@ final class IconSetsActionProvider
   }
 }
 
-String _$iconSetsActionHash() => r'1d040141bc67b3395738b1f1cfabfbc7d5964593';
+String _$iconSetsActionHash() => r'44cad76e9062b7468c2bdb8b92b8c9a3996fbe38';
 
 abstract class _$IconSetsAction extends $Notifier<void> {
   void build();
@@ -820,7 +762,7 @@ final class GeoResourceActionProvider
   }
 }
 
-String _$geoResourceActionHash() => r'7ccdf3803e8221e8c458b952e3059b9baaa1c124';
+String _$geoResourceActionHash() => r'8ad6e8992f13e0d86bf22c6c2eb4de26df29e4ae';
 
 abstract class _$GeoResourceAction extends $Notifier<void> {
   void build();
@@ -872,7 +814,7 @@ final class ResourcesActionProvider
   }
 }
 
-String _$resourcesActionHash() => r'57713b91f33ddab2ba9f0f2922e515a971dc7302';
+String _$resourcesActionHash() => r'77d2affaa67da7adaf62f1093fa990690893ffbb';
 
 abstract class _$ResourcesAction extends $Notifier<void> {
   void build();
@@ -923,7 +865,7 @@ final class UpdateActionProvider extends $NotifierProvider<UpdateAction, void> {
   }
 }
 
-String _$updateActionHash() => r'284c2f685b507ab717e0ecbe324009d9271db379';
+String _$updateActionHash() => r'4b21112f0f70f5f02a77b714960aa3bcb9670717';
 
 abstract class _$UpdateAction extends $Notifier<void> {
   void build();
@@ -975,7 +917,7 @@ final class UpdatingActionProvider
   }
 }
 
-String _$updatingActionHash() => r'f98e26e80cc700f84e880393d0b280a08c37789b';
+String _$updatingActionHash() => r'34ebc853fe73ceaad2b07790f16bdcaf1af3201b';
 
 abstract class _$UpdatingAction extends $Notifier<void> {
   void build();
@@ -995,10 +937,17 @@ abstract class _$UpdatingAction extends $Notifier<void> {
   }
 }
 
+/// The host takes from the Core by its own clock. One in an extension is taken
+/// from there, and what that kept is given to the host.
+
 @ProviderFor(UsageAction)
 final usageActionProvider = UsageActionProvider._();
 
+/// The host takes from the Core by its own clock. One in an extension is taken
+/// from there, and what that kept is given to the host.
 final class UsageActionProvider extends $NotifierProvider<UsageAction, void> {
+  /// The host takes from the Core by its own clock. One in an extension is taken
+  /// from there, and what that kept is given to the host.
   UsageActionProvider._()
     : super(
         from: null,
@@ -1026,7 +975,10 @@ final class UsageActionProvider extends $NotifierProvider<UsageAction, void> {
   }
 }
 
-String _$usageActionHash() => r'39d44f162014e89266fb109d886ea46f10cd67b8';
+String _$usageActionHash() => r'f536f3672e0495d870718908a2b3a0ede68cd479';
+
+/// The host takes from the Core by its own clock. One in an extension is taken
+/// from there, and what that kept is given to the host.
 
 abstract class _$UsageAction extends $Notifier<void> {
   void build();

@@ -1,21 +1,29 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/core/tunnel/host.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
-import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart';
-import 'package:riverpod/riverpod.dart';
 
 import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
-import '../helpers/database.dart';
+import '../helpers/fake_tunnel.dart';
+import '../helpers/host.dart';
+import '../helpers/host_scaffold.dart';
+import '../helpers/on_demand.dart';
+import '../helpers/phone.dart';
 import '../helpers/preferences.dart';
+import '../helpers/test_app.dart';
 
 class _RecordingSystemAction extends SystemAction {
   static final exits = <bool>[];
@@ -24,6 +32,29 @@ class _RecordingSystemAction extends SystemAction {
   Future<void> handleExit([bool needSave = true]) async {
     exits.add(needSave);
   }
+}
+
+class _ClosingSystemAction extends SystemAction {
+  final exited = Completer<void>();
+
+  @override
+  Future<void> exitApplication() async => exited.complete();
+}
+
+/// Closing the window asks the app what to do, as it does when the user closes it.
+class _ClosingWindowPort extends Fake implements WindowPort {
+  _ClosingWindowPort(this._onClose);
+
+  final Future<void> Function() _onClose;
+
+  @override
+  Future<WindowProps?> captureNormalGeometry(WindowProps current) async => null;
+
+  @override
+  Future<void> hide() async {}
+
+  @override
+  Future<void> close() => _onClose();
 }
 
 class _RecordingUsageAction extends UsageAction {
@@ -36,23 +67,16 @@ class _RecordingUsageAction extends UsageAction {
   }
 }
 
-class _TestProfiles extends Profiles {
-  _TestProfiles(this._profiles);
-
-  final List<Profile> _profiles;
-
-  @override
-  List<Profile> build() => _profiles;
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory home;
   late CoreMocks mocks;
+  late TestState store;
 
   setUpAll(() async {
     registerFallbackValue(0);
+    runAsPhone();
     home = Directory.systemTemp.createTempSync('flclash-store-');
     await useAppPaths(home);
   });
@@ -62,26 +86,27 @@ void main() {
   });
 
   setUp(() async {
-    await mockPreferences();
-    await preferences.setVersion(7);
+    await mockPreferences({'version': 7});
     mocks = coreMocks();
-    when(() => mocks.api.clearEffect(any())).thenAnswer((_) async {});
-    useTestDatabase();
+    when(() => mocks.backend.close()).thenAnswer((_) async {});
+    store = await useTestHost();
     _RecordingSystemAction.exits.clear();
     _RecordingUsageAction.events.clear();
-    debouncer.cancel(FunctionTag.savePreferences);
 
     final profilesDir = Directory(await appPath.profilesPath);
     if (profilesDir.existsSync()) profilesDir.deleteSync(recursive: true);
   });
 
-  ProviderContainer buildContainer({List<Profile> profiles = const []}) {
+  ProviderContainer buildContainer({
+    CoreHosting hosting = const ChildProcessHosting(),
+    SystemAction Function() system = _RecordingSystemAction.new,
+  }) {
     final container = ProviderContainer(
       overrides: [
         coreHandlerProvider.overrideWithValue(mocks.controller),
-        systemActionProvider.overrideWith(_RecordingSystemAction.new),
+        coreHostingProvider.overrideWithValue(hosting),
+        systemActionProvider.overrideWith(system),
         usageActionProvider.overrideWith(_RecordingUsageAction.new),
-        profilesProvider.overrideWith(() => _TestProfiles(profiles)),
       ],
     );
     addTearDown(container.dispose);
@@ -89,65 +114,23 @@ void main() {
     return container;
   }
 
-  Future<Directory> providerDirFor(int profileId) async {
-    final path = join(await appPath.getProvidersRootPath(), '$profileId');
-    return Directory(path)..createSync(recursive: true);
+  void onStop(void Function() stopped) {
+    store.run.show({'running': true, 'ready': true});
+    store.run.answers['run.stop'] = (_) {
+      store.run.show({'running': false});
+      Timer(const Duration(milliseconds: 20), stopped);
+      return null;
+    };
   }
 
-  Profile profile(int id) =>
-      Profile(id: id, label: 'p$id', autoUpdateDuration: Duration.zero);
-
   group('StoreAction.handleClear', () {
-    test('clears the core effect of every profile still in state', () async {
-      final container = buildContainer(profiles: [profile(1), profile(2)]);
-
-      await container.read(storeActionProvider.notifier).handleClear();
-
-      final cleared = verify(
-        () => mocks.api.clearEffect(captureAny()),
-      ).captured;
-      expect(cleared.toSet(), {1, 2});
-    });
-
-    test('also clears profiles that only survive on disk', () async {
-      await providerDirFor(41);
-      await providerDirFor(42);
-      final container = buildContainer(profiles: [profile(1)]);
-
-      await container.read(storeActionProvider.notifier).handleClear();
-
-      final cleared = verify(
-        () => mocks.api.clearEffect(captureAny()),
-      ).captured;
-      expect(
-        cleared.toSet(),
-        {1, 41, 42},
-        reason:
-            'a provider directory left behind by a profile the database no '
-            'longer knows about still holds downloaded rule data.',
-      );
-    });
-
-    test('ignores provider entries that are not a profile id', () async {
-      final root = Directory(await appPath.getProvidersRootPath())
-        ..createSync(recursive: true);
-      File(join(root.path, 'stray.txt')).writeAsStringSync('x');
-      Directory(join(root.path, 'not-a-number')).createSync();
-      Directory(join(root.path, '0')).createSync();
-      final container = buildContainer();
-
-      await container.read(storeActionProvider.notifier).handleClear();
-
-      verifyNever(() => mocks.api.clearEffect(any()));
-    });
-
     test('empties the preferences it was asked to clear', () async {
       final container = buildContainer();
-      expect(await preferences.getVersion(), 7);
+      expect(await preferences.hosted(), {'version': 7});
 
       await container.read(storeActionProvider.notifier).handleClear();
 
-      expect(await preferences.getVersion(), 0);
+      expect(await preferences.hosted(), isEmpty);
     });
 
     test('stops the traffic statistics collection before clearing', () async {
@@ -159,14 +142,78 @@ void main() {
     });
 
     test('removes the profiles directory', () async {
-      await providerDirFor(3);
-      final profilesDir = Directory(await appPath.profilesPath);
-      expect(profilesDir.existsSync(), isTrue);
+      final profilesDir = Directory(await appPath.profilesPath)
+        ..createSync(recursive: true);
       final container = buildContainer();
 
       await container.read(storeActionProvider.notifier).handleClear();
 
       expect(profilesDir.existsSync(), isFalse);
+    });
+
+    test('removes what the Core writes as it stops', () async {
+      final saved = File(join(home.path, 'accepted.json'));
+      onStop(() {
+        saved.writeAsStringSync('{}');
+        store.run.show({'ready': false});
+      });
+      final container = buildContainer(hosting: androidHosting);
+
+      await container.read(storeActionProvider.notifier).handleClear();
+
+      expect(saved.existsSync(), isFalse);
+    });
+
+    test('a window that saves as it closes leaves no settings', () async {
+      final system = _ClosingSystemAction();
+      final container = buildContainer(system: () => system);
+      container.read(appSettingProvider.notifier).value = const AppSettingProps(
+        minimizeOnExit: true,
+      );
+      var closes = 0;
+      windowPort = _ClosingWindowPort(() {
+        closes++;
+        return system.handleClose();
+      });
+      addTearDown(() => windowPort = null);
+
+      await container.read(storeActionProvider.notifier).handleClear();
+      await system.exited.future;
+
+      expect(closes, 1);
+      expect(await preferences.hosted(), isEmpty);
+    });
+
+    testWidgets('a Core that does not stop leaves everything, and says so', (
+      tester,
+    ) async {
+      onStop(() => store.run.show({'running': true}));
+      final container = buildContainer(hosting: androidHosting);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: HostScaffold(body: SizedBox.shrink())),
+        ),
+      );
+      late Directory profilesDir;
+      late Future<void> cleared;
+      await tester.runAsync(() async {
+        profilesDir = Directory(await appPath.profilesPath)
+          ..createSync(recursive: true);
+        cleared = container.read(storeActionProvider.notifier).handleClear();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('still running'), findsOneWidget);
+      expect(_RecordingSystemAction.exits, isEmpty);
+      await tester.tap(find.text(currentAppLocalizations.confirm));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => cleared);
+
+      expect(profilesDir.existsSync(), isTrue);
+      expect(await tester.runAsync(preferences.hosted), {'version': 7});
+      expect(_RecordingSystemAction.exits, [true]);
     });
 
     test('exits without asking for a save', () async {
@@ -183,22 +230,27 @@ void main() {
       );
     });
 
-    test('a pending preference save never lands after the clear', () async {
-      final container = buildContainer();
-      final action = container.read(storeActionProvider.notifier);
+    test('an extension that does not stop keeps its data', () async {
+      final host = FakeTunnelHost(connectedAt(1))
+        ..stopError = const TunnelStopTimeout();
+      final container = buildContainer(hosting: TunnelHosting(host));
 
-      action.savePreferencesDebounce();
-      await action.handleClear();
+      await container.read(storeActionProvider.notifier).handleClear();
+
+      expect(host.stops, 1);
+      expect(await preferences.hosted(), {'version': 7});
+      expect(_RecordingSystemAction.exits, isEmpty);
+    });
+
+    test('a change made just before never lands after the clear', () async {
+      final container = buildContainer();
+      pauseIn(container, ['home']);
+
+      await container.read(storeActionProvider.notifier).handleClear();
       await Future<void>.delayed(const Duration(milliseconds: 700));
 
-      expect(
-        await preferences.getConfigMap(),
-        isNull,
-        reason:
-            'handleClear cancels the debounced save first; without that the '
-            'timer fires afterwards and writes the config straight back into '
-            'the preferences that were just cleared.',
-      );
+      expect(store.stored, isEmpty);
+      expect(await preferences.hosted(), isEmpty);
     });
   });
 }

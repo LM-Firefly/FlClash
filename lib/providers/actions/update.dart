@@ -1,148 +1,170 @@
 part of '../action.dart';
 
+enum UpdateCheckOutcome {
+  settled,
+
+  /// The person asked while an update was downloading or downloaded.
+  downloading,
+}
+
 @Riverpod(keepAlive: true)
 class UpdateAction extends _$UpdateAction {
-  CancelToken? _cancelToken;
+  /// Whether the person asked for the check under way; null without one.
+  bool? _askedByUser;
+  bool _isAsking = false;
+
+  @protected
+  PermissionsApi? get permissions => systemPermissions;
 
   @override
   void build() {}
 
-  UpdateState get _state => ref.read(appUpdateStateProvider);
+  AppUpdateState get _state => ref.read(appUpdateStateProvider);
 
-  set _state(UpdateState value) =>
-      ref.read(appUpdateStateProvider.notifier).value = value;
+  /// Checks, or has a question about an update open.
+  bool get isBusy => _askedByUser != null || _isAsking;
+
+  /// Shows what becomes of updates, of one from before this app started too.
+  void follow() {
+    ref.listen(appUpdatesProvider.select((update) => update.failure), (
+      previous,
+      failure,
+    ) {
+      if (previous == null && failure != null) {
+        unawaited(_showFailure(failure));
+      }
+    }, fireImmediately: true);
+    ref.listen(appUpdateStateProvider, (previous, state) {
+      if (state is AppUpdateStateReady && previous is! AppUpdateStateReady) {
+        dialogs.showBanner(
+          currentAppLocalizations.updateReadyTip,
+          level: BannerLevel.success,
+          onTap: () => unawaited(install()),
+        );
+      }
+    });
+  }
 
   /// The only way in: whatever is already going on answers it, so there is
   /// never a second request, prompt or download.
-  Future<UpdateCheckOutcome> checkUpdate({bool user = false}) {
-    switch (_state) {
-      case UpdateChecking(user: final asked):
-        if (user && !asked) {
-          _state = const UpdateChecking(user: true);
-        }
-        return Future.value(UpdateCheckOutcome.settled);
-      case UpdatePrompted():
-        return Future.value(UpdateCheckOutcome.settled);
-      case UpdateDownload():
-        return Future.value(
-          user ? UpdateCheckOutcome.downloading : UpdateCheckOutcome.settled,
-        );
-      case UpdateIdle():
-        break;
-    }
-    if (!user && !ref.read(appSettingProvider).autoCheckUpdate) {
-      return Future.value(UpdateCheckOutcome.settled);
-    }
-    _state = UpdateChecking(user: user);
-    return _check();
-  }
-
-  Future<UpdateCheckOutcome> _check() async {
-    Map<String, dynamic>? release;
-    try {
-      release = await request.checkForUpdate(
-        ref.read(appSettingProvider).updateChannel,
-        installedVersion: globalState.packageInfo.version,
-      );
-    } catch (error) {
-      commonPrint.log(
-        'checkForUpdate failed: ${compactError(error)}',
-        logLevel: LogLevel.warning,
-      );
-      if (_askedByUser) {
-        _report(currentAppLocalizations.checkUpdate, error);
+  Future<UpdateCheckOutcome> checkUpdate({bool user = false}) async {
+    if (isBusy) {
+      if (_askedByUser == false) {
+        _askedByUser = user;
       }
-      _state = const UpdateIdle();
       return UpdateCheckOutcome.settled;
     }
-    if (release == null) {
-      if (_askedByUser) {
+    if (_state case AppUpdateStateDownloading() || AppUpdateStateReady()) {
+      return user ? UpdateCheckOutcome.downloading : UpdateCheckOutcome.settled;
+    }
+    if (!ref.read(hostFeaturesProvider).contains(HostFeature.selfUpdate) ||
+        !user && !ref.read(appSettingProvider).autoCheckUpdate) {
+      return UpdateCheckOutcome.settled;
+    }
+    final found = await _check(
+      user: user,
+      installed: installedReleaseVersion(
+        globalState.packageInfo.version,
+      ).toString(),
+      title: currentAppLocalizations.checkUpdate,
+    );
+    switch (found) {
+      case (UpdateFoundRelease(:final tag, :final notes), :final user):
+        await _prompt(tag, notes, user: user);
+      case (UpdateFoundNothing(), user: true):
         unawaited(
           dialogs.showAlert(
             title: currentAppLocalizations.checkUpdate,
             message: TextSpan(text: currentAppLocalizations.checkUpdateError),
           ),
         );
-      }
-      _state = const UpdateIdle();
-      return UpdateCheckOutcome.settled;
+      case (UpdateFoundDownloaded(), user: true):
+        return UpdateCheckOutcome.downloading;
+      case _:
     }
-    return _prompt(release);
+    return UpdateCheckOutcome.settled;
   }
 
-  bool get _askedByUser => switch (_state) {
-    UpdateChecking(:final user) => user,
-    _ => false,
-  };
-
-  Future<UpdateCheckOutcome> _prompt(Map<String, dynamic> release) async {
-    final user = _askedByUser;
-    final tag = release['tag_name'] as String;
-    final asset = selfUpdateAsset;
-    _state = const UpdatePrompted();
-    bool? accepted;
+  /// Null where it failed, which a person who asked is told under [title].
+  /// They may ask while it runs, so `user` is only known at its end.
+  Future<(UpdateFound, {bool user})?> _check({
+    required bool user,
+    required String title,
+    String? installed,
+  }) async {
+    _askedByUser = user;
     try {
-      accepted = await _ask(
+      final found = await host.client.checkUpdate(installed: installed);
+      return (found, user: _askedByUser!);
+    } catch (error) {
+      commonPrint.log(
+        'The update check failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      if (_askedByUser!) {
+        unawaited(
+          dialogs.showAlert(
+            title: title,
+            message: TextSpan(
+              text: userFacingErrorMessage(error, currentAppLocalizations),
+            ),
+          ),
+        );
+      }
+      return null;
+    } finally {
+      _askedByUser = null;
+    }
+  }
+
+  Future<void> _prompt(String tag, String? notes, {required bool user}) async {
+    final installable = ref.read(appUpdatesProvider).installable;
+    final accepted = await _hold(
+      () => _ask(
         title: currentAppLocalizations.discoverNewVersion,
         message: _releaseSpan(
           globalState.navigatorKey.currentContext!,
           tag,
-          release['body'] as String?,
+          notes,
         ),
-        confirmText: asset == null
-            ? currentAppLocalizations.goDownload
-            : currentAppLocalizations.update,
+        confirmText: installable
+            ? currentAppLocalizations.update
+            : currentAppLocalizations.goDownload,
         cancelText: user ? null : currentAppLocalizations.noLongerRemind,
-      );
-    } finally {
-      _state = const UpdateIdle();
-    }
+      ),
+    );
     if (accepted == true) {
-      if (asset == null) {
-        _openReleasePage(tag);
+      if (installable) {
+        unawaited(_download(tag));
       } else {
-        unawaited(_download(tag, updateAssetName(tag, asset)));
+        unawaited(openReleasePage(tag));
       }
     } else if (!user && accepted == false) {
       ref
           .read(appSettingProvider.notifier)
           .update((state) => state.copyWith(autoCheckUpdate: false));
     }
-    return UpdateCheckOutcome.settled;
   }
 
-  void _report(String title, Object error) {
-    unawaited(
-      dialogs.showAlert(
-        title: title,
-        message: TextSpan(
-          text: userFacingErrorMessage(error, currentAppLocalizations),
-        ),
-      ),
-    );
+  Future<T> _hold<T>(Future<T> Function() ask) async {
+    _isAsking = true;
+    try {
+      return await ask();
+    } finally {
+      _isAsking = false;
+    }
   }
 
   /// Downloads the latest release for this build even when it is not newer.
   Future<void> testDownload() async {
-    final asset = selfUpdateAsset;
-    if (asset == null || _state is! UpdateIdle) return;
-    _state = const UpdateChecking(user: true);
-    final String tag;
-    try {
-      final release = await request.newestRelease(
-        ref.read(appSettingProvider).updateChannel,
-      );
-      tag = release['tag_name'] as String;
-    } catch (error) {
-      commonPrint.log(
-        'update download test failed: ${compactError(error)}',
-        logLevel: LogLevel.warning,
-      );
-      _report(currentAppLocalizations.updateDownloadTest, error);
-      _state = const UpdateIdle();
-      return;
+    if (isBusy || _state is! AppUpdateStateIdle) return;
+    final found = await _check(
+      user: true,
+      title: currentAppLocalizations.updateDownloadTest,
+    );
+    if (found case (UpdateFoundRelease(:final tag, notes: _), user: _)) {
+      unawaited(_download(tag));
     }
-    unawaited(_download(tag, updateAssetName(tag, asset)));
   }
 
   TextSpan _releaseSpan(BuildContext context, String tagName, String? body) {
@@ -189,158 +211,84 @@ class UpdateAction extends _$UpdateAction {
     ];
   }
 
-  void _openReleasePage(String tag) {
-    unawaited(openReleasePage(tag));
-  }
-
-  /// Called only from `Idle`, or from the test fetch that holds `Checking`.
-  Future<void> _download(String tag, String name) async {
-    final cancelToken = CancelToken();
-    _cancelToken = cancelToken;
-    _state = UpdateDownloading(tag);
+  Future<void> _download(String tag) async {
     dialogs.showBanner(currentAppLocalizations.updateDownloadStarted);
     try {
-      final directory = await appPath.updateDirPath;
-      await clearUpdateDownloads();
-      await Directory(directory).create(recursive: true);
-      var shown = 0;
-      final path = await request.downloadVerifiedRelease(
-        tag: tag,
-        name: name,
-        directory: directory,
-        cancelToken: cancelToken,
-        onReceiveProgress: (received, total) {
-          // Every chunk would otherwise rebuild the status on its own frame.
-          final step = total > 0 ? total / 100 : 1 << 20;
-          if (received - shown < step && received != total) return;
-          shown = received;
-          _state = UpdateDownloading(tag, received: received, total: total);
-        },
-      );
-      final ready = switch (macosAppUpdate) {
-        final macos? => await macos.stage(path, directory),
-        null => path,
-      };
-      if (cancelToken.cancelError case final cancelled?) throw cancelled;
-      _state = UpdateReady(tag, ready);
-      dialogs.showBanner(
-        currentAppLocalizations.updateReadyTip,
-        level: BannerLevel.success,
-        onTap: () => unawaited(install()),
-      );
+      await host.client.downloadUpdate(tag);
     } catch (error) {
-      _state = const UpdateIdle();
-      await clearUpdateDownloads();
-      if (error is DioException && CancelToken.isCancel(error)) {
-        return;
-      }
-      if (error is ReleaseFileMissingException) {
-        _openReleasePage(tag);
-        dialogs.showBanner(currentAppLocalizations.updateFileMissing);
-        return;
-      }
       commonPrint.log(
-        'Update download failed: ${compactError(error)}',
+        'The update download did not start: ${compactError(error)}',
         logLevel: LogLevel.warning,
       );
-      await _showUpdateFailure(
-        tag,
-        userFacingErrorMessage(error, currentAppLocalizations),
-      );
-    } finally {
-      if (identical(_cancelToken, cancelToken)) {
-        _cancelToken = null;
-      }
+      await _showUpdateFailure(tag, switch (error) {
+        CoreMethodException(kind: 'conflict') =>
+          currentAppLocalizations.updateDownloadFailed,
+        _ => userFacingErrorMessage(error, currentAppLocalizations),
+      });
     }
   }
 
-  void cancelDownload() {
-    _cancelToken?.cancel();
-  }
+  void cancelDownload() => unawaited(_quietly(host.client.cancelUpdate()));
 
-  Future<void> discard() async {
-    if (_state is! UpdateReady) return;
-    _state = const UpdateIdle();
-    await clearUpdateDownloads();
+  Future<void> discard() => _quietly(host.client.dismissUpdate());
+
+  /// What it did shows in the state, so where it did nothing that stays.
+  Future<void> _quietly(Future<void> asked) async {
+    try {
+      await asked;
+    } catch (error) {
+      commonPrint.log(
+        'The update did not change: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+    }
   }
 
   Future<void> install() async {
-    final download = _state;
-    if (download is! UpdateReady) return;
-    if (apkInstaller case final android?) {
-      await _installApk(android, download);
-      return;
-    }
-    if (macosAppUpdate case final macos?) {
-      await _installMacosUpdate(macos, download);
-      return;
-    }
-    if (windows case final win?) {
-      final exitCode = await win.runas(
-        download.path,
-        windowsUpdateArguments(pid),
+    final ready = _state;
+    if (_isAsking || ready is! AppUpdateStateReady) return;
+    final UpdateInstall installed;
+    try {
+      // The installer's question would open behind this window.
+      await windowPort?.yieldForeground();
+      installed = await host.client.installUpdate(
+        pid: system.isDesktop ? pid : null,
       );
-      if (exitCode != null) {
+    } catch (error) {
+      _logInstallFailure(error);
+      // Another call is at it, or the update is gone.
+      if (error case CoreMethodException(kind: 'conflict')) return;
+      return _showInstallFailure(ready.tag);
+    }
+    switch (installed) {
+      case UpdateInstall.started:
         await ref.read(systemActionProvider.notifier).handleExit();
-      } else {
-        await _showUpdateFailure(
-          download.tag,
-          currentAppLocalizations.updateInstallFailed,
-        );
-      }
+      case UpdateInstall.needsPermission:
+        await _askForPermission(ready.tag);
+      case UpdateInstall.notStarted:
+        await _showInstallFailure(ready.tag);
+      case UpdateInstall.stopped || UpdateInstall.settled:
     }
   }
 
-  /// Holds [download] until it is settled. `Prompted` turns away checks,
-  /// downloads, installs and discards in the meantime.
-  Future<void> _installApk(App android, UpdateReady download) async {
-    _state = const UpdatePrompted();
-    if (!await _mayInstallApk(android, download.tag)) {
-      _state = download;
-      return;
-    }
-    var failed = false;
+  Future<void> _askForPermission(String tag) async {
+    if (_isAsking) return;
     try {
-      final status = await android.installPackage(download.path);
-      if (packageInstallAborted(status)) {
-        _state = download;
-        return;
-      }
-      failed = status != null && packageInstallFailed(status);
-    } catch (error) {
-      _logInstallFailure(error);
-      failed = true;
-    }
-    await clearUpdateDownloads();
-    _state = const UpdateIdle();
-    if (failed) {
-      await _showUpdateFailure(
-        download.tag,
-        currentAppLocalizations.updateInstallFailed,
-      );
-    }
-  }
-
-  Future<bool> _mayInstallApk(App android, String tag) async {
-    try {
-      if (await android.canRequestPackageInstalls()) return true;
-      final open = await _ask(
-        title: currentAppLocalizations.updateInstallPermissionRequired,
-        message: TextSpan(
-          text: currentAppLocalizations.updateInstallPermissionDesc,
+      final open = await _hold(
+        () => _ask(
+          title: currentAppLocalizations.updateInstallPermissionRequired,
+          message: TextSpan(
+            text: currentAppLocalizations.updateInstallPermissionDesc,
+          ),
+          confirmText: currentAppLocalizations.openSettings,
         ),
-        confirmText: currentAppLocalizations.openSettings,
       );
-      if (open != true || await android.openInstallPermissionSettings()) {
-        return false;
-      }
+      if (open != true) return;
+      if (await permissions!.openInstallSettings()) return;
     } catch (error) {
       _logInstallFailure(error);
     }
-    unawaited(
-      _showUpdateFailure(tag, currentAppLocalizations.updateInstallFailed),
-    );
-    return false;
+    await _showInstallFailure(tag);
   }
 
   void _logInstallFailure(Object error) {
@@ -350,45 +298,25 @@ class UpdateAction extends _$UpdateAction {
     );
   }
 
-  Future<void> _installMacosUpdate(
-    MacosAppUpdate macos,
-    UpdateReady download,
-  ) async {
-    try {
-      final started = await macos.install(
-        staged: download.path,
-        tag: download.tag,
-        marker: await macosInstallFailurePath,
-      );
-      if (!started) return;
-    } catch (error) {
-      _logInstallFailure(error);
+  Future<void> _showFailure(AppUpdateFailure failure) async {
+    final AppUpdateFailure(:tag, :error) = failure;
+    if (error.code == 'update_file_missing') {
+      unawaited(openReleasePage(tag));
+      dialogs.showBanner(currentAppLocalizations.updateFileMissing);
+    } else {
       await _showUpdateFailure(
-        download.tag,
-        currentAppLocalizations.updateInstallFailed,
+        tag,
+        userFacingErrorMessage(error, currentAppLocalizations),
       );
-      return;
     }
-    await ref.read(systemActionProvider.notifier).handleExit();
+    // Another download cleared it, and would be dropped itself.
+    if (ref.read(appUpdatesProvider).failure != null) {
+      await discard();
+    }
   }
 
-  /// Clears what an earlier update left behind and reports a macOS install
-  /// that could not finish after the app quit.
-  Future<void> settle() async {
-    final failure = system.isMacOS
-        ? await takeMacosInstallFailure(await macosInstallFailurePath)
-        : null;
-    await clearUpdateDownloads();
-    if (failure == null) return;
-    commonPrint.log(
-      'Update install failed: ${failure.reason}',
-      logLevel: LogLevel.warning,
-    );
-    await _showUpdateFailure(
-      failure.tag,
-      currentAppLocalizations.updateInstallFailed,
-    );
-  }
+  Future<void> _showInstallFailure(String tag) =>
+      _showUpdateFailure(tag, currentAppLocalizations.updateInstallFailed);
 
   Future<void> _showUpdateFailure(String tag, String message) async {
     final res = await _ask(
@@ -397,7 +325,7 @@ class UpdateAction extends _$UpdateAction {
       confirmText: currentAppLocalizations.goDownload,
     );
     if (res == true) {
-      _openReleasePage(tag);
+      unawaited(openReleasePage(tag));
     }
   }
 

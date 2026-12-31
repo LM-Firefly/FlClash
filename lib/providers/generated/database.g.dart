@@ -9,45 +9,6 @@ part of '../database.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(profilesStream)
-final profilesStreamProvider = ProfilesStreamProvider._();
-
-final class ProfilesStreamProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<Profile>>,
-          List<Profile>,
-          Stream<List<Profile>>
-        >
-    with $FutureModifier<List<Profile>>, $StreamProvider<List<Profile>> {
-  ProfilesStreamProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'profilesStreamProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$profilesStreamHash();
-
-  @$internal
-  @override
-  $StreamProviderElement<List<Profile>> $createElement(
-    $ProviderPointer pointer,
-  ) => $StreamProviderElement(pointer);
-
-  @override
-  Stream<List<Profile>> create(Ref ref) {
-    return profilesStream(ref);
-  }
-}
-
-String _$profilesStreamHash() => r'ea944e081294567f0f63286e95e4e66cdc650383';
-
 @ProviderFor(customGroupNames)
 final customGroupNamesProvider = CustomGroupNamesProvider._();
 
@@ -85,7 +46,7 @@ final class CustomGroupNamesProvider
   }
 }
 
-String _$customGroupNamesHash() => r'9d3d1a6b57aeee7b4cf34afd20e28336484a5de7';
+String _$customGroupNamesHash() => r'8c0bc8c96a0c9f15eaad6bb9d58f5e013a5150b8';
 
 @ProviderFor(Profiles)
 final profilesProvider = ProfilesProvider._();
@@ -119,7 +80,7 @@ final class ProfilesProvider
   }
 }
 
-String _$profilesHash() => r'0f7e5be5f04f855ed2ad3dc969e95b82eed7c2a5';
+String _$profilesHash() => r'550692fa9d29bfd039257b6afaadb8752187e1ff';
 
 abstract class _$Profiles extends $Notifier<List<Profile>> {
   List<Profile> build();
@@ -163,7 +124,7 @@ final class ScriptsProvider
   Scripts create() => Scripts();
 }
 
-String _$scriptsHash() => r'9d7a8aae00175274ee7986dc6f3f3894ab4932cf';
+String _$scriptsHash() => r'0d9c955e296d829f7382873d351e17f0d4916ab3';
 
 abstract class _$Scripts extends $StreamNotifier<List<Script>> {
   Stream<List<Script>> build();
@@ -182,6 +143,51 @@ abstract class _$Scripts extends $StreamNotifier<List<Script>> {
     return element.handleCreate(ref, build);
   }
 }
+
+/// Whether a module is on, as last found until the modules are read.
+
+@ProviderFor(shownHasModule)
+final shownHasModuleProvider = ShownHasModuleProvider._();
+
+/// Whether a module is on, as last found until the modules are read.
+
+final class ShownHasModuleProvider extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether a module is on, as last found until the modules are read.
+  ShownHasModuleProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'shownHasModuleProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$shownHasModuleHash();
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    return shownHasModule(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$shownHasModuleHash() => r'4b7d5ba9feae164a589934b41d143a7ce88b43fa';
 
 @ProviderFor(MitmModules)
 final mitmModulesProvider = MitmModulesProvider._();
@@ -207,7 +213,7 @@ final class MitmModulesProvider
   MitmModules create() => MitmModules();
 }
 
-String _$mitmModulesHash() => r'c10046dafac38d8fa738344c7de75ef57078892b';
+String _$mitmModulesHash() => r'4d2b995b3128369e2a0b1ba85eef85847fc354c5';
 
 abstract class _$MitmModules extends $StreamNotifier<List<MitmModule>> {
   Stream<List<MitmModule>> build();
@@ -252,7 +258,7 @@ final class ClashProvidersProvider
   ClashProviders create() => ClashProviders();
 }
 
-String _$clashProvidersHash() => r'00588fa9c7300d3319d97d61962e898d29497188';
+String _$clashProvidersHash() => r'40e75db4d427b52207f3469d510bcfac1f5a9edf';
 
 abstract class _$ClashProviders extends $StreamNotifier<List<ClashProvider>> {
   Stream<List<ClashProvider>> build();
@@ -297,7 +303,7 @@ final class IconSetsProvider
   IconSets create() => IconSets();
 }
 
-String _$iconSetsHash() => r'534cadf2828a6bd875403102aa835142128bfad6';
+String _$iconSetsHash() => r'c31f41fcb6f78200504b213a873b3a82bdb75260';
 
 abstract class _$IconSets extends $StreamNotifier<List<IconSet>> {
   Stream<List<IconSet>> build();
@@ -341,7 +347,7 @@ final class GlobalRulesProvider
   GlobalRules create() => GlobalRules();
 }
 
-String _$globalRulesHash() => r'44b89f90ca1499f7ea7a0344206fe16d38deeffb';
+String _$globalRulesHash() => r'5f159748b85bba5b6e2255233a8893edbbee423f';
 
 abstract class _$GlobalRules extends $StreamNotifier<List<Rule>> {
   Stream<List<Rule>> build();
@@ -411,7 +417,7 @@ final class ProfileGroupsCountProvider
 }
 
 String _$profileGroupsCountHash() =>
-    r'c82d409c32b5467619c51bba28b2066b6ea09c59';
+    r'9a5b5969aca2872230f17ae7f9f9165fef0f5c83';
 
 final class ProfileGroupsCountFamily extends $Family
     with $FunctionalFamilyOverride<Stream<int>, int> {
@@ -476,7 +482,7 @@ final class ProfileRulesProvider
   }
 }
 
-String _$profileRulesHash() => r'f13b77c76b86f66a99953b2854024acf33454f7b';
+String _$profileRulesHash() => r'a8ab0ca16e22b2e8916cba6fdc91d697496eb598';
 
 /// What the standard extension adds to a profile, or a custom profile's rules.
 
@@ -571,7 +577,7 @@ final class ProxyGroupsProvider
   }
 }
 
-String _$proxyGroupsHash() => r'06c102cc212c13fce70b2e19d51250b230e9e54e';
+String _$proxyGroupsHash() => r'e237f8b5722a117f01b1a06ac92075d7bdcf6f0d';
 
 final class ProxyGroupsFamily extends $Family
     with
@@ -644,7 +650,7 @@ final class CustomProxiesProvider
   CustomProxies create() => CustomProxies();
 }
 
-String _$customProxiesHash() => r'0bdcc748c64b67914741a6db78536296cadd9f84';
+String _$customProxiesHash() => r'27330fae676ff567f59d96548984bba73775924d';
 
 abstract class _$CustomProxies extends $StreamNotifier<List<CustomProxy>> {
   Stream<List<CustomProxy>> build();
@@ -706,7 +712,7 @@ final class ProxyDialersProvider
   }
 }
 
-String _$proxyDialersHash() => r'ac852d78257e7fd6a4203a9e41904b2f63a9a19f';
+String _$proxyDialersHash() => r'77028065ecb29a1a3a6e8ae9a7c1946acad1aeb8';
 
 final class ProxyDialersFamily extends $Family
     with
@@ -798,7 +804,7 @@ final class ProfileDisabledRuleIdsProvider
 }
 
 String _$profileDisabledRuleIdsHash() =>
-    r'2139a32175cef8468d940a4c3075ee61b212b2cf';
+    r'395a1bca21277ad0cc1591130d4524195d41646c';
 
 final class ProfileDisabledRuleIdsFamily extends $Family
     with

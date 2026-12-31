@@ -15,8 +15,8 @@ int _nextRunTime(int? shown, Duration elapsed) {
   return (next - elapsed.inMilliseconds).abs() > 1000 ? rounded : next;
 }
 
-class SetupRuntimeTicker {
-  SetupRuntimeTicker({
+class RunTicker {
+  RunTicker({
     required this.onFeedChanged,
     required this.readRunTime,
     required this.writeRunTime,
@@ -30,36 +30,23 @@ class SetupRuntimeTicker {
   DateTime? _startTime;
   DateTime? _movedAt;
 
-  DateTime? get startTime => _startTime;
-
-  void restoreStartTime(DateTime? value) {
-    _startTime = value;
-    _movedAt = null;
-  }
-
-  void setRunning(bool running, {required TrafficFeed Function() feed}) {
+  /// [startedAt] is null while nothing runs.
+  void follow(DateTime? startedAt, {required bool visible}) {
     stop();
-    if (!running) {
-      _startTime = null;
-      onFeedChanged(TrafficFeed.off);
-      _updateRunTime();
-      return;
-    }
-    _startTime ??= clock.now();
+    _startTime = startedAt;
+    _movedAt = null;
     _updateRunTime();
-    sync(feed());
+    sync(visible: visible);
   }
 
-  void sync(TrafficFeed feed) {
-    onFeedChanged(feed);
-    if (feed != TrafficFeed.everySecond) {
+  void sync({required bool visible}) {
+    final ticks = visible && _startTime != null;
+    onFeedChanged(ticks ? TrafficFeed.everySecond : TrafficFeed.off);
+    if (!ticks) {
       stop();
-      return;
+    } else if (_timer == null) {
+      _tickOnItsOwn();
     }
-    if (_timer != null) {
-      return;
-    }
-    _tickOnItsOwn();
   }
 
   void _tickOnItsOwn() {

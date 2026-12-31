@@ -41,7 +41,7 @@ final class AppSettingProvider
   }
 }
 
-String _$appSettingHash() => r'520a3125e1d0baca1fb65abb2110ad4419f8b2d9';
+String _$appSettingHash() => r'578db1b618773798d4a21bed831c7d5dee7e239e';
 
 abstract class _$AppSetting extends $Notifier<AppSettingProps> {
   AppSettingProps build();
@@ -93,7 +93,7 @@ final class WindowSettingProvider
   }
 }
 
-String _$windowSettingHash() => r'b466fe4c113bb896939b5f0c96795cb09dd2759a';
+String _$windowSettingHash() => r'46e9c06a908692c14c7fc9a7380cd6c07c4e7b2d';
 
 abstract class _$WindowSetting extends $Notifier<WindowProps> {
   WindowProps build();
@@ -144,7 +144,7 @@ final class VpnSettingProvider extends $NotifierProvider<VpnSetting, VpnProps> {
   }
 }
 
-String _$vpnSettingHash() => r'dd0ff8720c2c4f22fc973305de8c87bcbee4536e';
+String _$vpnSettingHash() => r'00af7f7fbacc3b67a6b5ec492c163a7eed6c4627';
 
 abstract class _$VpnSetting extends $Notifier<VpnProps> {
   VpnProps build();
@@ -196,7 +196,7 @@ final class NetworkSettingProvider
   }
 }
 
-String _$networkSettingHash() => r'fa204b5ad21bc3e73c07aa6989f68c288ca20aaf';
+String _$networkSettingHash() => r'5ee2f425843d2cd6addbbb5f97d0b7b0b7cdf636';
 
 abstract class _$NetworkSetting extends $Notifier<NetworkProps> {
   NetworkProps build();
@@ -248,7 +248,7 @@ final class TailscaleSettingProvider
   }
 }
 
-String _$tailscaleSettingHash() => r'fa77d5ca833e50c8614f8f29f689560ac210106f';
+String _$tailscaleSettingHash() => r'b4060bd4bc32db0b1a773881f001c40c4e694e07';
 
 abstract class _$TailscaleSetting extends $Notifier<Tailscale> {
   Tailscale build();
@@ -261,6 +261,57 @@ abstract class _$TailscaleSetting extends $Notifier<Tailscale> {
             as $ClassProviderElement<
               AnyNotifier<Tailscale, Tailscale>,
               Tailscale,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+@ProviderFor(McpSetting)
+final mcpSettingProvider = McpSettingProvider._();
+
+final class McpSettingProvider extends $NotifierProvider<McpSetting, Mcp> {
+  McpSettingProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'mcpSettingProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$mcpSettingHash();
+
+  @$internal
+  @override
+  McpSetting create() => McpSetting();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Mcp value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Mcp>(value),
+    );
+  }
+}
+
+String _$mcpSettingHash() => r'713afeabb098c02a36b61ad32369b66a14f6b14b';
+
+abstract class _$McpSetting extends $Notifier<Mcp> {
+  Mcp build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<Mcp, Mcp>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Mcp, Mcp>,
+              Mcp,
               Object?,
               Object?
             >;
@@ -300,7 +351,7 @@ final class ThemeSettingProvider
   }
 }
 
-String _$themeSettingHash() => r'47c656bdac6ea1320d54c4599ce1fde993e989a1';
+String _$themeSettingHash() => r'b70a816721aec242277b5da8687ba532a50b25b2';
 
 abstract class _$ThemeSetting extends $Notifier<ThemeProps> {
   ThemeProps build();
@@ -352,7 +403,7 @@ final class CurrentProfileIdProvider
   }
 }
 
-String _$currentProfileIdHash() => r'98ff7a3a0b8ed420d086993839f4d629df7590a6';
+String _$currentProfileIdHash() => r'26f7aea0b88d49132eb6c1744e2b4f37972d6cbf';
 
 abstract class _$CurrentProfileId extends $Notifier<int?> {
   int? build();
@@ -404,7 +455,7 @@ final class DavSettingProvider
   }
 }
 
-String _$davSettingHash() => r'5c85725b0d988c8f44ef6ba373953e551e09e857';
+String _$davSettingHash() => r'd78d11d139e430d3c0997c5dcc2013e0fe9596c6';
 
 abstract class _$DavSetting extends $Notifier<DAVProps?> {
   DAVProps? build();
@@ -456,7 +507,7 @@ final class HotKeyActionsProvider
   }
 }
 
-String _$hotKeyActionsHash() => r'5512b83196646a49fa7307282315d9dccc658dc8';
+String _$hotKeyActionsHash() => r'5aa3964f921eafbf79171ca72a6ef8834dcd4012';
 
 abstract class _$HotKeyActions extends $Notifier<List<HotKeyAction>> {
   List<HotKeyAction> build();
@@ -509,7 +560,7 @@ final class ProxiesStyleSettingProvider
 }
 
 String _$proxiesStyleSettingHash() =>
-    r'af5e94bbe4145170f8a8c4771830b115a89e8c3c';
+    r'd1dc88f0683b69228c6a9c52221288df91723002';
 
 abstract class _$ProxiesStyleSetting extends $Notifier<ProxiesStyleProps> {
   ProxiesStyleProps build();
@@ -561,7 +612,7 @@ final class _PatchClashConfigProvider
   }
 }
 
-String _$_patchClashConfigHash() => r'e9aa4d9fc05a451921a756e5246c5947e8b5b820';
+String _$_patchClashConfigHash() => r'4cb8b5a961c87ea8cf38fcb5304ebc0c0edbce4d';
 
 abstract class _$PatchClashConfig extends $Notifier<PatchClashConfig> {
   PatchClashConfig build();
@@ -581,94 +632,54 @@ abstract class _$PatchClashConfig extends $Notifier<PatchClashConfig> {
   }
 }
 
-@ProviderFor(ExcludeSSIDs)
-final excludeSSIDsProvider = ExcludeSSIDsProvider._();
+@ProviderFor(OnDemandSetting)
+final onDemandSettingProvider = OnDemandSettingProvider._();
 
-final class ExcludeSSIDsProvider
-    extends $NotifierProvider<ExcludeSSIDs, List<String>> {
-  ExcludeSSIDsProvider._()
+final class OnDemandSettingProvider
+    extends $NotifierProvider<OnDemandSetting, OnDemand> {
+  OnDemandSettingProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'excludeSSIDsProvider',
+        name: r'onDemandSettingProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$excludeSSIDsHash();
+  String debugGetCreateSourceHash() => _$onDemandSettingHash();
 
   @$internal
   @override
-  ExcludeSSIDs create() => ExcludeSSIDs();
+  OnDemandSetting create() => OnDemandSetting();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(List<String> value) {
+  Override overrideWithValue(OnDemand value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<List<String>>(value),
+      providerOverride: $SyncValueProvider<OnDemand>(value),
     );
   }
 }
 
-String _$excludeSSIDsHash() => r'a67805c76b58d19da1656783f4514111d6bf4e35';
+String _$onDemandSettingHash() => r'd5316c4393d63f20717a948d0ec75b66bbc0178a';
 
-abstract class _$ExcludeSSIDs extends $Notifier<List<String>> {
-  List<String> build();
+abstract class _$OnDemandSetting extends $Notifier<OnDemand> {
+  OnDemand build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<List<String>, List<String>>;
+    final ref = this.ref as $Ref<OnDemand, OnDemand>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<List<String>, List<String>>,
-              List<String>,
+              AnyNotifier<OnDemand, OnDemand>,
+              OnDemand,
               Object?,
               Object?
             >;
     return element.handleCreate(ref, build);
   }
 }
-
-@ProviderFor(_config)
-final configProvider = _ConfigProvider._();
-
-final class _ConfigProvider extends $FunctionalProvider<Config, Config, Config>
-    with $Provider<Config> {
-  _ConfigProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'configProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$_configHash();
-
-  @$internal
-  @override
-  $ProviderElement<Config> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  Config create(Ref ref) {
-    return _config(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(Config value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<Config>(value),
-    );
-  }
-}
-
-String _$_configHash() => r'15f62bf2f5e63bbb3084c74dd944b96bf0eb4aa7';

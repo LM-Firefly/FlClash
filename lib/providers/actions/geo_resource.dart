@@ -6,14 +6,13 @@ class GeoResourceAction extends _$GeoResourceAction {
   final _manualUpdates = <GeoResource, bool>{};
   final _operations = <GeoResource, int>{};
 
-  CoreController get _core => ref.read(coreHandlerProvider);
-
   @override
   void build() {
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
         _manualUpdates.clear();
         _operations.clear();
+        ref.read(geoFailuresProvider.notifier).clearAll();
       }
     });
   }
@@ -23,7 +22,7 @@ class GeoResourceAction extends _$GeoResourceAction {
       geoResource,
       () => ref
           .read(updatingKeysProvider.notifier)
-          .start(geoResource.updatingKey, scope: UpdatingScope.core),
+          .start(geoResource.updatingKey),
     );
   }
 
@@ -43,16 +42,13 @@ class GeoResourceAction extends _$GeoResourceAction {
   /// callers that need it watch [isUpdatingProvider] for the key to clear.
   /// A request the Core turns down leaves an update already running as it
   /// was.
-  Future<void> updateGeoResource(
-    GeoResource geoResource, {
-    bool announceSuccess = true,
-  }) async {
+  Future<void> updateGeoResource(GeoResource geoResource) async {
     final running = _operations.containsKey(geoResource);
     final previous = _manualUpdates[geoResource];
-    _manualUpdates[geoResource] = announceSuccess;
+    _manualUpdates[geoResource] = true;
     final operation = _startUpdating(geoResource);
     try {
-      await _core.api.updateGeo(geoResource.name);
+      await host.client.updateResource(ResourceGeo(id: geoResource.name));
     } catch (_) {
       if (previous != null) {
         _manualUpdates[geoResource] = previous;
@@ -66,6 +62,30 @@ class GeoResourceAction extends _$GeoResourceAction {
     }
   }
 
+  /// Runs [updates], whose geo files end without a word unless one fails.
+  Future<List<UpdateFailure>> quietly(
+    Future<List<UpdateFailure>> Function() updates,
+  ) async {
+    final expected = {
+      for (final geoResource in GeoResource.values)
+        if (!_manualUpdates.containsKey(geoResource))
+          geoResource.updatingKey: geoResource,
+    };
+    _manualUpdates.addAll({
+      for (final geoResource in expected.values) geoResource: false,
+    });
+    var refused = expected.keys;
+    try {
+      final failures = await updates();
+      refused = [for (final failure in failures) failure.item];
+      return failures;
+    } finally {
+      for (final key in refused) {
+        _manualUpdates.remove(expected[key]);
+      }
+    }
+  }
+
   /// A fetch the Core cut short for a newer config or its shutdown ends
   /// without a banner: nothing failed that the user could act on.
   void handleCoreUpdate(String geoType, ResourcePhase phase, String error) {
@@ -74,6 +94,12 @@ class GeoResourceAction extends _$GeoResourceAction {
     final announceSuccess = updating
         ? null
         : _manualUpdates.remove(geoResource);
+    final failures = ref.read(geoFailuresProvider.notifier);
+    if (phase == ResourcePhase.failed && error != resourceSuperseded) {
+      failures.put(geoResource, error);
+    } else {
+      failures.clear(geoResource);
+    }
     if (phase == ResourcePhase.failed) {
       if (announceSuccess != null && error != resourceSuperseded) {
         dialogs.showBanner(error, level: BannerLevel.error);

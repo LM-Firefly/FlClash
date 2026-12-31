@@ -1,5 +1,21 @@
 part of '../state.dart';
 
+/// Whether the bar holds the requests page: while HTTP is captured, and once
+/// a phone turns that off on the page itself, until the page is left.
+@riverpod
+class RequestsInBar extends _$RequestsInBar {
+  @override
+  bool build() {
+    final capturing = ref.watch(
+      patchClashConfigProvider.select((state) => state.mitm.capturesHttp),
+    );
+    return capturing ||
+        ((stateOrNull ?? false) &&
+            ref.watch(isMobileViewProvider) &&
+            ref.watch(currentPageLabelProvider) == PageLabel.requests);
+  }
+}
+
 @riverpod
 NavigationItemsState navigationItemsState(Ref ref) {
   final openLogs = ref.watch(
@@ -8,7 +24,7 @@ NavigationItemsState navigationItemsState(Ref ref) {
   final trafficStatistics = ref.watch(
     appSettingProvider.select((state) => state.trafficStatistics),
   );
-  final isInit = ref.watch(initProvider);
+  final isKnown = ref.watch(groupsKnownProvider);
   final hasProfiles = ref.watch(
     profilesProvider.select((state) => state.isNotEmpty),
   );
@@ -18,15 +34,18 @@ NavigationItemsState navigationItemsState(Ref ref) {
   final hasGroups = ref.watch(
     groupsProvider.select((groups) => _shownGroups(mode, groups).isNotEmpty),
   );
-  final capturing = ref.watch(
-    patchClashConfigProvider.select((state) => state.mitm.capturesHttp),
+  final hasFailed = ref.watch(
+    groupsFailureProvider.select((failure) => failure != null),
   );
+  final requestsInBar = ref.watch(requestsInBarProvider);
   return NavigationItemsState(
     value:
         navigationPort?.getItems(
           openLogs: openLogs,
-          hasProxies: isInit ? hasGroups : mode != Mode.direct && hasProfiles,
-          capturing: capturing,
+          hasProxies: isKnown && !hasFailed
+              ? hasGroups
+              : mode != Mode.direct && hasProfiles,
+          capturing: requestsInBar,
           trafficStatistics: trafficStatistics,
         ) ??
         const [],
@@ -121,14 +140,6 @@ NavigationState navigationState(Ref ref) {
     locale: locale,
     currentIndex: currentIndex,
   );
-}
-
-@riverpod
-DashboardState dashboardState(Ref ref) {
-  final dashboardWidgets = ref.watch(
-    appSettingProvider.select((state) => state.dashboardWidgets),
-  );
-  return DashboardState(dashboardWidgets: dashboardWidgets);
 }
 
 @riverpod

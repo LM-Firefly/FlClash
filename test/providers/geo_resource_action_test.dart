@@ -10,10 +10,10 @@ import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 
 import '../helpers/core_mocks.dart';
 import '../helpers/glyph_finders.dart';
+import '../helpers/host.dart';
 import '../helpers/test_app.dart';
 
 Future<ProviderContainer> _pumpGeoResourceAction(
@@ -41,7 +41,7 @@ Future<ProviderContainer> _pumpGeoResourceAction(
 }
 
 void main() {
-  testWidgets('passive updates change progress without surfacing messages', (
+  hostWidgets('passive updates change progress without surfacing messages', (
     tester,
   ) async {
     final mocks = coreMocks();
@@ -67,9 +67,31 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a manually skipped update is shown as info', (tester) async {
+  testWidgets('a failure is kept until another download or the Core goes', (
+    tester,
+  ) async {
     final mocks = coreMocks();
-    when(() => mocks.api.updateGeo('MMDB')).thenAnswer((_) async {});
+    final container = await _pumpGeoResourceAction(tester, mocks.controller);
+    final status = container.read(coreStatusProvider.notifier);
+    status.value = CoreStatus.connected;
+    final action = container.read(geoResourceActionProvider.notifier);
+    Map<GeoResource, String> failures() => container.read(geoFailuresProvider);
+
+    action.handleCoreUpdate('ASN', ResourcePhase.failed, 'refused');
+    expect(failures(), {GeoResource.ASN: 'refused'});
+    action.handleCoreUpdate('ASN', ResourcePhase.updating, '');
+    expect(failures(), isEmpty);
+
+    action.handleCoreUpdate('ASN', ResourcePhase.failed, 'refused');
+    status.value = CoreStatus.disconnected;
+    await tester.pump();
+    expect(failures(), isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  hostWidgets('a manually skipped update is shown as info', (tester) async {
+    final mocks = coreMocks();
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     final action = container.read(geoResourceActionProvider.notifier);
     final key = GeoResource.MMDB.updatingKey;
@@ -92,11 +114,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a manual update cut short by a newer config shows nothing', (
+  hostWidgets('a manual update cut short by a newer config shows nothing', (
     tester,
   ) async {
     final mocks = coreMocks();
-    when(() => mocks.api.updateGeo('MMDB')).thenAnswer((_) async {});
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     final action = container.read(geoResourceActionProvider.notifier);
     final key = GeoResource.MMDB.updatingKey;
@@ -111,14 +132,13 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a rejected manual request clears progress', (tester) async {
+  hostWidgets('a rejected manual request clears progress', (tester) async {
     final mocks = coreMocks();
-    when(() => mocks.api.updateGeo('MMDB')).thenAnswer(
-      (_) async => throw const CoreMethodException(
-        code: 'rejected',
-        message: 'unknown geo resource',
-      ),
-    );
+    widgetStore.run.answers['resources.update'] = (_) =>
+        throw const CoreMethodException(
+          code: 'rejected',
+          message: 'unknown geo resource',
+        );
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     final action = container.read(geoResourceActionProvider.notifier);
     final key = GeoResource.MMDB.updatingKey;
@@ -139,9 +159,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a repeated manual request stays one operation', (tester) async {
+  hostWidgets('a repeated manual request stays one operation', (tester) async {
     final mocks = coreMocks();
-    when(() => mocks.api.updateGeo('MMDB')).thenAnswer((_) async {});
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     final action = container.read(geoResourceActionProvider.notifier);
     final key = GeoResource.MMDB.updatingKey;
@@ -160,26 +179,27 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a request the Core turns down leaves a running update be', (
+  hostWidgets('a request the Core turns down leaves a running update be', (
     tester,
   ) async {
     final mocks = coreMocks();
     var requests = 0;
-    when(() => mocks.api.updateGeo('MMDB')).thenAnswer((_) async {
+    widgetStore.run.answers['resources.update'] = (_) {
       if (requests++ > 0) {
         throw const CoreMethodException(
           code: 'rejected',
-          message: 'geo update already in progress',
+          message: 'geo update refused',
         );
       }
-    });
+      return null;
+    };
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     final action = container.read(geoResourceActionProvider.notifier);
     final key = GeoResource.MMDB.updatingKey;
 
     await action.updateGeoResource(GeoResource.MMDB);
     await expectLater(
-      action.updateGeoResource(GeoResource.MMDB, announceSuccess: false),
+      action.updateGeoResource(GeoResource.MMDB),
       throwsA(isA<CoreMethodException>()),
     );
 
@@ -197,11 +217,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a core disconnect drops the pending geo operation', (
+  hostWidgets('a core disconnect drops the pending geo operation', (
     tester,
   ) async {
     final mocks = coreMocks();
-    when(() => mocks.api.updateGeo('MMDB')).thenAnswer((_) async {});
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     final action = container.read(geoResourceActionProvider.notifier);
@@ -224,11 +243,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('the stale sweep preserves late manual completion', (
+  hostWidgets('the stale sweep preserves late manual completion', (
     tester,
   ) async {
     final mocks = coreMocks();
-    when(() => mocks.api.updateGeo('MMDB')).thenAnswer((_) async {});
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     container.read(updatingActionProvider.notifier);
     final action = container.read(geoResourceActionProvider.notifier);
@@ -250,11 +268,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a manual update failure is surfaced as an error', (
+  hostWidgets('a manual update failure is surfaced as an error', (
     tester,
   ) async {
     final mocks = coreMocks();
-    when(() => mocks.api.updateGeo('MMDB')).thenAnswer((_) async {});
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     final action = container.read(geoResourceActionProvider.notifier);
 
@@ -277,17 +294,15 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('an update that announces no success still reports failure', (
+  hostWidgets('an update that announces no success still reports failure', (
     tester,
   ) async {
     final mocks = coreMocks();
-    when(() => mocks.api.updateGeo(any())).thenAnswer((_) async {});
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     final action = container.read(geoResourceActionProvider.notifier);
     final key = GeoResource.MMDB.updatingKey;
 
-    await action.updateGeoResource(GeoResource.MMDB, announceSuccess: false);
-    await action.updateGeoResource(GeoResource.ASN, announceSuccess: false);
+    await action.quietly(() async => []);
     action.handleCoreUpdate('MMDB', ResourcePhase.updated, '');
     action.handleCoreUpdate('ASN', ResourcePhase.failed, 'download failed');
     await tester.pump();
@@ -302,11 +317,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('leaving the connected Core clears manual feedback', (
+  hostWidgets('leaving the connected Core clears manual feedback', (
     tester,
   ) async {
     final mocks = coreMocks();
-    when(() => mocks.api.updateGeo('MMDB')).thenAnswer((_) async {});
     final container = await _pumpGeoResourceAction(tester, mocks.controller);
     container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     final action = container.read(geoResourceActionProvider.notifier);

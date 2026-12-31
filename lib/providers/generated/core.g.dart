@@ -48,18 +48,54 @@ final class CoreHandlerProvider
   }
 }
 
-String _$coreHandlerHash() => r'c26c73c4332f83048a4a57b8c2e98da27edce88f';
+String _$coreHandlerHash() => r'dbe70e1b418286fd5eb3b262359634d30fba3f67';
 
-/// Whether the Core runs in its own process rather than inside the app.
+@ProviderFor(coreHosting)
+final coreHostingProvider = CoreHostingProvider._();
+
+final class CoreHostingProvider
+    extends $FunctionalProvider<CoreHosting, CoreHosting, CoreHosting>
+    with $Provider<CoreHosting> {
+  CoreHostingProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'coreHostingProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$coreHostingHash();
+
+  @$internal
+  @override
+  $ProviderElement<CoreHosting> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  CoreHosting create(Ref ref) {
+    return coreHosting(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(CoreHosting value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<CoreHosting>(value),
+    );
+  }
+}
+
+String _$coreHostingHash() => r'df015ccf9b5f2377f4c2a8ebe6b9ba0315f6df6a';
 
 @ProviderFor(separateCore)
 final separateCoreProvider = SeparateCoreProvider._();
 
-/// Whether the Core runs in its own process rather than inside the app.
-
 final class SeparateCoreProvider extends $FunctionalProvider<bool, bool, bool>
     with $Provider<bool> {
-  /// Whether the Core runs in its own process rather than inside the app.
   SeparateCoreProvider._()
     : super(
         from: null,
@@ -93,7 +129,7 @@ final class SeparateCoreProvider extends $FunctionalProvider<bool, bool, bool>
   }
 }
 
-String _$separateCoreHash() => r'7565115dec1ccdb657fe2dc7e25bb28b9ff9631f';
+String _$separateCoreHash() => r'c57e172a7717a0365f3b71f3dc02ed24afb77014';
 
 /// Kept apart from the state it feeds: the Core's stream moves it, and the
 /// pages that show connections read it on their own cadence.
@@ -143,47 +179,6 @@ final class ConnectionBookProvider
 }
 
 String _$connectionBookHash() => r'c084bac9d322cdd66b3e543b5a1766025705398c';
-
-@ProviderFor(coreStateSync)
-final coreStateSyncProvider = CoreStateSyncProvider._();
-
-final class CoreStateSyncProvider
-    extends $FunctionalProvider<CoreStateSync, CoreStateSync, CoreStateSync>
-    with $Provider<CoreStateSync> {
-  CoreStateSyncProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'coreStateSyncProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$coreStateSyncHash();
-
-  @$internal
-  @override
-  $ProviderElement<CoreStateSync> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  CoreStateSync create(Ref ref) {
-    return coreStateSync(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(CoreStateSync value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<CoreStateSync>(value),
-    );
-  }
-}
-
-String _$coreStateSyncHash() => r'30a64c8adb4793928b90822af2fdde0bf69b631d';
 
 @ProviderFor(proxyWorker)
 final proxyWorkerProvider = ProxyWorkerProvider._();

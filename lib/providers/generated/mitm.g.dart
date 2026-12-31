@@ -8,6 +8,62 @@ part of '../mitm.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Whether the running Core may still sign with a CA that was replaced.
+
+@ProviderFor(MitmRunStale)
+final mitmRunStaleProvider = MitmRunStaleProvider._();
+
+/// Whether the running Core may still sign with a CA that was replaced.
+final class MitmRunStaleProvider extends $NotifierProvider<MitmRunStale, bool> {
+  /// Whether the running Core may still sign with a CA that was replaced.
+  MitmRunStaleProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'mitmRunStaleProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$mitmRunStaleHash();
+
+  @$internal
+  @override
+  MitmRunStale create() => MitmRunStale();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$mitmRunStaleHash() => r'e27afea3c8e3415d2ef7c8dcffca679a0217efd3';
+
+/// Whether the running Core may still sign with a CA that was replaced.
+
+abstract class _$MitmRunStale extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
 
 @ProviderFor(MitmCa)
 final mitmCaProvider = MitmCaProvider._();
@@ -33,7 +89,7 @@ final class MitmCaProvider
   MitmCa create() => MitmCa();
 }
 
-String _$mitmCaHash() => r'b9eb891bad648d39542a4fbb520ebabad8a02267';
+String _$mitmCaHash() => r'6b6b57b4db9615e69e9665a1f42e8d5e80d94768';
 
 abstract class _$MitmCa extends $AsyncNotifier<MitmCertificate?> {
   FutureOr<MitmCertificate?> build();
@@ -94,20 +150,20 @@ final class MitmTrustStoreProvider
   }
 }
 
-String _$mitmTrustStoreHash() => r'a078a332cb6f2c8fb0599287b2cc820f89c326b7';
+String _$mitmTrustStoreHash() => r'5e461a57cef1bf7d69e10e80aae59d7f69c12104';
 
-/// Whether this device trusts the CA. A check records the CA it found
-/// trusted, which is the one the Core decrypts HTTPS with.
+/// Whether this device trusts the CA. The host records the one found trusted,
+/// which the Core decrypts HTTPS with; on a computer it also looks by itself.
 
 @ProviderFor(MitmTrustState)
 final mitmTrustStateProvider = MitmTrustStateProvider._();
 
-/// Whether this device trusts the CA. A check records the CA it found
-/// trusted, which is the one the Core decrypts HTTPS with.
+/// Whether this device trusts the CA. The host records the one found trusted,
+/// which the Core decrypts HTTPS with; on a computer it also looks by itself.
 final class MitmTrustStateProvider
     extends $AsyncNotifierProvider<MitmTrustState, MitmTrustCheck> {
-  /// Whether this device trusts the CA. A check records the CA it found
-  /// trusted, which is the one the Core decrypts HTTPS with.
+  /// Whether this device trusts the CA. The host records the one found trusted,
+  /// which the Core decrypts HTTPS with; on a computer it also looks by itself.
   MitmTrustStateProvider._()
     : super(
         from: null,
@@ -127,10 +183,10 @@ final class MitmTrustStateProvider
   MitmTrustState create() => MitmTrustState();
 }
 
-String _$mitmTrustStateHash() => r'd41588f155c00b9ab68e160a1d6f87f537e06b94';
+String _$mitmTrustStateHash() => r'15cf9381c33aefed38d80409b23386e3c9b904fd';
 
-/// Whether this device trusts the CA. A check records the CA it found
-/// trusted, which is the one the Core decrypts HTTPS with.
+/// Whether this device trusts the CA. The host records the one found trusted,
+/// which the Core decrypts HTTPS with; on a computer it also looks by itself.
 
 abstract class _$MitmTrustState extends $AsyncNotifier<MitmTrustCheck> {
   FutureOr<MitmTrustCheck> build();
@@ -213,7 +269,7 @@ final class MitmExchangesProvider
   }
 }
 
-String _$mitmExchangesHash() => r'29d7ebbce5c3b52f39882628005b995c5e9bd737';
+String _$mitmExchangesHash() => r'9fa04195845f49ecfee8dd9bd7ff67411441b4cd';
 
 /// Fetched again while shown, until the connection has closed and none of its
 /// requests is pending.
@@ -294,7 +350,7 @@ final class MitmExchangeProvider
   }
 }
 
-String _$mitmExchangeHash() => r'4db9f9893ab5587c0c3400e28200349900a5db90';
+String _$mitmExchangeHash() => r'eec7c4a08e591c67c6aca1fcdff94730e9573fd3';
 
 final class MitmExchangeFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<MitmExchange?>, int> {
@@ -375,7 +431,7 @@ final class MitmBodyProvider
   }
 }
 
-String _$mitmBodyHash() => r'e64fd6edd90479902b345749f20febe1d47cd54a';
+String _$mitmBodyHash() => r'3245c03f83f27a03474166a844fae97048cc423c';
 
 final class MitmBodyFamily extends $Family
     with
@@ -609,7 +665,7 @@ final class EnabledMitmModulesProvider
 }
 
 String _$enabledMitmModulesHash() =>
-    r'32dd685bcb4669d943d05013d82c4035feaa050f';
+    r'c31ce98df5e7062f04108bcc2e7b19d09b05d5f5';
 
 @ProviderFor(mitmModuleNetworkChanges)
 final mitmModuleNetworkChangesProvider = MitmModuleNetworkChangesFamily._();
@@ -670,7 +726,7 @@ final class MitmModuleNetworkChangesProvider
 }
 
 String _$mitmModuleNetworkChangesHash() =>
-    r'e990132f63724db85416fc285457943fd3a5c793';
+    r'582aef99792400693f0866abdfb00e37054010bd';
 
 final class MitmModuleNetworkChangesFamily extends $Family
     with
@@ -738,45 +794,6 @@ final class MitmTakeoverProvider
 
 String _$mitmTakeoverHash() => r'b9bba6d95664184d5baaeb0725aafb1515de5d0f';
 
-@ProviderFor(mitmModuleNetwork)
-final mitmModuleNetworkProvider = MitmModuleNetworkProvider._();
-
-final class MitmModuleNetworkProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<MitmNetwork>,
-          MitmNetwork,
-          FutureOr<MitmNetwork>
-        >
-    with $FutureModifier<MitmNetwork>, $FutureProvider<MitmNetwork> {
-  MitmModuleNetworkProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'mitmModuleNetworkProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$mitmModuleNetworkHash();
-
-  @$internal
-  @override
-  $FutureProviderElement<MitmNetwork> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<MitmNetwork> create(Ref ref) {
-    return mitmModuleNetwork(ref);
-  }
-}
-
-String _$mitmModuleNetworkHash() => r'6570112fcf67889f9233758d80f014ae4eb2af07';
-
 /// The modules in force by the names the profile gives them.
 
 @ProviderFor(mitmModuleStatus)
@@ -823,6 +840,53 @@ final class MitmModuleStatusProvider
 
 String _$mitmModuleStatusHash() => r'4b75d9de6976e99581aa478141e28d8cc2bf359e';
 
+/// Whether a Core is there to read modules.
+
+@ProviderFor(mitmModulesReadable)
+final mitmModulesReadableProvider = MitmModulesReadableProvider._();
+
+/// Whether a Core is there to read modules.
+
+final class MitmModulesReadableProvider
+    extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether a Core is there to read modules.
+  MitmModulesReadableProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'mitmModulesReadableProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$mitmModulesReadableHash();
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    return mitmModulesReadable(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$mitmModulesReadableHash() =>
+    r'cff428b21599d93e4a2033db4e390105ec37a3dc';
+
 /// Null while the module's file is not on disk.
 
 @ProviderFor(MitmModuleContent)
@@ -868,7 +932,7 @@ final class MitmModuleContentProvider
   }
 }
 
-String _$mitmModuleContentHash() => r'89792450506f1d73141c653867abc37452e5aac4';
+String _$mitmModuleContentHash() => r'409c872b9bfb460d9a5248465c9d3827ff299e2f';
 
 /// Null while the module's file is not on disk.
 

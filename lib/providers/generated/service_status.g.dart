@@ -13,11 +13,7 @@ part of '../service_status.dart';
 final serviceStatusProvider = ServiceStatusProvider._();
 
 final class ServiceStatusProvider
-    extends
-        $NotifierProvider<
-          ServiceStatus,
-          RoutedProbeState<ServiceTarget, ServiceCheck>
-        > {
+    extends $NotifierProvider<ServiceStatus, Map<String, ServiceEntry>> {
   ServiceStatusProvider._()
     : super(
         from: null,
@@ -37,41 +33,28 @@ final class ServiceStatusProvider
   ServiceStatus create() => ServiceStatus();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(
-    RoutedProbeState<ServiceTarget, ServiceCheck> value,
-  ) {
+  Override overrideWithValue(Map<String, ServiceEntry> value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride:
-          $SyncValueProvider<RoutedProbeState<ServiceTarget, ServiceCheck>>(
-            value,
-          ),
+      providerOverride: $SyncValueProvider<Map<String, ServiceEntry>>(value),
     );
   }
 }
 
-String _$serviceStatusHash() => r'f8be67338c143411a401affb6a5812cfb56ab769';
+String _$serviceStatusHash() => r'd5e63f4ab9f21a5872fafd7b4539ebee80873c37';
 
-abstract class _$ServiceStatus
-    extends $Notifier<RoutedProbeState<ServiceTarget, ServiceCheck>> {
-  RoutedProbeState<ServiceTarget, ServiceCheck> build();
+abstract class _$ServiceStatus extends $Notifier<Map<String, ServiceEntry>> {
+  Map<String, ServiceEntry> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
     final ref =
-        this.ref
-            as $Ref<
-              RoutedProbeState<ServiceTarget, ServiceCheck>,
-              RoutedProbeState<ServiceTarget, ServiceCheck>
-            >;
+        this.ref as $Ref<Map<String, ServiceEntry>, Map<String, ServiceEntry>>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<
-                RoutedProbeState<ServiceTarget, ServiceCheck>,
-                RoutedProbeState<ServiceTarget, ServiceCheck>
-              >,
-              RoutedProbeState<ServiceTarget, ServiceCheck>,
+              AnyNotifier<Map<String, ServiceEntry>, Map<String, ServiceEntry>>,
+              Map<String, ServiceEntry>,
               Object?,
               Object?
             >;
