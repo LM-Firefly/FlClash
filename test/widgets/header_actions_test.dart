@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -42,6 +44,42 @@ Future<void> _pumpHeader(WidgetTester tester, Widget header) async {
 }
 
 void main() {
+  testWidgets('an info header action hovers around its glyph and keeps its '
+      'full tap target', (tester) async {
+    var pressed = 0;
+    await _pumpHeader(
+      tester,
+      InfoHeader(
+        info: const Info(label: 'Theme color', glyph: AppGlyphs.palette),
+        actions: [
+          IconButtonData(
+            glyph: AppGlyphs.reset,
+            tooltip: 'Reset',
+            onPressed: () => pressed++,
+          ),
+        ],
+      ),
+    );
+    final button = find.byType(PressSurface);
+    final target = tester.getRect(button);
+    final center = tester.getCenter(find.byGlyph(AppGlyphs.reset));
+    final local = center - target.topLeft;
+    final hover = paints
+      ..circle(x: local.dx, y: local.dy, radius: IconButton.minimumSize / 2);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(center);
+    await tester.pumpAndSettle();
+    expect(button, hover);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(button, isNot(hover));
+    await tester.tapAt(target.bottomCenter - const Offset(0, 1));
+    await tester.pumpAndSettle();
+    expect(pressed, 1);
+  });
+
   testWidgets('a list header ends its last glyph\'s ink on the lists\' inner '
       'inset, its tap targets side by side', (tester) async {
     await _pumpHeader(
