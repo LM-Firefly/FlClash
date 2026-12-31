@@ -1,11 +1,10 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/features/ip_quality/labels.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/host/ip_quality.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
@@ -13,21 +12,11 @@ import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:vector_graphics/vector_graphics_compat.dart'
-    show RenderingStrategy;
 
 import 'card.dart';
-import 'exit_flag_globe.dart';
+import 'exit_flag_petals.dart';
 
 const _ipChipGap = 4.0;
-
-const _flagMask =
-    '<mask id="a"><circle cx="256" cy="256" r="256" fill="#fff"/></mask>'
-    '<g mask="url(#a)">';
-const _flagClip =
-    '<clipPath id="a"><circle cx="256" cy="256" r="256"/></clipPath>'
-    '<g clip-path="url(#a)">';
 
 double outboundExitHeight(
   BuildContext context, {
@@ -92,30 +81,17 @@ class OutboundExitRow extends StatelessWidget {
       ipStyle,
       color: active ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
     ).copyWith(letterSpacing: 0);
-    final info = this.info;
     final appLocalizations = context.appLocalizations;
-    final Widget ip = info != null
-        ? Tooltip(
-            message: appLocalizations.details(appLocalizations.outboundIp),
-            child: FocusRing(
-              shape: AppShape.xs,
-              standsOff: true,
-              child: PressRegion(
-                onTap: () => showIpQualitySheet(context, ip: info.ip),
-                shape: AppShape.xs,
-                overlay: PressRegion.focusOverlay,
-                child: _IpText(ip: info.ip, style: style),
-              ),
+    final ip = failed
+        ? ExcludeSemantics(
+            child: Text(
+              appLocalizations.serviceFailed,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.copyWith(color: colorScheme.error),
             ),
           )
-        : failed
-        ? Text(
-            appLocalizations.serviceFailed,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style.copyWith(color: colorScheme.error),
-          )
-        : SkeletonText(width: 140, style: style);
+        : _ExitAddress(ip: info?.ip, style: style);
     return Row(
       spacing: 12,
       children: [
@@ -133,54 +109,144 @@ class OutboundExitRow extends StatelessWidget {
               SizedBox(
                 height:
                     ipStyle.leading * DashboardDensityScope.scaleOf(context),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ip,
+                child: Semantics(
+                  label: failed ? appLocalizations.serviceFailed : null,
+                  excludeSemantics: failed,
+                  child: FadeThroughBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ip,
+                  ),
                 ),
               ),
               const SizedBox(height: _ipChipGap),
-              if (failed)
-                SizedBox(
-                  height: _chipHeight(large),
-                  child: Align(
+              SizedBox(
+                height: _chipHeight(large),
+                child: Semantics(
+                  label: _detailsLabel(context),
+                  excludeSemantics: true,
+                  child: FadeBox(
                     alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      appLocalizations.tapIconToRetry,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: DashboardText.label(context),
-                    ),
+                    child: failed
+                        ? Text(
+                            appLocalizations.tapIconToRetry,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DashboardText.label(context),
+                          )
+                        : _IpChips(
+                            key: ValueKey((
+                              quality?.type,
+                              quality?.level,
+                              loading,
+                            )),
+                            quality: quality,
+                            loading: loading,
+                            large: large,
+                          ),
                   ),
-                )
-              else
-                _IpChips(quality: quality, loading: loading, large: large),
+                ),
+              ),
             ],
           ),
         ),
       ],
     );
   }
+
+  String? _detailsLabel(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    if (failed) {
+      return appLocalizations.tapIconToRetry;
+    }
+    return switch (quality) {
+      final quality? => [
+        quality.type.label(context),
+        if (quality.level case final level?)
+          '${appLocalizations.ipQuality} ${level.label(context)}',
+      ].join('\n'),
+      null when loading => null,
+      null => appLocalizations.ipTypeUnknown,
+    };
+  }
+}
+
+String _shownIp(WidgetRef ref, String ip) =>
+    ref.watch(appSettingProvider.select((state) => state.hideIp))
+    ? IpQualityText.mask
+    : ip;
+
+/// One region for every address and the wait between them, so that a remote's
+/// focus stays on it as they change and a screen reader hears only the current
+/// one.
+class _ExitAddress extends ConsumerWidget {
+  const _ExitAddress({required this.ip, required this.style});
+
+  final String? ip;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
+    final ip = this.ip;
+    return ExcludeSemantics(
+      excluding: ip == null,
+      child: Tooltip(
+        message: appLocalizations.details(appLocalizations.outboundIp),
+        child: FocusRing(
+          shape: AppShape.xs,
+          standsOff: true,
+          child: PressRegion(
+            onTap: () {
+              if (ip != null) {
+                showIpQualitySheet(context, ip: ip);
+              }
+            },
+            shape: AppShape.xs,
+            overlay: PressRegion.focusOverlay,
+            child: Semantics(
+              label: ip == null ? null : _shownIp(ref, ip),
+              excludeSemantics: true,
+              // FadeThroughBox fills the row, and the ring must hug the text.
+              child: PageTransitionSwitcher(
+                duration: context.motionDuration(commonDuration),
+                transitionBuilder: (child, animation, secondaryAnimation) =>
+                    FadeThroughTransition(
+                      animation: animation,
+                      secondaryAnimation: secondaryAnimation,
+                      child: child,
+                    ),
+                layoutBuilder: (entries) => Stack(
+                  alignment: AlignmentDirectional.centerStart,
+                  children: entries,
+                ),
+                child: ip == null
+                    ? SkeletonText(width: 140, style: style)
+                    : _IpText(key: ValueKey(ip), ip: ip, style: style),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _IpText extends ConsumerWidget {
-  const _IpText({required this.ip, required this.style});
+  const _IpText({super.key, required this.ip, required this.style});
 
   final String ip;
   final TextStyle style;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hideIp = ref.watch(
-      appSettingProvider.select((state) => state.hideIp),
-    );
-    return DashboardFitText(hideIp ? IpQualityText.mask : ip, style: style);
-  }
+  Widget build(BuildContext context, WidgetRef ref) =>
+      DashboardFitText(_shownIp(ref, ip), style: style);
 }
 
 double _chipHeight(bool large) => large ? 28 : 24;
 
 class _IpChips extends StatelessWidget {
   const _IpChips({
+    super.key,
     required this.quality,
     required this.loading,
     required this.large,
@@ -192,39 +258,31 @@ class _IpChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = _chipHeight(large);
-    return SizedBox(
-      height: height,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: AlignmentDirectional.centerStart,
-        child: Row(
-          spacing: 6,
-          children: switch (quality) {
-            final quality? => [
-              Semantics(
-                label: quality.type.label(context),
-                excludeSemantics: true,
-                child: DashboardChip(
-                  label: quality.type.shortLabel(context),
-                  large: large,
-                ),
-              ),
-              if (quality.level case final level?)
-                _QualityChip(level: level, large: large),
-            ],
-            null when loading => [
-              for (var i = 0; i < 2; i++)
-                SkeletonPill(width: 48, height: height),
-            ],
-            null => [
-              DashboardChip(
-                label: context.appLocalizations.ipTypeUnknown,
-                large: large,
-              ),
-            ],
-          },
-        ),
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Row(
+        spacing: 6,
+        children: switch (quality) {
+          final quality? => [
+            DashboardChip(
+              label: quality.type.shortLabel(context),
+              large: large,
+            ),
+            if (quality.level case final level?)
+              _QualityChip(level: level, large: large),
+          ],
+          null when loading => [
+            for (var i = 0; i < 2; i++)
+              SkeletonPill(width: 48, height: _chipHeight(large)),
+          ],
+          null => [
+            DashboardChip(
+              label: context.appLocalizations.ipTypeUnknown,
+              large: large,
+            ),
+          ],
+        },
       ),
     );
   }
@@ -238,42 +296,16 @@ class _QualityChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: '${context.appLocalizations.ipQuality} ${level.label(context)}',
-      excludeSemantics: true,
-      child: DashboardChip(
-        label: level.shortLabel(context),
-        tone: switch (level) {
-          IpQualityLevel.good => DashboardChipTone.ok,
-          IpQualityLevel.normal => DashboardChipTone.warn,
-          IpQualityLevel.risky => DashboardChipTone.error,
-        },
-        large: large,
-      ),
+    return DashboardChip(
+      label: level.shortLabel(context),
+      tone: switch (level) {
+        IpQualityLevel.good => DashboardChipTone.ok,
+        IpQualityLevel.normal => DashboardChipTone.warn,
+        IpQualityLevel.risky => DashboardChipTone.error,
+      },
+      large: large,
     );
   }
-}
-
-sealed class _Change {
-  const _Change(this.to);
-
-  final String to;
-}
-
-class _Drawing extends _Change {
-  const _Drawing(super.to);
-}
-
-class _Preparing extends _Change {
-  const _Preparing(super.to, this.globe);
-
-  final Future<FlagGlobe?> globe;
-}
-
-class _Turning extends _Change {
-  const _Turning(super.to, this.globe);
-
-  final FlagGlobe globe;
 }
 
 class _CountryBadge extends StatefulWidget {
@@ -297,162 +329,133 @@ class _CountryBadge extends StatefulWidget {
 
 class _CountryBadgeState extends State<_CountryBadge>
     with SingleTickerProviderStateMixin {
-  // Above zero, or the incoming flag is not painted and so not rasterized.
-  static const _primed = AlwaysStoppedAnimation(1 / 255);
-
   var _hovered = false;
   var _focused = false;
   late final AnimationController _swap =
-      AnimationController(vsync: this, duration: GlobeMotion.duration)
+      AnimationController(vsync: this, duration: flagRevealDuration)
         ..addStatusListener((status) {
           if (status.isCompleted) {
             setState(_land);
           }
         });
-  String? _shown;
-  _Change? _change;
-  var _drawn = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.flag case CountryFlag(:final code)) {
-      _shown = code;
-    }
-  }
+  FlagFace? _shown;
+  FlagFace? _next;
+  ({String code, int pixels})? _loading;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (context.disableAnimations && _change is _Turning) {
+    if (context.disableAnimations && _next != null) {
       _land();
+    } else {
+      _follow();
     }
   }
 
   @override
   void didUpdateWidget(_CountryBadge oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A turn under way runs out first, or its half turned flag would jump.
-    switch (widget.flag) {
-      case AwaitedFlag():
-        if (_change is! _Turning) {
-          _change = null;
-        }
-      case UnknownFlag():
-        _swap.reset();
-        _dropChange();
-        _shown = null;
-        _drawn = false;
-      case CountryFlag(:final code):
-        if (_change is! _Turning) {
-          _take(code);
-        }
+    _follow();
+  }
+
+  void _follow() {
+    final code = switch (widget.flag) {
+      CountryFlag(:final code) => code,
+      AwaitedFlag() => _shown?.code,
+      UnknownFlag() => null,
+    };
+    if (code == null) {
+      _swap.reset();
+      _release();
+      return;
     }
-  }
-
-  void _take(String code) {
-    if (code == _shown) {
-      _change = null;
-    } else if (_shown == null || !_drawn) {
-      _shown = code;
-      _change = null;
-      _drawn = false;
-    } else if (code != _change?.to) {
-      _change = _Drawing(code);
+    // Petals under way open fully first, or their half covered flag would jump.
+    if (_next != null) {
+      return;
     }
-  }
-
-  void _dropChange() {
-    if (_change case _Turning(:final globe)) {
-      globe.dispose();
-    }
-    _change = null;
-  }
-
-  void _land() {
-    _shown = _change?.to;
-    _dropChange();
-    _swap.reset();
-    if (widget.flag case CountryFlag(:final code)) {
-      _take(code);
-    }
-  }
-
-  @override
-  void dispose() {
-    _dropChange();
-    _swap.dispose();
-    super.dispose();
-  }
-
-  void _onReady(String code) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        return;
-      }
-      if (code == _shown) {
-        _drawn = true;
-      } else if (_change case _Drawing(:final to) when to == code) {
-        if (context.disableAnimations) {
-          setState(_land);
-        } else {
-          unawaited(_turnTo(code));
-        }
-      }
-    });
-  }
-
-  Future<void> _turnTo(String code) async {
-    final preparing = _Preparing(
-      code,
-      FlagGlobe.load(
-        bundle: DefaultAssetBundle.of(context),
-        from: _shown!,
-        to: code,
-        pixels: (widget.size * MediaQuery.devicePixelRatioOf(context) * 2)
-            .ceil(),
-      ),
+    final wanted = (
+      code: code,
+      pixels: (widget.size * MediaQuery.devicePixelRatioOf(context)).ceil(),
     );
-    _change = preparing;
-    final globe = await preparing.globe;
-    if (!mounted || !identical(_change, preparing)) {
-      globe?.dispose();
+    if (code == _shown?.code && wanted.pixels == _shown?.pixels) {
+      _loading = null;
+    } else if (wanted != _loading) {
+      _loading = wanted;
+      unawaited(_load(wanted));
+    }
+  }
+
+  Future<void> _load(({String code, int pixels}) wanted) async {
+    final face = await FlagFace.load(
+      bundle: DefaultAssetBundle.of(context),
+      code: wanted.code,
+      pixels: wanted.pixels,
+    );
+    if (!mounted || wanted != _loading) {
+      face.dispose();
       return;
     }
-    if (globe == null || context.disableAnimations) {
-      globe?.dispose();
-      setState(_land);
+    _loading = null;
+    setState(() => _next = face);
+    final shown = _shown;
+    if (shown == null ||
+        shown.code == face.code ||
+        !shown.opens ||
+        !face.opens ||
+        context.disableAnimations) {
+      _land();
       return;
     }
-    final turning = _Turning(code, globe);
-    setState(() => _change = turning);
-    // One still frame first: it compiles the pipeline and uploads the flags.
+    // One still frame first, which uploads the flag.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (identical(_change, turning)) {
+      if (identical(_next, face)) {
         _swap.forward(from: 0);
       }
     });
   }
 
-  Widget _buildFlag(String code, Widget fallback) {
-    final incoming = code == _change?.to;
-    final opacity = _change is _Turning
-        ? kAlwaysDismissedAnimation
-        : incoming
-        ? _primed
-        : kAlwaysCompleteAnimation;
-    return ExcludeSemantics(
-      key: ValueKey(code),
-      excluding: incoming,
-      child: FadeTransition(
-        opacity: opacity,
-        alwaysIncludeSemantics: !incoming,
-        child: _CircleFlag(
-          code: code,
-          size: widget.size,
-          fallback: fallback,
-          placeholder: !incoming,
-          onReady: () => _onReady(code),
+  void _land() {
+    _shown?.dispose();
+    _shown = _next;
+    _next = null;
+    _swap.reset();
+    _follow();
+  }
+
+  void _release() {
+    _shown?.dispose();
+    _next?.dispose();
+    _shown = null;
+    _next = null;
+    _loading = null;
+  }
+
+  @override
+  void dispose() {
+    _release();
+    _swap.dispose();
+    super.dispose();
+  }
+
+  Widget _buildFlag(Widget unknown) {
+    final size = widget.size;
+    final shown = _shown;
+    if (shown == null) {
+      return SkeletonPill(width: size, height: size);
+    }
+    if (!shown.drawable) {
+      return unknown;
+    }
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: FlagPetalsPainter(
+          from: shown,
+          to: _next ?? shown,
+          progress: _swap,
+          color: context.colorScheme.primary,
+          shadows: DashboardShadows.mark(context),
+          devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
         ),
       ),
     );
@@ -467,9 +470,10 @@ class _CountryBadgeState extends State<_CountryBadge>
     final enabled = !widget.checking;
     final size = widget.size;
     final flag = widget.flag;
-    final skeleton = flag is AwaitedFlag && (_shown == null || !_drawn);
-    final tooltip = context.appLocalizations.retry;
+    final code = _shown?.code ?? (flag is CountryFlag ? flag.code : null);
+    final skeleton = flag is AwaitedFlag && code == null;
     final unknown = _UnknownCountry(size: size, color: foreground);
+    final tooltip = context.appLocalizations.retry;
     // ActivityIndicator's 4 wide ring fills 20/24 of it; the 2 clears the flag.
     final ringSize = (size / 2 + 2 + 4) * 2 * 24 / 20;
     return Tooltip(
@@ -498,36 +502,15 @@ class _CountryBadgeState extends State<_CountryBadge>
                 clipBehavior: Clip.none,
                 children: [
                   if (flag is UnknownFlag)
-                    _MarkShadow(child: unknown)
+                    unknown
                   else if (skeleton)
                     SkeletonPill(width: size, height: size)
                   else
-                    SizedBox.square(
-                      dimension: size,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          if (_change?.to case final code?)
-                            _buildFlag(code, unknown),
-                          if (_shown case final code?)
-                            _buildFlag(code, unknown),
-                          if (_change case _Turning(:final globe))
-                            Positioned.fill(
-                              key: const ValueKey(FlagGlobe),
-                              child: RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: FlagGlobePainter(
-                                    globe: globe,
-                                    progress: _swap,
-                                    shadows: DashboardShadows.mark(context),
-                                    devicePixelRatio:
-                                        MediaQuery.devicePixelRatioOf(context),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                    Semantics(
+                      container: true,
+                      image: true,
+                      label: code!.toUpperCase(),
+                      child: _buildFlag(unknown),
                     ),
                   Positioned.fill(
                     child: OverflowBox(
@@ -550,73 +533,6 @@ class _CountryBadgeState extends State<_CountryBadge>
   }
 }
 
-class _CircleFlag extends StatelessWidget {
-  const _CircleFlag({
-    required this.code,
-    required this.size,
-    required this.fallback,
-    required this.placeholder,
-    required this.onReady,
-  });
-
-  final String code;
-  final double size;
-  final Widget fallback;
-  final bool placeholder;
-  final VoidCallback onReady;
-
-  @override
-  Widget build(BuildContext context) {
-    // Only the package's assets are used: its widget cannot rasterize, so the
-    // SVG mask would cost two offscreen layers on every frame.
-    return SvgPicture(
-      _CircleFlagLoader(code),
-      width: size,
-      height: size,
-      renderingStrategy: RenderingStrategy.raster,
-      semanticsLabel: code.toUpperCase(),
-      placeholderBuilder: (_) => placeholder
-          ? SkeletonPill(width: size, height: size)
-          : SizedBox.square(dimension: size),
-      imageBuilder: (_, flag) {
-        onReady();
-        return _MarkShadow(child: flag);
-      },
-      errorBuilder: (_, _, _) {
-        onReady();
-        return _MarkShadow(child: fallback);
-      },
-    );
-  }
-}
-
-class _MarkShadow extends StatelessWidget {
-  const _MarkShadow({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: AppShape.circle,
-        shadows: DashboardShadows.mark(context),
-      ),
-      child: child,
-    );
-  }
-}
-
-// vector_graphics drops a mask's alpha, which leaves the round flag's rim jagged.
-class _CircleFlagLoader extends SvgAssetLoader {
-  const _CircleFlagLoader(String code)
-    : super('assets/svg/$code.svg', packageName: 'circle_flags');
-
-  @override
-  String provideSvg(ByteData? message) =>
-      super.provideSvg(message).replaceFirst(_flagMask, _flagClip);
-}
-
 class _UnknownCountry extends StatelessWidget {
   const _UnknownCountry({required this.size, required this.color});
 
@@ -629,6 +545,7 @@ class _UnknownCountry extends StatelessWidget {
       decoration: ShapeDecoration(
         color: DashboardColors.of(context).tone2,
         shape: AppShape.circle,
+        shadows: DashboardShadows.mark(context),
       ),
       child: SizedBox.square(
         dimension: size,
