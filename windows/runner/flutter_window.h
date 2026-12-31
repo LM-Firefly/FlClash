@@ -12,7 +12,7 @@
 class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
-  explicit FlutterWindow(const flutter::DartProject& project);
+  FlutterWindow(const flutter::DartProject& project, bool is_blank);
   virtual ~FlutterWindow();
 
  protected:
@@ -25,13 +25,15 @@ class FlutterWindow : public Win32Window {
  private:
   using WindowMessageFunction = bool (*)(HWND, UINT, WPARAM, LPARAM, LRESULT*);
 
+  bool is_blank_;
+
   // The project to run.
   flutter::DartProject project_;
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
-  // `native`'s window module, which sees what a plugin's top-level window
+  // `bridge`'s window module, which sees what a plugin's top-level window
   // procedure delegate saw.
   WindowMessageFunction window_message_;
 };
