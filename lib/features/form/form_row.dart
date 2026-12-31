@@ -1,5 +1,4 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
@@ -31,7 +30,7 @@ class InfoMessageButton extends StatelessWidget {
 }
 
 class EntryButton extends StatelessWidget {
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool _add;
 
   const EntryButton.add({super.key, required this.onPressed}) : _add = true;
@@ -49,12 +48,35 @@ class EntryButton extends StatelessWidget {
           icon: GlyphIcon(
             _add ? AppGlyphs.addCircle : AppGlyphs.removeCircle,
             size: 24,
+            // A row's icon theme would color a disabled button as an enabled one.
+            color: onPressed == null
+                ? context.colorScheme.onSurface.opacity38
+                : null,
           ),
           padding: EdgeInsets.zero,
         ),
       ),
     );
   }
+}
+
+class AddEntryRow extends StatelessWidget {
+  final String title;
+  final VoidCallback onPressed;
+
+  const AddEntryRow({
+    super.key = const ValueKey(#add),
+    required this.title,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => FormRow(
+    leading: EntryButton.add(onPressed: onPressed),
+    title: title,
+    titleStyle: TextStyle(color: context.colorScheme.primary),
+    onPressed: onPressed,
+  );
 }
 
 class FormRow extends StatelessWidget {
@@ -80,10 +102,9 @@ class FormRow extends StatelessWidget {
   });
 
   Widget _buildTitle(double maxWidth) {
-    final text = TooltipLabel(
-      title,
-      style: titleStyle,
-      maxLines: _titleMaxLines,
+    final text = Padding(
+      padding: const EdgeInsets.symmetric(vertical: listRowVerticalPadding),
+      child: TooltipLabel(title, style: titleStyle, maxLines: _titleMaxLines),
     );
     if (trailing == null) {
       return Flexible(child: text);
@@ -98,10 +119,17 @@ class FormRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final insets = context.listInsets;
+    final controlInset = trailingInsetOf(trailing);
     return DecorationListItem(
       invalid: invalid,
       onPressed: onPressed,
-      minVerticalPadding: trailing == null ? null : 0,
+      contentPadding: EdgeInsetsDirectional.only(
+        start: insets.leading,
+        end: controlInset > 0 ? insets.trailing - controlInset : insets.leading,
+      ),
+      // The title is padded itself, so a control beside it reaches into that.
+      minVerticalPadding: 0,
       leading: leading,
       title: LayoutBuilder(
         builder: (context, constraints) {
@@ -117,9 +145,9 @@ class FormRow extends StatelessWidget {
                       size: 16.ap(context),
                       color: context.colorScheme.onSurface.opacity60,
                     ),
-                    child: Container(
+                    child: Align(
                       alignment: Alignment.centerRight,
-                      height: globalState.measure.listRowHeight(),
+                      heightFactor: 1,
                       child: DefaultTextStyle.merge(
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

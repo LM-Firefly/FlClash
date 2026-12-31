@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -150,7 +151,7 @@ class TrackerInfoDetailView extends StatelessWidget {
           TrackerPathSection(trackerInfo: trackerInfo),
           ListHeader(title: appLocalizations.traffic),
           TrackerTrafficSummary(trackerInfo: trackerInfo),
-          MitmHostSection(metadata: trackerInfo.metadata, last: columns),
+          MitmHostSection(trackerInfo: trackerInfo, last: columns),
         ];
         final address = _buildAddress(context);
         return SectionsView(
@@ -230,9 +231,29 @@ class TrackerInfoDetailView extends StatelessWidget {
   }
 
   Widget _buildTimeline(BuildContext context, {required bool capturing}) {
+    final appLocalizations = context.appLocalizations;
+    final decryption = trackerInfo.metadata.decryption;
+    final tip = trackerDecryptionTip(appLocalizations, trackerInfo);
     return SectionsView(
       bottom: context.listInsets.margin,
       children: [
+        if (decryption != null && tip != null)
+          generateSection(
+            items: [
+              DetailRow.stacked(
+                leading: decryption.outcome == DecryptionOutcome.failed
+                    ? GlyphIcon(
+                        AppGlyphs.error,
+                        color: context.colorScheme.error,
+                      )
+                    : null,
+                title: decryption.reason == null
+                    ? appLocalizations.connectionNoRequest
+                    : decryption.outcome.label,
+                value: tip,
+              ),
+            ],
+          ),
         TrackerTimeline(
           trackerInfo: trackerInfo,
           onOpenRequests: capturing
@@ -248,13 +269,11 @@ class TrackerInfoDetailView extends StatelessWidget {
 
   Widget _build(BuildContext context, WidgetRef ref, bool ended) {
     final appLocalizations = context.appLocalizations;
-    final capturing =
-        trackerInfo.metadata.mitm &&
-        ref.watch(
-          patchClashConfigProvider.select(
-            (state) => state.mitm.enable && state.mitm.capture,
-          ),
-        );
+    final capturing = ref.watch(
+      patchClashConfigProvider.select(
+        (state) => trackerShowsRequests(trackerInfo, state.mitm),
+      ),
+    );
     final exchanges = capturing && !ended
         ? ref.watch(
             mitmExchangesProvider(

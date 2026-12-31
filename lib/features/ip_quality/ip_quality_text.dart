@@ -1,4 +1,4 @@
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/host/ip_quality.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/ui/ui.dart';
@@ -17,7 +17,7 @@ class IpQualityText extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final quality = ref.watch(ipQualityProvider(ip)).value;
+    final quality = ref.watch(ipQualityProvider(ip)).quality;
     final hideIp = ref.watch(
       appSettingProvider.select((state) => state.hideIp),
     );

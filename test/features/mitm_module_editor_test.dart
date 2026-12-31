@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../helpers/glyph_finders.dart';
+import '../helpers/host.dart';
 import '../helpers/module_reads.dart';
 import '../helpers/test_app.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
@@ -72,7 +73,7 @@ void main() {
     fail('timed out waiting for enabled save button');
   }
 
-  testWidgets(
+  hostWidgets(
     'saving a module asks for consent when the saved module awaits it',
     (tester) async {
       const size = Size(1200, 1000);

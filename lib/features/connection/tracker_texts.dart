@@ -8,6 +8,10 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
+/// Whether the details of [trackerInfo] have a tab of its HTTP requests.
+bool trackerShowsRequests(TrackerInfo trackerInfo, Mitm mitm) =>
+    trackerInfo.metadata.mitm && mitm.capturesHttp;
+
 String trackerDurationText(Duration duration) {
   final seconds = duration.inSeconds;
   if (seconds < 60) {
@@ -264,17 +268,34 @@ class TrackerRepeats extends InheritedModel<int> {
   ) => dependencies.any((id) => counts[id] != oldWidget.counts[id]);
 }
 
+/// Why a connection was not decrypted, or came to nothing once it was.
+String? trackerDecryptionTip(
+  AppLocalizations appLocalizations,
+  TrackerInfo trackerInfo,
+) => trackerInfo.end?.noRequest ?? false
+    ? appLocalizations.mitmNoRequestTip
+    : trackerInfo.metadata.decryption?.reason?.tip;
+
 List<Widget> trackerLabels(
   BuildContext context,
   TrackerInfo trackerInfo, {
   bool failure = true,
 }) {
   final repeats = TrackerRepeats.of(context, trackerInfo.id);
+  final decryptionFailed =
+      trackerInfo.metadata.decryption?.outcome == DecryptionOutcome.failed;
   return [
     if (failure)
       if (trackerInfo.failure case final failure?)
         RecordLabel(label: failure.kind.label, tone: RecordTone.error),
     if (repeats > 1) RecordLabel(label: '×$repeats'),
     if (trackerInfo.metadata.mitm) const RecordLabel(label: 'MITM'),
+    if (decryptionFailed)
+      RecordLabel(
+        label: DecryptionOutcome.failed.label,
+        tone: RecordTone.error,
+      ),
+    if (trackerInfo.end?.noRequest ?? false)
+      RecordLabel(label: context.appLocalizations.connectionNoRequest),
   ];
 }

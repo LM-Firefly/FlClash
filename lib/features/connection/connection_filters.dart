@@ -45,7 +45,7 @@ class ConditionFilterController<T extends Object, S extends Enum>
   final bool Function(S status, T item) _statusHolds;
   final String Function(String count) showsText;
   final String Function(String field) valuesInText;
-  final String Function() _conditionTip;
+  final String Function()? _conditionTip;
   final RecordField<T>? Function(RecordFacetKind kind)? _fieldOf;
   final Iterable<String> Function(RecordField<T> field, T item)?
   _suggestedValuesOf;
@@ -62,7 +62,7 @@ class ConditionFilterController<T extends Object, S extends Enum>
     required bool Function(S status, T item) statusHolds,
     required this.showsText,
     required this.valuesInText,
-    required String Function() conditionTip,
+    String Function()? conditionTip,
     RecordField<T>? Function(RecordFacetKind kind)? fieldOf,
     Iterable<String> Function(RecordField<T> field, T item)? suggestedValuesOf,
   }) : _statusHolds = statusHolds,
@@ -72,7 +72,7 @@ class ConditionFilterController<T extends Object, S extends Enum>
 
   bool statusHolds(S status, T item) => _statusHolds(status, item);
 
-  String get conditionTip => _conditionTip();
+  String? get conditionTip => _conditionTip?.call();
 
   /// The field a facet's value widens, as an equals condition on it would.
   RecordField<T>? fieldOf(RecordFacetKind kind) => _fieldOf?.call(kind);
@@ -90,6 +90,7 @@ class ConditionFilterController<T extends Object, S extends Enum>
           value: condition.value,
           excludes: condition.excludes,
           match: condition.match,
+          outcome: condition.outcome,
         ),
     ],
     facets: [
@@ -109,6 +110,7 @@ class ConditionFilterController<T extends Object, S extends Enum>
             saved.value,
             excludes: saved.excludes,
             match: saved.match,
+            outcome: saved.outcome,
           ),
     ];
     replaceAll([
@@ -158,19 +160,15 @@ class ConditionFilterController<T extends Object, S extends Enum>
   }
 
   void replace(Object previous, RecordCondition<T> next) {
-    if (previous is RecordFilter) {
-      remove(previous);
-      addCondition(next);
-      return;
-    }
-    final index = _conditions.indexOf(previous as RecordCondition<T>);
-    if (index < 0 || _conditions.contains(next)) {
-      removeCondition(previous);
-      addCondition(next);
-      return;
-    }
-    _conditions = [..._conditions]..[index] = next;
-    notifyListeners();
+    final index = _conditions.indexWhere((kept) => kept == previous);
+    _conditions = index >= 0 && !_conditions.contains(next)
+        ? ([..._conditions]..[index] = next)
+        : {
+            for (final kept in _conditions)
+              if (kept != previous) kept,
+            next,
+          }.toList();
+    replaceAll([...filters]..remove(previous));
   }
 
   /// Narrows [kind] to [value], dropping the conditions that widened it.
@@ -180,36 +178,22 @@ class ConditionFilterController<T extends Object, S extends Enum>
       for (final condition in _conditions)
         if (condition.excludes || condition.field != field) condition,
     ];
-    clear(kind);
-    add(RecordFilter(kind, value));
-    notifyListeners();
+    replaceAll([
+      for (final filter in filters)
+        if (filter.kind != kind) filter,
+      RecordFilter(kind, value),
+    ]);
   }
 
   void clearConditions() {
     _conditions = [];
-    for (final filter in [...filters]) {
-      remove(filter);
-    }
-    notifyListeners();
+    replaceAll(const []);
   }
 
   /// Notifies as the counts [offer] takes change.
   Listenable get counted => _counted;
 
   int countOf(S status) => _statusCounts[status] ?? 0;
-
-  List<String> selectedOf(RecordFacetKind kind) => [
-    for (final filter in filters)
-      if (filter.kind == kind) filter.value,
-  ];
-
-  void clear(RecordFacetKind kind) {
-    for (final filter in [...filters]) {
-      if (filter.kind == kind) {
-        remove(filter);
-      }
-    }
-  }
 
   @override
   List<T> apply(List<T> items) {
@@ -298,9 +282,6 @@ class ConditionFilterController<T extends Object, S extends Enum>
     return (excluding: excluding, rows: rows);
   }
 
-  /// Counts the statuses only: a page filtered by conditions reads no facet
-  /// options, which would cost a pass over every item on each refresh.
-  @override
   void offer(Iterable<T> items) {
     final offered = items is List<T> ? items : items.toList();
     final statusCounts = {for (final status in statuses) status: 0};
@@ -362,9 +343,7 @@ class ConnectionFilterController
           _ => null,
         },
         suggestedValuesOf: (field, item) => switch (field) {
-          ConnectionField.host => [
-            item.metadata.host.isNotEmpty ? item.metadata.host : item.title,
-          ],
+          ConnectionField.host => [item.title],
           ConnectionField.app => [item.metadata.process],
           ConnectionField.ip => [item.metadata.destinationIP],
           _ => field.valuesOf(item),

@@ -7,13 +7,15 @@ import 'package:flutter/widgets.dart';
 /// whether its list follows the newest.
 class RecordFeed<T> extends ChangeNotifier {
   final List<String> Function(T item) _searchFieldsOf;
+  final Expando<String>? _searchTexts;
   var _items = <T>[];
   var _query = '';
   var _following = true;
   var _hovered = false;
   List<T>? _shown;
 
-  RecordFeed(this._searchFieldsOf);
+  RecordFeed(this._searchFieldsOf, {Expando<String>? searchTexts})
+    : _searchTexts = searchTexts;
 
   List<T> get items => _items;
 
@@ -30,7 +32,13 @@ class RecordFeed<T> extends ChangeNotifier {
   bool get isSearching => SearchQuery(_query).isNotEmpty;
 
   List<T> get shown => _shown ??= isSearching
-      ? _items.whereMatches(SearchQuery(_query), _searchFieldsOf).toList()
+      ? _items
+            .whereMatches(
+              SearchQuery(_query),
+              _searchFieldsOf,
+              texts: _searchTexts,
+            )
+            .toList()
       : _items;
 
   void search(String query) {
@@ -121,9 +129,6 @@ class RecordFeedView<T> extends StatefulWidget {
 }
 
 class _RecordFeedViewState<T> extends State<RecordFeedView<T>> {
-  late final _physics = FollowEndScrollPhysics(
-    isFollowing: () => widget.following,
-  );
   var _pointerIn = false;
   final _pointersDown = <int>{};
 
@@ -176,7 +181,10 @@ class _RecordFeedViewState<T> extends State<RecordFeedView<T>> {
           onResumeToEnd: widget.onFollow,
           child: RecordMinuteList<T>(
             rows: widget.rows,
-            physics: _physics,
+            physics: FollowEndScrollPhysics.of(
+              context,
+              isFollowing: () => widget.following,
+            ),
             controller: widget.controller,
             padding: context.listInsets.page(bottom: 16 + context.bottomInset),
             itemBuilder: widget.itemBuilder,

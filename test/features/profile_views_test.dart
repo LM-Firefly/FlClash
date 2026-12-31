@@ -1,12 +1,7 @@
 import 'dart:async';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:file_picker/file_picker.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/custom_profile_import.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -16,20 +11,16 @@ import 'package:fl_clash/views/config/tun.dart';
 import 'package:fl_clash/views/profiles/add.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
 import 'package:fl_clash/views/profiles/custom/providers.dart';
-import 'package:fl_clash/views/profiles/extend/extend.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../helpers/app_paths.dart';
 import '../helpers/glyph_finders.dart';
 import '../helpers/module_reads.dart';
 import '../helpers/test_app.dart';
-import '../helpers/test_database_providers.dart';
 import '../helpers/test_profiles.dart';
-import '../helpers/host_scaffold.dart';
 
 class _TestProfileRules extends ProfileRules {
   final List<Rule> initial;
@@ -50,11 +41,6 @@ class _StreamedProfileRules extends ProfileRules {
 
   @override
   Stream<List<Rule>> build(int profileId) => rules;
-}
-
-class _TestDisabledRuleIds extends ProfileDisabledRuleIds {
-  @override
-  Stream<List<int>> build(int profileId) => Stream.value(const []);
 }
 
 class _TestProxyGroups extends ProxyGroups {
@@ -84,74 +70,12 @@ class _RecordingProfilesAction extends ProfilesAction {
       ref.read(profilesProvider.notifier).del(id);
 }
 
-final class _Upload extends PlatformFile {
-  @override
-  Future<Uint8List> readAsBytes() async => Uint8List(1);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Picker extends FilePickerPlatform {
-  @override
-  Future<PlatformFile?> pickFile({
-    String? dialogTitle,
-    String? initialDirectory,
-    FileType type = FileType.any,
-    List<String>? allowedExtensions,
-    Function(FilePickerStatus)? onFileLoading,
-    int compressionQuality = 0,
-    AndroidOptions androidOptions = const AndroidOptions(),
-    DarwinOptions darwinOptions = const DarwinOptions(),
-    WindowsOptions windowsOptions = const WindowsOptions(),
-    LinuxOptions linuxOptions = const LinuxOptions(),
-    WebOptions webOptions = const WebOptions(),
-  }) async => _Upload();
-}
-
-class _ImportAction extends ProfilesAction {
-  int imports = 0;
-  @override
-  Future<CustomProfileImport> readCustomImport(
-    int profileId,
-    Uint8List bytes,
-  ) async => (
-    proxyProviders: const <ImportedProvider>[],
-    ruleProviders: const <ImportedProvider>[],
-    proxies: const <Map<String, dynamic>>[],
-    proxyGroups: const <ProxyGroup>[],
-    rules: [Rule.parse('MATCH,DIRECT')],
-    overrides: const ProfileOverrides(),
-    skipped: 1050,
-  );
-  @override
-  Future<void> importCustomProfile(
-    int profileId,
-    CustomProfileImport config,
-  ) async {
-    imports++;
-  }
-}
-
 class _RecordingSetupAction extends SetupAction {
-  _RecordingSetupAction({this.applied = true});
-
-  final bool applied;
   int autoApplyCalls = 0;
-  int applyCalls = 0;
 
   @override
-  Future<bool> inputsApplied() async => applied;
-
-  @override
-  void autoApplyProfile() {
+  void autoApplyEdits() {
     autoApplyCalls++;
-  }
-
-  @override
-  Future<bool> applyProfile({bool silence = false, bool force = false}) async {
-    applyCalls++;
-    return true;
   }
 }
 
@@ -163,225 +87,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  Future<void> expectAppliesOnUnmount(
-    WidgetTester tester,
-    ProviderContainer container,
-    Widget view, {
-    void Function()? edit,
-  }) async {
-    addTearDown(container.dispose);
-    globalState.container = container;
-    container
-        .read(viewSizeProvider.notifier)
-        .update((_) => const Size(1400, 1000));
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: TestApp(child: view),
-      ),
-    );
-    await tester.pump();
-    expect(find.byWidget(view), findsOneWidget);
-    if (edit != null) {
-      await tester.pump();
-      edit();
-      await tester.pump();
-    }
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-
-    expect(tester.takeException(), isNull);
-    expect(
-      (container.read(setupActionProvider.notifier) as _RecordingSetupAction)
-          .autoApplyCalls,
-      1,
-    );
-  }
-
-  group('ExtendView', () {
-    Future<_RecordingSetupAction> pumpExtendView(
-      WidgetTester tester, {
-      bool current = true,
-      bool applied = true,
-    }) async {
-      setViewport(tester);
-      final profile = Profile.normal();
-      final setupAction = _RecordingSetupAction(applied: applied);
-      final container = ProviderContainer(
-        overrides: [
-          profilesProvider.overrideWith(() => TestProfiles([profile])),
-          currentProfileIdProvider.overrideWithBuild(
-            (_, _) => current ? profile.id : profile.id + 1,
-          ),
-          profileRulesProvider.overrideWith2((_) => _TestProfileRules([])),
-          profileDisabledRuleIdsProvider.overrideWith2(
-            (_) => _TestDisabledRuleIds(),
-          ),
-          scriptsProvider.overrideWith(
-            () => TestScripts([
-              Script(id: 10, label: 'alpha', lastUpdateTime: DateTime(2026)),
-            ]),
-          ),
-          clashConfigProvider(profile.id).overrideWithValue(
-            const AsyncData(
-              ClashConfig(
-                proxies: [Proxy(name: 'DIRECT', type: 'Direct')],
-              ),
-            ),
-          ),
-          setupActionProvider.overrideWith(() => setupAction),
-        ],
-      );
-      addTearDown(container.dispose);
-      globalState.container = container;
-      container
-          .read(viewSizeProvider.notifier)
-          .update((_) => const Size(1400, 1000));
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: TestApp(
-            child: HostScaffold(
-              body: Builder(
-                builder: (context) => TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    CardPageRoute<void>(
-                      builder: (_) => ExtendView(profileId: profile.id),
-                    ),
-                  ),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      return setupAction;
-    }
-
-    Future<void> selectScript(WidgetTester tester) async {
-      await tester.tap(find.text(currentAppLocalizations.extendScript));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('alpha'));
-      await tester.pumpAndSettle();
-    }
-
-    Finder applyNowButton() =>
-        find.widgetWithText(FilledButton, currentAppLocalizations.applyNow);
-
-    testWidgets('runs the script ahead of the added rules', (tester) async {
-      await pumpExtendView(tester);
-      final l10n = currentAppLocalizations;
-      expect(find.text(l10n.none), findsOneWidget);
-      expect(find.text(l10n.addedRulesAfterScript), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text(l10n.extendScript)).dy,
-        lessThan(tester.getTopLeft(find.text(l10n.addedRules)).dy),
-      );
-
-      await selectScript(tester);
-      expect(find.text('alpha'), findsOneWidget);
-    });
-
-    testWidgets('offers applying at once only after a change', (tester) async {
-      final setupAction = await pumpExtendView(tester);
-      expect(applyNowButton(), findsNothing);
-
-      await selectScript(tester);
-      expect(setupAction.applyCalls, 0);
-      await tester.tap(applyNowButton());
-      await tester.pumpAndSettle();
-
-      expect(setupAction.applyCalls, 1);
-      expect(find.text(currentAppLocalizations.applied), findsOneWidget);
-      expect(applyNowButton(), findsNothing);
-    });
-
-    testWidgets('offers applying at once what was left unapplied before '
-        'opening', (tester) async {
-      final setupAction = await pumpExtendView(tester, applied: false);
-      expect(applyNowButton(), findsOneWidget);
-
-      await tester.tap(applyNowButton());
-      await tester.pumpAndSettle();
-
-      expect(setupAction.applyCalls, 1);
-      expect(applyNowButton(), findsNothing);
-    });
-
-    testWidgets('applies on leaving without asking', (tester) async {
-      final setupAction = await pumpExtendView(tester);
-      await selectScript(tester);
-
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-
-      expect(find.text('open'), findsOneWidget);
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(setupAction.autoApplyCalls, 1);
-    });
-
-    testWidgets('offers no apply for a profile not in use', (tester) async {
-      final setupAction = await pumpExtendView(tester, current: false);
-      await selectScript(tester);
-
-      expect(applyNowButton(), findsNothing);
-      expect(setupAction.applyCalls, 0);
-    });
-  });
-
-  testWidgets(
-    'unmounting an edited CustomProfileView stamps and applies the profile '
-    'without using ref',
-    (tester) async {
-      setViewport(tester);
-      final edited = DateTime(2020);
-      final profile = Profile.custom(
-        label: 'mine',
-      ).copyWith(lastUpdateDate: edited);
-      final container = ProviderContainer(
-        overrides: [
-          profilesProvider.overrideWith(() => TestProfiles([profile])),
-          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-          profileRulesProvider.overrideWith2((_) => _TestProfileRules([])),
-          proxyGroupsProvider.overrideWith2((_) => _TestProxyGroups([])),
-          customProfileDataProvider(
-            profile.id,
-          ).overrideWithValue(const CustomProfileData(ruleTargets: {'DIRECT'})),
-          setupActionProvider.overrideWith(_RecordingSetupAction.new),
-        ],
-      );
-
-      await expectAppliesOnUnmount(
-        tester,
-        container,
-        CustomProfileView(profileId: profile.id),
-        edit: () => container
-            .read(profilesProvider.notifier)
-            .updateProfile(
-              profile.id,
-              (profile) => profile.copyWith(label: 'renamed'),
-            ),
-      );
-      expect(
-        container
-            .read(profileProvider(profile.id))!
-            .lastUpdateDate!
-            .isAfter(edited),
-        isTrue,
-      );
-    },
-  );
-
   group('CustomProfileView', () {
     Future<void> pumpCustom(
       WidgetTester tester, {
       List<ProxyGroup> groups = const [],
-      _ImportAction? action,
       List<Override> overrides = const [],
     }) async {
       setViewport(tester);
@@ -397,7 +106,6 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           ...overrides,
-          if (action != null) profilesActionProvider.overrideWith(() => action),
           profilesProvider.overrideWith(() => TestProfiles([profile])),
           currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
           profileRulesProvider.overrideWith2((_) => _TestProfileRules([])),
@@ -430,47 +138,6 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
-
-    group('template', () {
-      setUp(() => useAppPaths(Directory.systemTemp));
-      testWidgets('only a confirmed import shows the exact number skipped', (
-        tester,
-      ) async {
-        final previous = FilePickerPlatform.instance;
-        addTearDown(() => FilePickerPlatform.instance = previous);
-        FilePickerPlatform.instance = _Picker();
-        final action = _ImportAction();
-        await pumpCustom(tester, action: action);
-        final l = currentAppLocalizations;
-        for (final choice in [l.cancel, l.replace]) {
-          for (final label in [l.import, l.importFile, choice]) {
-            await tester.tap(find.text(label));
-            await tester.pump();
-            if (label == l.importFile) {
-              for (
-                var i = 0;
-                i < 12 && find.text(choice).evaluate().isEmpty;
-                i++
-              ) {
-                await tester.pump(const Duration(milliseconds: 100));
-              }
-              await tester.pump(const Duration(milliseconds: 500));
-            } else {
-              await tester.pumpAndSettle();
-            }
-          }
-          final accepted = choice == l.replace;
-          expect(action.imports, accepted ? 1 : 0);
-          expect(
-            find.text(l.customImportSkipped(1050), findRichText: true),
-            accepted ? findsOneWidget : findsNothing,
-          );
-        }
-        expect(l.customImportSkipped(1050), contains('1050'));
-        await tester.tap(find.text(l.confirm));
-        await tester.pumpAndSettle();
-      });
-    });
 
     Finder tile(String label) =>
         find.ancestor(of: find.text(label), matching: find.byType(ListItem));
@@ -553,7 +220,7 @@ void main() {
       await pumpCustom(tester);
       final l = currentAppLocalizations;
 
-      await tester.tap(find.widgetWithText(FilledButton, l.import));
+      await tester.tap(find.byTooltip(l.import));
       await tester.pumpAndSettle();
       expect(find.text(l.importUrl), findsOneWidget);
       expect(find.text(l.importFile), findsOneWidget);
@@ -622,12 +289,12 @@ void main() {
       Finder state(String title, String text) =>
           find.descendant(of: row(title), matching: find.text(text));
 
-      expectVariedGlyphSections([4]);
+      expectVariedGlyphSections([5]);
       expect(tile(l.dialerProxy), findsNothing);
       await tester.tap(tile(l.more));
       await tester.pumpAndSettle();
       expectVariedGlyphSections([4]);
-      expectVariedGlyphSections([3], hidden: {AppGlyphs.vpn});
+      expectVariedGlyphSections([3], hidden: {AppGlyphs.tun});
       expect(state(l.dialerProxy, l.none), findsOneWidget);
       expect(state('NTP', l.enabled), findsOneWidget);
       expect(state(l.sniffer, l.disabled), findsOneWidget);
@@ -772,8 +439,10 @@ void main() {
       expect(find.byType(TextFormField), findsNothing);
       expect(editor, findsOneWidget);
       expect(container.read(profilesProvider).single.label, l.unnamed);
+      expect(isKeptOpen, isTrue);
 
       await leave(tester);
+      expect(isKeptOpen, isFalse);
       expect(find.text('home'), findsOneWidget);
       expect(container.read(profilesProvider), isEmpty);
     });
@@ -816,49 +485,8 @@ void main() {
     });
 
     testWidgets(
-      'opens immediately while its rules load and reveals once settled',
-      (tester) async {
-        final profile = Profile.custom(label: 'mine');
-        final rules = StreamController<List<Rule>>();
-        addTearDown(rules.close);
-        final container = buildContainer([profile], rules: rules.stream);
-        setViewport(tester);
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: TestApp(
-              child: Builder(
-                builder: (context) => FilledButton(
-                  onPressed: () => BaseNavigator.push(
-                    context,
-                    CustomProfileView(profileId: profile.id),
-                  ),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-        );
-
-        await tester.tap(find.text('open'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        final route = ModalRoute.of(tester.element(editor))!;
-        expect(route.animation!.value, greaterThan(0));
-        expect(find.byType(ActivityIndicator), findsOneWidget);
-
-        rules.add(const []);
-        await tester.pump();
-        expect(find.text(currentAppLocalizations.rule), findsNothing);
-
-        await tester.pumpAndSettle();
-        expect(find.text(currentAppLocalizations.rule), findsOneWidget);
-        expect(find.byType(ActivityIndicator), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'builds its proxy groups a frame after the overview once settled',
+      'moves in with its rows while its rules load and adds the groups once '
+      'it is still',
       (tester) async {
         final profile = Profile.custom(label: 'mine');
         final rules = StreamController<List<Rule>>();
@@ -866,8 +494,7 @@ void main() {
         final container = buildContainer(
           [profile],
           groups: [
-            for (var id = 1; id <= 8; id++)
-              ProxyGroup(id: id, name: 'G$id', type: GroupType.Selector),
+            const ProxyGroup(id: 1, name: 'G1', type: GroupType.Selector),
           ],
           rules: rules.stream,
         );
@@ -888,22 +515,29 @@ void main() {
             ),
           ),
         );
+
         await tester.tap(find.text('open'));
         await tester.pump();
+        await tester.pump(arrivalHoldLimit);
         await tester.pump(const Duration(milliseconds: 50));
-        final overview = find.text(currentAppLocalizations.rule);
-        Finder group(int id) => find.text('G$id', skipOffstage: false);
+        final route = ModalRoute.of(tester.element(editor))!;
+        expect(route.animation!.value, greaterThan(0));
+        expect(find.byType(ActivityIndicator), findsOneWidget);
+        final row = find.text(currentAppLocalizations.rule);
+        expect(find.text('G1'), findsNothing);
+        final height = tester.getSize(row).height;
+        final top = tester.getTopLeft(row).dy;
 
         rules.add(const []);
-        for (var i = 0; i < 30 && overview.evaluate().isEmpty; i++) {
-          await tester.pump(const Duration(milliseconds: 16));
-        }
-        expect(overview, findsOneWidget);
-        expect(group(1), findsNothing);
-
         await tester.pump();
-        expect(group(1), findsOneWidget);
+        expect(route.animation!.isAnimating, isTrue);
+        expect(find.text('G1'), findsNothing);
+
         await tester.pumpAndSettle();
+        expect(find.text('G1'), findsOneWidget);
+        expect(tester.getSize(row).height, height);
+        expect(tester.getTopLeft(row).dy, top);
+        expect(find.byType(ActivityIndicator), findsNothing);
       },
     );
 
@@ -1029,14 +663,14 @@ void main() {
       expect(container.read(profilesProvider), [profile]);
       final setupAction =
           container.read(setupActionProvider.notifier) as _RecordingSetupAction;
-      expect(setupAction.autoApplyCalls, 0);
+      expect(setupAction.autoApplyCalls, 1);
     });
 
-    testWidgets('an existing profile applies on leaving once edited', (
-      tester,
-    ) async {
+    testWidgets('an existing profile applies on leaving', (tester) async {
       final profile = Profile.custom(label: 'mine');
       final container = buildContainer([profile]);
+      container.listen(currentProfileIdProvider, (_, _) {});
+      container.read(currentProfileIdProvider.notifier).value = profile.id;
       await pumpOver(
         tester,
         container,
@@ -1047,7 +681,9 @@ void main() {
           .read(profilesProvider.notifier)
           .updateProfile(
             profile.id,
-            (profile) => profile.copyWith(label: 'renamed'),
+            (profile) => profile.copyWith.overrides(
+              tunOverrideKeys: {TunOverrideKey.excludeInterface},
+            ),
           );
       await tester.pump();
       await leave(tester);

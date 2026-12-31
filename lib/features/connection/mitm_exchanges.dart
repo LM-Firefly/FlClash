@@ -8,9 +8,9 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'http_requests.dart';
 import 'mitm_exchange_detail.dart';
 import 'mitm_exchange_menu.dart';
-import 'mitm_texts.dart';
 
 /// The requests captured on a decrypted connection.
 class MitmExchangesView extends ConsumerWidget {
@@ -25,9 +25,22 @@ class MitmExchangesView extends ConsumerWidget {
     this.ended = false,
   });
 
+  void _open(BuildContext context, int id) {
+    final pane = DetailPane.maybeOf(context);
+    if (pane == null) {
+      showNestedSheet<void>(context, builder: (_) => MitmExchangeView(id: id));
+      return;
+    }
+    pane.push(
+      back: trackerInfo.title,
+      builder: (_) => MitmExchangeView(id: id, inPane: true),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
+    final modules = watchLocalMitmModules(ref);
     final (list, loading, error) = ended
         ? (null, false, null)
         : ref.watch(
@@ -46,7 +59,6 @@ class MitmExchangesView extends ConsumerWidget {
     final since = list?.since;
     final missing =
         ended || (since != null && trackerInfo.start.isBefore(since));
-    final waiting = errorText == null && list?.capturing != false && !missing;
     return NullStatusSwitcher(
       isLoading: loading,
       isEmpty: exchanges.isEmpty,
@@ -58,7 +70,7 @@ class MitmExchangesView extends ConsumerWidget {
             : missing
             ? appLocalizations.httpRequestsMissing
             : appLocalizations.noHttpRequests,
-        description: waiting ? appLocalizations.noHttpRequestsHint : errorText,
+        description: errorText,
         action: errorText == null
             ? null
             : TonalButton(
@@ -76,9 +88,24 @@ class MitmExchangesView extends ConsumerWidget {
             slivers: [
               generateSliverSection(
                 items: exchanges,
-                itemBuilder: (exchange) => _MitmExchangeItem(
-                  exchange: exchange,
-                  host: trackerInfo.title,
+                itemBuilder: (exchange) => ContextMenuRegion(
+                  menuItems: mitmExchangeMenuItems(
+                    context,
+                    ref,
+                    url: exchange.url,
+                    pending: exchange.pending,
+                    status: exchange.status,
+                    responseSize: exchange.responseSize,
+                    modules: modules,
+                    load: () => ref
+                        .read(coreHandlerProvider)
+                        .api
+                        .getMitmExchange(exchange.id),
+                  ),
+                  child: HttpRequestRow(
+                    exchange: exchange,
+                    onPressed: () => _open(context, exchange.id),
+                  ),
                 ),
                 footer: missing ? appLocalizations.httpRequestsMissing : null,
                 last: true,
@@ -86,73 +113,6 @@ class MitmExchangesView extends ConsumerWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _MitmExchangeItem extends ConsumerWidget {
-  final MitmExchangeSummary exchange;
-  final String host;
-
-  const _MitmExchangeItem({required this.exchange, required this.host});
-
-  void _open(BuildContext context) {
-    final pane = DetailPane.maybeOf(context);
-    if (pane == null) {
-      showNestedSheet<void>(
-        context,
-        builder: (_) => MitmExchangeView(id: exchange.id),
-      );
-      return;
-    }
-    pane.push(
-      back: host,
-      builder: (_) => MitmExchangeView(id: exchange.id, inPane: true),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ContextMenuRegion(
-      menuItems: mitmExchangeMenuItems(
-        context,
-        ref,
-        url: exchange.url,
-        pending: exchange.pending,
-        status: exchange.status,
-        responseSize: exchange.responseSize,
-        modules: watchLocalMitmModules(ref),
-        load: () =>
-            ref.read(coreHandlerProvider).api.getMitmExchange(exchange.id),
-      ),
-      child: DecorationListItem(
-        onPressed: () => _open(context),
-        contentPadding: ListItem.chevronPaddingOf(context),
-        title: Text(
-          exchangePathOf(exchange.url),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: DefaultTextStyle.merge(
-          style: context.listSubtitleStyle.toTabular,
-          child: RecordLabelLine(
-            underTitle: true,
-            text: exchange.method,
-            labels: outcomeLabels(
-              context,
-              status: exchange.status,
-              error: exchange.error,
-              pending: exchange.pending,
-              finished: [
-                exchange.responseSize.traffic.show,
-                httpMillisText(exchange.duration),
-                ?exchangeMark(context.appLocalizations, exchange),
-              ],
-            ),
-          ),
-        ),
-        trailing: const GlyphIcon(AppGlyphs.chevronForward),
       ),
     );
   }

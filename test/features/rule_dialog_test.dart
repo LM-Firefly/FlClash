@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/app_localizations.dart';
+import 'package:fl_clash/common/system.dart' show HostFeature;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
@@ -71,7 +72,6 @@ void main() {
             child: RuleItem(
               isSelected: false,
               rule: Rule(content: 'example.com', ruleTarget: target),
-              meshOutbounds: const [],
               onSelected: () {},
               onEdit: (_) {},
             ),
@@ -100,7 +100,6 @@ void main() {
                   ruleAction: RuleAction.MATCH,
                   ruleTarget: 'DIRECT',
                 ),
-                meshOutbounds: const [],
                 onSelected: () {},
                 onEdit: (_) {},
               ),
@@ -135,7 +134,6 @@ void main() {
                   content: 'example',
                   ruleTarget: 'Singapore-Auto-Select',
                 ),
-                meshOutbounds: const [],
                 onSelected: () {},
                 onEdit: (_) {},
               ),
@@ -278,7 +276,6 @@ void main() {
       content: 'CN',
       ruleTarget: 'GEOIP',
       noResolve: true,
-      order: 'a5',
     );
     await tester.pumpWidget(
       TestApp(
@@ -314,10 +311,67 @@ void main() {
 
     expect(result, isNotNull);
     expect(result!.id, 42);
-    expect(result!.order, 'a5');
     expect(result!.content, 'US');
     expect(result!.ruleAction, RuleAction.GEOIP);
     expect(result!.noResolve, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('matching the source IP shows no-resolve on and holds it', (
+    tester,
+  ) async {
+    Rule? result;
+    const rule = Rule(
+      id: 42,
+      ruleAction: RuleAction.GEOIP,
+      content: 'CN',
+      ruleTarget: 'DIRECT',
+    );
+    setTestView(tester, const Size(1200, 1000));
+    await tester.pumpWidget(
+      TestApp(
+        wrapInProviderScope: true,
+        overrides: [
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(1200, 1000)),
+        ],
+        child: Builder(
+          builder: (context) => FilledButton(
+            onPressed: () async {
+              result = await showFormSheet<Rule>(
+                context: context,
+                builder: (_) => const RuleForm(rule: rule),
+              );
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final switches = find.byType(Switch);
+    List<(bool, bool)> shown() => [
+      for (final each in tester.widgetList<Switch>(switches))
+        (each.value, each.onChanged != null),
+    ];
+    expect(shown(), [(false, true), (false, true)]);
+
+    await tester.tap(switches.at(1));
+    await tester.pumpAndSettle();
+    expect(shown(), [(true, false), (true, true)]);
+
+    await tester.tap(switches.at(1));
+    await tester.pumpAndSettle();
+    expect(shown(), [(false, true), (false, true)]);
+
+    await tester.tap(switches.at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(TextButton, currentAppLocalizations.save),
+    );
+    await tester.pumpAndSettle();
+    expect(result!.src, isTrue);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -370,4 +424,38 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for (final features in [
+    const <HostFeature>{},
+    const {HostFeature.processRules},
+  ]) {
+    testWidgets('a host with $features offers the process rules it can match', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        TestApp(
+          wrapInProviderScope: true,
+          overrides: [
+            viewSizeProvider.overrideWithBuild(
+              (_, _) => const Size(1200, 4000),
+            ),
+            hostFeaturesProvider.overrideWithValue(features),
+          ],
+          child: const RuleForm(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(RuleAction.DOMAIN.value));
+      await tester.pumpAndSettle();
+
+      expect(find.text(RuleAction.DOMAIN_SUFFIX.value), findsOneWidget);
+      expect(
+        find.text(RuleAction.PROCESS_NAME.value),
+        features.isEmpty ? findsNothing : findsOneWidget,
+      );
+    });
+  }
 }

@@ -1,9 +1,11 @@
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'tracker_app_well.dart';
 import 'tracker_clock.dart';
@@ -13,9 +15,8 @@ import 'tracker_texts.dart';
 
 List<PopupMenuItem> trackerInfoMenuItems(
   BuildContext context,
-  TrackerInfo trackerInfo, {
-  ValueChanged<TrackerInfo>? onClose,
-}) {
+  TrackerInfo trackerInfo,
+) {
   final appLocalizations = context.appLocalizations;
   final metadata = trackerInfo.metadata;
   final destination = trackerEndpointText(
@@ -23,11 +24,15 @@ List<PopupMenuItem> trackerInfoMenuItems(
     metadata.destinationPort,
   );
   final menuActions = TrackerMenuScope.of(context);
-  final close = onClose ?? menuActions?.close;
+  final close = menuActions?.close;
   final onlyApp = menuActions?.onlyApp;
   final hideHost = menuActions?.hideHost;
   // The row that opened the menu can leave the list before its sheet opens.
   final formHost = Navigator.of(context).overlay!.context;
+  final mitm = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(patchClashConfigProvider).mitm;
   return [
     if (close != null && trackerInfo.isActive)
       PopupMenuItem(
@@ -64,7 +69,7 @@ List<PopupMenuItem> trackerInfoMenuItems(
             : null,
         onPressed: () => hideHost(trackerInfo),
       ),
-    if (metadata.mitm)
+    if (trackerShowsRequests(trackerInfo, mitm))
       PopupMenuItem(
         glyph: AppGlyphs.eye,
         label: appLocalizations.viewHttp,
@@ -81,7 +86,6 @@ List<PopupMenuItem> trackerInfoMenuItems(
 
 class TrackerInfoItem extends StatelessWidget {
   final TrackerInfo trackerInfo;
-  final ValueChanged<TrackerInfo>? onClose;
   final String detailTitle;
 
   /// With its latest traffic, which [traffic] tells of.
@@ -91,7 +95,6 @@ class TrackerInfoItem extends StatelessWidget {
   const TrackerInfoItem({
     super.key,
     required this.trackerInfo,
-    this.onClose,
     required this.detailTitle,
     this.latest,
     this.traffic,
@@ -169,11 +172,8 @@ class TrackerInfoItem extends StatelessWidget {
           openTrackerInfo(context, latest?.call() ?? trackerInfo, detailTitle),
     );
     return ContextMenuRegion(
-      menuBuilder: (context) => trackerInfoMenuItems(
-        context,
-        latest?.call() ?? trackerInfo,
-        onClose: onClose,
-      ),
+      menuBuilder: (context) =>
+          trackerInfoMenuItems(context, latest?.call() ?? trackerInfo),
       child: selected ? RecordSelectedRow(child: row) : row,
     );
   }

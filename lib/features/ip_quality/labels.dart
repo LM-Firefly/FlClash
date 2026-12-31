@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/ip_quality.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/widgets.dart';
 
@@ -76,6 +77,17 @@ extension IpFlagLabel on IpFlag {
       IpFlag.abuser => localizations.ipFlagAbuser,
     };
   }
+}
+
+extension IpQualitySourceLabel on IpQualitySource {
+  String get label => switch (this) {
+    IpQualitySource.identMe => 'ident.me',
+    IpQualitySource.ipApiCom => 'ip-api.com',
+    IpQualitySource.ipQuery => 'ipquery.io',
+    IpQualitySource.ipLocate => 'iplocate.io',
+    IpQualitySource.proxyCheck => 'proxycheck.io',
+    IpQualitySource.ipApiIs => 'ipapi.is',
+  };
 }
 
 extension IpQualitySourceStatusLabel on IpQualitySourceStatus {

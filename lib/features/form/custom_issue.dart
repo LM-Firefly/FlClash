@@ -47,6 +47,11 @@ extension CustomIssueExt on CustomIssue {
     EmptyNameIssue() || NoProxySourceIssue() || CoreRejectedIssue() => true,
     _ => false,
   };
+
+  bool get isAboutName => switch (this) {
+    EmptyNameIssue() || ReservedNameIssue() || DuplicateNameIssue() => true,
+    _ => false,
+  };
 }
 
 extension CustomIssuesExt on Iterable<CustomIssue> {
@@ -99,11 +104,13 @@ class ErrorBanner extends StatelessWidget {
     final colorScheme = context.colorScheme;
     final message = this.message;
     return AnimatedSize(
+      // A new one lays out at its full height, with nothing left to grow.
+      key: ValueKey(message != null && isRouteHeld(context)),
       duration: commonDuration,
       alignment: Alignment.topCenter,
       child: message == null
           ? const SizedBox(width: double.infinity)
-          : _Banner(
+          : NoticeBanner(
               glyph: AppGlyphs.error,
               message: message,
               color: colorScheme.errorContainer,
@@ -113,17 +120,20 @@ class ErrorBanner extends StatelessWidget {
   }
 }
 
-class _Banner extends StatelessWidget {
+class NoticeBanner extends StatelessWidget {
   final Glyph glyph;
   final String message;
   final Color color;
   final Color foregroundColor;
+  final Widget? action;
 
-  const _Banner({
+  const NoticeBanner({
+    super.key,
     required this.glyph,
     required this.message,
     required this.color,
     required this.foregroundColor,
+    this.action,
   });
 
   @override
@@ -146,6 +156,7 @@ class _Banner extends StatelessWidget {
                   .copyWith(color: foregroundColor),
             ),
           ),
+          ?action,
         ],
       ),
     );

@@ -53,7 +53,8 @@ class NestedFormSheet<T> extends ConsumerStatefulWidget {
   ConsumerState<NestedFormSheet<T>> createState() => _NestedFormSheetState<T>();
 }
 
-class _NestedFormSheetState<T> extends ConsumerState<NestedFormSheet<T>> {
+class _NestedFormSheetState<T> extends ConsumerState<NestedFormSheet<T>>
+    with KeepsOpen<NestedFormSheet<T>> {
   late final T _origin;
   FutureOr<void> Function()? _save;
   bool _closing = false;
@@ -65,6 +66,9 @@ class _NestedFormSheetState<T> extends ConsumerState<NestedFormSheet<T>> {
   }
 
   bool get _changed => _origin != widget.currentOf(ref);
+
+  @override
+  bool get keepsOpen => _changed;
 
   Future<void> _handleDismiss(bool hasPushedPages) async {
     if (_closing) return;

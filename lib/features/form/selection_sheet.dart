@@ -30,6 +30,10 @@ class SelectionSheet<T> extends ConsumerStatefulWidget {
   /// once the last item is picked.
   final bool removeOnSelect;
 
+  /// Folds each titled section under a header that shows the selected item,
+  /// with only the section holding it open.
+  final bool foldsSections;
+
   const SelectionSheet({
     super.key,
     required this.title,
@@ -41,7 +45,8 @@ class SelectionSheet<T> extends ConsumerStatefulWidget {
     this.emptyLabel,
     this.loadingStatus,
     this.removeOnSelect = false,
-  });
+    this.foldsSections = false,
+  }) : assert(!removeOnSelect || !foldsSections);
 
   @override
   ConsumerState<SelectionSheet<T>> createState() => _SelectionSheetState<T>();
@@ -60,6 +65,7 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
   var _revealRequested = false;
   int? _pendingReveal;
   var _query = SearchQuery('');
+  final _openSections = CollapsibleGroupsMemory();
 
   @override
   void initState() {
@@ -190,10 +196,6 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
       scrollController: _controller,
       alignment: 0.5,
     );
-    final position = _controller.position;
-    if (position.pixels > position.maxScrollExtent) {
-      _controller.jumpTo(position.maxScrollExtent);
-    }
   }
 
   void _alignSelected(BuildContext itemContext) {
@@ -203,16 +205,20 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
     }
     final position = _controller.position;
     final viewport = RenderAbstractViewport.of(box);
-    final topOffset = viewport.getOffsetToReveal(box, 0).offset;
-    final atBottom = viewport.getOffsetToReveal(box, 1).offset;
-    if (position.pixels >= atBottom && position.pixels <= topOffset) {
+    final bounds = MatrixUtils.transformRect(
+      box.getTransformTo(viewport),
+      Offset.zero & box.size,
+    );
+    final visibleBottom = position.viewportDimension - itemContext.bottomInset;
+    if (bounds.bottom <= visibleBottom &&
+        position.pixels <= viewport.getOffsetToReveal(box, 0).offset) {
       return;
     }
     _controller.jumpTo(
-      viewport
-          .getOffsetToReveal(box, 0.5)
-          .offset
-          .clamp(position.minScrollExtent, position.maxScrollExtent),
+      (position.pixels + bounds.center.dy - visibleBottom / 2).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
     );
   }
 
@@ -241,6 +247,35 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
     );
   }
 
+  Widget _buildRow(
+    BuildContext context,
+    SelectionSection<T> section,
+    T item, {
+    Key? key,
+    required bool isSelected,
+    bool indented = false,
+  }) {
+    final subtitle = section.subtitleBuilder?.call(context, item);
+    final title = TooltipText(
+      text: Text(
+        widget.labelBuilder(item),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+    return DecorationListItem(
+      key: key,
+      contentPadding: indented
+          ? collapsibleEntryPaddingOf(context, hasTrailing: isSelected)
+          : null,
+      onPressed: () => _handleSelected(item),
+      subtitle: subtitle != null ? TooltipLabel(subtitle) : null,
+      title: widget.titleBuilder?.call(item, title) ?? title,
+      isSelected: isSelected,
+      trailing: isSelected ? const SelectionCheck() : null,
+    );
+  }
+
   Widget _buildItem(
     BuildContext context,
     SelectionSection<T> section,
@@ -252,24 +287,10 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
     final position = widget.removeOnSelect
         ? _transitions.positionOf(item)
         : ItemPosition.get(index, section.items.length);
-    final subtitle = section.subtitleBuilder?.call(context, item);
-    final title = TooltipText(
-      text: Text(
-        widget.labelBuilder(item),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
     final row = ItemPositionProvider(
       key: isRevealTarget ? _selectedKey : null,
       position: position,
-      child: DecorationListItem(
-        onPressed: () => _handleSelected(item),
-        subtitle: subtitle != null ? TooltipLabel(subtitle) : null,
-        title: widget.titleBuilder?.call(item, title) ?? title,
-        isSelected: isSelected,
-        trailing: isSelected ? const SelectionCheck() : null,
-      ),
+      child: _buildRow(context, section, item, isSelected: isSelected),
     );
     if (!widget.removeOnSelect) {
       return row;
@@ -282,6 +303,47 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
     );
   }
 
+  Widget _buildFoldedSections(
+    List<SelectionSection<T>> sections,
+    T? selected,
+    ({int section, int index})? location,
+    int first,
+  ) => SliverPadding(
+    padding: context.listInsets.page(),
+    sliver: SliverCollapsibleGroups(
+      memory: _openSections,
+      groups: [
+        for (final (index, section) in sections.indexed.skip(first))
+          CollapsibleGroup(
+            key: section.label!,
+            label: section.label!,
+            value: selected != null && index == location?.section
+                ? widget.labelBuilder(selected)
+                : '${section.items.length}',
+            itemCount: section.items.length,
+            initiallyOpen: index == location?.section,
+            listController: index == location?.section
+                ? _revealController
+                : null,
+          ),
+      ],
+      itemBuilder: (context, group, index) {
+        final section = sections[first + group];
+        final item = section.items[index];
+        return _buildRow(
+          context,
+          section,
+          item,
+          key: (section: first + group, index: index) == location
+              ? _selectedKey
+              : null,
+          isSelected: item == selected,
+          indented: true,
+        );
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final sections = _matchingSections(context);
@@ -293,6 +355,12 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
     final count = _countOf(sections);
     final selected = widget.selectedOf(ref);
     final location = _locate(sections, selected);
+    final firstFolded = widget.foldsSections && _query.isEmpty
+        ? sections.indexWhere((section) => section.label != null)
+        : -1;
+    final flatSections = firstFolded == -1
+        ? sections
+        : sections.sublist(0, firstFolded);
     final loadingStatus = widget.loadingStatus;
     if (!_revealRequested && location != null && loadingStatus == null) {
       _revealRequested = true;
@@ -327,10 +395,12 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
               controller: _controller,
               slivers: [
                 SliverSections(
+                  banner: widget.foldsSections ? const SizedBox.shrink() : null,
                   padded: false,
                   bottom: 20,
                   slivers: [
-                    for (final (sectionIndex, section) in sections.indexed) ...[
+                    for (final (sectionIndex, section)
+                        in flatSections.indexed) ...[
                       SliverPadding(
                         padding: context.listInsets.page(),
                         sliver: SliverToBoxAdapter(
@@ -361,6 +431,18 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
                             );
                           },
                         ),
+                      ),
+                    ],
+                    if (firstFolded != -1) ...[
+                      if (firstFolded > 0)
+                        const SliverToBoxAdapter(
+                          child: SizedBox(height: collapsibleGroupGap),
+                        ),
+                      _buildFoldedSections(
+                        sections,
+                        selected,
+                        location,
+                        firstFolded,
                       ),
                     ],
                   ],

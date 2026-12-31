@@ -22,6 +22,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:yaml/yaml.dart';
 
 import '../helpers/core_mocks.dart';
+import '../helpers/custom_profile_fakes.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -50,19 +51,10 @@ class _RecordingCustomProxies extends CustomProxies {
   Stream<List<CustomProxy>> build() => Stream.value(initial);
 
   @override
-  void put(CustomProxy proxy) => saved.add(proxy);
+  Future<void> put(CustomProxy proxy) async => saved.add(proxy);
 
   @override
   void setAll(List<CustomProxy> proxies) => replaced.add(proxies);
-}
-
-class _IdleClashProvidersAction extends ClashProvidersAction {
-  @override
-  Future<void> applyIfReferenced(
-    ProviderKind kind,
-    Set<String> labels, {
-    bool force = false,
-  }) async {}
 }
 
 void _setViewport(WidgetTester tester) {
@@ -115,8 +107,8 @@ void main() {
       _setViewport(tester);
       final profile = Profile.custom();
       final notifier = _RecordingRules([
-        Rule.parse('DOMAIN,a.com,DIRECT', id: 1).copyWith(order: '1'),
-        Rule.parse('MATCH,DIRECT', id: 2).copyWith(order: '2'),
+        Rule.parse('DOMAIN,a.com,DIRECT', id: 1),
+        Rule.parse('MATCH,DIRECT', id: 2),
       ]);
       final container = ProviderContainer(
         overrides: [
@@ -304,9 +296,7 @@ void main() {
             (_) => Stream.value(const <String>{}),
           ),
           customProxiesProvider.overrideWith(() => proxies),
-          clashProvidersActionProvider.overrideWith(
-            _IdleClashProvidersAction.new,
-          ),
+          setupActionProvider.overrideWith(RecordingSetupAction.new),
         ],
       );
       addTearDown(container.dispose);
@@ -402,7 +392,7 @@ void main() {
       });
       final proxies = await pumpProxies(tester, const [home]);
       final (:editor, :context) = await _openListEditor(tester);
-      final prompt = currentAppLocalizations.proxiesReplacedTip('Home', 'Away');
+      final prompt = currentAppLocalizations.proxiesRemovedTip('Home');
 
       var popped = editor.onPop!(
         context,
@@ -790,17 +780,17 @@ void main() {
 
     Future<void> addOption(WidgetTester tester, String title) async {
       await tapFormRow(tester, currentAppLocalizations.addSettingEntry);
-      final sheet = find.byWidgetPredicate(
-        (widget) => widget is SelectionSheet,
-      );
+      final sheet = find.byWidgetPredicate((w) => w is SelectionSheet);
       final offered = find.descendant(of: sheet, matching: find.text(title));
-      await tester.scrollUntilVisible(
-        offered,
-        200,
-        scrollable: find
-            .descendant(of: sheet, matching: find.byType(Scrollable))
-            .first,
-      );
+      final list = find
+          .descendant(of: sheet, matching: find.byType(Scrollable))
+          .first;
+      if (offered.hitTestable().evaluate().isEmpty) {
+        const time = Duration(milliseconds: 500);
+        await tester.timedDrag(list, const Offset(0, -500), time);
+        await tester.pumpAndSettle();
+      }
+      await tester.scrollUntilVisible(offered, 200, scrollable: list);
       await tester.pumpAndSettle();
       await tester.tap(offered);
       await tester.pumpAndSettle();
@@ -831,7 +821,7 @@ void main() {
       await pumpProxies(tester, [
         saved.copyWith(
           definition: {
-            ...loadYaml(yaml.encode(saved.definition)) as YamlMap,
+            ...loadYaml(writeYaml(saved.definition)) as YamlMap,
           }.cast<String, dynamic>(),
         ),
       ]);
@@ -1090,7 +1080,7 @@ void main() {
 
       final saved = await saveAndReopen(tester, proxies);
       expect(saved, {...definition, 'ca': ca, 'tls-crypt': tlsCrypt});
-      expect(loadPlainYaml(yaml.encode(saved)), saved);
+      expect(loadPlainYaml(writeYaml(saved)), saved);
       expectRow(l10n.caCertificate, l10n.valueSet);
     });
 

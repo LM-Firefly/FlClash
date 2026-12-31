@@ -1,7 +1,5 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:fl_clash/models/common.dart';
-import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -13,10 +11,11 @@ import 'quick_edit.dart';
 
 /// Public for `MapEditView`, whose entries are entered in a form.
 abstract class EditViewState<W extends ConsumerStatefulWidget, T>
-    extends ConsumerState<W> {
+    extends ConsumerState<W>
+    with KeepsOpen<W> {
   List<T> _entries = [];
   late final List<T> _initialEntries;
-  final _selectionKey = uniqueId;
+  var _selected = <String>{};
 
   String get title;
 
@@ -55,16 +54,15 @@ abstract class EditViewState<W extends ConsumerStatefulWidget, T>
   }
 
   void _handleSelected(T entry) {
-    ref.read(itemsProvider(_selectionKey).notifier).update((state) {
-      final newState = Set<String>.from(state)..addOrRemove(idOf(entry));
-      return newState;
+    setState(() {
+      _selected = {..._selected}..addOrRemove(idOf(entry));
     });
   }
 
   void _handleSelectAll() {
     final ids = _entries.map(idOf).toSet();
-    ref.read(itemsProvider(_selectionKey).notifier).update((selected) {
-      return selected.containsAll(ids) ? {} : ids;
+    setState(() {
+      _selected = _selected.containsAll(ids) ? {} : ids;
     });
   }
 
@@ -95,20 +93,18 @@ abstract class EditViewState<W extends ConsumerStatefulWidget, T>
   }
 
   Future<void> _handleDelete() async {
-    final res = await dialogs.showMessage(
-      message: TextSpan(text: context.appLocalizations.deleteMultipTip(title)),
-      destructive: true,
-      confirmText: context.appLocalizations.delete,
+    final confirmed = await dialogs.confirmDelete(
+      context.appLocalizations.deleteMultipTip(title),
     );
-    if (res != true || !mounted) {
+    if (!confirmed || !mounted) {
       return;
     }
-    final selected = ref.read(itemsProvider(_selectionKey));
-    _entries = _entries
-        .where((entry) => !selected.contains(idOf(entry)))
-        .toList();
-    ref.read(itemsProvider(_selectionKey).notifier).value = {};
-    setState(() {});
+    setState(() {
+      _entries = _entries
+          .where((entry) => !_selected.contains(idOf(entry)))
+          .toList();
+      _selected = {};
+    });
   }
 
   void _handleSave() {
@@ -169,16 +165,22 @@ abstract class EditViewState<W extends ConsumerStatefulWidget, T>
     );
   }
 
+  bool get _hasChanges => !sameEntries(_entries, _initialEntries);
+
+  @override
+  bool get keepsOpen => _hasChanges;
+
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    final selected = ref.watch(itemsProvider(_selectionKey));
-    final isEditing = selected.isNotEmpty;
-    final hasChanges = !sameEntries(_entries, _initialEntries);
+    final isEditing = _selected.isNotEmpty;
+    final hasChanges = _hasChanges;
     return PopGuard(
       onPop: isEditing
           ? (_) {
-              ref.read(itemsProvider(_selectionKey).notifier).value = {};
+              setState(() {
+                _selected = {};
+              });
               return false;
             }
           : hasChanges
@@ -245,7 +247,7 @@ abstract class EditViewState<W extends ConsumerStatefulWidget, T>
                 entry: entry,
                 index: index,
                 length: _entries.length,
-                isSelected: selected.contains(idOf(entry)),
+                isSelected: _selected.contains(idOf(entry)),
                 isEditing: isEditing,
               );
             },
@@ -256,7 +258,7 @@ abstract class EditViewState<W extends ConsumerStatefulWidget, T>
                   entry: entry,
                   index: index,
                   length: _entries.length,
-                  isSelected: selected.contains(idOf(entry)),
+                  isSelected: _selected.contains(idOf(entry)),
                   isEditing: isEditing,
                 ),
                 index,
@@ -280,10 +282,10 @@ class ConfigListEditItem extends ConsumerWidget {
     this.itemMaxLength,
     this.itemValidator,
     this.itemSubtitle,
+    this.itemEditor,
     this.description,
     this.subtitle,
     this.leading,
-    this.enabled = true,
   });
 
   final ProviderListenable<List<String>> selector;
@@ -293,10 +295,10 @@ class ConfigListEditItem extends ConsumerWidget {
   final ConfigValidator? itemValidator;
   final String? Function(String item, AppLocalizations appLocalizations)?
   itemSubtitle;
+  final ListItemEditor? itemEditor;
   final ConfigLabel? description;
   final ConfigLabel? subtitle;
   final Widget? leading;
-  final bool enabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -307,7 +309,6 @@ class ConfigListEditItem extends ConsumerWidget {
     final itemValidator = this.itemValidator;
     final itemSubtitle = this.itemSubtitle;
     return ListItem.open(
-      enabled: enabled,
       leading: leading,
       title: Text(label),
       subtitle: Text(
@@ -332,6 +333,7 @@ class ConfigListEditItem extends ConsumerWidget {
                 final text? => Text(text),
                 null => null,
               },
+        itemEditor: itemEditor,
       ),
       onChanged: (items) {
         if (items is! List) {
@@ -346,6 +348,14 @@ class ConfigListEditItem extends ConsumerWidget {
   }
 }
 
+/// Adds to [items] when [item] is null and edits it otherwise.
+typedef ListItemEditor =
+    Future<String?> Function(
+      BuildContext context,
+      List<String> items,
+      String? item,
+    );
+
 class ListEditView extends ConsumerStatefulWidget {
   final String title;
   final String? description;
@@ -354,6 +364,9 @@ class ListEditView extends ConsumerStatefulWidget {
   final Widget? Function(String item)? subtitleBuilder;
   final int? itemMaxLength;
   final String? Function(String item)? itemValidator;
+
+  /// Used in place of a dialog with one field.
+  final ListItemEditor? itemEditor;
 
   const ListEditView({
     super.key,
@@ -364,6 +377,7 @@ class ListEditView extends ConsumerStatefulWidget {
     this.subtitleBuilder,
     this.itemMaxLength,
     this.itemValidator,
+    this.itemEditor,
   });
 
   @override
@@ -403,6 +417,9 @@ class _ListEditViewState extends EditViewState<ListEditView, String> {
 
   @override
   Future<String?> showEntryEditor(String? entry) {
+    if (widget.itemEditor case final editor?) {
+      return editor(context, _entries, entry);
+    }
     return showListEntryDialog(
       context,
       entries: _entries,
@@ -435,7 +452,7 @@ Future<String?> showListEntryDialog(
   String? valueLabel,
   int? itemMaxLength,
   String? Function(String item)? itemValidator,
-}) {
+}) async {
   final appLocalizations = context.appLocalizations;
   final label = valueLabel ?? appLocalizations.value;
 
@@ -457,12 +474,16 @@ Future<String?> showListEntryDialog(
     return itemValidator?.call(next);
   }
 
-  return dialogs.showCommonDialog<String>(
-    child: EntryDialog<String>(
+  final value = await dialogs.showCommonDialog<String>(
+    child: InputDialog(
       title: entry == null ? appLocalizations.add : appLocalizations.edit,
-      valueField: Field(label: label, value: entry ?? '', validator: validator),
-      valueMaxLength: itemMaxLength,
-      toEntry: (value) => parseListInput(value).entries.single,
+      value: entry ?? '',
+      hintText: label,
+      keyboardType: TextInputType.text,
+      corrects: false,
+      maxLength: itemMaxLength,
+      validator: validator,
     ),
   );
+  return value == null ? null : parseListInput(value).entries.single;
 }
