@@ -88,6 +88,13 @@ void main() {
       expect(rule.ruleTarget, 'DIRECT');
     });
 
+    test('ends a quoted payload where the core does', () {
+      final rule = Rule.parse('URL-REGEX,"^https://a.example/x{1,2}",REJECT');
+
+      expect(rule.content, '"^https://a.example/x{1,2}"');
+      expect(rule.ruleTarget, 'REJECT');
+    });
+
     test('keeps commas inside a regex payload', () {
       final rule = Rule.parse(r'DOMAIN-REGEX,^a{1,3}\.example\.com$,PROXY');
 
@@ -169,6 +176,10 @@ void main() {
         'NOT,((DOMAIN,example.com)),PROXY',
         r'DOMAIN-REGEX,^a{1,3}\.example\.com$,PROXY',
         'DOMAIN-WILDCARD,*.example.com,PROXY',
+        'URL-REGEX,"^https://a.example/x{1,2}",REJECT',
+        'URL-REGEX,^https://a.example/x,REJECT',
+        'USER-AGENT,"Foo, Bar*",DIRECT',
+        'SCRIPT,pick,PROXY',
       ]) {
         expect(Rule.parse(value).rawValue, value, reason: value);
       }
@@ -194,6 +205,8 @@ void main() {
         'DSCP,4,DIRECT',
         'DSCP,0-63,DIRECT',
         'DOMAIN-SUFFIX,example.com,DIRECT',
+        'USER-AGENT,"Foo, Bar*",DIRECT',
+        'USER-AGENT,curl*,DIRECT',
       ]) {
         expect(Rule.parse(value).payloadError, isNull, reason: value);
       }
@@ -220,6 +233,13 @@ void main() {
         Rule.parse('DSCP,64,DIRECT').payloadError,
         RulePayloadError.dscpRange,
       );
+      for (final content in ['x{1,2}', '"a",b']) {
+        expect(
+          Rule(ruleAction: RuleAction.URL_REGEX, content: content).payloadError,
+          RulePayloadError.unquotedComma,
+          reason: content,
+        );
+      }
     });
 
     test('leaves an empty payload to the not-empty check', () {
@@ -287,6 +307,29 @@ void main() {
           reason: content,
         );
       }
+    });
+
+    test('names an option no rule keeps, with its line', () async {
+      for (final (rule, option) in [
+        ('SCRIPT,pick,PROXY', 'requires-resolve'),
+        ('DOMAIN,a.test,PROXY', 'extended-matching'),
+        ('DOMAIN-SUFFIX,a.test,PROXY', 'extended-matching'),
+        ('DOMAIN-KEYWORD,a,PROXY,no-resolve', 'extended-matching'),
+        ('domain-wildcard,*.a.test,PROXY', ' extended-matching'),
+      ]) {
+        await expectLater(
+          decodeRuleList('- MATCH,DIRECT\n- $rule,$option'),
+          throwsA(
+            isA<RuleLineException>()
+                .having((error) => error.line, 'line', 2)
+                .having((error) => error.option, 'option', option.trim()),
+          ),
+          reason: rule,
+        );
+      }
+
+      const unaffected = '- IP-CIDR,192.0.2.0/24,PROXY,extended-matching';
+      expect(await decodeRuleList(unaffected), hasLength(1));
     });
 
     test('keeps the id of each rule whose text is unchanged and gives each '
