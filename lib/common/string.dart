@@ -6,6 +6,7 @@ import 'package:fl_clash/enum/enum.dart';
 
 import 'dart:math';
 
+import 'cidr.dart';
 import 'constant.dart';
 import 'input_limits.dart';
 import 'print.dart';
@@ -22,6 +23,11 @@ extension StringExtension on String {
             uri.host.isNotEmpty
         ? uri
         : null;
+  }
+
+  bool get isLocalNetworkUrl {
+    final host = webUri?.host;
+    return host != null && isLocalNetworkHost(host);
   }
 
   bool get isShareLink {
