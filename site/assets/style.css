@@ -89,12 +89,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :root {
-    --easing: --page 0.7s, --card 0.7s, --block 0.7s, --inset 0.7s, --on-surface 0.7s, --on-surface-variant 0.7s,
-      --primary 0.7s, --on-primary 0.7s, --primary-container 0.7s, --on-primary-container 0.7s;
+    --easing: --page 0.25s, --card 0.25s, --block 0.25s, --inset 0.25s, --on-surface 0.25s, --on-surface-variant 0.25s,
+      --primary 0.25s, --on-primary 0.25s, --primary-container 0.25s, --on-primary-container 0.25s;
   }
 
   body {
-    transition: background-color 0.7s;
+    transition: background-color 0.25s;
   }
 
   .eases {
@@ -102,7 +102,7 @@
   }
 
   .theme :is(.title, .sub, .swatch span) {
-    transition: color 0.5s;
+    transition: color 0.25s;
   }
 }
 
@@ -344,7 +344,7 @@ svg {
 .view {
   display: grid;
   grid-template-rows: auto 0fr;
-  transition: grid-template-rows 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .view h3 {
@@ -361,7 +361,7 @@ svg {
   letter-spacing: -0.012em;
   text-align: start;
   opacity: 0.46;
-  transition: opacity 0.3s;
+  transition: opacity 0.2s;
 }
 
 :root:lang(zh) .view button {
@@ -371,7 +371,7 @@ svg {
 .view-text {
   overflow: hidden;
   opacity: 0;
-  transition: opacity 0.35s;
+  transition: opacity 0.22s;
 }
 
 .view-text p {
@@ -600,15 +600,13 @@ svg {
   color: var(--ink);
   transform: translateY(100%);
   visibility: hidden;
-  transition: var(--easing), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.6s, background-color 0.3s,
-    color 0.3s;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.6s, background-color 0.25s, color 0.25s;
 }
 
 .rail.shown {
   transform: none;
   visibility: visible;
-  transition: var(--easing), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s, background-color 0.3s,
-    color 0.3s;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s, background-color 0.25s, color 0.25s;
 }
 
 .rail[data-ground="field"] {
@@ -644,6 +642,7 @@ svg {
 
 .rail path {
   stroke-opacity: 0.32;
+  transition: stroke 0.25s;
 }
 
 .rail .rail-past {
@@ -2795,6 +2794,10 @@ svg {
   background: var(--primary-container);
 }
 
+.skin :is(.d-up, .d-down) {
+  transition: none;
+}
+
 .skin-rim {
   background: var(--primary);
 }
@@ -2849,13 +2852,9 @@ svg {
   opacity: 1;
 }
 
-/* A swatch wears its own theme for its shape; its name reads on the ground it stands on. */
-.swatches {
-  --name: var(--on-primary-container);
-}
-
-.swatch span {
-  color: var(--name);
+/* A swatch wears its own theme for its shape; its name, like all the text here, that of the ground it stands on. */
+.theme :is(.title, .sub, .swatch span) {
+  color: var(--on-primary-container);
 }
 
 .theme-ctl {
@@ -3834,13 +3833,13 @@ mark {
     grid-template-rows: auto auto;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.3s, visibility 0s 0.3s;
+    transition: opacity 0.15s, visibility 0s 0.15s;
   }
 
   .live .feat .view.on {
     opacity: 1;
     visibility: visible;
-    transition: opacity 0.3s 0.12s, visibility 0s;
+    transition: opacity 0.2s 0.06s, visibility 0s;
   }
 
   .deck-card {

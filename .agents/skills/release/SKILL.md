@@ -160,14 +160,16 @@ timelines stuttered in Android WebView. The `live` class is on the root only whe
 every rule outside `.live` has to lay the page out without either. Two kinds of scene share that. The hero and the
 platform section follow the scroll: `update(p)` draws progress `p`, and `stops` are the `p` a flick comes to rest at.
 The core, interface, theme and feature sections show one item at a time: `items` says how many, with a stop for each,
-and the scroll only picks the item whose stop is nearest, so halfway between two stops a slow scroll still rests on a
-whole one. What is drawn then goes there by the clock through the scene's `cues`, each a value with where it stands at
-every item. A cue sent elsewhere on its way goes on from where it is at the speed it has, in either direction, so draw
-from the values and never from the item changing. A stand's `play` runs by itself once the section has come in, then
-rests: the rules one after another, the levels lit in turn and left lit, the arc turning into the superellipse with the
-arc left dotted behind it. A scene stops once it is off screen, and further away, outside `near`, it sleeps and starts
-over when it is back. Do not tie a cue to the scroll, and keep a new item inside this mechanism. Without `live` a scene
-shows its `still` item, before its `play`.
+and the scroll only picks the item, the next one from a quarter of the way there, so between two stops a slow scroll
+still rests on a whole one. What is drawn then goes there by the clock through the scene's `cues`, each a value with
+where it stands at every item. A cue sent elsewhere on its way goes on from where it is at the speed it has, in either
+direction, so draw from the values and never from the item changing. Keep cues short enough that an item stands before
+the scroll to its stop has ended. A stand's `play` runs by itself once the section has come in, then rests: the rules
+one after another, the levels lit in turn and left lit. A scene stops once it is off screen, and further away, outside
+`near`, it sleeps and starts over when it is back. Do not tie a cue to the scroll, and keep a new item inside this
+mechanism. Only the corner of the interface section follows the scroll within it: its last two items are the arc and the
+superellipse, and the way between their stops bends one into the other, the arc left dotted behind it. Without `live` a
+scene shows its `still` item, before its `play`.
 
 Stops are native scroll snapping, so what a finger lets go of runs to the next stop at most, and a slow scroll, a wheel
 or a key is left alone. Keep them more than a screen apart: `style.css` makes a section 1.07 screens an item from the
@@ -194,13 +196,15 @@ Colours are the app's, not tuned for the page. `site/assets/palette.css` is gene
 `seededColorScheme` for every `defaultPrimaryColors` seed in every style, light and dark, used as `.agents/surfaces.md`
 uses them. `data-accent` and `data-style` select one on each `.zone`: a section, the bar or the rail. A section wears
 the accent of its `data-accent-step`, or the one before it when it names none, from the start, because changing it on
-the way restyles the whole section in the middle of a scroll. Only the theme section changes with its items, and its
-parts have transitions of their own; a colour the reader picks in the theme section goes to all of them for the rest of
-the visit. The tokens are registered `@property` colours, so that change eases. The levels taken apart in the interface
-section keep them too: the app's steps are small, so the sheets stand on a `primary-container` form, leave a flat print
-where they rest on the level below, and each wears a primary ring from when it is lit. Wider tones, thick slabs and
-names on the sheets were tried there and looked worse. `test/tool/site_palette_test.dart` fails when the file drifts
-from the app, and `flutter test --update-goldens test/tool/site_palette_test.dart` rewrites it.
+the way restyles the whole section in the middle of a scroll. Only the theme section changes with its items, and each
+part of it wears the colour that has grown over its place (`skinAt`), so text, buttons and ground change together. A
+colour the reader picks there goes to the whole page for the rest of the visit, a section out of view changing in a
+frame of its own; the items after it take the next ones in the row of swatches, and going back returns to it. The
+tokens are registered `@property` colours, so that change eases. The levels taken apart in the interface section keep
+them too: the app's steps are small, so the sheets stand on a `primary-container` form, leave a flat print where they
+rest on the level below, and each wears a primary ring from when it is lit. Wider tones, thick slabs and names on the
+sheets were tried there and looked worse. `test/tool/site_palette_test.dart` fails when the file drifts from the app, and
+`flutter test --update-goldens test/tool/site_palette_test.dart` rewrites it.
 
 `site/assets/shapes.js` holds the outlines of the `MaterialShapes` the page uses as cubics, which
 `site/assets/forms.js` turns into paths and morphs; `test/tool/site_shapes_test.dart` builds them, with Compose's
