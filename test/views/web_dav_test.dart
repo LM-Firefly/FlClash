@@ -9,12 +9,12 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/backup_and_restore.dart';
 import 'package:fl_clash/views/web_dav/restore_sheet.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' show join;
 
+import '../helpers/app_paths.dart';
 import '../helpers/host.dart';
 import '../helpers/host_scaffold.dart';
 import '../helpers/settings.dart';
@@ -197,6 +197,8 @@ void main() {
   }
 
   group('a restore from a file', () {
+    useTemporaryAppPaths();
+
     late Directory directory;
 
     setUp(() => directory = Directory.systemTemp.createTempSync('restore'));
@@ -206,17 +208,6 @@ void main() {
       final former = FilePickerPlatform.instance;
       final picker = FilePickerPlatform.instance = _Picker(uri);
       addTearDown(() => FilePickerPlatform.instance = former);
-      const paths = MethodChannel('plugins.flutter.io/path_provider');
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        paths,
-        (_) async => directory.path,
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          paths,
-          null,
-        ),
-      );
       await pumpPage(tester, const BackupAndRestore());
       await tester.tap(find.text('Restore from a file'));
       for (var turn = 0; turn < 20; turn++) {
