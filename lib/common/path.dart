@@ -127,7 +127,6 @@ class AppPath {
     return join(await profilesPath, '$fileName.yaml');
   }
 
-
   Future<String> get scriptsDirPath async {
     final path = await homeDirPath;
     return join(path, 'scripts');
