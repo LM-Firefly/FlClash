@@ -9,14 +9,18 @@ import 'sources.dart';
 const _openers = {
   r'package:drift|package:sqlite3|package:sqflite': <String>{},
   r"usage\.sqlite'": <String>{},
-  r"database\.sqlite'": {'lib/common/constant.dart'},
+  // Portable mode only stats these names to see whether local data exists.
+  r"database\.sqlite'": {
+    'lib/common/constant.dart',
+    'lib/common/portable.dart',
+  },
   'SharedPreferences|package:shared_preferences': {
     'lib/common/preferences.dart',
   },
   "'(clash_config|host_credential|upgradeVersion)'": {
     'lib/common/preferences.dart',
   },
-  r'shared_preferences\.json': <String>{},
+  r'shared_preferences\.json': {'lib/common/portable.dart'},
   // Another writer of the system's proxy is not ordered against an exit.
   r'org\.gnome\.system\.proxy|kioslaverc|InternetSetOption|'
           r'[sS](tart|top)SystemProxy\b|'
