@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -64,7 +65,7 @@ Future<void> showQuickEdit(
       } catch (error) {
         final message = error is FormatException && invalidMessage != null
             ? invalidMessage
-            : compactError(error);
+            : userFacingErrorMessage(error, currentAppLocalizations);
         final res = await dialogs.showMessage(
           message: TextSpan(
             text: '$message\n\n${currentAppLocalizations.discardChanges}',

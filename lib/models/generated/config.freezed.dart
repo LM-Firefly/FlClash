@@ -289,7 +289,7 @@ as String,
 /// @nodoc
 mixin _$AppSettingProps {
 
- String? get locale;@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> get dashboardWidgets;@JsonKey(fromJson: dashboardSlotsFromJson) List<DashboardWidget> get dashboardSlots; StatusCardStyle get statusCardStyle; bool get statusCardExitAddress; bool get memoryTrend; bool get onlyStatisticsProxy; bool get trafficStatistics; bool get showNotificationStopAction; bool get autoLaunch; bool get silentLaunch; bool get autoRun; bool get openLogs; bool get closeConnections; int get delayTestTimeout;@JsonKey(readValue: _readTabAnimation) TabAnimation get tabAnimation; bool get floatingNavigationBar; bool get autoCheckUpdate; UpdateChannel get updateChannel;@JsonKey(readValue: _readSidebarExpanded) bool get sidebarExpanded; int get acceptedDisclaimerVersion; bool get minimizeOnExit; bool get hidden; bool get developerMode; RestoreStrategy get restoreStrategy; bool get showTrayTitle; bool get monochromeTrayIcon; bool get checkCertificate;@JsonKey(readValue: _readUserAgents) List<String> get userAgents; List<Filter> get filters; bool get hideIp; bool get editorLineWrap; EditorFontSize get editorFontSize; List<String> get serviceOrder; List<String> get disabledServices; Map<String, Map<String, double>> get tableColumnWidths; UsagePeriod get usagePeriod; RequestsViewProps get requestsView;
+ String? get locale; List<DashboardWidget> get dashboardWidgets;@JsonKey(fromJson: dashboardSlotsFromJson) List<DashboardWidget> get dashboardSlots;@JsonKey(fromJson: dashboardSwitchesFromJson) List<DashboardSwitchKind> get dashboardSwitches; StatusCardStyle get statusCardStyle; bool get statusCardExitAddress; bool get memoryTrend; bool get onlyStatisticsProxy; bool get trafficStatistics; bool get showNotificationStopAction; bool get autoLaunch; bool get silentLaunch; bool get autoRun; bool get openLogs; bool get closeConnections; int get delayTestTimeout; TabAnimation get tabAnimation; bool get floatingNavigationBar; bool get autoCheckUpdate; UpdateChannel get updateChannel; bool get sidebarExpanded; int get acceptedDisclaimerVersion; bool get minimizeOnExit; bool get hidden; bool get developerMode; bool get showTrayTitle; bool get monochromeTrayIcon; bool get checkCertificate; List<String> get userAgents; List<Filter> get filters; bool get hideIp; bool get editorLineWrap; EditorFontSize get editorFontSize; List<String> get serviceOrder; List<String> get disabledServices; Map<String, Map<String, double>> get tableColumnWidths; UsagePeriod get usagePeriod; RequestsViewProps get requestsView;
 /// Create a copy of AppSettingProps
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -303,20 +303,20 @@ $AppSettingPropsCopyWith<AppSettingProps> get copyWith => _$AppSettingPropsCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as AppSettingProps;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettingProps&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _this.dashboardWidgets)&&const DeepCollectionEquality().equals(other.dashboardSlots, _this.dashboardSlots)&&(identical(other.statusCardStyle, _this.statusCardStyle) || other.statusCardStyle == _this.statusCardStyle)&&(identical(other.statusCardExitAddress, _this.statusCardExitAddress) || other.statusCardExitAddress == _this.statusCardExitAddress)&&(identical(other.memoryTrend, _this.memoryTrend) || other.memoryTrend == _this.memoryTrend)&&(identical(other.onlyStatisticsProxy, _this.onlyStatisticsProxy) || other.onlyStatisticsProxy == _this.onlyStatisticsProxy)&&(identical(other.trafficStatistics, _this.trafficStatistics) || other.trafficStatistics == _this.trafficStatistics)&&(identical(other.showNotificationStopAction, _this.showNotificationStopAction) || other.showNotificationStopAction == _this.showNotificationStopAction)&&(identical(other.autoLaunch, _this.autoLaunch) || other.autoLaunch == _this.autoLaunch)&&(identical(other.silentLaunch, _this.silentLaunch) || other.silentLaunch == _this.silentLaunch)&&(identical(other.autoRun, _this.autoRun) || other.autoRun == _this.autoRun)&&(identical(other.openLogs, _this.openLogs) || other.openLogs == _this.openLogs)&&(identical(other.closeConnections, _this.closeConnections) || other.closeConnections == _this.closeConnections)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.tabAnimation, _this.tabAnimation) || other.tabAnimation == _this.tabAnimation)&&(identical(other.floatingNavigationBar, _this.floatingNavigationBar) || other.floatingNavigationBar == _this.floatingNavigationBar)&&(identical(other.autoCheckUpdate, _this.autoCheckUpdate) || other.autoCheckUpdate == _this.autoCheckUpdate)&&(identical(other.updateChannel, _this.updateChannel) || other.updateChannel == _this.updateChannel)&&(identical(other.sidebarExpanded, _this.sidebarExpanded) || other.sidebarExpanded == _this.sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, _this.acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == _this.acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, _this.minimizeOnExit) || other.minimizeOnExit == _this.minimizeOnExit)&&(identical(other.hidden, _this.hidden) || other.hidden == _this.hidden)&&(identical(other.developerMode, _this.developerMode) || other.developerMode == _this.developerMode)&&(identical(other.restoreStrategy, _this.restoreStrategy) || other.restoreStrategy == _this.restoreStrategy)&&(identical(other.showTrayTitle, _this.showTrayTitle) || other.showTrayTitle == _this.showTrayTitle)&&(identical(other.monochromeTrayIcon, _this.monochromeTrayIcon) || other.monochromeTrayIcon == _this.monochromeTrayIcon)&&(identical(other.checkCertificate, _this.checkCertificate) || other.checkCertificate == _this.checkCertificate)&&const DeepCollectionEquality().equals(other.userAgents, _this.userAgents)&&const DeepCollectionEquality().equals(other.filters, _this.filters)&&(identical(other.hideIp, _this.hideIp) || other.hideIp == _this.hideIp)&&(identical(other.editorLineWrap, _this.editorLineWrap) || other.editorLineWrap == _this.editorLineWrap)&&(identical(other.editorFontSize, _this.editorFontSize) || other.editorFontSize == _this.editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _this.serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _this.disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _this.tableColumnWidths)&&(identical(other.usagePeriod, _this.usagePeriod) || other.usagePeriod == _this.usagePeriod)&&(identical(other.requestsView, _this.requestsView) || other.requestsView == _this.requestsView));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettingProps&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _this.dashboardWidgets)&&const DeepCollectionEquality().equals(other.dashboardSlots, _this.dashboardSlots)&&const DeepCollectionEquality().equals(other.dashboardSwitches, _this.dashboardSwitches)&&(identical(other.statusCardStyle, _this.statusCardStyle) || other.statusCardStyle == _this.statusCardStyle)&&(identical(other.statusCardExitAddress, _this.statusCardExitAddress) || other.statusCardExitAddress == _this.statusCardExitAddress)&&(identical(other.memoryTrend, _this.memoryTrend) || other.memoryTrend == _this.memoryTrend)&&(identical(other.onlyStatisticsProxy, _this.onlyStatisticsProxy) || other.onlyStatisticsProxy == _this.onlyStatisticsProxy)&&(identical(other.trafficStatistics, _this.trafficStatistics) || other.trafficStatistics == _this.trafficStatistics)&&(identical(other.showNotificationStopAction, _this.showNotificationStopAction) || other.showNotificationStopAction == _this.showNotificationStopAction)&&(identical(other.autoLaunch, _this.autoLaunch) || other.autoLaunch == _this.autoLaunch)&&(identical(other.silentLaunch, _this.silentLaunch) || other.silentLaunch == _this.silentLaunch)&&(identical(other.autoRun, _this.autoRun) || other.autoRun == _this.autoRun)&&(identical(other.openLogs, _this.openLogs) || other.openLogs == _this.openLogs)&&(identical(other.closeConnections, _this.closeConnections) || other.closeConnections == _this.closeConnections)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.tabAnimation, _this.tabAnimation) || other.tabAnimation == _this.tabAnimation)&&(identical(other.floatingNavigationBar, _this.floatingNavigationBar) || other.floatingNavigationBar == _this.floatingNavigationBar)&&(identical(other.autoCheckUpdate, _this.autoCheckUpdate) || other.autoCheckUpdate == _this.autoCheckUpdate)&&(identical(other.updateChannel, _this.updateChannel) || other.updateChannel == _this.updateChannel)&&(identical(other.sidebarExpanded, _this.sidebarExpanded) || other.sidebarExpanded == _this.sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, _this.acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == _this.acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, _this.minimizeOnExit) || other.minimizeOnExit == _this.minimizeOnExit)&&(identical(other.hidden, _this.hidden) || other.hidden == _this.hidden)&&(identical(other.developerMode, _this.developerMode) || other.developerMode == _this.developerMode)&&(identical(other.showTrayTitle, _this.showTrayTitle) || other.showTrayTitle == _this.showTrayTitle)&&(identical(other.monochromeTrayIcon, _this.monochromeTrayIcon) || other.monochromeTrayIcon == _this.monochromeTrayIcon)&&(identical(other.checkCertificate, _this.checkCertificate) || other.checkCertificate == _this.checkCertificate)&&const DeepCollectionEquality().equals(other.userAgents, _this.userAgents)&&const DeepCollectionEquality().equals(other.filters, _this.filters)&&(identical(other.hideIp, _this.hideIp) || other.hideIp == _this.hideIp)&&(identical(other.editorLineWrap, _this.editorLineWrap) || other.editorLineWrap == _this.editorLineWrap)&&(identical(other.editorFontSize, _this.editorFontSize) || other.editorFontSize == _this.editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _this.serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _this.disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _this.tableColumnWidths)&&(identical(other.usagePeriod, _this.usagePeriod) || other.usagePeriod == _this.usagePeriod)&&(identical(other.requestsView, _this.requestsView) || other.requestsView == _this.requestsView));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AppSettingProps;
-  return Object.hashAll([runtimeType,_this.locale,const DeepCollectionEquality().hash(_this.dashboardWidgets),const DeepCollectionEquality().hash(_this.dashboardSlots),_this.statusCardStyle,_this.statusCardExitAddress,_this.memoryTrend,_this.onlyStatisticsProxy,_this.trafficStatistics,_this.showNotificationStopAction,_this.autoLaunch,_this.silentLaunch,_this.autoRun,_this.openLogs,_this.closeConnections,_this.delayTestTimeout,_this.tabAnimation,_this.floatingNavigationBar,_this.autoCheckUpdate,_this.updateChannel,_this.sidebarExpanded,_this.acceptedDisclaimerVersion,_this.minimizeOnExit,_this.hidden,_this.developerMode,_this.restoreStrategy,_this.showTrayTitle,_this.monochromeTrayIcon,_this.checkCertificate,const DeepCollectionEquality().hash(_this.userAgents),const DeepCollectionEquality().hash(_this.filters),_this.hideIp,_this.editorLineWrap,_this.editorFontSize,const DeepCollectionEquality().hash(_this.serviceOrder),const DeepCollectionEquality().hash(_this.disabledServices),const DeepCollectionEquality().hash(_this.tableColumnWidths),_this.usagePeriod,_this.requestsView]);
+  return Object.hashAll([runtimeType,_this.locale,const DeepCollectionEquality().hash(_this.dashboardWidgets),const DeepCollectionEquality().hash(_this.dashboardSlots),const DeepCollectionEquality().hash(_this.dashboardSwitches),_this.statusCardStyle,_this.statusCardExitAddress,_this.memoryTrend,_this.onlyStatisticsProxy,_this.trafficStatistics,_this.showNotificationStopAction,_this.autoLaunch,_this.silentLaunch,_this.autoRun,_this.openLogs,_this.closeConnections,_this.delayTestTimeout,_this.tabAnimation,_this.floatingNavigationBar,_this.autoCheckUpdate,_this.updateChannel,_this.sidebarExpanded,_this.acceptedDisclaimerVersion,_this.minimizeOnExit,_this.hidden,_this.developerMode,_this.showTrayTitle,_this.monochromeTrayIcon,_this.checkCertificate,const DeepCollectionEquality().hash(_this.userAgents),const DeepCollectionEquality().hash(_this.filters),_this.hideIp,_this.editorLineWrap,_this.editorFontSize,const DeepCollectionEquality().hash(_this.serviceOrder),const DeepCollectionEquality().hash(_this.disabledServices),const DeepCollectionEquality().hash(_this.tableColumnWidths),_this.usagePeriod,_this.requestsView]);
 }
 
 @override
 String toString() {
   final _this = this as AppSettingProps;
-  return 'AppSettingProps(locale: ${_this.locale}, dashboardWidgets: ${_this.dashboardWidgets}, dashboardSlots: ${_this.dashboardSlots}, statusCardStyle: ${_this.statusCardStyle}, statusCardExitAddress: ${_this.statusCardExitAddress}, memoryTrend: ${_this.memoryTrend}, onlyStatisticsProxy: ${_this.onlyStatisticsProxy}, trafficStatistics: ${_this.trafficStatistics}, showNotificationStopAction: ${_this.showNotificationStopAction}, autoLaunch: ${_this.autoLaunch}, silentLaunch: ${_this.silentLaunch}, autoRun: ${_this.autoRun}, openLogs: ${_this.openLogs}, closeConnections: ${_this.closeConnections}, delayTestTimeout: ${_this.delayTestTimeout}, tabAnimation: ${_this.tabAnimation}, floatingNavigationBar: ${_this.floatingNavigationBar}, autoCheckUpdate: ${_this.autoCheckUpdate}, updateChannel: ${_this.updateChannel}, sidebarExpanded: ${_this.sidebarExpanded}, acceptedDisclaimerVersion: ${_this.acceptedDisclaimerVersion}, minimizeOnExit: ${_this.minimizeOnExit}, hidden: ${_this.hidden}, developerMode: ${_this.developerMode}, restoreStrategy: ${_this.restoreStrategy}, showTrayTitle: ${_this.showTrayTitle}, monochromeTrayIcon: ${_this.monochromeTrayIcon}, checkCertificate: ${_this.checkCertificate}, userAgents: ${_this.userAgents}, filters: ${_this.filters}, hideIp: ${_this.hideIp}, editorLineWrap: ${_this.editorLineWrap}, editorFontSize: ${_this.editorFontSize}, serviceOrder: ${_this.serviceOrder}, disabledServices: ${_this.disabledServices}, tableColumnWidths: ${_this.tableColumnWidths}, usagePeriod: ${_this.usagePeriod}, requestsView: ${_this.requestsView})';
+  return 'AppSettingProps(locale: ${_this.locale}, dashboardWidgets: ${_this.dashboardWidgets}, dashboardSlots: ${_this.dashboardSlots}, dashboardSwitches: ${_this.dashboardSwitches}, statusCardStyle: ${_this.statusCardStyle}, statusCardExitAddress: ${_this.statusCardExitAddress}, memoryTrend: ${_this.memoryTrend}, onlyStatisticsProxy: ${_this.onlyStatisticsProxy}, trafficStatistics: ${_this.trafficStatistics}, showNotificationStopAction: ${_this.showNotificationStopAction}, autoLaunch: ${_this.autoLaunch}, silentLaunch: ${_this.silentLaunch}, autoRun: ${_this.autoRun}, openLogs: ${_this.openLogs}, closeConnections: ${_this.closeConnections}, delayTestTimeout: ${_this.delayTestTimeout}, tabAnimation: ${_this.tabAnimation}, floatingNavigationBar: ${_this.floatingNavigationBar}, autoCheckUpdate: ${_this.autoCheckUpdate}, updateChannel: ${_this.updateChannel}, sidebarExpanded: ${_this.sidebarExpanded}, acceptedDisclaimerVersion: ${_this.acceptedDisclaimerVersion}, minimizeOnExit: ${_this.minimizeOnExit}, hidden: ${_this.hidden}, developerMode: ${_this.developerMode}, showTrayTitle: ${_this.showTrayTitle}, monochromeTrayIcon: ${_this.monochromeTrayIcon}, checkCertificate: ${_this.checkCertificate}, userAgents: ${_this.userAgents}, filters: ${_this.filters}, hideIp: ${_this.hideIp}, editorLineWrap: ${_this.editorLineWrap}, editorFontSize: ${_this.editorFontSize}, serviceOrder: ${_this.serviceOrder}, disabledServices: ${_this.disabledServices}, tableColumnWidths: ${_this.tableColumnWidths}, usagePeriod: ${_this.usagePeriod}, requestsView: ${_this.requestsView})';
 }
 
 
@@ -327,7 +327,7 @@ abstract mixin class $AppSettingPropsCopyWith<$Res>  {
   factory $AppSettingPropsCopyWith(AppSettingProps value, $Res Function(AppSettingProps) _then) = _$AppSettingPropsCopyWithImpl;
 @useResult
 $Res call({
- String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets,@JsonKey(fromJson: dashboardSlotsFromJson) List<DashboardWidget> dashboardSlots, StatusCardStyle statusCardStyle, bool statusCardExitAddress, bool memoryTrend, bool onlyStatisticsProxy, bool trafficStatistics, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, int delayTestTimeout,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation, bool floatingNavigationBar, bool autoCheckUpdate, UpdateChannel updateChannel,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool hidden, bool developerMode, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon, bool checkCertificate,@JsonKey(readValue: _readUserAgents) List<String> userAgents, List<Filter> filters, bool hideIp, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths, UsagePeriod usagePeriod, RequestsViewProps requestsView
+ String? locale, List<DashboardWidget> dashboardWidgets,@JsonKey(fromJson: dashboardSlotsFromJson) List<DashboardWidget> dashboardSlots,@JsonKey(fromJson: dashboardSwitchesFromJson) List<DashboardSwitchKind> dashboardSwitches, StatusCardStyle statusCardStyle, bool statusCardExitAddress, bool memoryTrend, bool onlyStatisticsProxy, bool trafficStatistics, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, int delayTestTimeout, TabAnimation tabAnimation, bool floatingNavigationBar, bool autoCheckUpdate, UpdateChannel updateChannel, bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool hidden, bool developerMode, bool showTrayTitle, bool monochromeTrayIcon, bool checkCertificate, List<String> userAgents, List<Filter> filters, bool hideIp, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths, UsagePeriod usagePeriod, RequestsViewProps requestsView
 });
 
 
@@ -344,12 +344,13 @@ class _$AppSettingPropsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettingProps
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? dashboardSlots = null,Object? statusCardStyle = null,Object? statusCardExitAddress = null,Object? memoryTrend = null,Object? onlyStatisticsProxy = null,Object? trafficStatistics = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? delayTestTimeout = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? updateChannel = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? hidden = null,Object? developerMode = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? userAgents = null,Object? filters = null,Object? hideIp = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,Object? usagePeriod = null,Object? requestsView = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? dashboardSlots = null,Object? dashboardSwitches = null,Object? statusCardStyle = null,Object? statusCardExitAddress = null,Object? memoryTrend = null,Object? onlyStatisticsProxy = null,Object? trafficStatistics = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? delayTestTimeout = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? updateChannel = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? hidden = null,Object? developerMode = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? userAgents = null,Object? filters = null,Object? hideIp = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,Object? usagePeriod = null,Object? requestsView = null,}) {
   return _then(AppSettingProps(
 locale: freezed == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
 as String?,dashboardWidgets: null == dashboardWidgets ? _self.dashboardWidgets : dashboardWidgets // ignore: cast_nullable_to_non_nullable
 as List<DashboardWidget>,dashboardSlots: null == dashboardSlots ? _self.dashboardSlots : dashboardSlots // ignore: cast_nullable_to_non_nullable
-as List<DashboardWidget>,statusCardStyle: null == statusCardStyle ? _self.statusCardStyle : statusCardStyle // ignore: cast_nullable_to_non_nullable
+as List<DashboardWidget>,dashboardSwitches: null == dashboardSwitches ? _self.dashboardSwitches : dashboardSwitches // ignore: cast_nullable_to_non_nullable
+as List<DashboardSwitchKind>,statusCardStyle: null == statusCardStyle ? _self.statusCardStyle : statusCardStyle // ignore: cast_nullable_to_non_nullable
 as StatusCardStyle,statusCardExitAddress: null == statusCardExitAddress ? _self.statusCardExitAddress : statusCardExitAddress // ignore: cast_nullable_to_non_nullable
 as bool,memoryTrend: null == memoryTrend ? _self.memoryTrend : memoryTrend // ignore: cast_nullable_to_non_nullable
 as bool,onlyStatisticsProxy: null == onlyStatisticsProxy ? _self.onlyStatisticsProxy : onlyStatisticsProxy // ignore: cast_nullable_to_non_nullable
@@ -370,8 +371,7 @@ as bool,acceptedDisclaimerVersion: null == acceptedDisclaimerVersion ? _self.acc
 as int,minimizeOnExit: null == minimizeOnExit ? _self.minimizeOnExit : minimizeOnExit // ignore: cast_nullable_to_non_nullable
 as bool,hidden: null == hidden ? _self.hidden : hidden // ignore: cast_nullable_to_non_nullable
 as bool,developerMode: null == developerMode ? _self.developerMode : developerMode // ignore: cast_nullable_to_non_nullable
-as bool,restoreStrategy: null == restoreStrategy ? _self.restoreStrategy : restoreStrategy // ignore: cast_nullable_to_non_nullable
-as RestoreStrategy,showTrayTitle: null == showTrayTitle ? _self.showTrayTitle : showTrayTitle // ignore: cast_nullable_to_non_nullable
+as bool,showTrayTitle: null == showTrayTitle ? _self.showTrayTitle : showTrayTitle // ignore: cast_nullable_to_non_nullable
 as bool,monochromeTrayIcon: null == monochromeTrayIcon ? _self.monochromeTrayIcon : monochromeTrayIcon // ignore: cast_nullable_to_non_nullable
 as bool,checkCertificate: null == checkCertificate ? _self.checkCertificate : checkCertificate // ignore: cast_nullable_to_non_nullable
 as bool,userAgents: null == userAgents ? _self.userAgents : userAgents // ignore: cast_nullable_to_non_nullable
@@ -478,10 +478,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets, @JsonKey(fromJson: dashboardSlotsFromJson)  List<DashboardWidget> dashboardSlots,  StatusCardStyle statusCardStyle,  bool statusCardExitAddress,  bool memoryTrend,  bool onlyStatisticsProxy,  bool trafficStatistics,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate, @JsonKey(readValue: _readUserAgents)  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  UsagePeriod usagePeriod,  RequestsViewProps requestsView)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? locale,  List<DashboardWidget> dashboardWidgets, @JsonKey(fromJson: dashboardSlotsFromJson)  List<DashboardWidget> dashboardSlots, @JsonKey(fromJson: dashboardSwitchesFromJson)  List<DashboardSwitchKind> dashboardSwitches,  StatusCardStyle statusCardStyle,  bool statusCardExitAddress,  bool memoryTrend,  bool onlyStatisticsProxy,  bool trafficStatistics,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout,  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel,  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate,  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  UsagePeriod usagePeriod,  RequestsViewProps requestsView)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppSettingProps() when $default != null:
-return $default(_that.locale,_that.dashboardWidgets,_that.dashboardSlots,_that.statusCardStyle,_that.statusCardExitAddress,_that.memoryTrend,_that.onlyStatisticsProxy,_that.trafficStatistics,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.usagePeriod,_that.requestsView);case _:
+return $default(_that.locale,_that.dashboardWidgets,_that.dashboardSlots,_that.dashboardSwitches,_that.statusCardStyle,_that.statusCardExitAddress,_that.memoryTrend,_that.onlyStatisticsProxy,_that.trafficStatistics,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.usagePeriod,_that.requestsView);case _:
   return orElse();
 
 }
@@ -499,10 +499,10 @@ return $default(_that.locale,_that.dashboardWidgets,_that.dashboardSlots,_that.s
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets, @JsonKey(fromJson: dashboardSlotsFromJson)  List<DashboardWidget> dashboardSlots,  StatusCardStyle statusCardStyle,  bool statusCardExitAddress,  bool memoryTrend,  bool onlyStatisticsProxy,  bool trafficStatistics,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate, @JsonKey(readValue: _readUserAgents)  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  UsagePeriod usagePeriod,  RequestsViewProps requestsView)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? locale,  List<DashboardWidget> dashboardWidgets, @JsonKey(fromJson: dashboardSlotsFromJson)  List<DashboardWidget> dashboardSlots, @JsonKey(fromJson: dashboardSwitchesFromJson)  List<DashboardSwitchKind> dashboardSwitches,  StatusCardStyle statusCardStyle,  bool statusCardExitAddress,  bool memoryTrend,  bool onlyStatisticsProxy,  bool trafficStatistics,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout,  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel,  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate,  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  UsagePeriod usagePeriod,  RequestsViewProps requestsView)  $default,) {final _that = this;
 switch (_that) {
 case _AppSettingProps():
-return $default(_that.locale,_that.dashboardWidgets,_that.dashboardSlots,_that.statusCardStyle,_that.statusCardExitAddress,_that.memoryTrend,_that.onlyStatisticsProxy,_that.trafficStatistics,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.usagePeriod,_that.requestsView);case _:
+return $default(_that.locale,_that.dashboardWidgets,_that.dashboardSlots,_that.dashboardSwitches,_that.statusCardStyle,_that.statusCardExitAddress,_that.memoryTrend,_that.onlyStatisticsProxy,_that.trafficStatistics,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.usagePeriod,_that.requestsView);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -519,10 +519,10 @@ return $default(_that.locale,_that.dashboardWidgets,_that.dashboardSlots,_that.s
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets, @JsonKey(fromJson: dashboardSlotsFromJson)  List<DashboardWidget> dashboardSlots,  StatusCardStyle statusCardStyle,  bool statusCardExitAddress,  bool memoryTrend,  bool onlyStatisticsProxy,  bool trafficStatistics,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate, @JsonKey(readValue: _readUserAgents)  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  UsagePeriod usagePeriod,  RequestsViewProps requestsView)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? locale,  List<DashboardWidget> dashboardWidgets, @JsonKey(fromJson: dashboardSlotsFromJson)  List<DashboardWidget> dashboardSlots, @JsonKey(fromJson: dashboardSwitchesFromJson)  List<DashboardSwitchKind> dashboardSwitches,  StatusCardStyle statusCardStyle,  bool statusCardExitAddress,  bool memoryTrend,  bool onlyStatisticsProxy,  bool trafficStatistics,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout,  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel,  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate,  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  UsagePeriod usagePeriod,  RequestsViewProps requestsView)?  $default,) {final _that = this;
 switch (_that) {
 case _AppSettingProps() when $default != null:
-return $default(_that.locale,_that.dashboardWidgets,_that.dashboardSlots,_that.statusCardStyle,_that.statusCardExitAddress,_that.memoryTrend,_that.onlyStatisticsProxy,_that.trafficStatistics,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.usagePeriod,_that.requestsView);case _:
+return $default(_that.locale,_that.dashboardWidgets,_that.dashboardSlots,_that.dashboardSwitches,_that.statusCardStyle,_that.statusCardExitAddress,_that.memoryTrend,_that.onlyStatisticsProxy,_that.trafficStatistics,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.usagePeriod,_that.requestsView);case _:
   return null;
 
 }
@@ -534,12 +534,12 @@ return $default(_that.locale,_that.dashboardWidgets,_that.dashboardSlots,_that.s
 @JsonSerializable()
 
 class _AppSettingProps implements AppSettingProps {
-  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(fromJson: dashboardSlotsFromJson)  List<DashboardWidget> dashboardSlots = defaultDashboardSlots, this.statusCardStyle = StatusCardStyle.bloom, this.statusCardExitAddress = true, this.memoryTrend = false, this.onlyStatisticsProxy = false, this.trafficStatistics = true, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.delayTestTimeout = defaultDelayTestTimeout, @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.updateChannel = UpdateChannel.stable, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = true, this.hidden = false, this.developerMode = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, this.checkCertificate = true, @JsonKey(readValue: _readUserAgents)  List<String> userAgents = defaultUserAgents,  List<Filter> filters = defaultFilters, this.hideIp = false, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {}, this.usagePeriod = UsagePeriod.day, this.requestsView = const RequestsViewProps()}): _dashboardWidgets = dashboardWidgets,_dashboardSlots = dashboardSlots,_userAgents = userAgents,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths;
+  const _AppSettingProps({this.locale,  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(fromJson: dashboardSlotsFromJson)  List<DashboardWidget> dashboardSlots = defaultDashboardSlots, @JsonKey(fromJson: dashboardSwitchesFromJson)  List<DashboardSwitchKind> dashboardSwitches = defaultDashboardSwitches, this.statusCardStyle = StatusCardStyle.bloom, this.statusCardExitAddress = true, this.memoryTrend = false, this.onlyStatisticsProxy = false, this.trafficStatistics = true, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.delayTestTimeout = defaultDelayTestTimeout, this.tabAnimation = TabAnimation.fade, this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.updateChannel = UpdateChannel.stable, this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = true, this.hidden = false, this.developerMode = false, this.showTrayTitle = true, this.monochromeTrayIcon = true, this.checkCertificate = true,  List<String> userAgents = defaultUserAgents,  List<Filter> filters = defaultFilters, this.hideIp = false, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {}, this.usagePeriod = UsagePeriod.day, this.requestsView = const RequestsViewProps()}): _dashboardWidgets = dashboardWidgets,_dashboardSlots = dashboardSlots,_dashboardSwitches = dashboardSwitches,_userAgents = userAgents,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths;
   factory _AppSettingProps.fromJson(Map<String, dynamic> json) => _$AppSettingPropsFromJson(json);
 
 @override final  String? locale;
  final  List<DashboardWidget> _dashboardWidgets;
-@override@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> get dashboardWidgets {
+@override@JsonKey() List<DashboardWidget> get dashboardWidgets {
   if (_dashboardWidgets is EqualUnmodifiableListView) return _dashboardWidgets;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_dashboardWidgets);
@@ -550,6 +550,13 @@ class _AppSettingProps implements AppSettingProps {
   if (_dashboardSlots is EqualUnmodifiableListView) return _dashboardSlots;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_dashboardSlots);
+}
+
+ final  List<DashboardSwitchKind> _dashboardSwitches;
+@override@JsonKey(fromJson: dashboardSwitchesFromJson) List<DashboardSwitchKind> get dashboardSwitches {
+  if (_dashboardSwitches is EqualUnmodifiableListView) return _dashboardSwitches;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_dashboardSwitches);
 }
 
 @override@JsonKey() final  StatusCardStyle statusCardStyle;
@@ -564,21 +571,20 @@ class _AppSettingProps implements AppSettingProps {
 @override@JsonKey() final  bool openLogs;
 @override@JsonKey() final  bool closeConnections;
 @override@JsonKey() final  int delayTestTimeout;
-@override@JsonKey(readValue: _readTabAnimation) final  TabAnimation tabAnimation;
+@override@JsonKey() final  TabAnimation tabAnimation;
 @override@JsonKey() final  bool floatingNavigationBar;
 @override@JsonKey() final  bool autoCheckUpdate;
 @override@JsonKey() final  UpdateChannel updateChannel;
-@override@JsonKey(readValue: _readSidebarExpanded) final  bool sidebarExpanded;
+@override@JsonKey() final  bool sidebarExpanded;
 @override@JsonKey() final  int acceptedDisclaimerVersion;
 @override@JsonKey() final  bool minimizeOnExit;
 @override@JsonKey() final  bool hidden;
 @override@JsonKey() final  bool developerMode;
-@override@JsonKey() final  RestoreStrategy restoreStrategy;
 @override@JsonKey() final  bool showTrayTitle;
 @override@JsonKey() final  bool monochromeTrayIcon;
 @override@JsonKey() final  bool checkCertificate;
  final  List<String> _userAgents;
-@override@JsonKey(readValue: _readUserAgents) List<String> get userAgents {
+@override@JsonKey() List<String> get userAgents {
   if (_userAgents is EqualUnmodifiableListView) return _userAgents;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_userAgents);
@@ -631,18 +637,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettingProps&&(identical(other.locale, locale) || other.locale == locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _dashboardWidgets)&&const DeepCollectionEquality().equals(other.dashboardSlots, _dashboardSlots)&&(identical(other.statusCardStyle, statusCardStyle) || other.statusCardStyle == statusCardStyle)&&(identical(other.statusCardExitAddress, statusCardExitAddress) || other.statusCardExitAddress == statusCardExitAddress)&&(identical(other.memoryTrend, memoryTrend) || other.memoryTrend == memoryTrend)&&(identical(other.onlyStatisticsProxy, onlyStatisticsProxy) || other.onlyStatisticsProxy == onlyStatisticsProxy)&&(identical(other.trafficStatistics, trafficStatistics) || other.trafficStatistics == trafficStatistics)&&(identical(other.showNotificationStopAction, showNotificationStopAction) || other.showNotificationStopAction == showNotificationStopAction)&&(identical(other.autoLaunch, autoLaunch) || other.autoLaunch == autoLaunch)&&(identical(other.silentLaunch, silentLaunch) || other.silentLaunch == silentLaunch)&&(identical(other.autoRun, autoRun) || other.autoRun == autoRun)&&(identical(other.openLogs, openLogs) || other.openLogs == openLogs)&&(identical(other.closeConnections, closeConnections) || other.closeConnections == closeConnections)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.tabAnimation, tabAnimation) || other.tabAnimation == tabAnimation)&&(identical(other.floatingNavigationBar, floatingNavigationBar) || other.floatingNavigationBar == floatingNavigationBar)&&(identical(other.autoCheckUpdate, autoCheckUpdate) || other.autoCheckUpdate == autoCheckUpdate)&&(identical(other.updateChannel, updateChannel) || other.updateChannel == updateChannel)&&(identical(other.sidebarExpanded, sidebarExpanded) || other.sidebarExpanded == sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, minimizeOnExit) || other.minimizeOnExit == minimizeOnExit)&&(identical(other.hidden, hidden) || other.hidden == hidden)&&(identical(other.developerMode, developerMode) || other.developerMode == developerMode)&&(identical(other.restoreStrategy, restoreStrategy) || other.restoreStrategy == restoreStrategy)&&(identical(other.showTrayTitle, showTrayTitle) || other.showTrayTitle == showTrayTitle)&&(identical(other.monochromeTrayIcon, monochromeTrayIcon) || other.monochromeTrayIcon == monochromeTrayIcon)&&(identical(other.checkCertificate, checkCertificate) || other.checkCertificate == checkCertificate)&&const DeepCollectionEquality().equals(other.userAgents, _userAgents)&&const DeepCollectionEquality().equals(other.filters, _filters)&&(identical(other.hideIp, hideIp) || other.hideIp == hideIp)&&(identical(other.editorLineWrap, editorLineWrap) || other.editorLineWrap == editorLineWrap)&&(identical(other.editorFontSize, editorFontSize) || other.editorFontSize == editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _tableColumnWidths)&&(identical(other.usagePeriod, usagePeriod) || other.usagePeriod == usagePeriod)&&(identical(other.requestsView, requestsView) || other.requestsView == requestsView));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettingProps&&(identical(other.locale, locale) || other.locale == locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _dashboardWidgets)&&const DeepCollectionEquality().equals(other.dashboardSlots, _dashboardSlots)&&const DeepCollectionEquality().equals(other.dashboardSwitches, _dashboardSwitches)&&(identical(other.statusCardStyle, statusCardStyle) || other.statusCardStyle == statusCardStyle)&&(identical(other.statusCardExitAddress, statusCardExitAddress) || other.statusCardExitAddress == statusCardExitAddress)&&(identical(other.memoryTrend, memoryTrend) || other.memoryTrend == memoryTrend)&&(identical(other.onlyStatisticsProxy, onlyStatisticsProxy) || other.onlyStatisticsProxy == onlyStatisticsProxy)&&(identical(other.trafficStatistics, trafficStatistics) || other.trafficStatistics == trafficStatistics)&&(identical(other.showNotificationStopAction, showNotificationStopAction) || other.showNotificationStopAction == showNotificationStopAction)&&(identical(other.autoLaunch, autoLaunch) || other.autoLaunch == autoLaunch)&&(identical(other.silentLaunch, silentLaunch) || other.silentLaunch == silentLaunch)&&(identical(other.autoRun, autoRun) || other.autoRun == autoRun)&&(identical(other.openLogs, openLogs) || other.openLogs == openLogs)&&(identical(other.closeConnections, closeConnections) || other.closeConnections == closeConnections)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.tabAnimation, tabAnimation) || other.tabAnimation == tabAnimation)&&(identical(other.floatingNavigationBar, floatingNavigationBar) || other.floatingNavigationBar == floatingNavigationBar)&&(identical(other.autoCheckUpdate, autoCheckUpdate) || other.autoCheckUpdate == autoCheckUpdate)&&(identical(other.updateChannel, updateChannel) || other.updateChannel == updateChannel)&&(identical(other.sidebarExpanded, sidebarExpanded) || other.sidebarExpanded == sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, minimizeOnExit) || other.minimizeOnExit == minimizeOnExit)&&(identical(other.hidden, hidden) || other.hidden == hidden)&&(identical(other.developerMode, developerMode) || other.developerMode == developerMode)&&(identical(other.showTrayTitle, showTrayTitle) || other.showTrayTitle == showTrayTitle)&&(identical(other.monochromeTrayIcon, monochromeTrayIcon) || other.monochromeTrayIcon == monochromeTrayIcon)&&(identical(other.checkCertificate, checkCertificate) || other.checkCertificate == checkCertificate)&&const DeepCollectionEquality().equals(other.userAgents, _userAgents)&&const DeepCollectionEquality().equals(other.filters, _filters)&&(identical(other.hideIp, hideIp) || other.hideIp == hideIp)&&(identical(other.editorLineWrap, editorLineWrap) || other.editorLineWrap == editorLineWrap)&&(identical(other.editorFontSize, editorFontSize) || other.editorFontSize == editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _tableColumnWidths)&&(identical(other.usagePeriod, usagePeriod) || other.usagePeriod == usagePeriod)&&(identical(other.requestsView, requestsView) || other.requestsView == requestsView));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,locale,const DeepCollectionEquality().hash(_dashboardWidgets),const DeepCollectionEquality().hash(_dashboardSlots),statusCardStyle,statusCardExitAddress,memoryTrend,onlyStatisticsProxy,trafficStatistics,showNotificationStopAction,autoLaunch,silentLaunch,autoRun,openLogs,closeConnections,delayTestTimeout,tabAnimation,floatingNavigationBar,autoCheckUpdate,updateChannel,sidebarExpanded,acceptedDisclaimerVersion,minimizeOnExit,hidden,developerMode,restoreStrategy,showTrayTitle,monochromeTrayIcon,checkCertificate,const DeepCollectionEquality().hash(_userAgents),const DeepCollectionEquality().hash(_filters),hideIp,editorLineWrap,editorFontSize,const DeepCollectionEquality().hash(_serviceOrder),const DeepCollectionEquality().hash(_disabledServices),const DeepCollectionEquality().hash(_tableColumnWidths),usagePeriod,requestsView]);
+    return Object.hashAll([runtimeType,locale,const DeepCollectionEquality().hash(_dashboardWidgets),const DeepCollectionEquality().hash(_dashboardSlots),const DeepCollectionEquality().hash(_dashboardSwitches),statusCardStyle,statusCardExitAddress,memoryTrend,onlyStatisticsProxy,trafficStatistics,showNotificationStopAction,autoLaunch,silentLaunch,autoRun,openLogs,closeConnections,delayTestTimeout,tabAnimation,floatingNavigationBar,autoCheckUpdate,updateChannel,sidebarExpanded,acceptedDisclaimerVersion,minimizeOnExit,hidden,developerMode,showTrayTitle,monochromeTrayIcon,checkCertificate,const DeepCollectionEquality().hash(_userAgents),const DeepCollectionEquality().hash(_filters),hideIp,editorLineWrap,editorFontSize,const DeepCollectionEquality().hash(_serviceOrder),const DeepCollectionEquality().hash(_disabledServices),const DeepCollectionEquality().hash(_tableColumnWidths),usagePeriod,requestsView]);
 }
 
 @override
 String toString() {
-    return 'AppSettingProps(locale: $locale, dashboardWidgets: $dashboardWidgets, dashboardSlots: $dashboardSlots, statusCardStyle: $statusCardStyle, statusCardExitAddress: $statusCardExitAddress, memoryTrend: $memoryTrend, onlyStatisticsProxy: $onlyStatisticsProxy, trafficStatistics: $trafficStatistics, showNotificationStopAction: $showNotificationStopAction, autoLaunch: $autoLaunch, silentLaunch: $silentLaunch, autoRun: $autoRun, openLogs: $openLogs, closeConnections: $closeConnections, delayTestTimeout: $delayTestTimeout, tabAnimation: $tabAnimation, floatingNavigationBar: $floatingNavigationBar, autoCheckUpdate: $autoCheckUpdate, updateChannel: $updateChannel, sidebarExpanded: $sidebarExpanded, acceptedDisclaimerVersion: $acceptedDisclaimerVersion, minimizeOnExit: $minimizeOnExit, hidden: $hidden, developerMode: $developerMode, restoreStrategy: $restoreStrategy, showTrayTitle: $showTrayTitle, monochromeTrayIcon: $monochromeTrayIcon, checkCertificate: $checkCertificate, userAgents: $userAgents, filters: $filters, hideIp: $hideIp, editorLineWrap: $editorLineWrap, editorFontSize: $editorFontSize, serviceOrder: $serviceOrder, disabledServices: $disabledServices, tableColumnWidths: $tableColumnWidths, usagePeriod: $usagePeriod, requestsView: $requestsView)';
+    return 'AppSettingProps(locale: $locale, dashboardWidgets: $dashboardWidgets, dashboardSlots: $dashboardSlots, dashboardSwitches: $dashboardSwitches, statusCardStyle: $statusCardStyle, statusCardExitAddress: $statusCardExitAddress, memoryTrend: $memoryTrend, onlyStatisticsProxy: $onlyStatisticsProxy, trafficStatistics: $trafficStatistics, showNotificationStopAction: $showNotificationStopAction, autoLaunch: $autoLaunch, silentLaunch: $silentLaunch, autoRun: $autoRun, openLogs: $openLogs, closeConnections: $closeConnections, delayTestTimeout: $delayTestTimeout, tabAnimation: $tabAnimation, floatingNavigationBar: $floatingNavigationBar, autoCheckUpdate: $autoCheckUpdate, updateChannel: $updateChannel, sidebarExpanded: $sidebarExpanded, acceptedDisclaimerVersion: $acceptedDisclaimerVersion, minimizeOnExit: $minimizeOnExit, hidden: $hidden, developerMode: $developerMode, showTrayTitle: $showTrayTitle, monochromeTrayIcon: $monochromeTrayIcon, checkCertificate: $checkCertificate, userAgents: $userAgents, filters: $filters, hideIp: $hideIp, editorLineWrap: $editorLineWrap, editorFontSize: $editorFontSize, serviceOrder: $serviceOrder, disabledServices: $disabledServices, tableColumnWidths: $tableColumnWidths, usagePeriod: $usagePeriod, requestsView: $requestsView)';
 }
 
 
@@ -653,7 +659,7 @@ abstract mixin class _$AppSettingPropsCopyWith<$Res> implements $AppSettingProps
   factory _$AppSettingPropsCopyWith(_AppSettingProps value, $Res Function(_AppSettingProps) _then) = __$AppSettingPropsCopyWithImpl;
 @override @useResult
 $Res call({
- String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets,@JsonKey(fromJson: dashboardSlotsFromJson) List<DashboardWidget> dashboardSlots, StatusCardStyle statusCardStyle, bool statusCardExitAddress, bool memoryTrend, bool onlyStatisticsProxy, bool trafficStatistics, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, int delayTestTimeout,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation, bool floatingNavigationBar, bool autoCheckUpdate, UpdateChannel updateChannel,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool hidden, bool developerMode, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon, bool checkCertificate,@JsonKey(readValue: _readUserAgents) List<String> userAgents, List<Filter> filters, bool hideIp, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths, UsagePeriod usagePeriod, RequestsViewProps requestsView
+ String? locale, List<DashboardWidget> dashboardWidgets,@JsonKey(fromJson: dashboardSlotsFromJson) List<DashboardWidget> dashboardSlots,@JsonKey(fromJson: dashboardSwitchesFromJson) List<DashboardSwitchKind> dashboardSwitches, StatusCardStyle statusCardStyle, bool statusCardExitAddress, bool memoryTrend, bool onlyStatisticsProxy, bool trafficStatistics, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, int delayTestTimeout, TabAnimation tabAnimation, bool floatingNavigationBar, bool autoCheckUpdate, UpdateChannel updateChannel, bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool hidden, bool developerMode, bool showTrayTitle, bool monochromeTrayIcon, bool checkCertificate, List<String> userAgents, List<Filter> filters, bool hideIp, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths, UsagePeriod usagePeriod, RequestsViewProps requestsView
 });
 
 
@@ -670,12 +676,13 @@ class __$AppSettingPropsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettingProps
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? dashboardSlots = null,Object? statusCardStyle = null,Object? statusCardExitAddress = null,Object? memoryTrend = null,Object? onlyStatisticsProxy = null,Object? trafficStatistics = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? delayTestTimeout = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? updateChannel = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? hidden = null,Object? developerMode = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? userAgents = null,Object? filters = null,Object? hideIp = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,Object? usagePeriod = null,Object? requestsView = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? dashboardSlots = null,Object? dashboardSwitches = null,Object? statusCardStyle = null,Object? statusCardExitAddress = null,Object? memoryTrend = null,Object? onlyStatisticsProxy = null,Object? trafficStatistics = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? delayTestTimeout = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? updateChannel = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? hidden = null,Object? developerMode = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? userAgents = null,Object? filters = null,Object? hideIp = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,Object? usagePeriod = null,Object? requestsView = null,}) {
   return _then(_AppSettingProps(
 locale: freezed == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
 as String?,dashboardWidgets: null == dashboardWidgets ? _self._dashboardWidgets : dashboardWidgets // ignore: cast_nullable_to_non_nullable
 as List<DashboardWidget>,dashboardSlots: null == dashboardSlots ? _self._dashboardSlots : dashboardSlots // ignore: cast_nullable_to_non_nullable
-as List<DashboardWidget>,statusCardStyle: null == statusCardStyle ? _self.statusCardStyle : statusCardStyle // ignore: cast_nullable_to_non_nullable
+as List<DashboardWidget>,dashboardSwitches: null == dashboardSwitches ? _self._dashboardSwitches : dashboardSwitches // ignore: cast_nullable_to_non_nullable
+as List<DashboardSwitchKind>,statusCardStyle: null == statusCardStyle ? _self.statusCardStyle : statusCardStyle // ignore: cast_nullable_to_non_nullable
 as StatusCardStyle,statusCardExitAddress: null == statusCardExitAddress ? _self.statusCardExitAddress : statusCardExitAddress // ignore: cast_nullable_to_non_nullable
 as bool,memoryTrend: null == memoryTrend ? _self.memoryTrend : memoryTrend // ignore: cast_nullable_to_non_nullable
 as bool,onlyStatisticsProxy: null == onlyStatisticsProxy ? _self.onlyStatisticsProxy : onlyStatisticsProxy // ignore: cast_nullable_to_non_nullable
@@ -696,8 +703,7 @@ as bool,acceptedDisclaimerVersion: null == acceptedDisclaimerVersion ? _self.acc
 as int,minimizeOnExit: null == minimizeOnExit ? _self.minimizeOnExit : minimizeOnExit // ignore: cast_nullable_to_non_nullable
 as bool,hidden: null == hidden ? _self.hidden : hidden // ignore: cast_nullable_to_non_nullable
 as bool,developerMode: null == developerMode ? _self.developerMode : developerMode // ignore: cast_nullable_to_non_nullable
-as bool,restoreStrategy: null == restoreStrategy ? _self.restoreStrategy : restoreStrategy // ignore: cast_nullable_to_non_nullable
-as RestoreStrategy,showTrayTitle: null == showTrayTitle ? _self.showTrayTitle : showTrayTitle // ignore: cast_nullable_to_non_nullable
+as bool,showTrayTitle: null == showTrayTitle ? _self.showTrayTitle : showTrayTitle // ignore: cast_nullable_to_non_nullable
 as bool,monochromeTrayIcon: null == monochromeTrayIcon ? _self.monochromeTrayIcon : monochromeTrayIcon // ignore: cast_nullable_to_non_nullable
 as bool,checkCertificate: null == checkCertificate ? _self.checkCertificate : checkCertificate // ignore: cast_nullable_to_non_nullable
 as bool,userAgents: null == userAgents ? _self._userAgents : userAgents // ignore: cast_nullable_to_non_nullable
@@ -1303,7 +1309,7 @@ as List<FacetProps>,
 mixin _$ConditionProps {
 
 /// The name in the list's own field enum.
- String get field; String get value; bool get excludes; ConditionMatch get match;
+ String get field; String get value; bool get excludes; ConditionMatch get match;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) DecryptionOutcome? get outcome;
 /// Create a copy of ConditionProps
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1317,20 +1323,20 @@ $ConditionPropsCopyWith<ConditionProps> get copyWith => _$ConditionPropsCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as ConditionProps;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConditionProps&&(identical(other.field, _this.field) || other.field == _this.field)&&(identical(other.value, _this.value) || other.value == _this.value)&&(identical(other.excludes, _this.excludes) || other.excludes == _this.excludes)&&(identical(other.match, _this.match) || other.match == _this.match));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConditionProps&&(identical(other.field, _this.field) || other.field == _this.field)&&(identical(other.value, _this.value) || other.value == _this.value)&&(identical(other.excludes, _this.excludes) || other.excludes == _this.excludes)&&(identical(other.match, _this.match) || other.match == _this.match)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ConditionProps;
-  return Object.hash(runtimeType,_this.field,_this.value,_this.excludes,_this.match);
+  return Object.hash(runtimeType,_this.field,_this.value,_this.excludes,_this.match,_this.outcome);
 }
 
 @override
 String toString() {
   final _this = this as ConditionProps;
-  return 'ConditionProps(field: ${_this.field}, value: ${_this.value}, excludes: ${_this.excludes}, match: ${_this.match})';
+  return 'ConditionProps(field: ${_this.field}, value: ${_this.value}, excludes: ${_this.excludes}, match: ${_this.match}, outcome: ${_this.outcome})';
 }
 
 
@@ -1341,7 +1347,7 @@ abstract mixin class $ConditionPropsCopyWith<$Res>  {
   factory $ConditionPropsCopyWith(ConditionProps value, $Res Function(ConditionProps) _then) = _$ConditionPropsCopyWithImpl;
 @useResult
 $Res call({
- String field, String value, bool excludes, ConditionMatch match
+ String field, String value, bool excludes, ConditionMatch match,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) DecryptionOutcome? outcome
 });
 
 
@@ -1358,13 +1364,14 @@ class _$ConditionPropsCopyWithImpl<$Res>
 
 /// Create a copy of ConditionProps
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? field = null,Object? value = null,Object? excludes = null,Object? match = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? field = null,Object? value = null,Object? excludes = null,Object? match = null,Object? outcome = freezed,}) {
   return _then(ConditionProps(
 field: null == field ? _self.field : field // ignore: cast_nullable_to_non_nullable
 as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
 as String,excludes: null == excludes ? _self.excludes : excludes // ignore: cast_nullable_to_non_nullable
 as bool,match: null == match ? _self.match : match // ignore: cast_nullable_to_non_nullable
-as ConditionMatch,
+as ConditionMatch,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as DecryptionOutcome?,
   ));
 }
 
@@ -1449,10 +1456,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String field,  String value,  bool excludes,  ConditionMatch match)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String field,  String value,  bool excludes,  ConditionMatch match, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  DecryptionOutcome? outcome)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ConditionProps() when $default != null:
-return $default(_that.field,_that.value,_that.excludes,_that.match);case _:
+return $default(_that.field,_that.value,_that.excludes,_that.match,_that.outcome);case _:
   return orElse();
 
 }
@@ -1470,10 +1477,10 @@ return $default(_that.field,_that.value,_that.excludes,_that.match);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String field,  String value,  bool excludes,  ConditionMatch match)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String field,  String value,  bool excludes,  ConditionMatch match, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  DecryptionOutcome? outcome)  $default,) {final _that = this;
 switch (_that) {
 case _ConditionProps():
-return $default(_that.field,_that.value,_that.excludes,_that.match);case _:
+return $default(_that.field,_that.value,_that.excludes,_that.match,_that.outcome);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1490,10 +1497,10 @@ return $default(_that.field,_that.value,_that.excludes,_that.match);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String field,  String value,  bool excludes,  ConditionMatch match)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String field,  String value,  bool excludes,  ConditionMatch match, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  DecryptionOutcome? outcome)?  $default,) {final _that = this;
 switch (_that) {
 case _ConditionProps() when $default != null:
-return $default(_that.field,_that.value,_that.excludes,_that.match);case _:
+return $default(_that.field,_that.value,_that.excludes,_that.match,_that.outcome);case _:
   return null;
 
 }
@@ -1505,7 +1512,7 @@ return $default(_that.field,_that.value,_that.excludes,_that.match);case _:
 @JsonSerializable()
 
 class _ConditionProps implements ConditionProps {
-  const _ConditionProps({required this.field, required this.value, this.excludes = false, this.match = ConditionMatch.contains});
+  const _ConditionProps({required this.field, required this.value, this.excludes = false, this.match = ConditionMatch.contains, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.outcome});
   factory _ConditionProps.fromJson(Map<String, dynamic> json) => _$ConditionPropsFromJson(json);
 
 /// The name in the list's own field enum.
@@ -1513,6 +1520,7 @@ class _ConditionProps implements ConditionProps {
 @override final  String value;
 @override@JsonKey() final  bool excludes;
 @override@JsonKey() final  ConditionMatch match;
+@override@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  DecryptionOutcome? outcome;
 
 /// Create a copy of ConditionProps
 /// with the given fields replaced by the non-null parameter values.
@@ -1527,18 +1535,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConditionProps&&(identical(other.field, field) || other.field == field)&&(identical(other.value, value) || other.value == value)&&(identical(other.excludes, excludes) || other.excludes == excludes)&&(identical(other.match, match) || other.match == match));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConditionProps&&(identical(other.field, field) || other.field == field)&&(identical(other.value, value) || other.value == value)&&(identical(other.excludes, excludes) || other.excludes == excludes)&&(identical(other.match, match) || other.match == match)&&(identical(other.outcome, outcome) || other.outcome == outcome));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,field,value,excludes,match);
+    return Object.hash(runtimeType,field,value,excludes,match,outcome);
 }
 
 @override
 String toString() {
-    return 'ConditionProps(field: $field, value: $value, excludes: $excludes, match: $match)';
+    return 'ConditionProps(field: $field, value: $value, excludes: $excludes, match: $match, outcome: $outcome)';
 }
 
 
@@ -1549,7 +1557,7 @@ abstract mixin class _$ConditionPropsCopyWith<$Res> implements $ConditionPropsCo
   factory _$ConditionPropsCopyWith(_ConditionProps value, $Res Function(_ConditionProps) _then) = __$ConditionPropsCopyWithImpl;
 @override @useResult
 $Res call({
- String field, String value, bool excludes, ConditionMatch match
+ String field, String value, bool excludes, ConditionMatch match,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) DecryptionOutcome? outcome
 });
 
 
@@ -1566,13 +1574,14 @@ class __$ConditionPropsCopyWithImpl<$Res>
 
 /// Create a copy of ConditionProps
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? field = null,Object? value = null,Object? excludes = null,Object? match = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? field = null,Object? value = null,Object? excludes = null,Object? match = null,Object? outcome = freezed,}) {
   return _then(_ConditionProps(
 field: null == field ? _self.field : field // ignore: cast_nullable_to_non_nullable
 as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
 as String,excludes: null == excludes ? _self.excludes : excludes // ignore: cast_nullable_to_non_nullable
 as bool,match: null == match ? _self.match : match // ignore: cast_nullable_to_non_nullable
-as ConditionMatch,
+as ConditionMatch,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as DecryptionOutcome?,
   ));
 }
 
@@ -2156,7 +2165,7 @@ as bool,
 /// @nodoc
 mixin _$WindowProps {
 
- double get width; double get height; double? get top; double? get left; double? get scale;
+ double get width; double get height; double? get top; double? get left; double? get scale; bool get maximized;
 /// Create a copy of WindowProps
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2170,20 +2179,20 @@ $WindowPropsCopyWith<WindowProps> get copyWith => _$WindowPropsCopyWithImpl<Wind
 @override
 bool operator ==(Object other) {
   final _this = this as WindowProps;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WindowProps&&(identical(other.width, _this.width) || other.width == _this.width)&&(identical(other.height, _this.height) || other.height == _this.height)&&(identical(other.top, _this.top) || other.top == _this.top)&&(identical(other.left, _this.left) || other.left == _this.left)&&(identical(other.scale, _this.scale) || other.scale == _this.scale));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WindowProps&&(identical(other.width, _this.width) || other.width == _this.width)&&(identical(other.height, _this.height) || other.height == _this.height)&&(identical(other.top, _this.top) || other.top == _this.top)&&(identical(other.left, _this.left) || other.left == _this.left)&&(identical(other.scale, _this.scale) || other.scale == _this.scale)&&(identical(other.maximized, _this.maximized) || other.maximized == _this.maximized));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as WindowProps;
-  return Object.hash(runtimeType,_this.width,_this.height,_this.top,_this.left,_this.scale);
+  return Object.hash(runtimeType,_this.width,_this.height,_this.top,_this.left,_this.scale,_this.maximized);
 }
 
 @override
 String toString() {
   final _this = this as WindowProps;
-  return 'WindowProps(width: ${_this.width}, height: ${_this.height}, top: ${_this.top}, left: ${_this.left}, scale: ${_this.scale})';
+  return 'WindowProps(width: ${_this.width}, height: ${_this.height}, top: ${_this.top}, left: ${_this.left}, scale: ${_this.scale}, maximized: ${_this.maximized})';
 }
 
 
@@ -2194,7 +2203,7 @@ abstract mixin class $WindowPropsCopyWith<$Res>  {
   factory $WindowPropsCopyWith(WindowProps value, $Res Function(WindowProps) _then) = _$WindowPropsCopyWithImpl;
 @useResult
 $Res call({
- double width, double height, double? top, double? left, double? scale
+ double width, double height, double? top, double? left, double? scale, bool maximized
 });
 
 
@@ -2211,14 +2220,15 @@ class _$WindowPropsCopyWithImpl<$Res>
 
 /// Create a copy of WindowProps
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? width = null,Object? height = null,Object? top = freezed,Object? left = freezed,Object? scale = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? width = null,Object? height = null,Object? top = freezed,Object? left = freezed,Object? scale = freezed,Object? maximized = null,}) {
   return _then(WindowProps(
 width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable
 as double,height: null == height ? _self.height : height // ignore: cast_nullable_to_non_nullable
 as double,top: freezed == top ? _self.top : top // ignore: cast_nullable_to_non_nullable
 as double?,left: freezed == left ? _self.left : left // ignore: cast_nullable_to_non_nullable
 as double?,scale: freezed == scale ? _self.scale : scale // ignore: cast_nullable_to_non_nullable
-as double?,
+as double?,maximized: null == maximized ? _self.maximized : maximized // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -2303,10 +2313,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( double width,  double height,  double? top,  double? left,  double? scale)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( double width,  double height,  double? top,  double? left,  double? scale,  bool maximized)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _WindowProps() when $default != null:
-return $default(_that.width,_that.height,_that.top,_that.left,_that.scale);case _:
+return $default(_that.width,_that.height,_that.top,_that.left,_that.scale,_that.maximized);case _:
   return orElse();
 
 }
@@ -2324,10 +2334,10 @@ return $default(_that.width,_that.height,_that.top,_that.left,_that.scale);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( double width,  double height,  double? top,  double? left,  double? scale)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( double width,  double height,  double? top,  double? left,  double? scale,  bool maximized)  $default,) {final _that = this;
 switch (_that) {
 case _WindowProps():
-return $default(_that.width,_that.height,_that.top,_that.left,_that.scale);case _:
+return $default(_that.width,_that.height,_that.top,_that.left,_that.scale,_that.maximized);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2344,10 +2354,10 @@ return $default(_that.width,_that.height,_that.top,_that.left,_that.scale);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( double width,  double height,  double? top,  double? left,  double? scale)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( double width,  double height,  double? top,  double? left,  double? scale,  bool maximized)?  $default,) {final _that = this;
 switch (_that) {
 case _WindowProps() when $default != null:
-return $default(_that.width,_that.height,_that.top,_that.left,_that.scale);case _:
+return $default(_that.width,_that.height,_that.top,_that.left,_that.scale,_that.maximized);case _:
   return null;
 
 }
@@ -2359,7 +2369,7 @@ return $default(_that.width,_that.height,_that.top,_that.left,_that.scale);case 
 @JsonSerializable()
 
 class _WindowProps implements WindowProps {
-  const _WindowProps({this.width = 0, this.height = 0, this.top, this.left, this.scale});
+  const _WindowProps({this.width = 0, this.height = 0, this.top, this.left, this.scale, this.maximized = false});
   factory _WindowProps.fromJson(Map<String, dynamic> json) => _$WindowPropsFromJson(json);
 
 @override@JsonKey() final  double width;
@@ -2367,6 +2377,7 @@ class _WindowProps implements WindowProps {
 @override final  double? top;
 @override final  double? left;
 @override final  double? scale;
+@override@JsonKey() final  bool maximized;
 
 /// Create a copy of WindowProps
 /// with the given fields replaced by the non-null parameter values.
@@ -2381,18 +2392,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WindowProps&&(identical(other.width, width) || other.width == width)&&(identical(other.height, height) || other.height == height)&&(identical(other.top, top) || other.top == top)&&(identical(other.left, left) || other.left == left)&&(identical(other.scale, scale) || other.scale == scale));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WindowProps&&(identical(other.width, width) || other.width == width)&&(identical(other.height, height) || other.height == height)&&(identical(other.top, top) || other.top == top)&&(identical(other.left, left) || other.left == left)&&(identical(other.scale, scale) || other.scale == scale)&&(identical(other.maximized, maximized) || other.maximized == maximized));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,width,height,top,left,scale);
+    return Object.hash(runtimeType,width,height,top,left,scale,maximized);
 }
 
 @override
 String toString() {
-    return 'WindowProps(width: $width, height: $height, top: $top, left: $left, scale: $scale)';
+    return 'WindowProps(width: $width, height: $height, top: $top, left: $left, scale: $scale, maximized: $maximized)';
 }
 
 
@@ -2403,7 +2414,7 @@ abstract mixin class _$WindowPropsCopyWith<$Res> implements $WindowPropsCopyWith
   factory _$WindowPropsCopyWith(_WindowProps value, $Res Function(_WindowProps) _then) = __$WindowPropsCopyWithImpl;
 @override @useResult
 $Res call({
- double width, double height, double? top, double? left, double? scale
+ double width, double height, double? top, double? left, double? scale, bool maximized
 });
 
 
@@ -2420,14 +2431,15 @@ class __$WindowPropsCopyWithImpl<$Res>
 
 /// Create a copy of WindowProps
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? width = null,Object? height = null,Object? top = freezed,Object? left = freezed,Object? scale = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? width = null,Object? height = null,Object? top = freezed,Object? left = freezed,Object? scale = freezed,Object? maximized = null,}) {
   return _then(_WindowProps(
 width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable
 as double,height: null == height ? _self.height : height // ignore: cast_nullable_to_non_nullable
 as double,top: freezed == top ? _self.top : top // ignore: cast_nullable_to_non_nullable
 as double?,left: freezed == left ? _self.left : left // ignore: cast_nullable_to_non_nullable
 as double?,scale: freezed == scale ? _self.scale : scale // ignore: cast_nullable_to_non_nullable
-as double?,
+as double?,maximized: null == maximized ? _self.maximized : maximized // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -3335,7 +3347,7 @@ $AuthenticationPropsCopyWith<$Res> get authentication {
 /// @nodoc
 mixin _$ProxiesStyleProps {
 
- ProxiesType get type; ProxiesSortType get sortType; ProxiesLayout get layout;@JsonKey(fromJson: proxiesIconStyleSafeFromJson) ProxiesIconStyle get iconStyle;@JsonKey(fromJson: proxyCardTypeSafeFromJson) ProxyCardType get cardType; bool get hideTimeoutProxies;
+ ProxiesType get type; ProxiesSortType get sortType; ProxiesLayout get layout; ProxiesIconStyle get iconStyle; ProxyCardType get cardType; bool get hideTimeoutProxies;
 /// Create a copy of ProxiesStyleProps
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3373,7 +3385,7 @@ abstract mixin class $ProxiesStylePropsCopyWith<$Res>  {
   factory $ProxiesStylePropsCopyWith(ProxiesStyleProps value, $Res Function(ProxiesStyleProps) _then) = _$ProxiesStylePropsCopyWithImpl;
 @useResult
 $Res call({
- ProxiesType type, ProxiesSortType sortType, ProxiesLayout layout,@JsonKey(fromJson: proxiesIconStyleSafeFromJson) ProxiesIconStyle iconStyle,@JsonKey(fromJson: proxyCardTypeSafeFromJson) ProxyCardType cardType, bool hideTimeoutProxies
+ ProxiesType type, ProxiesSortType sortType, ProxiesLayout layout, ProxiesIconStyle iconStyle, ProxyCardType cardType, bool hideTimeoutProxies
 });
 
 
@@ -3483,7 +3495,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ProxiesType type,  ProxiesSortType sortType,  ProxiesLayout layout, @JsonKey(fromJson: proxiesIconStyleSafeFromJson)  ProxiesIconStyle iconStyle, @JsonKey(fromJson: proxyCardTypeSafeFromJson)  ProxyCardType cardType,  bool hideTimeoutProxies)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ProxiesType type,  ProxiesSortType sortType,  ProxiesLayout layout,  ProxiesIconStyle iconStyle,  ProxyCardType cardType,  bool hideTimeoutProxies)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ProxiesStyleProps() when $default != null:
 return $default(_that.type,_that.sortType,_that.layout,_that.iconStyle,_that.cardType,_that.hideTimeoutProxies);case _:
@@ -3504,7 +3516,7 @@ return $default(_that.type,_that.sortType,_that.layout,_that.iconStyle,_that.car
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ProxiesType type,  ProxiesSortType sortType,  ProxiesLayout layout, @JsonKey(fromJson: proxiesIconStyleSafeFromJson)  ProxiesIconStyle iconStyle, @JsonKey(fromJson: proxyCardTypeSafeFromJson)  ProxyCardType cardType,  bool hideTimeoutProxies)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ProxiesType type,  ProxiesSortType sortType,  ProxiesLayout layout,  ProxiesIconStyle iconStyle,  ProxyCardType cardType,  bool hideTimeoutProxies)  $default,) {final _that = this;
 switch (_that) {
 case _ProxiesStyleProps():
 return $default(_that.type,_that.sortType,_that.layout,_that.iconStyle,_that.cardType,_that.hideTimeoutProxies);case _:
@@ -3524,7 +3536,7 @@ return $default(_that.type,_that.sortType,_that.layout,_that.iconStyle,_that.car
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ProxiesType type,  ProxiesSortType sortType,  ProxiesLayout layout, @JsonKey(fromJson: proxiesIconStyleSafeFromJson)  ProxiesIconStyle iconStyle, @JsonKey(fromJson: proxyCardTypeSafeFromJson)  ProxyCardType cardType,  bool hideTimeoutProxies)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ProxiesType type,  ProxiesSortType sortType,  ProxiesLayout layout,  ProxiesIconStyle iconStyle,  ProxyCardType cardType,  bool hideTimeoutProxies)?  $default,) {final _that = this;
 switch (_that) {
 case _ProxiesStyleProps() when $default != null:
 return $default(_that.type,_that.sortType,_that.layout,_that.iconStyle,_that.cardType,_that.hideTimeoutProxies);case _:
@@ -3539,14 +3551,14 @@ return $default(_that.type,_that.sortType,_that.layout,_that.iconStyle,_that.car
 @JsonSerializable()
 
 class _ProxiesStyleProps implements ProxiesStyleProps {
-  const _ProxiesStyleProps({this.type = ProxiesType.list, this.sortType = ProxiesSortType.none, this.layout = ProxiesLayout.standard, @JsonKey(fromJson: proxiesIconStyleSafeFromJson) this.iconStyle = ProxiesIconStyle.filled, @JsonKey(fromJson: proxyCardTypeSafeFromJson) this.cardType = ProxyCardType.standard, this.hideTimeoutProxies = false});
+  const _ProxiesStyleProps({this.type = ProxiesType.list, this.sortType = ProxiesSortType.none, this.layout = ProxiesLayout.standard, this.iconStyle = ProxiesIconStyle.filled, this.cardType = ProxyCardType.standard, this.hideTimeoutProxies = false});
   factory _ProxiesStyleProps.fromJson(Map<String, dynamic> json) => _$ProxiesStylePropsFromJson(json);
 
 @override@JsonKey() final  ProxiesType type;
 @override@JsonKey() final  ProxiesSortType sortType;
 @override@JsonKey() final  ProxiesLayout layout;
-@override@JsonKey(fromJson: proxiesIconStyleSafeFromJson) final  ProxiesIconStyle iconStyle;
-@override@JsonKey(fromJson: proxyCardTypeSafeFromJson) final  ProxyCardType cardType;
+@override@JsonKey() final  ProxiesIconStyle iconStyle;
+@override@JsonKey() final  ProxyCardType cardType;
 @override@JsonKey() final  bool hideTimeoutProxies;
 
 /// Create a copy of ProxiesStyleProps
@@ -3584,7 +3596,7 @@ abstract mixin class _$ProxiesStylePropsCopyWith<$Res> implements $ProxiesStyleP
   factory _$ProxiesStylePropsCopyWith(_ProxiesStyleProps value, $Res Function(_ProxiesStyleProps) _then) = __$ProxiesStylePropsCopyWithImpl;
 @override @useResult
 $Res call({
- ProxiesType type, ProxiesSortType sortType, ProxiesLayout layout,@JsonKey(fromJson: proxiesIconStyleSafeFromJson) ProxiesIconStyle iconStyle,@JsonKey(fromJson: proxyCardTypeSafeFromJson) ProxyCardType cardType, bool hideTimeoutProxies
+ ProxiesType type, ProxiesSortType sortType, ProxiesLayout layout, ProxiesIconStyle iconStyle, ProxyCardType cardType, bool hideTimeoutProxies
 });
 
 
@@ -3893,7 +3905,7 @@ as double,
 /// @nodoc
 mixin _$ThemeProps {
 
- int? get primaryColor; List<int> get primaryColors; ThemeMode get themeMode;@JsonKey(readValue: _readColorStyle) ColorStyle get colorStyle; bool get pureBlack; bool get sidebarBlur; bool get filledPrefixIcons;@JsonKey(readValue: _readLiquidGlass) LiquidGlassMode get liquidGlass; TextScale get textScale;@JsonKey(name: 'systemFontFamily') String? get fontFamily;
+ int? get primaryColor; List<int> get primaryColors; ThemeMode get themeMode; ColorStyle get colorStyle; bool get pureBlack; bool get sidebarBlur; bool get filledPrefixIcons; ListStyle get listStyle; LiquidGlassMode get liquidGlass; TextScale get textScale;@JsonKey(name: 'systemFontFamily') String? get fontFamily; int? get pageLight; int? get pageDark;
 /// Create a copy of ThemeProps
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3907,20 +3919,20 @@ $ThemePropsCopyWith<ThemeProps> get copyWith => _$ThemePropsCopyWithImpl<ThemePr
 @override
 bool operator ==(Object other) {
   final _this = this as ThemeProps;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThemeProps&&(identical(other.primaryColor, _this.primaryColor) || other.primaryColor == _this.primaryColor)&&const DeepCollectionEquality().equals(other.primaryColors, _this.primaryColors)&&(identical(other.themeMode, _this.themeMode) || other.themeMode == _this.themeMode)&&(identical(other.colorStyle, _this.colorStyle) || other.colorStyle == _this.colorStyle)&&(identical(other.pureBlack, _this.pureBlack) || other.pureBlack == _this.pureBlack)&&(identical(other.sidebarBlur, _this.sidebarBlur) || other.sidebarBlur == _this.sidebarBlur)&&(identical(other.filledPrefixIcons, _this.filledPrefixIcons) || other.filledPrefixIcons == _this.filledPrefixIcons)&&(identical(other.liquidGlass, _this.liquidGlass) || other.liquidGlass == _this.liquidGlass)&&(identical(other.textScale, _this.textScale) || other.textScale == _this.textScale)&&(identical(other.fontFamily, _this.fontFamily) || other.fontFamily == _this.fontFamily));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThemeProps&&(identical(other.primaryColor, _this.primaryColor) || other.primaryColor == _this.primaryColor)&&const DeepCollectionEquality().equals(other.primaryColors, _this.primaryColors)&&(identical(other.themeMode, _this.themeMode) || other.themeMode == _this.themeMode)&&(identical(other.colorStyle, _this.colorStyle) || other.colorStyle == _this.colorStyle)&&(identical(other.pureBlack, _this.pureBlack) || other.pureBlack == _this.pureBlack)&&(identical(other.sidebarBlur, _this.sidebarBlur) || other.sidebarBlur == _this.sidebarBlur)&&(identical(other.filledPrefixIcons, _this.filledPrefixIcons) || other.filledPrefixIcons == _this.filledPrefixIcons)&&(identical(other.listStyle, _this.listStyle) || other.listStyle == _this.listStyle)&&(identical(other.liquidGlass, _this.liquidGlass) || other.liquidGlass == _this.liquidGlass)&&(identical(other.textScale, _this.textScale) || other.textScale == _this.textScale)&&(identical(other.fontFamily, _this.fontFamily) || other.fontFamily == _this.fontFamily)&&(identical(other.pageLight, _this.pageLight) || other.pageLight == _this.pageLight)&&(identical(other.pageDark, _this.pageDark) || other.pageDark == _this.pageDark));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ThemeProps;
-  return Object.hash(runtimeType,_this.primaryColor,const DeepCollectionEquality().hash(_this.primaryColors),_this.themeMode,_this.colorStyle,_this.pureBlack,_this.sidebarBlur,_this.filledPrefixIcons,_this.liquidGlass,_this.textScale,_this.fontFamily);
+  return Object.hash(runtimeType,_this.primaryColor,const DeepCollectionEquality().hash(_this.primaryColors),_this.themeMode,_this.colorStyle,_this.pureBlack,_this.sidebarBlur,_this.filledPrefixIcons,_this.listStyle,_this.liquidGlass,_this.textScale,_this.fontFamily,_this.pageLight,_this.pageDark);
 }
 
 @override
 String toString() {
   final _this = this as ThemeProps;
-  return 'ThemeProps(primaryColor: ${_this.primaryColor}, primaryColors: ${_this.primaryColors}, themeMode: ${_this.themeMode}, colorStyle: ${_this.colorStyle}, pureBlack: ${_this.pureBlack}, sidebarBlur: ${_this.sidebarBlur}, filledPrefixIcons: ${_this.filledPrefixIcons}, liquidGlass: ${_this.liquidGlass}, textScale: ${_this.textScale}, fontFamily: ${_this.fontFamily})';
+  return 'ThemeProps(primaryColor: ${_this.primaryColor}, primaryColors: ${_this.primaryColors}, themeMode: ${_this.themeMode}, colorStyle: ${_this.colorStyle}, pureBlack: ${_this.pureBlack}, sidebarBlur: ${_this.sidebarBlur}, filledPrefixIcons: ${_this.filledPrefixIcons}, listStyle: ${_this.listStyle}, liquidGlass: ${_this.liquidGlass}, textScale: ${_this.textScale}, fontFamily: ${_this.fontFamily}, pageLight: ${_this.pageLight}, pageDark: ${_this.pageDark})';
 }
 
 
@@ -3931,7 +3943,7 @@ abstract mixin class $ThemePropsCopyWith<$Res>  {
   factory $ThemePropsCopyWith(ThemeProps value, $Res Function(ThemeProps) _then) = _$ThemePropsCopyWithImpl;
 @useResult
 $Res call({
- int? primaryColor, List<int> primaryColors, ThemeMode themeMode,@JsonKey(readValue: _readColorStyle) ColorStyle colorStyle, bool pureBlack, bool sidebarBlur, bool filledPrefixIcons,@JsonKey(readValue: _readLiquidGlass) LiquidGlassMode liquidGlass, TextScale textScale,@JsonKey(name: 'systemFontFamily') String? fontFamily
+ int? primaryColor, List<int> primaryColors, ThemeMode themeMode, ColorStyle colorStyle, bool pureBlack, bool sidebarBlur, bool filledPrefixIcons, ListStyle listStyle, LiquidGlassMode liquidGlass, TextScale textScale,@JsonKey(name: 'systemFontFamily') String? fontFamily, int? pageLight, int? pageDark
 });
 
 
@@ -3948,7 +3960,7 @@ class _$ThemePropsCopyWithImpl<$Res>
 
 /// Create a copy of ThemeProps
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? primaryColor = freezed,Object? primaryColors = null,Object? themeMode = null,Object? colorStyle = null,Object? pureBlack = null,Object? sidebarBlur = null,Object? filledPrefixIcons = null,Object? liquidGlass = null,Object? textScale = null,Object? fontFamily = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? primaryColor = freezed,Object? primaryColors = null,Object? themeMode = null,Object? colorStyle = null,Object? pureBlack = null,Object? sidebarBlur = null,Object? filledPrefixIcons = null,Object? listStyle = null,Object? liquidGlass = null,Object? textScale = null,Object? fontFamily = freezed,Object? pageLight = freezed,Object? pageDark = freezed,}) {
   return _then(ThemeProps(
 primaryColor: freezed == primaryColor ? _self.primaryColor : primaryColor // ignore: cast_nullable_to_non_nullable
 as int?,primaryColors: null == primaryColors ? _self.primaryColors : primaryColors // ignore: cast_nullable_to_non_nullable
@@ -3957,10 +3969,13 @@ as ThemeMode,colorStyle: null == colorStyle ? _self.colorStyle : colorStyle // i
 as ColorStyle,pureBlack: null == pureBlack ? _self.pureBlack : pureBlack // ignore: cast_nullable_to_non_nullable
 as bool,sidebarBlur: null == sidebarBlur ? _self.sidebarBlur : sidebarBlur // ignore: cast_nullable_to_non_nullable
 as bool,filledPrefixIcons: null == filledPrefixIcons ? _self.filledPrefixIcons : filledPrefixIcons // ignore: cast_nullable_to_non_nullable
-as bool,liquidGlass: null == liquidGlass ? _self.liquidGlass : liquidGlass // ignore: cast_nullable_to_non_nullable
+as bool,listStyle: null == listStyle ? _self.listStyle : listStyle // ignore: cast_nullable_to_non_nullable
+as ListStyle,liquidGlass: null == liquidGlass ? _self.liquidGlass : liquidGlass // ignore: cast_nullable_to_non_nullable
 as LiquidGlassMode,textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
 as TextScale,fontFamily: freezed == fontFamily ? _self.fontFamily : fontFamily // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,pageLight: freezed == pageLight ? _self.pageLight : pageLight // ignore: cast_nullable_to_non_nullable
+as int?,pageDark: freezed == pageDark ? _self.pageDark : pageDark // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 /// Create a copy of ThemeProps
@@ -4054,10 +4069,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? primaryColor,  List<int> primaryColors,  ThemeMode themeMode, @JsonKey(readValue: _readColorStyle)  ColorStyle colorStyle,  bool pureBlack,  bool sidebarBlur,  bool filledPrefixIcons, @JsonKey(readValue: _readLiquidGlass)  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? primaryColor,  List<int> primaryColors,  ThemeMode themeMode,  ColorStyle colorStyle,  bool pureBlack,  bool sidebarBlur,  bool filledPrefixIcons,  ListStyle listStyle,  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily,  int? pageLight,  int? pageDark)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThemeProps() when $default != null:
-return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.colorStyle,_that.pureBlack,_that.sidebarBlur,_that.filledPrefixIcons,_that.liquidGlass,_that.textScale,_that.fontFamily);case _:
+return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.colorStyle,_that.pureBlack,_that.sidebarBlur,_that.filledPrefixIcons,_that.listStyle,_that.liquidGlass,_that.textScale,_that.fontFamily,_that.pageLight,_that.pageDark);case _:
   return orElse();
 
 }
@@ -4075,10 +4090,10 @@ return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.col
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? primaryColor,  List<int> primaryColors,  ThemeMode themeMode, @JsonKey(readValue: _readColorStyle)  ColorStyle colorStyle,  bool pureBlack,  bool sidebarBlur,  bool filledPrefixIcons, @JsonKey(readValue: _readLiquidGlass)  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? primaryColor,  List<int> primaryColors,  ThemeMode themeMode,  ColorStyle colorStyle,  bool pureBlack,  bool sidebarBlur,  bool filledPrefixIcons,  ListStyle listStyle,  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily,  int? pageLight,  int? pageDark)  $default,) {final _that = this;
 switch (_that) {
 case _ThemeProps():
-return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.colorStyle,_that.pureBlack,_that.sidebarBlur,_that.filledPrefixIcons,_that.liquidGlass,_that.textScale,_that.fontFamily);case _:
+return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.colorStyle,_that.pureBlack,_that.sidebarBlur,_that.filledPrefixIcons,_that.listStyle,_that.liquidGlass,_that.textScale,_that.fontFamily,_that.pageLight,_that.pageDark);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -4095,10 +4110,10 @@ return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.col
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? primaryColor,  List<int> primaryColors,  ThemeMode themeMode, @JsonKey(readValue: _readColorStyle)  ColorStyle colorStyle,  bool pureBlack,  bool sidebarBlur,  bool filledPrefixIcons, @JsonKey(readValue: _readLiquidGlass)  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? primaryColor,  List<int> primaryColors,  ThemeMode themeMode,  ColorStyle colorStyle,  bool pureBlack,  bool sidebarBlur,  bool filledPrefixIcons,  ListStyle listStyle,  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily,  int? pageLight,  int? pageDark)?  $default,) {final _that = this;
 switch (_that) {
 case _ThemeProps() when $default != null:
-return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.colorStyle,_that.pureBlack,_that.sidebarBlur,_that.filledPrefixIcons,_that.liquidGlass,_that.textScale,_that.fontFamily);case _:
+return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.colorStyle,_that.pureBlack,_that.sidebarBlur,_that.filledPrefixIcons,_that.listStyle,_that.liquidGlass,_that.textScale,_that.fontFamily,_that.pageLight,_that.pageDark);case _:
   return null;
 
 }
@@ -4110,7 +4125,7 @@ return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.col
 @JsonSerializable()
 
 class _ThemeProps implements ThemeProps {
-  const _ThemeProps({this.primaryColor,  List<int> primaryColors = defaultPrimaryColors, this.themeMode = ThemeMode.system, @JsonKey(readValue: _readColorStyle) this.colorStyle = ColorStyle.vivid, this.pureBlack = false, this.sidebarBlur = false, this.filledPrefixIcons = false, @JsonKey(readValue: _readLiquidGlass) this.liquidGlass = LiquidGlassMode.none, this.textScale = const TextScale(), @JsonKey(name: 'systemFontFamily') this.fontFamily}): _primaryColors = primaryColors;
+  const _ThemeProps({this.primaryColor,  List<int> primaryColors = defaultPrimaryColors, this.themeMode = ThemeMode.system, this.colorStyle = ColorStyle.vivid, this.pureBlack = false, this.sidebarBlur = false, this.filledPrefixIcons = false, this.listStyle = ListStyle.divided, this.liquidGlass = LiquidGlassMode.none, this.textScale = const TextScale(), @JsonKey(name: 'systemFontFamily') this.fontFamily, this.pageLight, this.pageDark}): _primaryColors = primaryColors;
   factory _ThemeProps.fromJson(Map<String, dynamic> json) => _$ThemePropsFromJson(json);
 
 @override final  int? primaryColor;
@@ -4122,13 +4137,16 @@ class _ThemeProps implements ThemeProps {
 }
 
 @override@JsonKey() final  ThemeMode themeMode;
-@override@JsonKey(readValue: _readColorStyle) final  ColorStyle colorStyle;
+@override@JsonKey() final  ColorStyle colorStyle;
 @override@JsonKey() final  bool pureBlack;
 @override@JsonKey() final  bool sidebarBlur;
 @override@JsonKey() final  bool filledPrefixIcons;
-@override@JsonKey(readValue: _readLiquidGlass) final  LiquidGlassMode liquidGlass;
+@override@JsonKey() final  ListStyle listStyle;
+@override@JsonKey() final  LiquidGlassMode liquidGlass;
 @override@JsonKey() final  TextScale textScale;
 @override@JsonKey(name: 'systemFontFamily') final  String? fontFamily;
+@override final  int? pageLight;
+@override final  int? pageDark;
 
 /// Create a copy of ThemeProps
 /// with the given fields replaced by the non-null parameter values.
@@ -4143,18 +4161,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThemeProps&&(identical(other.primaryColor, primaryColor) || other.primaryColor == primaryColor)&&const DeepCollectionEquality().equals(other.primaryColors, _primaryColors)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.colorStyle, colorStyle) || other.colorStyle == colorStyle)&&(identical(other.pureBlack, pureBlack) || other.pureBlack == pureBlack)&&(identical(other.sidebarBlur, sidebarBlur) || other.sidebarBlur == sidebarBlur)&&(identical(other.filledPrefixIcons, filledPrefixIcons) || other.filledPrefixIcons == filledPrefixIcons)&&(identical(other.liquidGlass, liquidGlass) || other.liquidGlass == liquidGlass)&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.fontFamily, fontFamily) || other.fontFamily == fontFamily));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThemeProps&&(identical(other.primaryColor, primaryColor) || other.primaryColor == primaryColor)&&const DeepCollectionEquality().equals(other.primaryColors, _primaryColors)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.colorStyle, colorStyle) || other.colorStyle == colorStyle)&&(identical(other.pureBlack, pureBlack) || other.pureBlack == pureBlack)&&(identical(other.sidebarBlur, sidebarBlur) || other.sidebarBlur == sidebarBlur)&&(identical(other.filledPrefixIcons, filledPrefixIcons) || other.filledPrefixIcons == filledPrefixIcons)&&(identical(other.listStyle, listStyle) || other.listStyle == listStyle)&&(identical(other.liquidGlass, liquidGlass) || other.liquidGlass == liquidGlass)&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.fontFamily, fontFamily) || other.fontFamily == fontFamily)&&(identical(other.pageLight, pageLight) || other.pageLight == pageLight)&&(identical(other.pageDark, pageDark) || other.pageDark == pageDark));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,primaryColor,const DeepCollectionEquality().hash(_primaryColors),themeMode,colorStyle,pureBlack,sidebarBlur,filledPrefixIcons,liquidGlass,textScale,fontFamily);
+    return Object.hash(runtimeType,primaryColor,const DeepCollectionEquality().hash(_primaryColors),themeMode,colorStyle,pureBlack,sidebarBlur,filledPrefixIcons,listStyle,liquidGlass,textScale,fontFamily,pageLight,pageDark);
 }
 
 @override
 String toString() {
-    return 'ThemeProps(primaryColor: $primaryColor, primaryColors: $primaryColors, themeMode: $themeMode, colorStyle: $colorStyle, pureBlack: $pureBlack, sidebarBlur: $sidebarBlur, filledPrefixIcons: $filledPrefixIcons, liquidGlass: $liquidGlass, textScale: $textScale, fontFamily: $fontFamily)';
+    return 'ThemeProps(primaryColor: $primaryColor, primaryColors: $primaryColors, themeMode: $themeMode, colorStyle: $colorStyle, pureBlack: $pureBlack, sidebarBlur: $sidebarBlur, filledPrefixIcons: $filledPrefixIcons, listStyle: $listStyle, liquidGlass: $liquidGlass, textScale: $textScale, fontFamily: $fontFamily, pageLight: $pageLight, pageDark: $pageDark)';
 }
 
 
@@ -4165,7 +4183,7 @@ abstract mixin class _$ThemePropsCopyWith<$Res> implements $ThemePropsCopyWith<$
   factory _$ThemePropsCopyWith(_ThemeProps value, $Res Function(_ThemeProps) _then) = __$ThemePropsCopyWithImpl;
 @override @useResult
 $Res call({
- int? primaryColor, List<int> primaryColors, ThemeMode themeMode,@JsonKey(readValue: _readColorStyle) ColorStyle colorStyle, bool pureBlack, bool sidebarBlur, bool filledPrefixIcons,@JsonKey(readValue: _readLiquidGlass) LiquidGlassMode liquidGlass, TextScale textScale,@JsonKey(name: 'systemFontFamily') String? fontFamily
+ int? primaryColor, List<int> primaryColors, ThemeMode themeMode, ColorStyle colorStyle, bool pureBlack, bool sidebarBlur, bool filledPrefixIcons, ListStyle listStyle, LiquidGlassMode liquidGlass, TextScale textScale,@JsonKey(name: 'systemFontFamily') String? fontFamily, int? pageLight, int? pageDark
 });
 
 
@@ -4182,7 +4200,7 @@ class __$ThemePropsCopyWithImpl<$Res>
 
 /// Create a copy of ThemeProps
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? primaryColor = freezed,Object? primaryColors = null,Object? themeMode = null,Object? colorStyle = null,Object? pureBlack = null,Object? sidebarBlur = null,Object? filledPrefixIcons = null,Object? liquidGlass = null,Object? textScale = null,Object? fontFamily = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? primaryColor = freezed,Object? primaryColors = null,Object? themeMode = null,Object? colorStyle = null,Object? pureBlack = null,Object? sidebarBlur = null,Object? filledPrefixIcons = null,Object? listStyle = null,Object? liquidGlass = null,Object? textScale = null,Object? fontFamily = freezed,Object? pageLight = freezed,Object? pageDark = freezed,}) {
   return _then(_ThemeProps(
 primaryColor: freezed == primaryColor ? _self.primaryColor : primaryColor // ignore: cast_nullable_to_non_nullable
 as int?,primaryColors: null == primaryColors ? _self._primaryColors : primaryColors // ignore: cast_nullable_to_non_nullable
@@ -4191,10 +4209,13 @@ as ThemeMode,colorStyle: null == colorStyle ? _self.colorStyle : colorStyle // i
 as ColorStyle,pureBlack: null == pureBlack ? _self.pureBlack : pureBlack // ignore: cast_nullable_to_non_nullable
 as bool,sidebarBlur: null == sidebarBlur ? _self.sidebarBlur : sidebarBlur // ignore: cast_nullable_to_non_nullable
 as bool,filledPrefixIcons: null == filledPrefixIcons ? _self.filledPrefixIcons : filledPrefixIcons // ignore: cast_nullable_to_non_nullable
-as bool,liquidGlass: null == liquidGlass ? _self.liquidGlass : liquidGlass // ignore: cast_nullable_to_non_nullable
+as bool,listStyle: null == listStyle ? _self.listStyle : listStyle // ignore: cast_nullable_to_non_nullable
+as ListStyle,liquidGlass: null == liquidGlass ? _self.liquidGlass : liquidGlass // ignore: cast_nullable_to_non_nullable
 as LiquidGlassMode,textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
 as TextScale,fontFamily: freezed == fontFamily ? _self.fontFamily : fontFamily // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,pageLight: freezed == pageLight ? _self.pageLight : pageLight // ignore: cast_nullable_to_non_nullable
+as int?,pageDark: freezed == pageDark ? _self.pageDark : pageDark // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -4499,7 +4520,7 @@ as List<int>,
 /// @nodoc
 mixin _$Tailscale {
 
- bool get enable; String get hostname; String get authKey; String get controlUrl; bool get ephemeral; bool get acceptRoutes; String get exitNode; bool get exitNodeAllowLanAccess; TailscaleInbound get inbound;
+ bool get enable; String get hostname; String get authKey; String get controlUrl; bool get ephemeral; bool get acceptRoutes; String get exitNode; TailscaleInbound get inbound;
 /// Create a copy of Tailscale
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -4513,20 +4534,20 @@ $TailscaleCopyWith<Tailscale> get copyWith => _$TailscaleCopyWithImpl<Tailscale>
 @override
 bool operator ==(Object other) {
   final _this = this as Tailscale;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Tailscale&&(identical(other.enable, _this.enable) || other.enable == _this.enable)&&(identical(other.hostname, _this.hostname) || other.hostname == _this.hostname)&&(identical(other.authKey, _this.authKey) || other.authKey == _this.authKey)&&(identical(other.controlUrl, _this.controlUrl) || other.controlUrl == _this.controlUrl)&&(identical(other.ephemeral, _this.ephemeral) || other.ephemeral == _this.ephemeral)&&(identical(other.acceptRoutes, _this.acceptRoutes) || other.acceptRoutes == _this.acceptRoutes)&&(identical(other.exitNode, _this.exitNode) || other.exitNode == _this.exitNode)&&(identical(other.exitNodeAllowLanAccess, _this.exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == _this.exitNodeAllowLanAccess)&&(identical(other.inbound, _this.inbound) || other.inbound == _this.inbound));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Tailscale&&(identical(other.enable, _this.enable) || other.enable == _this.enable)&&(identical(other.hostname, _this.hostname) || other.hostname == _this.hostname)&&(identical(other.authKey, _this.authKey) || other.authKey == _this.authKey)&&(identical(other.controlUrl, _this.controlUrl) || other.controlUrl == _this.controlUrl)&&(identical(other.ephemeral, _this.ephemeral) || other.ephemeral == _this.ephemeral)&&(identical(other.acceptRoutes, _this.acceptRoutes) || other.acceptRoutes == _this.acceptRoutes)&&(identical(other.exitNode, _this.exitNode) || other.exitNode == _this.exitNode)&&(identical(other.inbound, _this.inbound) || other.inbound == _this.inbound));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Tailscale;
-  return Object.hash(runtimeType,_this.enable,_this.hostname,_this.authKey,_this.controlUrl,_this.ephemeral,_this.acceptRoutes,_this.exitNode,_this.exitNodeAllowLanAccess,_this.inbound);
+  return Object.hash(runtimeType,_this.enable,_this.hostname,_this.authKey,_this.controlUrl,_this.ephemeral,_this.acceptRoutes,_this.exitNode,_this.inbound);
 }
 
 @override
 String toString() {
   final _this = this as Tailscale;
-  return 'Tailscale(enable: ${_this.enable}, hostname: ${_this.hostname}, authKey: ${_this.authKey}, controlUrl: ${_this.controlUrl}, ephemeral: ${_this.ephemeral}, acceptRoutes: ${_this.acceptRoutes}, exitNode: ${_this.exitNode}, exitNodeAllowLanAccess: ${_this.exitNodeAllowLanAccess}, inbound: ${_this.inbound})';
+  return 'Tailscale(enable: ${_this.enable}, hostname: ${_this.hostname}, authKey: ${_this.authKey}, controlUrl: ${_this.controlUrl}, ephemeral: ${_this.ephemeral}, acceptRoutes: ${_this.acceptRoutes}, exitNode: ${_this.exitNode}, inbound: ${_this.inbound})';
 }
 
 
@@ -4537,7 +4558,7 @@ abstract mixin class $TailscaleCopyWith<$Res>  {
   factory $TailscaleCopyWith(Tailscale value, $Res Function(Tailscale) _then) = _$TailscaleCopyWithImpl;
 @useResult
 $Res call({
- bool enable, String hostname, String authKey, String controlUrl, bool ephemeral, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess, TailscaleInbound inbound
+ bool enable, String hostname, String authKey, String controlUrl, bool ephemeral, bool acceptRoutes, String exitNode, TailscaleInbound inbound
 });
 
 
@@ -4554,7 +4575,7 @@ class _$TailscaleCopyWithImpl<$Res>
 
 /// Create a copy of Tailscale
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? enable = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? ephemeral = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,Object? inbound = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? enable = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? ephemeral = null,Object? acceptRoutes = null,Object? exitNode = null,Object? inbound = null,}) {
   return _then(Tailscale(
 enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
 as bool,hostname: null == hostname ? _self.hostname : hostname // ignore: cast_nullable_to_non_nullable
@@ -4563,8 +4584,7 @@ as String,controlUrl: null == controlUrl ? _self.controlUrl : controlUrl // igno
 as String,ephemeral: null == ephemeral ? _self.ephemeral : ephemeral // ignore: cast_nullable_to_non_nullable
 as bool,acceptRoutes: null == acceptRoutes ? _self.acceptRoutes : acceptRoutes // ignore: cast_nullable_to_non_nullable
 as bool,exitNode: null == exitNode ? _self.exitNode : exitNode // ignore: cast_nullable_to_non_nullable
-as String,exitNodeAllowLanAccess: null == exitNodeAllowLanAccess ? _self.exitNodeAllowLanAccess : exitNodeAllowLanAccess // ignore: cast_nullable_to_non_nullable
-as bool,inbound: null == inbound ? _self.inbound : inbound // ignore: cast_nullable_to_non_nullable
+as String,inbound: null == inbound ? _self.inbound : inbound // ignore: cast_nullable_to_non_nullable
 as TailscaleInbound,
   ));
 }
@@ -4659,10 +4679,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  TailscaleInbound inbound)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  TailscaleInbound inbound)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Tailscale() when $default != null:
-return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.inbound);case _:
+return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.inbound);case _:
   return orElse();
 
 }
@@ -4680,10 +4700,10 @@ return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  TailscaleInbound inbound)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  TailscaleInbound inbound)  $default,) {final _that = this;
 switch (_that) {
 case _Tailscale():
-return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.inbound);case _:
+return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.inbound);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -4700,10 +4720,10 @@ return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  bool exitNodeAllowLanAccess,  TailscaleInbound inbound)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enable,  String hostname,  String authKey,  String controlUrl,  bool ephemeral,  bool acceptRoutes,  String exitNode,  TailscaleInbound inbound)?  $default,) {final _that = this;
 switch (_that) {
 case _Tailscale() when $default != null:
-return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.exitNodeAllowLanAccess,_that.inbound);case _:
+return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that.ephemeral,_that.acceptRoutes,_that.exitNode,_that.inbound);case _:
   return null;
 
 }
@@ -4715,7 +4735,7 @@ return $default(_that.enable,_that.hostname,_that.authKey,_that.controlUrl,_that
 @JsonSerializable()
 
 class _Tailscale implements Tailscale {
-  const _Tailscale({this.enable = false, this.hostname = '', this.authKey = '', this.controlUrl = '', this.ephemeral = false, this.acceptRoutes = false, this.exitNode = '', this.exitNodeAllowLanAccess = false, this.inbound = const TailscaleInbound()});
+  const _Tailscale({this.enable = false, this.hostname = '', this.authKey = '', this.controlUrl = '', this.ephemeral = false, this.acceptRoutes = false, this.exitNode = '', this.inbound = const TailscaleInbound()});
   factory _Tailscale.fromJson(Map<String, dynamic> json) => _$TailscaleFromJson(json);
 
 @override@JsonKey() final  bool enable;
@@ -4725,7 +4745,6 @@ class _Tailscale implements Tailscale {
 @override@JsonKey() final  bool ephemeral;
 @override@JsonKey() final  bool acceptRoutes;
 @override@JsonKey() final  String exitNode;
-@override@JsonKey() final  bool exitNodeAllowLanAccess;
 @override@JsonKey() final  TailscaleInbound inbound;
 
 /// Create a copy of Tailscale
@@ -4741,18 +4760,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Tailscale&&(identical(other.enable, enable) || other.enable == enable)&&(identical(other.hostname, hostname) || other.hostname == hostname)&&(identical(other.authKey, authKey) || other.authKey == authKey)&&(identical(other.controlUrl, controlUrl) || other.controlUrl == controlUrl)&&(identical(other.ephemeral, ephemeral) || other.ephemeral == ephemeral)&&(identical(other.acceptRoutes, acceptRoutes) || other.acceptRoutes == acceptRoutes)&&(identical(other.exitNode, exitNode) || other.exitNode == exitNode)&&(identical(other.exitNodeAllowLanAccess, exitNodeAllowLanAccess) || other.exitNodeAllowLanAccess == exitNodeAllowLanAccess)&&(identical(other.inbound, inbound) || other.inbound == inbound));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Tailscale&&(identical(other.enable, enable) || other.enable == enable)&&(identical(other.hostname, hostname) || other.hostname == hostname)&&(identical(other.authKey, authKey) || other.authKey == authKey)&&(identical(other.controlUrl, controlUrl) || other.controlUrl == controlUrl)&&(identical(other.ephemeral, ephemeral) || other.ephemeral == ephemeral)&&(identical(other.acceptRoutes, acceptRoutes) || other.acceptRoutes == acceptRoutes)&&(identical(other.exitNode, exitNode) || other.exitNode == exitNode)&&(identical(other.inbound, inbound) || other.inbound == inbound));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,enable,hostname,authKey,controlUrl,ephemeral,acceptRoutes,exitNode,exitNodeAllowLanAccess,inbound);
+    return Object.hash(runtimeType,enable,hostname,authKey,controlUrl,ephemeral,acceptRoutes,exitNode,inbound);
 }
 
 @override
 String toString() {
-    return 'Tailscale(enable: $enable, hostname: $hostname, authKey: $authKey, controlUrl: $controlUrl, ephemeral: $ephemeral, acceptRoutes: $acceptRoutes, exitNode: $exitNode, exitNodeAllowLanAccess: $exitNodeAllowLanAccess, inbound: $inbound)';
+    return 'Tailscale(enable: $enable, hostname: $hostname, authKey: $authKey, controlUrl: $controlUrl, ephemeral: $ephemeral, acceptRoutes: $acceptRoutes, exitNode: $exitNode, inbound: $inbound)';
 }
 
 
@@ -4763,7 +4782,7 @@ abstract mixin class _$TailscaleCopyWith<$Res> implements $TailscaleCopyWith<$Re
   factory _$TailscaleCopyWith(_Tailscale value, $Res Function(_Tailscale) _then) = __$TailscaleCopyWithImpl;
 @override @useResult
 $Res call({
- bool enable, String hostname, String authKey, String controlUrl, bool ephemeral, bool acceptRoutes, String exitNode, bool exitNodeAllowLanAccess, TailscaleInbound inbound
+ bool enable, String hostname, String authKey, String controlUrl, bool ephemeral, bool acceptRoutes, String exitNode, TailscaleInbound inbound
 });
 
 
@@ -4780,7 +4799,7 @@ class __$TailscaleCopyWithImpl<$Res>
 
 /// Create a copy of Tailscale
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? enable = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? ephemeral = null,Object? acceptRoutes = null,Object? exitNode = null,Object? exitNodeAllowLanAccess = null,Object? inbound = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? enable = null,Object? hostname = null,Object? authKey = null,Object? controlUrl = null,Object? ephemeral = null,Object? acceptRoutes = null,Object? exitNode = null,Object? inbound = null,}) {
   return _then(_Tailscale(
 enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
 as bool,hostname: null == hostname ? _self.hostname : hostname // ignore: cast_nullable_to_non_nullable
@@ -4789,8 +4808,7 @@ as String,controlUrl: null == controlUrl ? _self.controlUrl : controlUrl // igno
 as String,ephemeral: null == ephemeral ? _self.ephemeral : ephemeral // ignore: cast_nullable_to_non_nullable
 as bool,acceptRoutes: null == acceptRoutes ? _self.acceptRoutes : acceptRoutes // ignore: cast_nullable_to_non_nullable
 as bool,exitNode: null == exitNode ? _self.exitNode : exitNode // ignore: cast_nullable_to_non_nullable
-as String,exitNodeAllowLanAccess: null == exitNodeAllowLanAccess ? _self.exitNodeAllowLanAccess : exitNodeAllowLanAccess // ignore: cast_nullable_to_non_nullable
-as bool,inbound: null == inbound ? _self.inbound : inbound // ignore: cast_nullable_to_non_nullable
+as String,inbound: null == inbound ? _self.inbound : inbound // ignore: cast_nullable_to_non_nullable
 as TailscaleInbound,
   ));
 }
@@ -4809,170 +4827,80 @@ $TailscaleInboundCopyWith<$Res> get inbound {
 
 
 /// @nodoc
-mixin _$Config {
+mixin _$Mcp {
 
- int? get currentProfileId; List<HotKeyAction> get hotKeyActions;@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps get appSettingProps; DAVProps? get davProps; NetworkProps get networkProps; VpnProps get vpnProps;@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps get themeProps; ProxiesStyleProps get proxiesStyleProps;@JsonKey(name: 'windowGeometry') WindowProps get windowProps; PatchClashConfig get patchClashConfig; List<String> get excludeSSIDs; Tailscale get tailscale;
-/// Create a copy of Config
+ bool get enable;@JsonKey(fromJson: _mcpPortFromJson) int get port; bool get allowLan; bool get allowTailscale; String get token; bool get allowEditing;
+/// Create a copy of Mcp
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$ConfigCopyWith<Config> get copyWith => _$ConfigCopyWithImpl<Config>(this as Config, _$identity);
+$McpCopyWith<Mcp> get copyWith => _$McpCopyWithImpl<Mcp>(this as Mcp, _$identity);
 
-  /// Serializes this Config to a JSON map.
+  /// Serializes this Mcp to a JSON map.
   Map<String, dynamic> toJson();
 
 
 @override
 bool operator ==(Object other) {
-  final _this = this as Config;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Config&&(identical(other.currentProfileId, _this.currentProfileId) || other.currentProfileId == _this.currentProfileId)&&const DeepCollectionEquality().equals(other.hotKeyActions, _this.hotKeyActions)&&(identical(other.appSettingProps, _this.appSettingProps) || other.appSettingProps == _this.appSettingProps)&&(identical(other.davProps, _this.davProps) || other.davProps == _this.davProps)&&(identical(other.networkProps, _this.networkProps) || other.networkProps == _this.networkProps)&&(identical(other.vpnProps, _this.vpnProps) || other.vpnProps == _this.vpnProps)&&(identical(other.themeProps, _this.themeProps) || other.themeProps == _this.themeProps)&&(identical(other.proxiesStyleProps, _this.proxiesStyleProps) || other.proxiesStyleProps == _this.proxiesStyleProps)&&(identical(other.windowProps, _this.windowProps) || other.windowProps == _this.windowProps)&&(identical(other.patchClashConfig, _this.patchClashConfig) || other.patchClashConfig == _this.patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _this.excludeSSIDs)&&(identical(other.tailscale, _this.tailscale) || other.tailscale == _this.tailscale));
+  final _this = this as Mcp;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Mcp&&(identical(other.enable, _this.enable) || other.enable == _this.enable)&&(identical(other.port, _this.port) || other.port == _this.port)&&(identical(other.allowLan, _this.allowLan) || other.allowLan == _this.allowLan)&&(identical(other.allowTailscale, _this.allowTailscale) || other.allowTailscale == _this.allowTailscale)&&(identical(other.token, _this.token) || other.token == _this.token)&&(identical(other.allowEditing, _this.allowEditing) || other.allowEditing == _this.allowEditing));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-  final _this = this as Config;
-  return Object.hash(runtimeType,_this.currentProfileId,const DeepCollectionEquality().hash(_this.hotKeyActions),_this.appSettingProps,_this.davProps,_this.networkProps,_this.vpnProps,_this.themeProps,_this.proxiesStyleProps,_this.windowProps,_this.patchClashConfig,const DeepCollectionEquality().hash(_this.excludeSSIDs),_this.tailscale);
+  final _this = this as Mcp;
+  return Object.hash(runtimeType,_this.enable,_this.port,_this.allowLan,_this.allowTailscale,_this.token,_this.allowEditing);
 }
 
 @override
 String toString() {
-  final _this = this as Config;
-  return 'Config(currentProfileId: ${_this.currentProfileId}, hotKeyActions: ${_this.hotKeyActions}, appSettingProps: ${_this.appSettingProps}, davProps: ${_this.davProps}, networkProps: ${_this.networkProps}, vpnProps: ${_this.vpnProps}, themeProps: ${_this.themeProps}, proxiesStyleProps: ${_this.proxiesStyleProps}, windowProps: ${_this.windowProps}, patchClashConfig: ${_this.patchClashConfig}, excludeSSIDs: ${_this.excludeSSIDs}, tailscale: ${_this.tailscale})';
+  final _this = this as Mcp;
+  return 'Mcp(enable: ${_this.enable}, port: ${_this.port}, allowLan: ${_this.allowLan}, allowTailscale: ${_this.allowTailscale}, token: ${_this.token}, allowEditing: ${_this.allowEditing})';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $ConfigCopyWith<$Res>  {
-  factory $ConfigCopyWith(Config value, $Res Function(Config) _then) = _$ConfigCopyWithImpl;
+abstract mixin class $McpCopyWith<$Res>  {
+  factory $McpCopyWith(Mcp value, $Res Function(Mcp) _then) = _$McpCopyWithImpl;
 @useResult
 $Res call({
- int? currentProfileId, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs, Tailscale tailscale
+ bool enable,@JsonKey(fromJson: _mcpPortFromJson) int port, bool allowLan, bool allowTailscale, String token, bool allowEditing
 });
 
 
-$AppSettingPropsCopyWith<$Res> get appSettingProps;$DAVPropsCopyWith<$Res>? get davProps;$NetworkPropsCopyWith<$Res> get networkProps;$VpnPropsCopyWith<$Res> get vpnProps;$ThemePropsCopyWith<$Res> get themeProps;$ProxiesStylePropsCopyWith<$Res> get proxiesStyleProps;$WindowPropsCopyWith<$Res> get windowProps;$PatchClashConfigCopyWith<$Res> get patchClashConfig;$TailscaleCopyWith<$Res> get tailscale;
+
 
 }
 /// @nodoc
-class _$ConfigCopyWithImpl<$Res>
-    implements $ConfigCopyWith<$Res> {
-  _$ConfigCopyWithImpl(this._self, this._then);
+class _$McpCopyWithImpl<$Res>
+    implements $McpCopyWith<$Res> {
+  _$McpCopyWithImpl(this._self, this._then);
 
-  final Config _self;
-  final $Res Function(Config) _then;
+  final Mcp _self;
+  final $Res Function(Mcp) _then;
 
-/// Create a copy of Config
+/// Create a copy of Mcp
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? currentProfileId = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,Object? tailscale = null,}) {
-  return _then(Config(
-currentProfileId: freezed == currentProfileId ? _self.currentProfileId : currentProfileId // ignore: cast_nullable_to_non_nullable
-as int?,hotKeyActions: null == hotKeyActions ? _self.hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
-as List<HotKeyAction>,appSettingProps: null == appSettingProps ? _self.appSettingProps : appSettingProps // ignore: cast_nullable_to_non_nullable
-as AppSettingProps,davProps: freezed == davProps ? _self.davProps : davProps // ignore: cast_nullable_to_non_nullable
-as DAVProps?,networkProps: null == networkProps ? _self.networkProps : networkProps // ignore: cast_nullable_to_non_nullable
-as NetworkProps,vpnProps: null == vpnProps ? _self.vpnProps : vpnProps // ignore: cast_nullable_to_non_nullable
-as VpnProps,themeProps: null == themeProps ? _self.themeProps : themeProps // ignore: cast_nullable_to_non_nullable
-as ThemeProps,proxiesStyleProps: null == proxiesStyleProps ? _self.proxiesStyleProps : proxiesStyleProps // ignore: cast_nullable_to_non_nullable
-as ProxiesStyleProps,windowProps: null == windowProps ? _self.windowProps : windowProps // ignore: cast_nullable_to_non_nullable
-as WindowProps,patchClashConfig: null == patchClashConfig ? _self.patchClashConfig : patchClashConfig // ignore: cast_nullable_to_non_nullable
-as PatchClashConfig,excludeSSIDs: null == excludeSSIDs ? _self.excludeSSIDs : excludeSSIDs // ignore: cast_nullable_to_non_nullable
-as List<String>,tailscale: null == tailscale ? _self.tailscale : tailscale // ignore: cast_nullable_to_non_nullable
-as Tailscale,
+@pragma('vm:prefer-inline') @override $Res call({Object? enable = null,Object? port = null,Object? allowLan = null,Object? allowTailscale = null,Object? token = null,Object? allowEditing = null,}) {
+  return _then(Mcp(
+enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
+as bool,port: null == port ? _self.port : port // ignore: cast_nullable_to_non_nullable
+as int,allowLan: null == allowLan ? _self.allowLan : allowLan // ignore: cast_nullable_to_non_nullable
+as bool,allowTailscale: null == allowTailscale ? _self.allowTailscale : allowTailscale // ignore: cast_nullable_to_non_nullable
+as bool,token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as String,allowEditing: null == allowEditing ? _self.allowEditing : allowEditing // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
-/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$AppSettingPropsCopyWith<$Res> get appSettingProps {
-  
-  return $AppSettingPropsCopyWith<$Res>(_self.appSettingProps, (value) {
-    return _then(_self.copyWith(appSettingProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$DAVPropsCopyWith<$Res>? get davProps {
-    if (_self.davProps == null) {
-    return null;
-  }
 
-  return $DAVPropsCopyWith<$Res>(_self.davProps!, (value) {
-    return _then(_self.copyWith(davProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$NetworkPropsCopyWith<$Res> get networkProps {
-  
-  return $NetworkPropsCopyWith<$Res>(_self.networkProps, (value) {
-    return _then(_self.copyWith(networkProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$VpnPropsCopyWith<$Res> get vpnProps {
-  
-  return $VpnPropsCopyWith<$Res>(_self.vpnProps, (value) {
-    return _then(_self.copyWith(vpnProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$ThemePropsCopyWith<$Res> get themeProps {
-  
-  return $ThemePropsCopyWith<$Res>(_self.themeProps, (value) {
-    return _then(_self.copyWith(themeProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$ProxiesStylePropsCopyWith<$Res> get proxiesStyleProps {
-  
-  return $ProxiesStylePropsCopyWith<$Res>(_self.proxiesStyleProps, (value) {
-    return _then(_self.copyWith(proxiesStyleProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$WindowPropsCopyWith<$Res> get windowProps {
-  
-  return $WindowPropsCopyWith<$Res>(_self.windowProps, (value) {
-    return _then(_self.copyWith(windowProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$PatchClashConfigCopyWith<$Res> get patchClashConfig {
-  
-  return $PatchClashConfigCopyWith<$Res>(_self.patchClashConfig, (value) {
-    return _then(_self.copyWith(patchClashConfig: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$TailscaleCopyWith<$Res> get tailscale {
-  
-  return $TailscaleCopyWith<$Res>(_self.tailscale, (value) {
-    return _then(_self.copyWith(tailscale: value));
-  });
-}
 }
 
 
-/// Adds pattern-matching-related methods to [Config].
-extension ConfigPatterns on Config {
+/// Adds pattern-matching-related methods to [Mcp].
+extension McpPatterns on Mcp {
 /// A variant of `map` that fallback to returning `orElse`.
 ///
 /// It is equivalent to doing:
@@ -4985,10 +4913,10 @@ extension ConfigPatterns on Config {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _Config value)?  $default,{required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _Mcp value)?  $default,{required TResult orElse(),}){
 final _that = this;
 switch (_that) {
-case _Config() when $default != null:
+case _Mcp() when $default != null:
 return $default(_that);case _:
   return orElse();
 
@@ -5007,10 +4935,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _Config value)  $default,){
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _Mcp value)  $default,){
 final _that = this;
 switch (_that) {
-case _Config():
+case _Mcp():
 return $default(_that);case _:
   throw StateError('Unexpected subclass');
 
@@ -5028,10 +4956,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _Config value)?  $default,){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _Mcp value)?  $default,){
 final _that = this;
 switch (_that) {
-case _Config() when $default != null:
+case _Mcp() when $default != null:
 return $default(_that);case _:
   return null;
 
@@ -5049,10 +4977,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? currentProfileId,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs,  Tailscale tailscale)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enable, @JsonKey(fromJson: _mcpPortFromJson)  int port,  bool allowLan,  bool allowTailscale,  String token,  bool allowEditing)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
-case _Config() when $default != null:
-return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs,_that.tailscale);case _:
+case _Mcp() when $default != null:
+return $default(_that.enable,_that.port,_that.allowLan,_that.allowTailscale,_that.token,_that.allowEditing);case _:
   return orElse();
 
 }
@@ -5070,10 +4998,10 @@ return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? currentProfileId,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs,  Tailscale tailscale)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enable, @JsonKey(fromJson: _mcpPortFromJson)  int port,  bool allowLan,  bool allowTailscale,  String token,  bool allowEditing)  $default,) {final _that = this;
 switch (_that) {
-case _Config():
-return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs,_that.tailscale);case _:
+case _Mcp():
+return $default(_that.enable,_that.port,_that.allowLan,_that.allowTailscale,_that.token,_that.allowEditing);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -5090,10 +5018,10 @@ return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? currentProfileId,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs,  Tailscale tailscale)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enable, @JsonKey(fromJson: _mcpPortFromJson)  int port,  bool allowLan,  bool allowTailscale,  String token,  bool allowEditing)?  $default,) {final _that = this;
 switch (_that) {
-case _Config() when $default != null:
-return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs,_that.tailscale);case _:
+case _Mcp() when $default != null:
+return $default(_that.enable,_that.port,_that.allowLan,_that.allowTailscale,_that.token,_that.allowEditing);case _:
   return null;
 
 }
@@ -5104,190 +5032,643 @@ return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps
 /// @nodoc
 @JsonSerializable()
 
-class _Config implements Config {
-  const _Config({this.currentProfileId,  List<HotKeyAction> hotKeyActions = const [], @JsonKey(fromJson: AppSettingProps.safeFromJson) this.appSettingProps = defaultAppSettingProps, this.davProps, this.networkProps = defaultNetworkProps, this.vpnProps = defaultVpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson) required this.themeProps, this.proxiesStyleProps = defaultProxiesStyleProps, @JsonKey(name: 'windowGeometry') this.windowProps = defaultWindowProps, this.patchClashConfig = defaultClashConfig,  List<String> excludeSSIDs = const [], this.tailscale = defaultTailscale}): _hotKeyActions = hotKeyActions,_excludeSSIDs = excludeSSIDs;
-  factory _Config.fromJson(Map<String, dynamic> json) => _$ConfigFromJson(json);
+class _Mcp implements Mcp {
+  const _Mcp({this.enable = false, @JsonKey(fromJson: _mcpPortFromJson) this.port = defaultMcpPort, this.allowLan = false, this.allowTailscale = false, this.token = '', this.allowEditing = false});
+  factory _Mcp.fromJson(Map<String, dynamic> json) => _$McpFromJson(json);
 
-@override final  int? currentProfileId;
- final  List<HotKeyAction> _hotKeyActions;
-@override@JsonKey() List<HotKeyAction> get hotKeyActions {
-  if (_hotKeyActions is EqualUnmodifiableListView) return _hotKeyActions;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_hotKeyActions);
-}
+@override@JsonKey() final  bool enable;
+@override@JsonKey(fromJson: _mcpPortFromJson) final  int port;
+@override@JsonKey() final  bool allowLan;
+@override@JsonKey() final  bool allowTailscale;
+@override@JsonKey() final  String token;
+@override@JsonKey() final  bool allowEditing;
 
-@override@JsonKey(fromJson: AppSettingProps.safeFromJson) final  AppSettingProps appSettingProps;
-@override final  DAVProps? davProps;
-@override@JsonKey() final  NetworkProps networkProps;
-@override@JsonKey() final  VpnProps vpnProps;
-@override@JsonKey(fromJson: ThemeProps.safeFromJson) final  ThemeProps themeProps;
-@override@JsonKey() final  ProxiesStyleProps proxiesStyleProps;
-@override@JsonKey(name: 'windowGeometry') final  WindowProps windowProps;
-@override@JsonKey() final  PatchClashConfig patchClashConfig;
- final  List<String> _excludeSSIDs;
-@override@JsonKey() List<String> get excludeSSIDs {
-  if (_excludeSSIDs is EqualUnmodifiableListView) return _excludeSSIDs;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_excludeSSIDs);
-}
-
-@override@JsonKey() final  Tailscale tailscale;
-
-/// Create a copy of Config
+/// Create a copy of Mcp
 /// with the given fields replaced by the non-null parameter values.
 @override @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-_$ConfigCopyWith<_Config> get copyWith => __$ConfigCopyWithImpl<_Config>(this, _$identity);
+_$McpCopyWith<_Mcp> get copyWith => __$McpCopyWithImpl<_Mcp>(this, _$identity);
 
 @override
 Map<String, dynamic> toJson() {
-  return _$ConfigToJson(this, );
+  return _$McpToJson(this, );
 }
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Config&&(identical(other.currentProfileId, currentProfileId) || other.currentProfileId == currentProfileId)&&const DeepCollectionEquality().equals(other.hotKeyActions, _hotKeyActions)&&(identical(other.appSettingProps, appSettingProps) || other.appSettingProps == appSettingProps)&&(identical(other.davProps, davProps) || other.davProps == davProps)&&(identical(other.networkProps, networkProps) || other.networkProps == networkProps)&&(identical(other.vpnProps, vpnProps) || other.vpnProps == vpnProps)&&(identical(other.themeProps, themeProps) || other.themeProps == themeProps)&&(identical(other.proxiesStyleProps, proxiesStyleProps) || other.proxiesStyleProps == proxiesStyleProps)&&(identical(other.windowProps, windowProps) || other.windowProps == windowProps)&&(identical(other.patchClashConfig, patchClashConfig) || other.patchClashConfig == patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _excludeSSIDs)&&(identical(other.tailscale, tailscale) || other.tailscale == tailscale));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Mcp&&(identical(other.enable, enable) || other.enable == enable)&&(identical(other.port, port) || other.port == port)&&(identical(other.allowLan, allowLan) || other.allowLan == allowLan)&&(identical(other.allowTailscale, allowTailscale) || other.allowTailscale == allowTailscale)&&(identical(other.token, token) || other.token == token)&&(identical(other.allowEditing, allowEditing) || other.allowEditing == allowEditing));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,currentProfileId,const DeepCollectionEquality().hash(_hotKeyActions),appSettingProps,davProps,networkProps,vpnProps,themeProps,proxiesStyleProps,windowProps,patchClashConfig,const DeepCollectionEquality().hash(_excludeSSIDs),tailscale);
+    return Object.hash(runtimeType,enable,port,allowLan,allowTailscale,token,allowEditing);
 }
 
 @override
 String toString() {
-    return 'Config(currentProfileId: $currentProfileId, hotKeyActions: $hotKeyActions, appSettingProps: $appSettingProps, davProps: $davProps, networkProps: $networkProps, vpnProps: $vpnProps, themeProps: $themeProps, proxiesStyleProps: $proxiesStyleProps, windowProps: $windowProps, patchClashConfig: $patchClashConfig, excludeSSIDs: $excludeSSIDs, tailscale: $tailscale)';
+    return 'Mcp(enable: $enable, port: $port, allowLan: $allowLan, allowTailscale: $allowTailscale, token: $token, allowEditing: $allowEditing)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class _$ConfigCopyWith<$Res> implements $ConfigCopyWith<$Res> {
-  factory _$ConfigCopyWith(_Config value, $Res Function(_Config) _then) = __$ConfigCopyWithImpl;
+abstract mixin class _$McpCopyWith<$Res> implements $McpCopyWith<$Res> {
+  factory _$McpCopyWith(_Mcp value, $Res Function(_Mcp) _then) = __$McpCopyWithImpl;
 @override @useResult
 $Res call({
- int? currentProfileId, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs, Tailscale tailscale
+ bool enable,@JsonKey(fromJson: _mcpPortFromJson) int port, bool allowLan, bool allowTailscale, String token, bool allowEditing
 });
 
 
-@override $AppSettingPropsCopyWith<$Res> get appSettingProps;@override $DAVPropsCopyWith<$Res>? get davProps;@override $NetworkPropsCopyWith<$Res> get networkProps;@override $VpnPropsCopyWith<$Res> get vpnProps;@override $ThemePropsCopyWith<$Res> get themeProps;@override $ProxiesStylePropsCopyWith<$Res> get proxiesStyleProps;@override $WindowPropsCopyWith<$Res> get windowProps;@override $PatchClashConfigCopyWith<$Res> get patchClashConfig;@override $TailscaleCopyWith<$Res> get tailscale;
+
 
 }
 /// @nodoc
-class __$ConfigCopyWithImpl<$Res>
-    implements _$ConfigCopyWith<$Res> {
-  __$ConfigCopyWithImpl(this._self, this._then);
+class __$McpCopyWithImpl<$Res>
+    implements _$McpCopyWith<$Res> {
+  __$McpCopyWithImpl(this._self, this._then);
 
-  final _Config _self;
-  final $Res Function(_Config) _then;
+  final _Mcp _self;
+  final $Res Function(_Mcp) _then;
 
-/// Create a copy of Config
+/// Create a copy of Mcp
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? currentProfileId = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,Object? tailscale = null,}) {
-  return _then(_Config(
-currentProfileId: freezed == currentProfileId ? _self.currentProfileId : currentProfileId // ignore: cast_nullable_to_non_nullable
-as int?,hotKeyActions: null == hotKeyActions ? _self._hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
-as List<HotKeyAction>,appSettingProps: null == appSettingProps ? _self.appSettingProps : appSettingProps // ignore: cast_nullable_to_non_nullable
-as AppSettingProps,davProps: freezed == davProps ? _self.davProps : davProps // ignore: cast_nullable_to_non_nullable
-as DAVProps?,networkProps: null == networkProps ? _self.networkProps : networkProps // ignore: cast_nullable_to_non_nullable
-as NetworkProps,vpnProps: null == vpnProps ? _self.vpnProps : vpnProps // ignore: cast_nullable_to_non_nullable
-as VpnProps,themeProps: null == themeProps ? _self.themeProps : themeProps // ignore: cast_nullable_to_non_nullable
-as ThemeProps,proxiesStyleProps: null == proxiesStyleProps ? _self.proxiesStyleProps : proxiesStyleProps // ignore: cast_nullable_to_non_nullable
-as ProxiesStyleProps,windowProps: null == windowProps ? _self.windowProps : windowProps // ignore: cast_nullable_to_non_nullable
-as WindowProps,patchClashConfig: null == patchClashConfig ? _self.patchClashConfig : patchClashConfig // ignore: cast_nullable_to_non_nullable
-as PatchClashConfig,excludeSSIDs: null == excludeSSIDs ? _self._excludeSSIDs : excludeSSIDs // ignore: cast_nullable_to_non_nullable
-as List<String>,tailscale: null == tailscale ? _self.tailscale : tailscale // ignore: cast_nullable_to_non_nullable
-as Tailscale,
+@override @pragma('vm:prefer-inline') $Res call({Object? enable = null,Object? port = null,Object? allowLan = null,Object? allowTailscale = null,Object? token = null,Object? allowEditing = null,}) {
+  return _then(_Mcp(
+enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
+as bool,port: null == port ? _self.port : port // ignore: cast_nullable_to_non_nullable
+as int,allowLan: null == allowLan ? _self.allowLan : allowLan // ignore: cast_nullable_to_non_nullable
+as bool,allowTailscale: null == allowTailscale ? _self.allowTailscale : allowTailscale // ignore: cast_nullable_to_non_nullable
+as bool,token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as String,allowEditing: null == allowEditing ? _self.allowEditing : allowEditing // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
-/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$AppSettingPropsCopyWith<$Res> get appSettingProps {
-  
-  return $AppSettingPropsCopyWith<$Res>(_self.appSettingProps, (value) {
-    return _then(_self.copyWith(appSettingProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$DAVPropsCopyWith<$Res>? get davProps {
-    if (_self.davProps == null) {
-    return null;
-  }
 
-  return $DAVPropsCopyWith<$Res>(_self.davProps!, (value) {
-    return _then(_self.copyWith(davProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$NetworkPropsCopyWith<$Res> get networkProps {
-  
-  return $NetworkPropsCopyWith<$Res>(_self.networkProps, (value) {
-    return _then(_self.copyWith(networkProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$VpnPropsCopyWith<$Res> get vpnProps {
-  
-  return $VpnPropsCopyWith<$Res>(_self.vpnProps, (value) {
-    return _then(_self.copyWith(vpnProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$ThemePropsCopyWith<$Res> get themeProps {
-  
-  return $ThemePropsCopyWith<$Res>(_self.themeProps, (value) {
-    return _then(_self.copyWith(themeProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$ProxiesStylePropsCopyWith<$Res> get proxiesStyleProps {
-  
-  return $ProxiesStylePropsCopyWith<$Res>(_self.proxiesStyleProps, (value) {
-    return _then(_self.copyWith(proxiesStyleProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$WindowPropsCopyWith<$Res> get windowProps {
-  
-  return $WindowPropsCopyWith<$Res>(_self.windowProps, (value) {
-    return _then(_self.copyWith(windowProps: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$PatchClashConfigCopyWith<$Res> get patchClashConfig {
-  
-  return $PatchClashConfigCopyWith<$Res>(_self.patchClashConfig, (value) {
-    return _then(_self.copyWith(patchClashConfig: value));
-  });
-}/// Create a copy of Config
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$TailscaleCopyWith<$Res> get tailscale {
-  
-  return $TailscaleCopyWith<$Res>(_self.tailscale, (value) {
-    return _then(_self.copyWith(tailscale: value));
-  });
 }
+
+
+/// @nodoc
+mixin _$OnDemandNetwork {
+
+ String get ssid; OnDemandAction get action;
+/// Create a copy of OnDemandNetwork
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OnDemandNetworkCopyWith<OnDemandNetwork> get copyWith => _$OnDemandNetworkCopyWithImpl<OnDemandNetwork>(this as OnDemandNetwork, _$identity);
+
+  /// Serializes this OnDemandNetwork to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as OnDemandNetwork;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OnDemandNetwork&&(identical(other.ssid, _this.ssid) || other.ssid == _this.ssid)&&(identical(other.action, _this.action) || other.action == _this.action));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as OnDemandNetwork;
+  return Object.hash(runtimeType,_this.ssid,_this.action);
+}
+
+@override
+String toString() {
+  final _this = this as OnDemandNetwork;
+  return 'OnDemandNetwork(ssid: ${_this.ssid}, action: ${_this.action})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OnDemandNetworkCopyWith<$Res>  {
+  factory $OnDemandNetworkCopyWith(OnDemandNetwork value, $Res Function(OnDemandNetwork) _then) = _$OnDemandNetworkCopyWithImpl;
+@useResult
+$Res call({
+ String ssid, OnDemandAction action
+});
+
+
+
+
+}
+/// @nodoc
+class _$OnDemandNetworkCopyWithImpl<$Res>
+    implements $OnDemandNetworkCopyWith<$Res> {
+  _$OnDemandNetworkCopyWithImpl(this._self, this._then);
+
+  final OnDemandNetwork _self;
+  final $Res Function(OnDemandNetwork) _then;
+
+/// Create a copy of OnDemandNetwork
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? ssid = null,Object? action = null,}) {
+  return _then(OnDemandNetwork(
+ssid: null == ssid ? _self.ssid : ssid // ignore: cast_nullable_to_non_nullable
+as String,action: null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
+as OnDemandAction,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [OnDemandNetwork].
+extension OnDemandNetworkPatterns on OnDemandNetwork {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _OnDemandNetwork value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _OnDemandNetwork() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _OnDemandNetwork value)  $default,){
+final _that = this;
+switch (_that) {
+case _OnDemandNetwork():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _OnDemandNetwork value)?  $default,){
+final _that = this;
+switch (_that) {
+case _OnDemandNetwork() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String ssid,  OnDemandAction action)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _OnDemandNetwork() when $default != null:
+return $default(_that.ssid,_that.action);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String ssid,  OnDemandAction action)  $default,) {final _that = this;
+switch (_that) {
+case _OnDemandNetwork():
+return $default(_that.ssid,_that.action);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String ssid,  OnDemandAction action)?  $default,) {final _that = this;
+switch (_that) {
+case _OnDemandNetwork() when $default != null:
+return $default(_that.ssid,_that.action);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _OnDemandNetwork implements OnDemandNetwork {
+  const _OnDemandNetwork({required this.ssid, required this.action});
+  factory _OnDemandNetwork.fromJson(Map<String, dynamic> json) => _$OnDemandNetworkFromJson(json);
+
+@override final  String ssid;
+@override final  OnDemandAction action;
+
+/// Create a copy of OnDemandNetwork
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$OnDemandNetworkCopyWith<_OnDemandNetwork> get copyWith => __$OnDemandNetworkCopyWithImpl<_OnDemandNetwork>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$OnDemandNetworkToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OnDemandNetwork&&(identical(other.ssid, ssid) || other.ssid == ssid)&&(identical(other.action, action) || other.action == action));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,ssid,action);
+}
+
+@override
+String toString() {
+    return 'OnDemandNetwork(ssid: $ssid, action: $action)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$OnDemandNetworkCopyWith<$Res> implements $OnDemandNetworkCopyWith<$Res> {
+  factory _$OnDemandNetworkCopyWith(_OnDemandNetwork value, $Res Function(_OnDemandNetwork) _then) = __$OnDemandNetworkCopyWithImpl;
+@override @useResult
+$Res call({
+ String ssid, OnDemandAction action
+});
+
+
+
+
+}
+/// @nodoc
+class __$OnDemandNetworkCopyWithImpl<$Res>
+    implements _$OnDemandNetworkCopyWith<$Res> {
+  __$OnDemandNetworkCopyWithImpl(this._self, this._then);
+
+  final _OnDemandNetwork _self;
+  final $Res Function(_OnDemandNetwork) _then;
+
+/// Create a copy of OnDemandNetwork
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? ssid = null,Object? action = null,}) {
+  return _then(_OnDemandNetwork(
+ssid: null == ssid ? _self.ssid : ssid // ignore: cast_nullable_to_non_nullable
+as String,action: null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
+as OnDemandAction,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$OnDemand {
+
+ bool get enable; List<OnDemandNetwork> get networks; OnDemandAction get wifi; OnDemandAction get cellular; OnDemandAction get ethernet;
+/// Create a copy of OnDemand
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OnDemandCopyWith<OnDemand> get copyWith => _$OnDemandCopyWithImpl<OnDemand>(this as OnDemand, _$identity);
+
+  /// Serializes this OnDemand to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as OnDemand;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OnDemand&&(identical(other.enable, _this.enable) || other.enable == _this.enable)&&const DeepCollectionEquality().equals(other.networks, _this.networks)&&(identical(other.wifi, _this.wifi) || other.wifi == _this.wifi)&&(identical(other.cellular, _this.cellular) || other.cellular == _this.cellular)&&(identical(other.ethernet, _this.ethernet) || other.ethernet == _this.ethernet));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as OnDemand;
+  return Object.hash(runtimeType,_this.enable,const DeepCollectionEquality().hash(_this.networks),_this.wifi,_this.cellular,_this.ethernet);
+}
+
+@override
+String toString() {
+  final _this = this as OnDemand;
+  return 'OnDemand(enable: ${_this.enable}, networks: ${_this.networks}, wifi: ${_this.wifi}, cellular: ${_this.cellular}, ethernet: ${_this.ethernet})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OnDemandCopyWith<$Res>  {
+  factory $OnDemandCopyWith(OnDemand value, $Res Function(OnDemand) _then) = _$OnDemandCopyWithImpl;
+@useResult
+$Res call({
+ bool enable, List<OnDemandNetwork> networks, OnDemandAction wifi, OnDemandAction cellular, OnDemandAction ethernet
+});
+
+
+
+
+}
+/// @nodoc
+class _$OnDemandCopyWithImpl<$Res>
+    implements $OnDemandCopyWith<$Res> {
+  _$OnDemandCopyWithImpl(this._self, this._then);
+
+  final OnDemand _self;
+  final $Res Function(OnDemand) _then;
+
+/// Create a copy of OnDemand
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? enable = null,Object? networks = null,Object? wifi = null,Object? cellular = null,Object? ethernet = null,}) {
+  return _then(OnDemand(
+enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
+as bool,networks: null == networks ? _self.networks : networks // ignore: cast_nullable_to_non_nullable
+as List<OnDemandNetwork>,wifi: null == wifi ? _self.wifi : wifi // ignore: cast_nullable_to_non_nullable
+as OnDemandAction,cellular: null == cellular ? _self.cellular : cellular // ignore: cast_nullable_to_non_nullable
+as OnDemandAction,ethernet: null == ethernet ? _self.ethernet : ethernet // ignore: cast_nullable_to_non_nullable
+as OnDemandAction,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [OnDemand].
+extension OnDemandPatterns on OnDemand {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _OnDemand value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _OnDemand() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _OnDemand value)  $default,){
+final _that = this;
+switch (_that) {
+case _OnDemand():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _OnDemand value)?  $default,){
+final _that = this;
+switch (_that) {
+case _OnDemand() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enable,  List<OnDemandNetwork> networks,  OnDemandAction wifi,  OnDemandAction cellular,  OnDemandAction ethernet)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _OnDemand() when $default != null:
+return $default(_that.enable,_that.networks,_that.wifi,_that.cellular,_that.ethernet);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enable,  List<OnDemandNetwork> networks,  OnDemandAction wifi,  OnDemandAction cellular,  OnDemandAction ethernet)  $default,) {final _that = this;
+switch (_that) {
+case _OnDemand():
+return $default(_that.enable,_that.networks,_that.wifi,_that.cellular,_that.ethernet);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enable,  List<OnDemandNetwork> networks,  OnDemandAction wifi,  OnDemandAction cellular,  OnDemandAction ethernet)?  $default,) {final _that = this;
+switch (_that) {
+case _OnDemand() when $default != null:
+return $default(_that.enable,_that.networks,_that.wifi,_that.cellular,_that.ethernet);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _OnDemand implements OnDemand {
+  const _OnDemand({this.enable = false,  List<OnDemandNetwork> networks = const [], this.wifi = OnDemandAction.run, this.cellular = OnDemandAction.run, this.ethernet = OnDemandAction.run}): _networks = networks;
+  factory _OnDemand.fromJson(Map<String, dynamic> json) => _$OnDemandFromJson(json);
+
+@override@JsonKey() final  bool enable;
+ final  List<OnDemandNetwork> _networks;
+@override@JsonKey() List<OnDemandNetwork> get networks {
+  if (_networks is EqualUnmodifiableListView) return _networks;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_networks);
+}
+
+@override@JsonKey() final  OnDemandAction wifi;
+@override@JsonKey() final  OnDemandAction cellular;
+@override@JsonKey() final  OnDemandAction ethernet;
+
+/// Create a copy of OnDemand
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$OnDemandCopyWith<_OnDemand> get copyWith => __$OnDemandCopyWithImpl<_OnDemand>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$OnDemandToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OnDemand&&(identical(other.enable, enable) || other.enable == enable)&&const DeepCollectionEquality().equals(other.networks, _networks)&&(identical(other.wifi, wifi) || other.wifi == wifi)&&(identical(other.cellular, cellular) || other.cellular == cellular)&&(identical(other.ethernet, ethernet) || other.ethernet == ethernet));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,enable,const DeepCollectionEquality().hash(_networks),wifi,cellular,ethernet);
+}
+
+@override
+String toString() {
+    return 'OnDemand(enable: $enable, networks: $networks, wifi: $wifi, cellular: $cellular, ethernet: $ethernet)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$OnDemandCopyWith<$Res> implements $OnDemandCopyWith<$Res> {
+  factory _$OnDemandCopyWith(_OnDemand value, $Res Function(_OnDemand) _then) = __$OnDemandCopyWithImpl;
+@override @useResult
+$Res call({
+ bool enable, List<OnDemandNetwork> networks, OnDemandAction wifi, OnDemandAction cellular, OnDemandAction ethernet
+});
+
+
+
+
+}
+/// @nodoc
+class __$OnDemandCopyWithImpl<$Res>
+    implements _$OnDemandCopyWith<$Res> {
+  __$OnDemandCopyWithImpl(this._self, this._then);
+
+  final _OnDemand _self;
+  final $Res Function(_OnDemand) _then;
+
+/// Create a copy of OnDemand
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? enable = null,Object? networks = null,Object? wifi = null,Object? cellular = null,Object? ethernet = null,}) {
+  return _then(_OnDemand(
+enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
+as bool,networks: null == networks ? _self._networks : networks // ignore: cast_nullable_to_non_nullable
+as List<OnDemandNetwork>,wifi: null == wifi ? _self.wifi : wifi // ignore: cast_nullable_to_non_nullable
+as OnDemandAction,cellular: null == cellular ? _self.cellular : cellular // ignore: cast_nullable_to_non_nullable
+as OnDemandAction,ethernet: null == ethernet ? _self.ethernet : ethernet // ignore: cast_nullable_to_non_nullable
+as OnDemandAction,
+  ));
+}
+
+
 }
 
 // dart format on

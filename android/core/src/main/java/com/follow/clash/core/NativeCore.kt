@@ -31,6 +31,22 @@ interface FrameTransport {
     fun close(session: Long)
 }
 
+/** Reaches the host of this process, or opens it with what [given] says in JSON. */
+class HostTransport(private val given: () -> String) : FrameTransport {
+    override fun open(receiver: FrameReceiver): Long {
+        NativeCore.load()
+        System.loadLibrary("bridge")
+        return Mobile.openHost(given(), receiver)
+    }
+
+    override fun send(
+        session: Long,
+        frame: ByteArray,
+    ): Boolean = Mobile.sendToHost(session, frame)
+
+    override fun close(session: Long) = Mobile.closeHost(session)
+}
+
 object NativeCore : FrameTransport {
     // Dart's DynamicLibrary.open finds the loaded library; JNI_OnLoad is what starts the Core.
     fun load() = Mobile.touch()

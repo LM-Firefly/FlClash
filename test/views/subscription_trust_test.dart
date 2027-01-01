@@ -9,13 +9,27 @@ import 'package:fl_clash/views/profiles/edit.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:prism_ui/banner.dart';
 
-import '../helpers/database.dart';
+import '../helpers/app_paths.dart';
+import '../helpers/host.dart';
 import '../helpers/host_scaffold.dart';
+import '../helpers/local_network.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+
+class _RecordingProfilesAction extends ProfilesAction {
+  final saved = <String>[];
+  final updated = <String>[];
+
+  @override
+  Future<void> saveProfile(Profile profile) async => saved.add(profile.url);
+
+  @override
+  Future<void> updateProfile(Profile profile, {bool ifMissing = false}) async =>
+      updated.add(profile.url);
+}
 
 class _NoopSetupAction extends SetupAction {
   @override
@@ -31,13 +45,15 @@ const _subscription = Profile(
 );
 
 void main() {
-  setUp(useTestDatabase);
+  useTemporaryAppPaths();
+  setUp(useTestHost);
 
   Future<ProviderContainer> pump(
     WidgetTester tester, {
     required Profile profile,
     required Widget home,
     Widget Function(Widget child)? wrap,
+    List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
@@ -46,6 +62,7 @@ void main() {
       overrides: [
         profilesProvider.overrideWith(() => TestProfiles([profile])),
         setupActionProvider.overrideWith(_NoopSetupAction.new),
+        ...overrides,
       ],
     );
     addTearDown(container.dispose);
@@ -134,5 +151,35 @@ void main() {
     expect(find.byType(EditProfileView), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a new local link is saved but not fetched without the '
+      'permission', (tester) async {
+    final action = _RecordingProfilesAction();
+    final asked = <String>[];
+    await pump(
+      tester,
+      profile: _subscription,
+      home: editPage(_subscription),
+      overrides: [
+        profilesActionProvider.overrideWith(() => action),
+        systemActionProvider.overrideWith(
+          () => LocalNetworkSystemAction(asked, granted: false),
+        ),
+      ],
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, _subscription.url),
+      'http://nas.local/sub',
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip(currentAppLocalizations.save));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(asked, ['ask']);
+    expect(action.saved, ['http://nas.local/sub']);
+    expect(action.updated, isEmpty);
   });
 }

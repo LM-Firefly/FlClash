@@ -17,13 +17,20 @@ class Picker {
     return FilePicker.pickFile(initialDirectory: await appPath.downloadDirPath);
   }
 
+  Future<({String name, Uint8List bytes})?> pickFileBytes() async {
+    final file = await pickerFile();
+    return file == null
+        ? null
+        : (name: file.name, bytes: await file.readAsBytes());
+  }
+
   Future<Uri?> saveFile(String fileName, Uint8List bytes) async {
     final uri = await FilePicker.saveFile(
       fileName: fileName,
       initialDirectory: await appPath.downloadDirPath,
       bytes: bytes,
     );
-    if (!system.isAndroid && uri != null && uri.scheme == 'file') {
+    if (system.isDesktop && uri != null && uri.scheme == 'file') {
       final file = File(uri.toFilePath());
       await file.safeWriteAsBytes(bytes);
     }
@@ -63,12 +70,6 @@ class Picker {
       throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
     }
     return url;
-  }
-}
-
-extension PlatformFileExt on PlatformFile {
-  Future<Uint8List> readBytes() {
-    return readAsBytes();
   }
 }
 

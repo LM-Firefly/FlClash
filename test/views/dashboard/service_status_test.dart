@@ -2,17 +2,15 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/service_probe.dart';
-import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/ip_quality.dart';
+import 'package:fl_clash/host/probes.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
-import 'package:fl_clash/providers/route_state.dart';
-import 'package:fl_clash/providers/routed_probe.dart';
+import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/service_status.dart';
-import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widget_registry.dart';
@@ -24,87 +22,38 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 
-import '../../helpers/core_mocks.dart';
+import '../../helpers/answered_probes.dart';
 import '../../helpers/glyph_finders.dart';
+import '../../helpers/shown_quality.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/host_scaffold.dart';
 
-ServiceItem _serviceItemDto(ServiceCheckItem item) => ServiceItem(
-  name: item.name,
-  status: item.status,
-  region: item.region,
-  ip: item.ip,
-  delay: item.delay,
-  chains: item.chains,
-  checkedAt: item.checkedAt,
-  stamp: RouteStampDto(epoch: item.coreEpoch, version: item.routeVersion),
-);
-
-OutboundIp _outboundIpDto(OutboundIpResult result) => OutboundIp(
-  url: result.url,
-  body: result.body,
-  delay: result.delay,
-  chains: result.chains,
-  error: result.error,
-  stamp: RouteStampDto(epoch: result.coreEpoch, version: result.routeVersion),
-);
-
-ServiceCheckItem _item(
-  String name,
-  ServiceProbeStatus status, {
-  int delay = 0,
-  List<String> chains = const [],
-  String region = '',
-  int coreEpoch = 1,
-}) => ServiceCheckItem(
-  name: name,
-  status: status.id,
-  delay: delay,
-  chains: chains,
-  region: region,
-  checkedAt: 1700000000000,
-  coreEpoch: coreEpoch,
-  routeVersion: 1,
-);
-
-OutboundIpResult _address(String ip, String country) => OutboundIpResult(
-  url: 'https://www.cloudflare.com/cdn-cgi/trace',
-  body: 'ip=$ip\nloc=$country\n',
-  coreEpoch: 1,
-  routeVersion: 1,
-);
+IpInfo _address(String ip, String country) =>
+    IpInfo(ip: ip, countryCode: country);
 
 void main() {
-  late CoreMocks mocks;
-
-  setUp(() => mocks = coreMocks());
+  late FutureOr<List<ServiceItem>> Function(({List<String> names}) params)
+  check;
 
   void answer(
-    FutureOr<List<ServiceCheckItem>> Function(ServiceCheckParams params) check,
-  ) {
-    when(
-      () => mocks.api.checkServices(
-        any(),
-        any(),
-        timeout: any(named: 'timeout'),
-        guard: any(named: 'guard'),
-      ),
-    ).thenAnswer((invocation) async {
-      final items = await check(
-        ServiceCheckParams(
-          proxyName: invocation.positionalArguments[0] as String,
-          names: invocation.positionalArguments[1] as List<String>,
-          timeout: invocation.namedArguments[#timeout] as int,
-        ),
-      );
-      return items.map(_serviceItemDto).toList();
-    });
+    FutureOr<List<ServiceItem>> Function(({List<String> names}) params) check_,
+  ) => check = check_;
+
+  Future<ServiceEntry> checked(ServiceTarget target) async {
+    final items = await check((names: [target.id]));
+    final found = items.where((item) => item.name == target.id).lastOrNull;
+    final state = switch (found?.verdict) {
+      null ||
+      ServiceProbeStatus.failed ||
+      ServiceProbeStatus.timeout => ProbeState.failed,
+      _ => ProbeState.found,
+    };
+    return ServiceEntry(state: state, found: found);
   }
 
   Widget app({
-    FutureOr<OutboundIpResult> Function(OutboundIpParams params)? outboundIp,
+    FutureOr<IpInfo> Function(({String proxy}) params)? outboundIp,
     bool started = true,
     AppSettingProps settings = const AppSettingProps(),
     double width = 360,
@@ -113,46 +62,28 @@ void main() {
     Widget body = const ServiceStatusCard(),
     IpQuality? ipQuality,
   }) {
-    when(
-      () => mocks.api.outboundIp(
-        any(),
-        any(),
-        timeout: any(named: 'timeout'),
-        guard: any(named: 'guard'),
-      ),
-    ).thenAnswer((invocation) async {
-      if (outboundIp == null) return Completer<OutboundIp>().future;
-      return _outboundIpDto(
-        await outboundIp(
-          OutboundIpParams(
-            proxyName: invocation.positionalArguments[0] as String,
-            urls: invocation.positionalArguments[1] as List<String>,
-            timeout: invocation.namedArguments[#timeout] as int,
-          ),
-        ),
-      );
-    });
     return TestApp(
       locale: locale,
       overrides: [
         viewSizeProvider.overrideWithBuild((_, _) => const Size(400, 800)),
         appSettingProvider.overrideWithBuild((_, _) => settings),
         runTimeProvider.overrideWithBuild((_, _) => started ? 1 : null),
-        routeTrackerProvider.overrideWithBuild(
-          (ref, _) => RouteState(
-            coreEpoch: 1,
-            routeVersion: 1,
-            hostEpoch: 1,
-            proxied: ref.watch(isStartProvider),
-            synced: true,
-            live: true,
-          ),
+        serviceStatusProvider.overrideWith(() => AnsweredServices(checked)),
+        outboundIpProbeProvider.overrideWith(
+          () => AnsweredExits((node) async {
+            if (outboundIp == null) return Completer<Never>().future;
+            try {
+              final exit = await outboundIp((proxy: node));
+              return ExitEntry(state: ProbeState.found, found: exit);
+            } on TimeoutException {
+              return const ExitEntry(state: ProbeState.failed);
+            }
+          }),
         ),
-        coreHandlerProvider.overrideWithValue(mocks.controller),
-        ipQualityProvider.overrideWith(
-          (_, _) => ipQuality != null
-              ? Future.value(ipQuality)
-              : Completer<IpQuality>().future,
+        ipQualityProvider.overrideWith2(
+          (_) => ShownQuality(
+            ipQuality != null ? foundQuality(ipQuality) : loadingQuality,
+          ),
         ),
       ],
       child: HostScaffold(
@@ -198,7 +129,7 @@ void main() {
   testWidgets('holds the latency with a skeleton until checked', (
     tester,
   ) async {
-    final completion = Completer<List<ServiceCheckItem>>();
+    final completion = Completer<List<ServiceItem>>();
     answer((_) => completion.future);
     await tester.pumpWidget(app(settings: only([ServiceTarget.google])));
     await tester.pump();
@@ -206,7 +137,7 @@ void main() {
     expect(find.byType(SkeletonText), findsOneWidget);
 
     completion.complete([
-      _item('google', ServiceProbeStatus.available, delay: 123),
+      serviceItem('google', ServiceProbeStatus.available, delay: 123),
     ]);
     await tester.pumpAndSettle();
     expect(find.byType(SkeletonText), findsNothing);
@@ -222,7 +153,7 @@ void main() {
       asked.addAll(params.names);
       return [
         for (final name in params.names)
-          _item(name, ServiceProbeStatus.available, delay: 45),
+          serviceItem(name, ServiceProbeStatus.available, delay: 45),
       ];
     });
     await tester.pumpWidget(app());
@@ -287,7 +218,7 @@ void main() {
       asked.addAll(params.names);
       return [
         for (final name in params.names)
-          _item(name, ServiceProbeStatus.unsupportedRegion),
+          serviceItem(name, ServiceProbeStatus.unsupportedRegion),
       ];
     });
     final [first, second, ...] = ServiceTarget.values;
@@ -363,7 +294,7 @@ void main() {
     answer(
       (params) => [
         for (final name in params.names)
-          _item(
+          serviceItem(
             name,
             name == 'google'
                 ? ServiceProbeStatus.unsupportedRegion
@@ -392,32 +323,14 @@ void main() {
     expect(find.text('All available'), findsNothing);
   });
 
-  testWidgets('checks the shown service directly while the proxy is off', (
-    tester,
-  ) async {
-    final asked = <ServiceCheckParams>[];
-    answer((params) {
-      asked.add(params);
-      return [_item('google', ServiceProbeStatus.available, delay: 45)];
-    });
-    await tester.pumpWidget(
-      app(started: false, settings: only([ServiceTarget.google])),
-    );
-    await tester.pumpAndSettle();
-
-    expect(asked.single.proxyName, directOutbound);
-    expect(find.text('45 ms'), findsOneWidget);
-  });
-
   Future<Finder> openCheckedSheet(
     WidgetTester tester, {
-    required FutureOr<OutboundIpResult> Function(OutboundIpParams params)
-    outboundIp,
+    required FutureOr<IpInfo> Function(({String proxy}) params) outboundIp,
   }) async {
     answer(
       (params) => [
         for (final name in params.names)
-          _item(
+          serviceItem(
             name,
             ServiceProbeStatus.available,
             region: 'JP',
@@ -442,7 +355,7 @@ void main() {
       final sheet = await openCheckedSheet(
         tester,
         outboundIp: (params) {
-          outboundIps.add(params.proxyName);
+          outboundIps.add(params.proxy);
           return _address('203.0.113.7', 'US');
         },
       );
@@ -520,7 +433,11 @@ void main() {
         answer(
           (params) => [
             for (final name in params.names)
-              _item(name, ServiceProbeStatus.available, chains: ['HK-01']),
+              serviceItem(
+                name,
+                ServiceProbeStatus.available,
+                chains: ['HK-01'],
+              ),
           ],
         );
         await tester.pumpWidget(
@@ -562,7 +479,11 @@ void main() {
     Future<double> heightOf(IpQuality? ipQuality) async {
       answer(
         (_) => [
-          _item('google', ServiceProbeStatus.available, chains: ['HK-01']),
+          serviceItem(
+            'google',
+            ServiceProbeStatus.available,
+            chains: ['HK-01'],
+          ),
         ],
       );
       await tester.pumpWidget(
@@ -605,22 +526,19 @@ void main() {
       answer(
         (params) => [
           for (final name in params.names)
-            ServiceCheckItem(
-              name: name,
-              status: ServiceProbeStatus.available.id,
+            serviceItem(
+              name,
+              ServiceProbeStatus.available,
               chains: const ['HK-01'],
               region: name == ServiceTarget.claude.id ? 'US' : 'JP',
-              ip: name == ServiceTarget.claude.id ? '198.51.100.9' : '',
-              checkedAt: 1700000000000,
-              coreEpoch: 1,
-              routeVersion: 1,
+              ip: name == ServiceTarget.claude.id ? '198.51.100.9' : null,
             ),
         ],
       );
       await tester.pumpWidget(
         app(
           outboundIp: (params) {
-            outboundIps.add(params.proxyName);
+            outboundIps.add(params.proxy);
             return _address('203.0.113.7', 'SG');
           },
         ),
@@ -667,7 +585,7 @@ void main() {
       asked.addAll(params.names);
       return [
         for (final name in params.names)
-          _item(name, ServiceProbeStatus.available, delay: 30),
+          serviceItem(name, ServiceProbeStatus.available, delay: 30),
       ];
     });
     await tester.pumpWidget(app());
@@ -718,30 +636,6 @@ void main() {
     }
   });
 
-  testWidgets('the sheet is only as tall as the services it lists', (
-    tester,
-  ) async {
-    setTestView(tester, const Size(400, 800));
-    answer((params) => const []);
-    await tester.pumpWidget(
-      app(
-        settings: AppSettingProps(
-          disabledServices: [
-            for (final target in ServiceTarget.values)
-              if (target != ServiceTarget.google) target.id,
-          ],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(ServiceStatusCard));
-    await tester.pumpAndSettle();
-
-    final sheet = tester.getSize(find.byType(ServiceStatusSheet)).height;
-    final row = tester.getSize(find.byType(ListRow)).height;
-    expect(sheet, lessThan(sheetAppBarHeight + row * 3));
-  });
-
   Finder checkAllButton() => find.ancestor(
     of: find.byTooltip('Check all'),
     matching: find.byType(IconButton),
@@ -757,7 +651,7 @@ void main() {
       if (asked.length > shownIds.length) await sweep.future;
       return [
         for (final name in params.names)
-          _item(name, ServiceProbeStatus.available, delay: 30),
+          serviceItem(name, ServiceProbeStatus.available, delay: 30),
       ];
     });
     await tester.pumpWidget(app());
@@ -767,7 +661,7 @@ void main() {
     expect(asked.expand((names) => names), unorderedEquals(shownIds));
 
     await tester.tap(checkAllButton());
-    await tester.pump();
+    await tester.pump(Duration.zero);
     expect(asked.skip(shownIds.length), [
       for (final target in ServiceTarget.values) [target.id],
     ]);
@@ -786,7 +680,7 @@ void main() {
       asked.addAll(params.names);
       return [
         for (final name in params.names)
-          _item(name, ServiceProbeStatus.available, delay: 30),
+          serviceItem(name, ServiceProbeStatus.available, delay: 30),
       ];
     });
     await tester.pumpWidget(app());
@@ -805,39 +699,13 @@ void main() {
     expect(find.byType(ServiceStatusSheet), findsOneWidget);
     expect(asked.skip(shownIds.length), [ServiceTarget.chatgpt.id]);
   });
-  testWidgets('a route change checks the shown service again once', (
-    tester,
-  ) async {
-    final asked = <String>[];
-    var epoch = 1;
-    answer((params) {
-      asked.addAll(params.names);
-      return [
-        for (final name in params.names)
-          _item(name, ServiceProbeStatus.available, coreEpoch: epoch),
-      ];
-    });
-    await tester.pumpWidget(app(settings: only([ServiceTarget.google])));
-    await tester.pumpAndSettle();
-    expect(asked, ['google']);
-
-    epoch = 2;
-    ProviderScope.containerOf(tester.element(find.byType(ServiceStatusCard)))
-        .read(routeTrackerProvider.notifier)
-        .applySnapshot(const RouteSnapshot(coreEpoch: 2, routeVersion: 1));
-    await tester.pumpAndSettle();
-
-    expect(asked, ['google', 'google']);
-    expect(find.text('Available'), findsOneWidget);
-  });
-
   testWidgets('a row keeps its height through a check', (tester) async {
     final claude = Completer<void>();
     answer((params) async {
       if (params.names.contains('claude')) await claude.future;
       return [
         for (final name in params.names)
-          _item(
+          serviceItem(
             name,
             ServiceProbeStatus.available,
             delay: 30,
@@ -916,7 +784,7 @@ void main() {
       asked.addAll(params.names);
       return [
         for (final name in params.names)
-          _item(name, ServiceProbeStatus.available),
+          serviceItem(name, ServiceProbeStatus.available),
       ];
     });
     await tester.pumpWidget(
@@ -1068,7 +936,7 @@ void main() {
     await tester.pumpAndSettle();
     await openManage(tester);
 
-    expect(find.byGlyph(AppGlyphs.dragHandle), findsNothing);
+    expect(find.byGlyph(Glyphs.dragHandle), findsNothing);
     final row = find.widgetWithText(
       DecorationListItem,
       ServiceTarget.google.label,
@@ -1101,7 +969,7 @@ void main() {
       asked.addAll(params.names);
       return [
         for (final name in params.names)
-          _item(name, ServiceProbeStatus.available),
+          serviceItem(name, ServiceProbeStatus.available),
       ];
     });
     await tester.pumpWidget(app());
@@ -1122,7 +990,8 @@ void main() {
   testWidgets('an unexpected error shows the check as failed', (tester) async {
     answer(
       (params) => [
-        for (final name in params.names) _item(name, ServiceProbeStatus.failed),
+        for (final name in params.names)
+          serviceItem(name, ServiceProbeStatus.failed),
       ],
     );
     await tester.pumpWidget(app(settings: only([ServiceTarget.google])));
@@ -1133,160 +1002,34 @@ void main() {
   testWidgets('a check without a node keeps the status in place', (
     tester,
   ) async {
-    final completion = Completer<List<ServiceCheckItem>>();
+    final completion = Completer<List<ServiceItem>>();
     answer((_) => completion.future);
     await tester.pumpWidget(app(settings: only([ServiceTarget.google])));
     await tester.pump();
     await tester.pump(commonDuration);
     final checking = tester.getCenter(find.byType(SkeletonText)).dy;
 
-    completion.complete([_item('google', ServiceProbeStatus.failed)]);
+    completion.complete([serviceItem('google', ServiceProbeStatus.failed)]);
     await tester.pumpAndSettle();
     expect(tester.getCenter(find.text('Check failed')).dy, checking);
-  });
-
-  ProviderContainer containerOf(WidgetTester tester) =>
-      ProviderScope.containerOf(tester.element(find.byType(ServiceStatusCard)));
-
-  void setStarted(WidgetTester tester, bool started) {
-    final runTime = containerOf(tester).read(runTimeProvider.notifier);
-    runTime.value = started ? 1 : null;
-  }
-
-  ProbePhase checkPhase(WidgetTester tester) => containerOf(
-    tester,
-  ).read(serviceStatusProvider).entryOf(ServiceTarget.google).phase;
-
-  Future<void> start(WidgetTester tester) async {
-    setStarted(tester, true);
-    await tester.pump();
-    await tester.pump(probeMoveSettleDuration);
-    await tester.pump();
-  }
-
-  testWidgets('a check that fails once keeps checking for a second answer', (
-    tester,
-  ) async {
-    var failing = true;
-    answer(
-      (params) => [
-        for (final name in params.names)
-          _item(
-            name,
-            params.proxyName == directOutbound || !failing
-                ? ServiceProbeStatus.available
-                : ServiceProbeStatus.failed,
-          ),
-      ],
-    );
-    await tester.pumpWidget(
-      app(started: false, settings: only([ServiceTarget.google])),
-    );
-    await tester.pumpAndSettle();
-
-    await start(tester);
-    expect(checkPhase(tester), ProbePhase.probing);
-    expect(find.text('Check failed'), findsNothing);
-    expect(find.byType(SkeletonText), findsWidgets);
-
-    failing = false;
-    await tester.pump(probeConfirmDelay);
-    await tester.pump(commonDuration);
-    expect(find.text('Available'), findsOneWidget);
-    expect(find.byType(SkeletonText), findsNothing);
-  });
-
-  testWidgets('a displayed failure stays visible until its recheck recovers', (
-    tester,
-  ) async {
-    final recovery = Completer<List<ServiceCheckItem>>();
-    final asked = <String>[];
-    answer((params) {
-      asked.add(params.proxyName);
-      if (asked.length == 4) return recovery.future;
-      return [
-        for (final name in params.names)
-          _item(
-            name,
-            params.proxyName == directOutbound
-                ? ServiceProbeStatus.available
-                : ServiceProbeStatus.failed,
-          ),
-      ];
-    });
-    await tester.pumpWidget(
-      app(started: false, settings: only([ServiceTarget.google])),
-    );
-    await tester.pumpAndSettle();
-
-    await start(tester);
-    await tester.pump(probeConfirmDelay);
-    await tester.pump(commonDuration);
-    expect(find.text('Check failed'), findsOneWidget);
-    expect(asked, [directOutbound, routedOutbound, routedOutbound]);
-
-    await tester.pump(const Duration(minutes: 1));
-    expect(asked, [
-      directOutbound,
-      routedOutbound,
-      routedOutbound,
-      routedOutbound,
-    ]);
-    expect(find.text('Check failed'), findsOneWidget);
-    recovery.complete([_item('google', ServiceProbeStatus.available)]);
-    await tester.pumpAndSettle();
-    expect(find.text('Available'), findsOneWidget);
-    await tester.pump(const Duration(minutes: 6));
-    expect(asked, hasLength(4));
-  });
-
-  testWidgets('a check that timed out is shown without a second attempt', (
-    tester,
-  ) async {
-    answer(
-      (params) => [
-        for (final name in params.names)
-          _item(
-            name,
-            params.proxyName == directOutbound
-                ? ServiceProbeStatus.available
-                : ServiceProbeStatus.timeout,
-          ),
-      ],
-    );
-    await tester.pumpWidget(
-      app(started: false, settings: only([ServiceTarget.google])),
-    );
-    await tester.pumpAndSettle();
-
-    await start(tester);
-    await tester.pump(commonDuration);
-    expect(find.text('Timeout'), findsOneWidget);
   });
 
   testWidgets('leaving the dashboard releases the shown services', (
     tester,
   ) async {
-    final asked = <String>[];
-    answer((params) {
-      asked.addAll(params.names);
-      return [
-        for (final name in params.names)
-          _item(name, ServiceProbeStatus.available),
-      ];
-    });
+    answer((params) => const []);
     await tester.pumpWidget(app(settings: only([ServiceTarget.google])));
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ServiceStatusCard)),
     );
+    final services =
+        container.read(serviceStatusProvider.notifier) as AnsweredServices;
+    expect(services.watched, {ServiceTarget.google});
 
     await tester.pumpWidget(app(body: const SizedBox.shrink()));
-    container.read(routeTrackerProvider.notifier).bumpHostEpoch();
     await tester.pump();
-
-    expect(asked, ['google']);
-    expect(container.read(serviceStatusProvider).entries, isEmpty);
+    expect(services.watched, isEmpty);
   });
 
   testWidgets('fits its card at narrow and wide sizes in every locale', (
@@ -1295,7 +1038,7 @@ void main() {
     answer(
       (params) => [
         for (final name in params.names)
-          _item(name, ServiceProbeStatus.unsupportedRegion, delay: 1234),
+          serviceItem(name, ServiceProbeStatus.unsupportedRegion, delay: 1234),
       ],
     );
     for (final locale in [

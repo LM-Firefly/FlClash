@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/path.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// Resolves every directory [appPath] hands out to [root], the system
 /// temporary directory to [temp] when given.
@@ -13,3 +14,9 @@ Future<void> useAppPaths(Directory root, {Directory? temp}) {
   AppPath.downloadDirectory = resolve;
   return appPath.rebind();
 }
+
+void useTemporaryAppPaths() => setUpAll(() async {
+  final root = Directory.systemTemp.createTempSync('app_paths');
+  addTearDown(() => root.deleteSync(recursive: true));
+  await useAppPaths(root);
+});

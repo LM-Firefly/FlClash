@@ -41,7 +41,7 @@ void main() {
     );
   });
 
-  testWidgets('turning on asks first and generates a missing certificate', (
+  caWidgets('turning on asks first and generates a missing certificate', (
     tester,
   ) async {
     await harness.pumpView(tester, view: _group);
@@ -51,17 +51,17 @@ void main() {
     await tester.tap(button(currentAppLocalizations.cancel));
     await tester.pumpAndSettle();
     expect(harness.saved().enable, isFalse);
-    verifyNever(() => harness.mocks.api.generateMitmCertificate());
+    expect(caMaker.asked, 0);
 
     await harness.toggleEnable(tester);
     await tester.tap(button(currentAppLocalizations.confirm));
     await tester.pumpAndSettle();
 
     expect(harness.saved().enable, isTrue);
-    verify(() => harness.mocks.api.generateMitmCertificate()).called(1);
+    expect(caMaker.asked, 1);
   });
 
-  testWidgets('turning on keeps the certificate there is', (tester) async {
+  caWidgets('turning on keeps the certificate there is', (tester) async {
     await harness.pumpView(
       tester,
       certificate: testMitmCertificate,
@@ -73,17 +73,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(harness.saved().enable, isTrue);
-    verifyNever(() => harness.mocks.api.generateMitmCertificate());
+    expect(caMaker.asked, 0);
   });
 
-  testWidgets('a certificate that fails to generate leaves it off', (
+  caWidgets('a certificate that fails to generate leaves it off', (
     tester,
   ) async {
     await harness.pumpView(tester, view: _group);
-    when(() => harness.mocks.api.generateMitmCertificate()).thenAnswer(
-      (_) => Future.error(
-        const CoreMethodException(code: 'core_error', message: 'disk full'),
-      ),
+    caMaker.make = () => throw const CoreMethodException(
+      code: 'core_error',
+      message: 'disk full',
     );
 
     await harness.toggleEnable(tester);
@@ -94,7 +93,7 @@ void main() {
     expect(find.textContaining('disk full'), findsOneWidget);
   });
 
-  testWidgets('turning on with an unreadable certificate generates none', (
+  caWidgets('turning on with an unreadable certificate generates none', (
     tester,
   ) async {
     await harness.pumpView(tester, view: _group);
@@ -112,7 +111,7 @@ void main() {
 
     expect(harness.saved().enable, isFalse);
     expect(find.textContaining('no core'), findsOneWidget);
-    verifyNever(() => harness.mocks.api.generateMitmCertificate());
+    expect(caMaker.asked, 0);
   });
 
   testWidgets('turning off asks nothing', (tester) async {
@@ -129,7 +128,7 @@ void main() {
     expect(find.text(currentAppLocalizations.mitmEnableTip), findsNothing);
   });
 
-  testWidgets('the MITM group puts the certificate under the switch and '
+  caWidgets('the MITM group puts the certificate under the switch and '
       'leaves the behaviour switches to options', (tester) async {
     await harness.pumpView(
       tester,
@@ -194,7 +193,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'a.test, b.test');
-    await tester.tap(button(currentAppLocalizations.confirm));
+    await tester.tap(button(currentAppLocalizations.submit));
     await tester.pumpAndSettle();
 
     expect(

@@ -1,13 +1,15 @@
 part of 'core_client.dart';
 
 final class _Watch<S, E> {
-  final CoreClient _client;
+  final RpcClient<SessionHello> _client;
   final String _method;
   final Map<String, Object?> _params;
   final Decoder<_Opened<S>> _decodeOpened;
   final _Opened<S>? Function(Uint8List frame)? _readOpened;
   final E Function(JsonMap event) _decodeEvent;
-  final bool Function(E event)? _isLast;
+
+  /// How many batches may be on the way at once.
+  final int _credit;
   late final StreamController<WatchFrame<S, E>> _controller;
   int? _requestId;
   int? _sub;
@@ -22,10 +24,11 @@ final class _Watch<S, E> {
     this._method,
     this._params,
     this._decodeOpened,
-    this._decodeEvent,
-    this._isLast, {
+    this._decodeEvent, {
     _Opened<S>? Function(Uint8List frame)? readOpened,
-  }) : _readOpened = readOpened {
+    int credit = _initialCredit,
+  }) : _readOpened = readOpened,
+       _credit = credit {
     _controller = StreamController<WatchFrame<S, E>>(
       sync: true,
       onListen: _start,
@@ -36,8 +39,6 @@ final class _Watch<S, E> {
   }
 
   Stream<WatchFrame<S, E>> get stream => _controller.stream;
-
-  bool get _bound => _requestId != null || _resyncing;
 
   void _start() {
     _active = true;
@@ -87,7 +88,7 @@ final class _Watch<S, E> {
     }
     _sub = opened.sub;
     _client._watchesBySub[opened.sub] = this as _Watch<Object?, Object?>;
-    _client._notify(r'$/credit', {'sub': opened.sub, 'n': _initialCredit});
+    _client._notify(r'$/credit', {'sub': opened.sub, 'n': _credit});
     final resynced = _resyncing;
     _resyncing = false;
     _controller.add(WatchFrame(snapshot: opened.snapshot, resynced: resynced));
@@ -153,21 +154,7 @@ final class _Watch<S, E> {
   }
 
   void _deliver(List<E> events, int dropped) {
-    var last = false;
-    final isLast = _isLast;
-    if (isLast != null) {
-      for (final event in events) {
-        if (isLast(event)) {
-          last = true;
-          break;
-        }
-      }
-    }
     _controller.add(WatchFrame(events: events, dropped: dropped));
-    if (last) {
-      unawaited(_finish());
-      return;
-    }
     _refill();
   }
 
@@ -177,7 +164,7 @@ final class _Watch<S, E> {
       return;
     }
     _owed++;
-    if (_paused || _owed < _initialCredit ~/ 2) {
+    if (_paused || _owed < _credit ~/ 2) {
       return;
     }
     _client._notify(r'$/credit', {'sub': sub, 'n': _owed});
@@ -201,11 +188,6 @@ final class _Watch<S, E> {
     _sub = null;
     _requestId = null;
     _owed = 0;
-  }
-
-  Future<void> _finish() async {
-    await _stop();
-    await _controller.close();
   }
 
   Future<void> _stop() async {
@@ -235,7 +217,7 @@ final class _Watch<S, E> {
 final _openedSubBytes = utf8.encode(',"result":{"sub":');
 final _openedSnapshotBytes = utf8.encode(',"snapshot":');
 
-/// The head `envelope.rs` and `session.rs` in `concord/crates/rpc/src` write:
+/// The head `envelope.rs` and `session.rs` in `concord/crates/message/src` write:
 /// `{"jsonrpc":"2.0","id":1,"result":{"sub":2,"snapshot":…}}`.
 _Opened<EncodedSnapshot>? _readEncodedOpen(Uint8List frame) {
   var cursor = _responsePrefix.length;

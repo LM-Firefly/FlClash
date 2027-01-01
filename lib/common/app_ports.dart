@@ -1,6 +1,6 @@
 import 'dart:ui' show Brightness, Color;
 
-import 'package:fl_clash/common/provider_reader.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 
@@ -23,19 +23,11 @@ abstract interface class WindowPort {
 
   Future<void> close();
 
+  /// Lets a window of another process come to the front, which Windows allows
+  /// only while the user is in this one.
+  Future<void> yieldForeground();
+
   void forceExit();
-}
-
-abstract interface class TrayPort {
-  bool get listsGroups;
-
-  Future<void> shutdown();
-
-  Future<void> update({
-    required TrayState trayState,
-    required Traffic traffic,
-    required ProviderReader read,
-  });
 }
 
 abstract interface class NavigationPort {
@@ -49,9 +41,8 @@ abstract interface class NavigationPort {
   Future<void> editProfile(BuildContext context, Profile profile);
 }
 
-typedef LogPort = void Function(Log log);
+typedef LogPort = void Function(LogLevel level, String line);
 
 WindowPort? windowPort;
-TrayPort? trayPort;
 NavigationPort? navigationPort;
 LogPort? logPort;

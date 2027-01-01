@@ -145,7 +145,10 @@ class ScriptCompletionSource {
       for (final child in schema.fields.values) {
         visit(child);
       }
-      for (final variant in schema.variants.values) {
+      for (final variant in [
+        ...schema.variants.values,
+        ...schema.protocolFields,
+      ]) {
         for (final child in variant.values) {
           visit(child);
         }
@@ -171,7 +174,10 @@ class ScriptCompletionSource {
         }
 
         addAll(schema.fields);
-        for (final variant in schema.variants.values) {
+        for (final variant in [
+          ...schema.variants.values,
+          ...schema.protocolFields,
+        ]) {
           addAll(variant);
         }
         return values;

@@ -7,12 +7,14 @@
 #include <gdk/gdkx.h>
 #endif
 
+#include "bridge.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   gboolean had_window_before_emit;
+  gboolean started_at_login;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -70,16 +72,28 @@ static void my_application_activate(GApplication* application) {
     }
   }
 
+  GdkRGBA background = {0, 0, 0, 1};
+  GtkWidget* blank = nullptr;
+  auto* open_blank =
+      bridge_function<GtkWidget*(GtkWindow*, GdkRGBA*)>("flclash_blank_open");
+  auto* add_to_blank =
+      bridge_function<void(GtkWidget*, GtkWidget*)>("flclash_blank_add");
+  if (!self->started_at_login && open_blank != nullptr &&
+      add_to_blank != nullptr) {
+    blank = open_blank(window, &background);
+  }
+
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
-  GdkRGBA background_color;
-  // Background defaults to black, override it here if necessary, e.g. #00000000 for transparent.
-  gdk_rgba_parse(&background_color, "#000000");
-  fl_view_set_background_color(view, &background_color);
-  gtk_widget_show(GTK_WIDGET(view));
-  gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+  fl_view_set_background_color(view, &background);
+  if (blank == nullptr) {
+    gtk_widget_show(GTK_WIDGET(view));
+    gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+  } else {
+    add_to_blank(blank, GTK_WIDGET(view));
+  }
 
   // Realize the view so Flutter can render even if the window stays hidden
   // until Dart startup logic explicitly shows it.
@@ -116,13 +130,19 @@ static void forward_links(MyApplication* self, gchar** arguments) {
 static gint my_application_command_line(GApplication* application, GApplicationCommandLine* command_line) {
   MyApplication* self = MY_APPLICATION(application);
   gchar** arguments = g_application_command_line_get_arguments(command_line, nullptr);
+  // In the entry `services/host/src/desktop/autostart` writes.
+  self->started_at_login = g_strv_contains(arguments, "--login");
   if (self->dart_entrypoint_arguments == nullptr) {
     self->dart_entrypoint_arguments = g_strdupv(arguments + 1);
   } else {
     forward_links(self, arguments + 1);
   }
   g_strfreev(arguments);
-  g_application_activate(application);
+  // GLib emits around an activation too, which would clear `started_at_login`
+  // before `after_emit` reads it for this command line.
+  if (!self->started_at_login || !self->had_window_before_emit) {
+    g_application_activate(application);
+  }
   return 0;
 }
 
@@ -131,6 +151,7 @@ static void my_application_before_emit(GApplication* application, GVariant* plat
   MyApplication* self = MY_APPLICATION(application);
   self->had_window_before_emit =
       gtk_application_get_windows(GTK_APPLICATION(application)) != nullptr;
+  self->started_at_login = FALSE;
   G_APPLICATION_CLASS(my_application_parent_class)->before_emit(application, platform_data);
 }
 
@@ -140,31 +161,13 @@ static void my_application_before_emit(GApplication* application, GVariant* plat
 // current.
 static void my_application_after_emit(GApplication* application, GVariant* platform_data) {
   MyApplication* self = MY_APPLICATION(application);
-  // `native`'s window module adds this action once Dart listens to the window.
-  if (self->had_window_before_emit &&
+  // `bridge`'s window module adds this action once Dart listens to the window.
+  if (self->had_window_before_emit && !self->started_at_login &&
       g_action_group_has_action(G_ACTION_GROUP(application), "activate-window")) {
     g_action_group_activate_action(G_ACTION_GROUP(application), "activate-window",
                                    nullptr);
   }
   G_APPLICATION_CLASS(my_application_parent_class)->after_emit(application, platform_data);
-}
-
-// Implements GApplication::startup.
-static void my_application_startup(GApplication* application) {
-  //MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application startup.
-
-  G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
-}
-
-// Implements GApplication::shutdown.
-static void my_application_shutdown(GApplication* application) {
-  //MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application shutdown.
-
-  G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }
 
 // Implements GObject::dispose.
@@ -179,8 +182,6 @@ static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->command_line = my_application_command_line;
   G_APPLICATION_CLASS(klass)->before_emit = my_application_before_emit;
   G_APPLICATION_CLASS(klass)->after_emit = my_application_after_emit;
-  G_APPLICATION_CLASS(klass)->startup = my_application_startup;
-  G_APPLICATION_CLASS(klass)->shutdown = my_application_shutdown;
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }
 

@@ -1,7 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
-import 'package:fl_clash/models/custom_proxy_names.dart';
 import 'package:fl_clash/models/models.dart' hide FileInfo;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -76,10 +75,11 @@ Future<void> showGroupEmptyFallbackOptions(
           );
           return SelectionSheet<String>(
             title: context.appLocalizations.emptyFallback,
+            foldsSections: true,
             sections: [
               SelectionSection(
                 label: context.appLocalizations.basicStrategy,
-                items: reservedProxyNames.toList(),
+                items: RuleTarget.baseTargetNames,
               ),
               SelectionSection(
                 label: context.appLocalizations.proxies,
@@ -162,54 +162,6 @@ Future<void> showGroupIconPicker(
       .update((state) => state.copyWith(icon: value.value));
 }
 
-class GroupNumberFieldRow extends ConsumerWidget {
-  final String title;
-  final int? value;
-  final ProxyGroup Function(ProxyGroup state, int? value) apply;
-  final Widget leading;
-  final String? suffix;
-
-  const GroupNumberFieldRow({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.apply,
-    required this.leading,
-    this.suffix,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final appLocalizations = context.appLocalizations;
-    final field = FormRowTextField(
-      keyboardType: TextInputType.number,
-      inputFormatters: TextInputLimits.digitsOnly(TextInputLimits.number),
-      initialValue: value?.toString(),
-      onChanged: (value) {
-        ref
-            .read(proxyGroupProvider.notifier)
-            .update((state) => apply(state, int.tryParse(value)));
-      },
-      hintText: appLocalizations.optional,
-    );
-    final suffix = this.suffix;
-    return FormRow(
-      title: title,
-      leading: leading,
-      trailing: suffix == null
-          ? field
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 4,
-              children: [
-                Flexible(child: field),
-                Text(suffix, style: AppTextStyle.subheadline.of(context)),
-              ],
-            ),
-    );
-  }
-}
-
 class GroupUrlFieldRow extends ConsumerWidget {
   final String? url;
   final Widget leading;
@@ -237,70 +189,6 @@ class GroupUrlFieldRow extends ConsumerWidget {
         },
         hintText: appLocalizations.optional,
       ),
-    );
-  }
-}
-
-class GroupPickerFieldRow extends StatelessWidget {
-  final String title;
-  final String value;
-  final VoidCallback onPressed;
-  final Widget leading;
-  final List<CustomIssue> issues;
-
-  const GroupPickerFieldRow({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.onPressed,
-    required this.leading,
-    this.issues = const [],
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final invalid = issues.isNotEmpty;
-    return FormRow(
-      invalid: invalid,
-      leading: leading,
-      title: title,
-      onPressed: onPressed,
-      trailing: Row(
-        spacing: 2,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (invalid) CustomIssueButton(issues: issues),
-          Flexible(
-            child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          const GlyphIcon(AppGlyphs.chevronForward),
-        ],
-      ),
-    );
-  }
-}
-
-class GroupSwitchFieldRow extends StatelessWidget {
-  final String title;
-  final bool value;
-  final Widget leading;
-  final VoidCallback onToggle;
-
-  const GroupSwitchFieldRow({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.leading,
-    required this.onToggle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FormRow(
-      title: title,
-      leading: leading,
-      onPressed: onToggle,
-      trailing: Switch(value: value, onChanged: (_) => onToggle()),
     );
   }
 }
@@ -341,40 +229,6 @@ class GroupExpectedStatusFieldRow extends ConsumerWidget {
   }
 }
 
-class GroupTypeFieldRow extends StatelessWidget {
-  final GroupType type;
-  final VoidCallback onPressed;
-
-  const GroupTypeFieldRow({
-    super.key,
-    required this.type,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return FormRow(
-      title: appLocalizations.proxyType,
-      onPressed: onPressed,
-      trailing: Row(
-        spacing: 2,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              type.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const GlyphIcon(AppGlyphs.chevronForward),
-        ],
-      ),
-    );
-  }
-}
-
 class GroupIconFieldRow extends StatelessWidget {
   final String? icon;
   final VoidCallback onPressed;
@@ -393,7 +247,7 @@ class GroupIconFieldRow extends StatelessWidget {
       title: appLocalizations.icon,
       onPressed: onPressed,
       trailing: Row(
-        spacing: 2,
+        spacing: 4,
         mainAxisSize: MainAxisSize.min,
         children: [
           if (src != null)

@@ -42,7 +42,11 @@ void main() {
     container = ProviderContainer(
       overrides: [
         initProvider.overrideWithBuild((_, _) => true),
-        profilesProvider.overrideWith(TestProfiles.new),
+        profilesProvider.overrideWith(
+          () => TestProfiles([
+            const Profile(id: 1, autoUpdateDuration: Duration.zero),
+          ]),
+        ),
       ],
     );
     globalState.container = container;
@@ -50,6 +54,8 @@ void main() {
   });
 
   void seedGroups(int count) {
+    container.listen(currentProfileIdProvider, (_, _) {});
+    container.read(currentProfileIdProvider.notifier).value = 1;
     container.read(groupsProvider.notifier).value = [
       for (var index = 0; index < count; index++)
         Group(
@@ -105,8 +111,8 @@ void main() {
     final current = rectOf(tester, StatusCard);
     final upload = rectOf(tester, SpeedCard);
     final mode = rectOf(tester, OutboundModeBar);
-    final systemProxy = tester.getRect(find.byType(NetworkTakeoverTile).first);
-    final tun = tester.getRect(find.byType(NetworkTakeoverTile).last);
+    final systemProxy = tester.getRect(find.byType(DashboardSwitchTile).first);
+    final tun = tester.getRect(find.byType(DashboardSwitchTile).last);
     final intranet = rectOf(tester, IntranetIpCard);
     final profile = rectOf(tester, ProfilesCard);
     final service = rectOf(tester, ServiceStatusCard);
@@ -363,7 +369,7 @@ void main() {
     final current = rectOf(tester, StatusCard);
     final upload = rectOf(tester, SpeedCard);
     final mode = rectOf(tester, OutboundModeBar);
-    final tun = tester.getRect(find.byType(NetworkTakeoverTile).last);
+    final tun = tester.getRect(find.byType(DashboardSwitchTile).last);
     final intranet = rectOf(tester, IntranetIpCard);
     final service = rectOf(tester, ServiceStatusCard);
 
@@ -428,7 +434,7 @@ void main() {
     expect(card.width, 560);
     expect(card.center.dx, closeTo(310, 0.01));
     expect(find.byType(NetworkTakeoverCard), findsOneWidget);
-    expect(find.byType(VpnCard), findsNothing);
+    expect(find.byType(DashboardSwitchCard), findsNothing);
     expect(find.byType(OutboundModeCard), findsOneWidget);
     expect(find.byType(OutboundModeBar), findsNothing);
 
@@ -445,7 +451,10 @@ void main() {
     final card = rectOf(tester, StatusCard);
     expect(card.left, 16);
     expect(card.right, 400 - 16);
-    expect(find.byType(VpnCard), findsOneWidget);
+    expect(
+      tester.widget<DashboardSwitchCard>(find.byType(DashboardSwitchCard)).kind,
+      DashboardSwitchKind.vpn,
+    );
     expect(find.byType(NetworkTakeoverCard), findsNothing);
 
     await teardown(tester);
@@ -457,10 +466,15 @@ void main() {
       await pumpDashboard(tester, size, platform: SupportPlatform.Android);
 
       final mode = rectOf(tester, OutboundModeBar);
-      final vpn = rectOf(tester, VpnTile);
+      final vpn = rectOf(tester, DashboardSwitchTile);
       expect(vpn.width, closeTo(mode.width, 0.01));
       expect(vpn.height, mode.height);
-      expect(find.byType(NetworkTakeoverTile), findsNothing);
+      expect(
+        tester
+            .widget<DashboardSwitchTile>(find.byType(DashboardSwitchTile))
+            .kind,
+        DashboardSwitchKind.vpn,
+      );
       expect(find.byType(StatusCard), findsOneWidget);
       expect(find.byType(NetworkSpeedCard), findsNothing);
       expect(tester.takeException(), isNull);

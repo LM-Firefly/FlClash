@@ -83,15 +83,10 @@ class _UserAgentsViewState extends ConsumerState<UserAgentsView> {
 
   Future<void> _handleDelete(String userAgent) async {
     final appLocalizations = context.appLocalizations;
-    final res = await dialogs.showMessage(
-      title: appLocalizations.tip,
-      message: TextSpan(
-        text: appLocalizations.deleteTip(appLocalizations.userAgent),
-      ),
-      destructive: true,
-      confirmText: appLocalizations.delete,
+    final confirmed = await dialogs.confirmDelete(
+      appLocalizations.deleteTip(appLocalizations.userAgent),
     );
-    if (!mounted || res != true) {
+    if (!mounted || !confirmed) {
       return;
     }
     _save([..._entries]..remove(userAgent));

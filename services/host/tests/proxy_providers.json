@@ -1,0 +1,148 @@
+[
+ {
+  "name": "what an earlier version kept",
+  "entries": {
+   "A": {
+    "filter": "x"
+   },
+   "Left": {
+    "filter": "y"
+   }
+  },
+  "groups": [
+   {
+    "use": [
+     "B",
+     "A"
+    ]
+   },
+   {
+    "use": [
+     "B"
+    ]
+   }
+  ],
+  "configs": [
+   "A"
+  ],
+  "listed": [
+   {
+    "name": "A",
+    "source": "A",
+    "used": true,
+    "valid": true
+   },
+   {
+    "name": "B",
+    "source": "B",
+    "used": true,
+    "valid": false
+   }
+  ]
+ },
+ {
+  "name": "several of one profile, used or not",
+  "entries": {
+   "A": {
+    "source": "A"
+   },
+   "A HK": {
+    "source": "A",
+    "filter": "HK"
+   }
+  },
+  "groups": [
+   {
+    "use": [
+     "A HK"
+    ]
+   }
+  ],
+  "configs": [
+   "A"
+  ],
+  "listed": [
+   {
+    "name": "A",
+    "source": "A",
+    "used": false,
+    "valid": true
+   },
+   {
+    "name": "A HK",
+    "source": "A",
+    "used": true,
+    "valid": true
+   }
+  ]
+ },
+ {
+  "name": "a source that is gone",
+  "entries": {
+   "Mine": {
+    "source": "Gone"
+   },
+   "Old": {
+    "source": null
+   },
+   "Blank": {
+    "source": ""
+   }
+  },
+  "groups": [],
+  "configs": [
+   "A"
+  ],
+  "listed": [
+   {
+    "name": "Mine",
+    "source": "Gone",
+    "used": false,
+    "valid": false
+   }
+  ]
+ },
+ {
+  "name": "a group that takes all",
+  "entries": {
+   "A": {
+    "source": "A"
+   },
+   "Left": {
+    "filter": "y"
+   }
+  },
+  "groups": [
+   {
+    "definition": {
+     "include-all": true
+    }
+   }
+  ],
+  "configs": [
+   "A"
+  ],
+  "listed": [
+   {
+    "name": "A",
+    "source": "A",
+    "used": true,
+    "valid": true
+   }
+  ]
+ },
+ {
+  "name": "nothing",
+  "entries": null,
+  "groups": [
+   {
+    "use": []
+   },
+   {
+    "use": []
+   }
+  ],
+  "configs": [],
+  "listed": []
+ }
+]

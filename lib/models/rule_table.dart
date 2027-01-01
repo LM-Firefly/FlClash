@@ -20,13 +20,6 @@ class RuleTable {
     return RuleTable._(hashes);
   }
 
-  factory RuleTable.of(Iterable<({String type, String payload})> rules) =>
-      RuleTable._(
-        Int64List.fromList([
-          for (final rule in rules) _hashOf(rule.type, rule.payload),
-        ]),
-      );
-
   int get length => _hashes.length;
 
   bool holds(int index, {required String type, required String payload}) =>

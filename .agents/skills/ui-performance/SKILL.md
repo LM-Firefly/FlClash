@@ -33,8 +33,8 @@ description: Use when a FlClash page, sheet, list, menu, or transition drops fra
 
 A probe is scratch: write it in the scratchpad, copy it under `test/` to reach `package:fl_clash` and
 `test/helpers/`, and run and delete it in one command so a crash leaves nothing in the checkout. Compare against the
-base by writing `git show HEAD:<file>` over the file and restoring your version afterwards, never with `git stash`:
-another session may share the checkout.
+base by writing `git show HEAD:<file>` over the file and restoring your version afterwards, never with `git stash`,
+which every linked worktree shares.
 
 ### `flutter test` counts
 
@@ -48,8 +48,7 @@ another session may share the checkout.
   `debugPrintMarkNeedsPaintStacks` for one frame (import `package:flutter/rendering.dart`).
 - Provider recomputes: `ProviderObserver` misses a recompute that produced an equal value, so override the provider
   with a counting wrapper around the generated function. A riverpod 3 observer subclass is a `final class`.
-- Queries: a real drift database on `NativeDatabase.memory().interceptWith(...)` or `createInBackground` over a temp
-  file, counting `QueryInterceptor.runSelect` per table. Seed inside `tester.runAsync`.
+- Queries: `useTestHost()` in `test/helpers/host.dart`, counting the methods in its `calls`.
 - Glass: `flutter test --enable-impeller` and `LiquidGlassDebug.lastCapture`, reset to null before every pump, since
   a retained frame keeps the last record.
 - Frames: pump 16 ms at a time and record each frame's rebuilds and a `Stopwatch`; the frame index maps to the
@@ -84,7 +83,7 @@ ones counts cannot show:
   Budget: one before the page moves is the one its start may miss, any after it is a defect. To find a cause, a
   profile build with `Flutter.Frame` and the `Dart`/`Embedder` timeline shows each frame's UI and raster time, and
   `ext.flutter.profileWidgetBuilds` with `ext.flutter.profileRenderObjectLayouts` names the widgets inside a heavy
-  one, at a cost to its time. `adb` needs `ANDROID_SERIAL` when another session runs an emulator.
+  one, at a cost to its time. `adb` needs `ANDROID_SERIAL` when more than one device is connected.
 - macOS: a probe app made with `flutter create` that holds only the `prism_ui` or `lib/ui` files under test builds a
   profile in about half a minute and starts no Core. A profile build of FlClash itself shares the installed app's data
   and single-instance lock, so give it another bundle id and drop its URL scheme first, and run it under Running the

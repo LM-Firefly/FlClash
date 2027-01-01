@@ -13,9 +13,11 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'config/cli_and_ai.dart';
 import 'config/dns.dart';
 import 'config/mitm.dart';
 import 'config/network.dart';
+import 'config/on_demand.dart';
 import 'config/tailscale.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
@@ -63,14 +65,14 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     );
   }
 
-  Widget _getCoreList() {
+  Widget _getCoreList(Set<HostFeature> features) {
     return generateSection(
       title: context.appLocalizations.coreGroup,
       items: [
         const _NetworkItem(),
         const _DnsItem(),
-        if (system.isAndroid) const _AccessItem(),
-        const TailscaleEntry(),
+        if (features.contains(HostFeature.perAppProxy)) const _AccessItem(),
+        if (features.contains(HostFeature.tailscale)) const TailscaleEntry(),
       ],
     );
   }
@@ -82,7 +84,9 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         const _LocaleItem(),
         const _ThemeItem(),
         if (system.isDesktop) const _HotkeyItem(),
+        const CliAndAiEntry(),
         const _BackupItem(),
+        const _OnDemandItem(),
         const _GeneralItem(),
       ],
     );
@@ -93,13 +97,14 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
+    final features = ref.watch(hostFeaturesProvider);
     final navigation = ref
         .watch(moreToolsSelectorStateProvider)
         .navigationItems;
     final items = [
       if (navigation.isNotEmpty)
         generateSection(items: navigation.map(_buildNavigationMenuItem)),
-      _getCoreList(),
+      _getCoreList(features),
       const MitmSection(),
       _getSettingList(),
       _getOtherList(developerMode),
@@ -108,12 +113,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       title: context.appLocalizations.tools,
       isLoading: ref.watch(loadingProvider(LoadingTag.mitm)),
       body: Builder(
-        builder: (context) => SectionsView.builder(
+        builder: (context) => SectionsView(
           key: toolsStoreKey,
           controller: _controller,
-          itemCount: items.length,
-          itemBuilder: (_, index) => items[index],
           bottom: 20,
+          children: items,
         ),
       ),
     );
@@ -214,6 +218,19 @@ class _GeneralItem extends StatelessWidget {
       leading: const GlyphIcon(AppGlyphs.settings),
       title: Text(context.appLocalizations.general),
       widget: const GeneralView(),
+    );
+  }
+}
+
+class _OnDemandItem extends StatelessWidget {
+  const _OnDemandItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.onDemand),
+      title: Text(context.appLocalizations.onDemand),
+      widget: const OnDemandView(),
     );
   }
 }

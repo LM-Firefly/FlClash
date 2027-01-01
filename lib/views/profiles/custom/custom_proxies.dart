@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
 import 'package:fl_clash/models/models.dart' hide FileInfo;
@@ -22,24 +23,19 @@ class CustomProxiesView extends ConsumerStatefulWidget {
 }
 
 class _CustomProxiesViewState extends ConsumerState<CustomProxiesView> {
-  late final ClashProvidersAction _providersAction;
-  final _seenNames = <String>{};
+  late final SetupAction _setupAction;
   List<CustomProxy>? _opened;
   List<CustomProxy>? _latest;
-  final _searchTexts = Expando<String>();
-  var _query = SearchQuery('');
-  var _selected = <int>{};
 
   @override
   void initState() {
     super.initState();
-    _providersAction = ref.read(clashProvidersActionProvider.notifier);
+    _setupAction = ref.read(setupActionProvider.notifier);
     ref.listenManual(customProxiesProvider, (_, next) {
       final proxies = next.value;
       if (proxies == null) {
         return;
       }
-      _seenNames.addAll([for (final proxy in proxies) proxy.name]);
       _opened ??= proxies;
       _latest = proxies;
     }, fireImmediately: true);
@@ -48,7 +44,7 @@ class _CustomProxiesViewState extends ConsumerState<CustomProxiesView> {
   @override
   void dispose() {
     if (!customProxiesEquality.equals(_applied(_opened), _applied(_latest))) {
-      unawaited(_providersAction.applyIfProxiesNamed(_seenNames));
+      _setupAction.applyProfileLater();
     }
     super.dispose();
   }
@@ -60,48 +56,6 @@ class _CustomProxiesViewState extends ConsumerState<CustomProxiesView> {
 
   void _handleReorder(int oldIndex, int newIndex) {
     ref.read(customProxiesProvider.notifier).order(oldIndex, newIndex);
-  }
-
-  void _handleSearch(String query) {
-    setState(() {
-      _query = SearchQuery(query);
-    });
-  }
-
-  void _handleToggleSelected(int id) {
-    setState(() {
-      _selected = {..._selected}..addOrRemove(id);
-    });
-  }
-
-  void _handleSelectAll(Set<int> ids) {
-    setState(() {
-      _selected = _selected.containsAll(ids) ? {} : ids;
-    });
-  }
-
-  Future<void> _handleDelete(Set<int> ids, {required Set<int> kept}) async {
-    final appLocalizations = context.appLocalizations;
-    final message = await customProxyDeleteMessage(
-      ref,
-      ids,
-      appLocalizations.deleteMultipTip(appLocalizations.proxies),
-    );
-    if (!mounted) {
-      return;
-    }
-    final res = await dialogs.showMessage(
-      message: TextSpan(text: message),
-      destructive: true,
-      confirmText: appLocalizations.delete,
-    );
-    if (res != true || !mounted) {
-      return;
-    }
-    ref.read(customProxiesProvider.notifier).delAll(ids);
-    setState(() {
-      _selected = kept;
-    });
   }
 
   Future<void> _handleQuickEdit() async {
@@ -117,7 +71,11 @@ class _CustomProxiesViewState extends ConsumerState<CustomProxiesView> {
         for (final proxy in previous) proxy.definition,
       ]);
     } catch (error) {
-      await dialogs.showAlert(message: TextSpan(text: compactError(error)));
+      await dialogs.showAlert(
+        message: TextSpan(
+          text: userFacingErrorMessage(error, appLocalizations),
+        ),
+      );
       return;
     }
     if (!mounted) {
@@ -171,21 +129,11 @@ class _CustomProxiesViewState extends ConsumerState<CustomProxiesView> {
     if (removed.isEmpty) {
       return true;
     }
-    final existed = {for (final proxy in previous) proxy.id};
-    final added = [
-      for (final proxy in next)
-        if (!existed.contains(proxy.id)) proxy.name,
-    ];
     final appLocalizations = currentAppLocalizations;
     final res = await dialogs.showMessage(
       title: appLocalizations.tip,
       message: TextSpan(
-        text: added.isEmpty
-            ? appLocalizations.proxiesRemovedTip(removed.join(', '))
-            : appLocalizations.proxiesReplacedTip(
-                removed.join(', '),
-                added.join(', '),
-              ),
+        text: appLocalizations.proxiesRemovedTip(removed.join(', ')),
       ),
       destructive: true,
     );
@@ -208,184 +156,37 @@ class _CustomProxiesViewState extends ConsumerState<CustomProxiesView> {
     );
   }
 
-  Widget _buildNode(
-    CustomProxy proxy, {
-    required Set<int> selected,
-    required ItemPosition position,
-    int? dragIndex,
-  }) {
-    final isEditing = selected.isNotEmpty;
-    final isSelected = selected.contains(proxy.id);
-    return MemoBuilder(
-      key: ValueKey(proxy.id),
-      inputs: [proxy, position, dragIndex, isEditing, isSelected],
-      builder: (_) {
-        final item = ItemPositionProvider(
-          position: position,
-          child: _NodeItem(
-            proxy: proxy,
-            isEditing: isEditing,
-            isSelected: isSelected,
-            onSelected: () => _handleToggleSelected(proxy.id),
-            onPressed: () => _handleAddOrUpdate(proxy: proxy),
-          ),
-        );
-        if (dragIndex == null) {
-          return item;
-        }
-        return ReorderDragStartListener(index: dragIndex, child: item);
-      },
-    );
-  }
-
-  List<IconButtonData> _buildSelectionActions({
-    required Set<int> selected,
-    required Set<int> visibleIds,
-    required Set<int> visibleSelected,
-  }) {
-    if (selected.isEmpty) {
-      return const [];
-    }
-    final appLocalizations = context.appLocalizations;
-    return [
-      IconButtonData(
-        glyph: AppGlyphs.delete,
-        onPressed: visibleSelected.isEmpty
-            ? null
-            : () => _handleDelete(
-                visibleSelected,
-                kept: selected.difference(visibleSelected),
-              ),
-        tooltip: appLocalizations.delete,
-      ),
-      IconButtonData(
-        glyph: AppGlyphs.selectAll,
-        onPressed: () => _handleSelectAll(visibleIds),
-        tooltip: appLocalizations.selectAll,
-      ),
-    ];
-  }
-
-  Widget _buildProxySliver({
-    required List<CustomProxy> visible,
-    required Set<int> selected,
-    required bool reorderable,
-  }) {
-    if (!reorderable) {
-      return SliverPrismList(
-        itemCount: visible.length,
-        itemBuilder: (_, index) => _buildNode(
-          visible[index],
-          selected: selected,
-          position: ItemPosition.get(index, visible.length),
-        ),
-      );
-    }
-    return SliverPrismReorderableList(
-      itemCount: visible.length,
-      itemBuilder: (_, index) => _buildNode(
-        visible[index],
-        selected: selected,
-        position: ItemPosition.get(index, visible.length),
-        dragIndex: index,
-      ),
-      proxyDecorator: (child, index, animation) => commonProxyDecorator(
-        _buildNode(
-          visible[index],
-          selected: selected,
-          position: ItemPosition.get(index, visible.length),
-          dragIndex: index,
-        ),
-        index,
-        animation,
-      ),
-      onReorderItem: _handleReorder,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    final proxies = ref.watch(customProxiesProvider).value;
-    final all = proxies ?? const <CustomProxy>[];
-    final visible = all
-        .whereMatches(
-          _query,
-          (proxy) => proxy.searchFields,
-          texts: _searchTexts,
-        )
-        .toList();
-    // Indices among the matches cannot be mapped back onto the full list.
-    final reorderable = _query.isEmpty;
-    final selected = _selected.intersection({
-      for (final proxy in all) proxy.id,
-    });
-    final visibleIds = {for (final proxy in visible) proxy.id};
-    final visibleSelected = selected.intersection(visibleIds);
-    return PopGuard(
-      onPop: selected.isEmpty
-          ? null
-          : (_) {
-              setState(() {
-                _selected = {};
-              });
-              return false;
-            },
-      child: Scaffold(
-        title: appLocalizations.proxies,
-        searchState: AppBarSearchState(onSearch: _handleSearch),
-        actions: [
-          if (selected.isEmpty)
-            ListEditorAddAction(
-              onAdd: _handleAddOrUpdate,
-              onQuickEdit: _handleQuickEdit,
-            ),
-        ],
-        selectionActions: _buildSelectionActions(
-          selected: selected,
-          visibleIds: visibleIds,
-          visibleSelected: visibleSelected,
-        ),
-        body: NullStatusSwitcher(
-          isLoading: proxies == null,
-          isEmpty: visible.isEmpty,
-          isSearching: _query.isNotEmpty,
-          nullStatus: NullStatus(
-            label: appLocalizations.nullTip(appLocalizations.proxies),
-            illustration: NullStatusIllustration.proxies,
-            action: TonalButton(
-              size: TonalButtonSize.bar,
-              glyph: AppGlyphs.addCircle,
-              label: appLocalizations.add,
-              onPressed: _handleAddOrUpdate,
-            ),
+    final deleteTip = appLocalizations.deleteMultipTip(
+      appLocalizations.proxies,
+    );
+    return ListEditorPage<CustomProxy, int>(
+      title: appLocalizations.proxies,
+      itemsOf: (ref) => ref.watch(customProxiesProvider).value,
+      idOf: (proxy) => proxy.id,
+      searchFieldsOf: (proxy) => proxy.searchFields,
+      itemBuilder: (_, _, proxy, _, isEditing, isSelected, onToggleSelected) =>
+          _NodeItem(
+            proxy: proxy,
+            isEditing: isEditing,
+            isSelected: isSelected,
+            onSelected: onToggleSelected,
+            onPressed: () => _handleAddOrUpdate(proxy: proxy),
           ),
-          child: Builder(
-            builder: (context) => ArrivalCacheExtentBuilder(
-              builder: (cacheExtent) => CustomScrollView(
-                scrollCacheExtent: cacheExtent,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: SizedBox(height: context.contentTopPadding),
-                  ),
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      0,
-                      16,
-                      16 + context.bottomInset,
-                    ),
-                    sliver: _buildProxySliver(
-                      visible: visible,
-                      selected: selected,
-                      reorderable: reorderable,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      onReorder: _handleReorder,
+      onAdd: _handleAddOrUpdate,
+      onQuickEdit: _handleQuickEdit,
+      onDelete: (ids) => ref.read(customProxiesProvider.notifier).delAll(ids),
+      deleteMessageOf: (ids) => customProxyDeleteMessage(ref, ids, deleteTip),
+      emptyLabel: appLocalizations.nullTip(appLocalizations.proxies),
+      emptyIllustration: NullStatusIllustration.proxies,
+      emptyAction: TonalButton(
+        size: TonalButtonSize.bar,
+        glyph: AppGlyphs.addCircle,
+        label: appLocalizations.add,
+        onPressed: _handleAddOrUpdate,
       ),
     );
   }

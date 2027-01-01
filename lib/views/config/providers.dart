@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:fl_clash/core/core.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -13,6 +12,8 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'resource_list.dart';
 
 class ClashProvidersView extends ConsumerStatefulWidget {
   const ClashProvidersView({super.key});
@@ -68,15 +69,22 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
     List<int>? content,
   }) async {
     final saved = await globalState.loadingRun(
-      () => _providersAction.putProvider(
-        provider,
-        previous: previous,
-        content: content,
-      ),
+      () async {
+        if (previous == null) {
+          await _providersAction.add(provider, content: content);
+        } else {
+          await _providersAction.change(
+            provider,
+            previous: previous,
+            content: content,
+          );
+        }
+        return true;
+      },
       title: provider.label,
       tag: LoadingTag.ruleProviders,
     );
-    return saved != null;
+    return saved ?? false;
   }
 
   Future<void> _handleImportFromUrl() async {
@@ -96,23 +104,32 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
     if (res == null || !mounted) {
       return;
     }
+    final systemAction = ref.read(systemActionProvider.notifier);
     switch (res) {
       case NamedUrl(:final label, :final url):
+        if (!await systemAction.allowsLocalNetwork([url]) || !mounted) {
+          return;
+        }
         final name = label.isNotEmpty
             ? label
             : _uniqueLabel(url.urlFileName.fileStem);
         await _put(ClashProvider.create(label: name, url: url));
       case UrlBatch(:final urls):
+        final localAllowed = await systemAction.allowsLocalNetwork(urls);
+        if (!mounted) {
+          return;
+        }
         final reserved = _reservedLabels();
         final providers = <ClashProvider>[];
         for (final url in urls) {
+          if (!localAllowed && url.isLocalNetworkUrl) continue;
           final label = _uniqueLabel(url.urlFileName.fileStem, reserved);
           reserved.add(label);
           providers.add(ClashProvider.create(label: label, url: url));
         }
         await globalState.batchRun(
           providers,
-          _providersAction.putProvider,
+          _providersAction.add,
           concurrency: maxConcurrentImports,
           tag: LoadingTag.ruleProviders,
         );
@@ -120,17 +137,13 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
   }
 
   Future<void> _handleImportFromFile() async {
-    final file = await globalState.safeRun(picker.pickerFile);
-    if (file == null) {
-      return;
-    }
-    final bytes = await file.readBytes();
-    if (!mounted) {
+    final file = await globalState.safeRun(picker.pickFileBytes);
+    if (file == null || !mounted) {
       return;
     }
     await _put(
       ClashProvider.create(label: _uniqueLabel(file.name.fileStem)),
-      content: bytes,
+      content: file.bytes,
     );
   }
 
@@ -212,7 +225,7 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
           load: () async => provider.isTextContent
               ? openEditorFile(await provider.path)
               : CodeForgeDocument.fromText(
-                  await core.api.dumpRules(await provider.path),
+                  await core.api.dumpRuleSet(await provider.path),
                 ),
           schema: EditorSchema.provider,
         ),
@@ -226,20 +239,12 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
   Future<void> _handleDelete(ClashProvider provider) async {
     final appLocalizations = context.appLocalizations;
     final users = await _providersAction.profilesUsing(provider);
-    final res = await dialogs.showMessage(
-      title: appLocalizations.tip,
-      message: TextSpan(
-        text: users.isEmpty
-            ? appLocalizations.deleteTip(provider.label)
-            : appLocalizations.providerInUse(
-                provider.label,
-                users.map((profile) => profile.realLabel).join(', '),
-              ),
-      ),
-      destructive: true,
-      confirmText: appLocalizations.delete,
+    final confirmed = await dialogs.confirmDelete(
+      users.isEmpty
+          ? appLocalizations.deleteTip(provider.label)
+          : appLocalizations.providerInUse,
     );
-    if (res != true) {
+    if (!confirmed) {
       return;
     }
     _providersAction.delProvider(provider);
@@ -274,7 +279,9 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
           label: appLocalizations.sync,
           onPressed: () {
             globalState.loadingRun(
-              () => _providersAction.refreshProvider(provider),
+              () => ref
+                  .read(resourcesActionProvider.notifier)
+                  .updateRuleProvider(provider),
               title: provider.label,
               tag: LoadingTag.ruleProviders,
             );
@@ -336,76 +343,22 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
     );
   }
 
-  Widget _buildContent(List<ClashProvider> providers, {required bool loading}) {
+  @override
+  Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    return NullStatusSwitcher(
-      isLoading: loading,
-      isEmpty: providers.isEmpty,
+    return ResourceListPage(
+      title: appLocalizations.ruleProviders,
+      loadingTag: LoadingTag.ruleProviders,
+      state: ref.watch(clashProvidersProvider),
       nullStatus: NullStatus(
         illustration: NullStatusIllustration.rules,
         label: appLocalizations.nullTip(appLocalizations.ruleProviders),
       ),
-      child: PrismReorderableListView(
-        padding: context.listInsets
-            .page(top: 16, bottom: 16)
-            .copyWith(
-              top: context.contentTopPadding,
-              bottom: 16 + context.bottomInset,
-            ),
-        itemCount: providers.length,
-        itemBuilder: (_, index) => _buildItem(providers, index),
-        proxyDecorator: (_, index, animation) {
-          return commonProxyDecorator(
-            _buildItem(providers, index),
-            index,
-            animation,
-          );
-        },
-        onReorderItem: ref.read(clashProvidersProvider.notifier).order,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    final state = ref.watch(clashProvidersProvider);
-    final providers = state.value ?? [];
-    return Scaffold(
-      canSort: providers.length > 1,
-      isLoading: ref.watch(loadingProvider(LoadingTag.ruleProviders)),
-      actions: [
-        PopupAnchor(
-          targetBuilder: (open) {
-            return IconButton(
-              tooltip: appLocalizations.add,
-              onPressed: open,
-              icon: const GlyphIcon(AppGlyphs.addCircle),
-            );
-          },
-          popupBuilder: (_) => PopupMenu(
-            items: [
-              PopupMenuItem(
-                glyph: AppGlyphs.compose,
-                label: appLocalizations.startFromScratch,
-                onPressed: _handleToEditor,
-              ),
-              PopupMenuItem(
-                glyph: AppGlyphs.cloudDownload,
-                label: appLocalizations.importUrl,
-                onPressed: _handleImportFromUrl,
-              ),
-              PopupMenuItem(
-                glyph: AppGlyphs.importFile,
-                label: appLocalizations.importFile,
-                onPressed: _handleImportFromFile,
-              ),
-            ],
-          ),
-        ),
-      ],
-      body: _buildContent(providers, loading: state.isLoading),
-      title: appLocalizations.ruleProviders,
+      onCreate: _handleToEditor,
+      onImportUrl: _handleImportFromUrl,
+      onImportFile: _handleImportFromFile,
+      itemBuilder: _buildItem,
+      onReorder: ref.read(clashProvidersProvider.notifier).order,
     );
   }
 }
@@ -479,7 +432,7 @@ Future<void> _showClashProviderOptions(
   await globalState.loadingRun(
     () => ref
         .read(clashProvidersActionProvider.notifier)
-        .putProvider(res, previous: provider),
+        .change(res, previous: provider),
     title: res.label,
     tag: LoadingTag.ruleProviders,
   );
@@ -491,11 +444,7 @@ String? _validateProviderUrl(String? value) {
   if (url.isEmpty) {
     return appLocalizations.emptyTip(appLocalizations.url);
   }
-  final uri = Uri.tryParse(url);
-  if (uri == null || !uri.isScheme('http') && !uri.isScheme('https')) {
-    return appLocalizations.providerUrlTip;
-  }
-  return null;
+  return httpUri(url) == null ? appLocalizations.providerUrlTip : null;
 }
 
 enum _ProviderField { label, url }

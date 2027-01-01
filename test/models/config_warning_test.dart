@@ -1,20 +1,18 @@
-import 'package:fl_clash/core/api/dto.dart';
-import 'package:fl_clash/core/api/mapping.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/host/run.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-ConfigWarning _aboutNode(
+Warning _aboutNode(
   String name, {
   String statement = 'ws-path is ignored',
   String code = 'proxy_option',
   String key = 'ws-path',
-}) => ConfigWarning(
-  level: ConfigWarningLevel.warning,
+}) => Warning(
+  level: 'warning',
   path: 'proxies.$name',
   message: '$name: $statement',
   code: code,
   key: key,
-  subject: (kind: 'node', name: name),
+  subject: WarningSubject(kind: 'node', name: name),
 );
 
 void main() {
@@ -34,15 +32,15 @@ void main() {
       final items = [
         _aboutNode('a'),
         _aboutNode('b', key: 'ws-headers'),
-        _aboutNode('c', code: 'proxy_quarantined'),
+        _aboutNode('c', code: 'proxy_unavailable'),
       ];
 
       expect(items.grouped, hasLength(3));
     });
 
     test('leave one that names neither a key nor a subject alone', () {
-      const plain = ConfigWarning(
-        level: ConfigWarningLevel.warning,
+      const plain = Warning(
+        level: 'warning',
         path: 'rules[1]',
         message: 'rule script [pick] not found',
       );
@@ -52,20 +50,18 @@ void main() {
   });
 
   test('a warning keeps the key and subject the Core names', () {
-    final warning = warningOf(
-      WarningInfo.fromJson(const {
-        'level': 'warning',
-        'code': 'proxy_option',
-        'path': 'proxies[0]',
-        'message': 'w: ws-path is ignored',
-        'key': 'ws-path',
-        'subject': {'kind': 'node', 'name': 'w'},
-      }),
-    );
+    final warning = Warning.fromJson(const {
+      'level': 'warning',
+      'code': 'proxy_option',
+      'path': 'proxies[0]',
+      'message': 'w: ws-path is ignored',
+      'key': 'ws-path',
+      'subject': {'kind': 'node', 'name': 'w'},
+    });
 
     expect(warning.code, 'proxy_option');
     expect(warning.key, 'ws-path');
-    expect(warning.subject, (kind: 'node', name: 'w'));
+    expect(warning.subject, const WarningSubject(kind: 'node', name: 'w'));
     expect(warning.statement, 'ws-path is ignored');
   });
 }

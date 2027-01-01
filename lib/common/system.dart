@@ -1,24 +1,56 @@
 import 'dart:io';
+import 'dart:io' as io show exit;
 
-import 'package:fl_clash/common/constant.dart';
+import 'package:bridge/bridge.dart' as bridge;
 import 'package:fl_clash/common/print.dart';
-import 'package:fl_clash/common/system_dns.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
-import 'package:path/path.dart' as p;
-import 'package:native/native.dart' as native;
+import 'package:system/system.dart' show DeviceInfo;
 
 typedef ProcessRunner =
     Future<ProcessResult> Function(String executable, List<String> arguments);
 
+enum HostKind {
+  android,
+  desktop,
+  tunnelExtension;
+
+  factory HostKind.of(String operatingSystem) => switch (operatingSystem) {
+    'android' => android,
+    'windows' || 'macos' || 'linux' => desktop,
+    'ios' || 'ohos' => tunnelExtension,
+    _ => throw UnsupportedError('Unsupported platform: $operatingSystem'),
+  };
+}
+
+/// What a host may lack. The pages leave out what it does.
+enum HostFeature {
+  tailscale,
+  perAppProxy,
+  processRules,
+  minimizeOnExit,
+  selfUpdate,
+  vpnHttpProxy;
+
+  static Set<HostFeature> of(HostKind host, {bool isOhos = false}) =>
+      switch (host) {
+        HostKind.android => values.toSet(),
+        HostKind.desktop => values.toSet().difference(const {
+          perAppProxy,
+          vpnHttpProxy,
+        }),
+        HostKind.tunnelExtension =>
+          isOhos ? const {tailscale} : const {tailscale, vpnHttpProxy},
+      };
+}
+
+Never unsupportedOnHost(String feature) => throw UnsupportedError(
+  '$feature is not supported on ${Platform.operatingSystem}',
+);
+
 @visibleForTesting
 ProcessRunner runProcess = Process.run;
-
-Future<ProcessResult> runSystemProcess(
-  String executable,
-  List<String> arguments,
-) => runProcess(executable, arguments);
 
 class System {
   static System? _instance;
@@ -31,7 +63,22 @@ class System {
     return _instance!;
   }
 
-  bool get isDesktop => isWindows || isMacOS || isLinux;
+  HostKind get hostKind => _hostKind;
+  late HostKind _hostKind = HostKind.of(Platform.operatingSystem);
+
+  @visibleForTesting
+  set hostKind(HostKind kind) => _hostKind = kind;
+
+  late final Set<HostFeature> features = HostFeature.of(
+    hostKind,
+    isOhos: isOhos,
+  );
+
+  bool get isDesktop => hostKind == HostKind.desktop;
+
+  bool get hasTunnelExtension => hostKind == HostKind.tunnelExtension;
+
+  bool get isMobile => isAndroid || hasTunnelExtension;
 
   bool get isWindows => Platform.isWindows;
 
@@ -41,78 +88,21 @@ class System {
 
   bool get isLinux => Platform.isLinux;
 
+  bool get isIOS => Platform.isIOS;
+
+  bool get isOhos => Platform.operatingSystem == 'ohos';
+
   bool get isTV => _isTV;
 
   /// The OS major version: the API level on Android, the macOS major
   /// version, 10 on Windows 10 and 11 alike, and 0 elsewhere.
-  Future<int> init(
-    Future<({int sdkInt, bool isTelevision})> Function() androidDevice,
-  ) async {
+  Future<int> init(Future<DeviceInfo> Function() androidDevice) async {
     if (isAndroid) {
       final info = await androidDevice();
-      _isTV = info.isTelevision;
+      _isTV = info.television;
       return info.sdkInt;
     }
-    return native.osMajorVersion();
-  }
-
-  /// A read-only nosuid mount at a path that changes every run: no elevation sticks.
-  bool get isAppImage =>
-      isLinux && Platform.environment.containsKey('APPIMAGE');
-
-  late final bool _hasSystemd = Directory('/run/systemd/system').existsSync();
-
-  bool get hasHelperService =>
-      isWindows || (isLinux && !isAppImage && _hasSystemd);
-
-  /// `SERVICE_DISABLED`, the service start type no start request can override.
-  static const _serviceDisabled = 4;
-
-  /// Says nothing of whether it runs; a registration this account cannot
-  /// read, or one the SCM has marked for deletion, counts as none.
-  bool get helperServiceInstalled {
-    if (Platform.isLinux) {
-      return File(helperUnitPath).existsSync();
-    }
-    if (Platform.isWindows) {
-      return windowsHelperRegistered(
-        dword: (value) =>
-            native.readLocalMachineDword(key: helperServiceKey, value: value),
-        string: (value) =>
-            native.readLocalMachineString(key: helperServiceKey, value: value),
-        helperCopy: windowsHelperCopyPath(),
-      );
-    }
-    return false;
-  }
-
-  @visibleForTesting
-  static bool windowsHelperRegistered({
-    required int? Function(String value) dword,
-    required String? Function(String value) string,
-    required String? helperCopy,
-  }) {
-    final start = dword('Start');
-    if (start == null ||
-        start == _serviceDisabled ||
-        dword('DeleteFlag') == 1) {
-      return false;
-    }
-    final command = string('ImagePath');
-    return command == null ||
-        helperCopy == null ||
-        isCurrentHelperCommand(command, helperCopy);
-  }
-
-  @visibleForTesting
-  static bool isCurrentHelperCommand(String command, String helperCopy) {
-    final match = RegExp(
-      r'^\s*(?:"([^"]+)"|([^\s"]+))\s+--owner-sid\s+(\S+)\s*$',
-    ).firstMatch(command);
-    if (match == null) {
-      return false;
-    }
-    return p.windows.equals(match[1] ?? match[2]!, helperCopy);
+    return bridge.osMajorVersion();
   }
 
   static const _inheritedAclPermissions =
@@ -157,62 +147,15 @@ class System {
   }
 
   Future<void> exit() async {
-    if (system.isAndroid) {
-      await SystemNavigator.pop();
+    switch (hostKind) {
+      case HostKind.android:
+        await SystemNavigator.pop();
+      case HostKind.tunnelExtension:
+        io.exit(0);
+      case HostKind.desktop:
+        break;
     }
   }
 }
 
 final system = System();
-
-String? windowsHelperCopyPath() {
-  final programFiles = native.programFilesDir();
-  return programFiles == null
-      ? null
-      : p.windows.join(programFiles, appHelperService, '$appHelperService.exe');
-}
-
-class MacOS implements SystemDnsPort {
-  static MacOS? _instance;
-
-  MacOS._internal();
-
-  factory MacOS() {
-    _instance ??= MacOS._internal();
-    return _instance!;
-  }
-
-  @override
-  Future<bool> writeDnsServers(String service, List<String> servers) async {
-    final result = await _run('networksetup', [
-      '-setdnsservers',
-      service,
-      if (servers.isEmpty) 'Empty',
-      if (servers.isNotEmpty) ...servers,
-    ]);
-    return result != null;
-  }
-
-  Future<ProcessResult?> _run(String executable, List<String> arguments) async {
-    final label = '$executable ${arguments.first}';
-    try {
-      final result = await runProcess(executable, arguments);
-      if (result.exitCode != 0) {
-        commonPrint.log(
-          '$label exited with ${result.exitCode}: ${result.stderr.toString().trim()}',
-          logLevel: LogLevel.error,
-        );
-        return null;
-      }
-      return result;
-    } catch (error) {
-      commonPrint.log(
-        '$label failed: ${compactError(error)}',
-        logLevel: LogLevel.error,
-      );
-      return null;
-    }
-  }
-}
-
-final macOS = system.isMacOS ? MacOS() : null;

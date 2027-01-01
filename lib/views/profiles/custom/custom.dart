@@ -4,15 +4,19 @@ import 'dart:typed_data';
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/run.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/custom_profile_import.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/views/config/dns.dart';
+import 'package:fl_clash/views/config/dns_profile.dart';
 import 'package:fl_clash/views/config/ntp.dart';
 import 'package:fl_clash/views/config/sniffer.dart';
 import 'package:fl_clash/views/config/tun.dart';
+import 'package:fl_clash/views/profiles/apply_scope.dart';
 import 'package:fl_clash/views/profiles/edit.dart';
 import 'package:fl_clash/views/profiles/preview.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -21,6 +25,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dialers.dart';
 import 'groups.dart';
+import 'profile_proxies.dart';
 import 'providers.dart';
 import 'rules.dart';
 
@@ -78,44 +83,44 @@ class CustomProfileView extends ConsumerStatefulWidget {
   ConsumerState<CustomProfileView> createState() => _CustomProfileViewState();
 }
 
-class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
-  late SetupAction _setupAction;
+class _CustomProfileViewState extends ConsumerState<CustomProfileView>
+    with KeepsOpen<CustomProfileView> {
   late ProfilesAction _profilesAction;
   late final Profile? _initialProfile;
   late final _overview = _Overview(showsTun: system.isDesktop);
   late final _groups = CustomProxyGroupsSection(widget.profileId);
   var _discarded = false;
-  var _discardOnDispose = false;
+  bool? _untouchedOnDispose = false;
   var _loaded = false;
   List<Object?>? _loadedInputs;
   var _edited = false;
   var _importing = false;
 
+  /// Set before the lists show what the host imported.
+  var _imported = false;
+
+  @override
+  bool get keepsOpen => widget.isNew || _importing;
+
   @override
   void initState() {
     super.initState();
-    _setupAction = ref.read(setupActionProvider.notifier);
     _profilesAction = ref.read(profilesActionProvider.notifier);
     _initialProfile = ref.read(profileProvider(widget.profileId));
+    // Read as the page closes, and what is only watched pauses below another.
+    ref
+      ..listenManual(customProfileDataProvider(widget.profileId), (_, _) {})
+      ..listenManual(profileRulesProvider(widget.profileId), (_, _) {});
   }
 
-  bool get _isUntouched {
-    if (!_loaded) {
-      return true;
-    }
-    final profileId = widget.profileId;
-    final profile = ref.read(profileProvider(profileId));
-    return profile != null &&
-        profile.label == _initialProfile?.label &&
-        profile.overrides == const ProfileOverrides() &&
-        ref.read(proxyGroupsProvider(profileId)).value?.isEmpty == true &&
-        ref.read(profileRulesProvider(profileId)).value?.isEmpty == true;
-  }
+  bool? get _isUntouched => switch (_initialProfile) {
+    final created? when !_imported => _profilesAction.isUntouched(created),
+    _ => false,
+  };
 
-  List<Object?> get _inputs {
+  List<Object?> get _touchInputs {
     final profileId = widget.profileId;
     return [
-      ref.read(profileProvider(profileId)),
       ref.read(customProfileDataProvider(profileId)),
       ref.read(profileRulesProvider(profileId)).value,
     ];
@@ -137,10 +142,11 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
     if (url == null || !mounted) {
       return;
     }
-    await _import(() async {
-      final response = await request.getFileResponseForUrl(url);
-      return decompressUnlabeled(response.data ?? Uint8List(0));
-    });
+    final systemAction = ref.read(systemActionProvider.notifier);
+    if (!await systemAction.allowsLocalNetwork([url]) || !mounted) {
+      return;
+    }
+    await _import(() => host.client.readUrl(url));
   }
 
   Future<void> _handleImportFromFile() async {
@@ -148,7 +154,7 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
     if (file == null || !mounted) {
       return;
     }
-    await _import(file.readBytes);
+    await _import(file.readAsBytes);
   }
 
   Future<void> _import(Future<Uint8List> Function() readBytes) async {
@@ -168,7 +174,7 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
       if (config == null || !mounted) {
         return;
       }
-      if (!_isEmpty) {
+      if (config.bringsRouting && !_isEmpty) {
         final res = await dialogs.showMessage(
           message: TextSpan(text: appLocalizations.importConfigReplaceTip),
           destructive: true,
@@ -178,15 +184,18 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
           return;
         }
       }
-      await _profilesAction.importCustomProfile(widget.profileId, config);
-      final count = config.skipped;
-      if (count > 0 && mounted) {
+      _imported = true;
+      final skipped = await globalState.safeRun(
+        () => _profilesAction.importCustomProfile(widget.profileId, config),
+        silence: false,
+        title: appLocalizations.import,
+      );
+      _imported = skipped != null;
+      if (skipped != null && skipped.isNotEmpty && mounted) {
         unawaited(
           dialogs.showAlert(
             title: appLocalizations.import,
-            message: TextSpan(
-              text: appLocalizations.customImportSkipped(count),
-            ),
+            message: TextSpan(text: skippedImportText(skipped)),
           ),
         );
       }
@@ -202,18 +211,25 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
   /// Done as the pop starts, so the page uncovered on the way out no longer
   /// lists the profile.
   void _discardIfUntouched() {
-    if (_discarded || !widget.isNew || !_isUntouched) {
+    if (_discarded || !widget.isNew) {
       return;
     }
-    _discarded = true;
-    unawaited(_profilesAction.deleteProfile(widget.profileId));
+    switch (_isUntouched) {
+      case true:
+        _discarded = true;
+        unawaited(_profilesAction.deleteProfile(widget.profileId));
+      case null:
+        _discarded = true;
+        unawaited(_profilesAction.deleteUntouched(_initialProfile!));
+      case false:
+    }
   }
 
   Future<bool> _nameBeforeLeaving(BuildContext context) async {
     final profile = ref.read(profileProvider(widget.profileId));
     if (profile != null &&
         profile.label == _initialProfile?.label &&
-        !_isUntouched) {
+        _isUntouched == false) {
       await renameProfile(context, ref, profile, selectAll: true);
     }
     return true;
@@ -257,14 +273,14 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
               ).select((state) => state.isLoading),
             ));
     if (_loaded) {
-      _loadedInputs ??= _inputs;
+      _loadedInputs ??= _touchInputs;
     }
     return PopGuard(
       onPop: widget.isNew ? _nameBeforeLeaving : null,
       onPopSuccess: _discardIfUntouched,
-      child: ProfileIdProvider(
+      child: ApplyScope(
         profileId: profileId,
-        child: Scaffold(
+        builder: (context, applyAction) => Scaffold(
           title: label,
           titleMenuItems: [
             PopupMenuItem(
@@ -278,46 +294,55 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
               onPressed: _handlePreview,
             ),
           ],
-          isLoading: _importing,
-          actions: [
-            PopupAnchor(
-              targetBuilder: (open) => FilledButton(
-                onPressed: _loaded && !_importing ? open : null,
-                child: Text(appLocalizations.import),
-              ),
-              popupBuilder: (_) => PopupMenu(
-                items: [
-                  PopupMenuItem(
-                    glyph: AppGlyphs.cloudDownload,
-                    label: appLocalizations.importUrl,
-                    onPressed: _handleImportFromUrl,
-                  ),
-                  PopupMenuItem(
-                    glyph: AppGlyphs.importFile,
-                    label: appLocalizations.importFile,
-                    onPressed: _handleImportFromFile,
-                  ),
-                ],
-              ),
+          iconActions: [
+            IconButtonData(
+              glyph: AppGlyphs.importFile,
+              tooltip: appLocalizations.import,
+              isLoading: _importing,
+              onPressed: null,
+              menuItems: _loaded
+                  ? () => [
+                      PopupMenuItem(
+                        glyph: AppGlyphs.cloudDownload,
+                        label: appLocalizations.importUrl,
+                        onPressed: _handleImportFromUrl,
+                      ),
+                      PopupMenuItem(
+                        glyph: AppGlyphs.importFile,
+                        label: appLocalizations.importFile,
+                        onPressed: _handleImportFromFile,
+                      ),
+                    ]
+                  : null,
             ),
           ],
-          body: NullStatusSwitcher(
-            isLoading: !_loaded,
-            child: ScrollConfiguration(
-              behavior: const ShowBarScrollBehavior(),
-              child: ArrivalCacheExtentBuilder(
-                builder: (cacheExtent) => CustomScrollView(
-                  scrollCacheExtent: cacheExtent,
-                  slivers: [
-                    SliverSections(
-                      bottom: 24,
-                      slivers: [
-                        SliverToBoxAdapter(child: _overview),
-                        NextFrame.sliver(child: _groups),
-                      ],
-                    ),
-                  ],
-                ),
+          confirmationAction: applyAction,
+          body: ScrollConfiguration(
+            behavior: const ShowBarScrollBehavior(),
+            child: ArrivalCacheExtentBuilder(
+              builder: (cacheExtent) => CustomScrollView(
+                scrollCacheExtent: cacheExtent,
+                slivers: [
+                  SliverSections(
+                    bottom: 24,
+                    slivers: [
+                      SliverToBoxAdapter(child: _overview),
+                      FirstLoadBuilder(
+                        isLoading: !_loaded,
+                        builder: (_, phase) => phase == FirstLoadPhase.loaded
+                            ? _groups
+                            : SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: phase == FirstLoadPhase.loading
+                                    ? const Center(
+                                        child: ActivityIndicator.page(),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -328,25 +353,24 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
 
   @override
   void deactivate() {
-    _discardOnDispose = !_discarded && widget.isNew && _isUntouched;
+    _untouchedOnDispose = _discarded || !widget.isNew ? false : _isUntouched;
     _edited =
+        ref.read(profileProvider(widget.profileId)) != _initialProfile ||
         _loadedInputs != null &&
-        !const DeepCollectionEquality().equals(_loadedInputs, _inputs);
+            !const DeepCollectionEquality().equals(_loadedInputs, _touchInputs);
     super.deactivate();
   }
 
   @override
   void dispose() {
-    if (_discardOnDispose) {
-      final profileId = widget.profileId;
+    final profileId = widget.profileId;
+    if (_untouchedOnDispose == null) {
+      unawaited(_profilesAction.deleteUntouched(_initialProfile!));
+    } else if (_untouchedOnDispose!) {
       // Providers cannot change while the tree is unmounting.
       unawaited(Future(() => _profilesAction.deleteProfile(profileId)));
     } else if (!_discarded && _edited) {
-      final profileId = widget.profileId;
-      scheduleMicrotask(() {
-        _profilesAction.touchProfile(profileId);
-        _setupAction.autoApplyProfile();
-      });
+      scheduleMicrotask(() => _profilesAction.touchProfile(profileId));
     }
     super.dispose();
   }
@@ -364,11 +388,16 @@ class _Overview extends ConsumerWidget {
     final sections = [
       (AppGlyphs.rules, appLocalizations.rule, CustomRulesView(profileId)),
       (
+        AppGlyphs.proxies,
+        appLocalizations.proxies,
+        CustomProfileProxiesView(profileId),
+      ),
+      (
         AppGlyphs.resources,
         appLocalizations.providers,
         CustomProvidersView(profileId),
       ),
-      (AppGlyphs.dns, 'DNS', DnsView.profile(profileId)),
+      (AppGlyphs.dns, 'DNS', ProfileDnsView(profileId)),
       (
         AppGlyphs.sliders,
         appLocalizations.more,
@@ -401,13 +430,18 @@ class _Overview extends ConsumerWidget {
         issueCounts.dialers +
         issueCounts.dns +
         issueCounts.ntp;
+    final proxyNum = ref.watch(
+      customProfileDataProvider(
+        profileId,
+      ).select((state) => state?.namedProxies.length),
+    );
     final dialerCount = ref.watch(_dialerCount(profileId));
     final providers = ref.watch(customReferencedProvidersProvider(profileId));
     final missingProviders = ref.watch(
       customProfileDataProvider(profileId).select(
         (state) => state != null
             ? [
-                for (final name in providers.proxy)
+                for (final (:name, source: _, used: _) in providers.proxy)
                   if (!state.proxyProviders.contains(name)) name,
                 for (final name in providers.rule)
                   if (!state.ruleProviders.contains(name)) name,
@@ -433,15 +467,18 @@ class _Overview extends ConsumerWidget {
         generateSection(
           items: [
             row(0, _CountText(count: ruleNum, issueCount: issueCounts.rules)),
+            row(1, _CountText(count: proxyNum)),
             row(
-              1,
+              2,
               _CountText(
-                count: providers.proxy.length + providers.rule.length,
+                count: proxyNum == null
+                    ? null
+                    : providers.proxy.length + providers.rule.length,
                 issueCount: missingProviders,
               ),
             ),
             row(
-              2,
+              3,
               _StatusText(
                 _enabledText(appLocalizations, status.dns),
                 active: status.dns,
@@ -449,9 +486,11 @@ class _Overview extends ConsumerWidget {
               ),
             ),
             row(
-              3,
+              4,
               _StatusText(
-                moreInEffect > 0
+                proxyNum == null
+                    ? ''
+                    : moreInEffect > 0
                     ? appLocalizations.sectionsInEffect(moreInEffect)
                     : appLocalizations.defaultText,
                 active: moreInEffect > 0,
@@ -552,7 +591,7 @@ class _MoreSectionsView extends ConsumerWidget {
               if (showsTun)
                 _sectionRow(
                   context,
-                  AppGlyphs.vpn,
+                  AppGlyphs.tun,
                   appLocalizations.tun,
                   Text(
                     status.tunSettings > 0

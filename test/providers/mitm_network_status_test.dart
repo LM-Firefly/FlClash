@@ -1,19 +1,17 @@
-import 'package:fl_clash/common/cidr.dart';
 import 'package:fl_clash/common/mitm_network.dart';
-import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mitm.dart';
-import 'package:fl_clash/providers/state.dart';
+import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/riverpod.dart';
 
 import '../helpers/module_reads.dart';
+import '../helpers/test_profiles.dart';
 
 void main() {
   const overrides = ProfileOverrides(
-    dns: Dns(nameserverPolicy: {'a.test': '8.8.8.8'}),
+    dns: Dns(nameserverPolicy: ServerPolicy({'a.test': '8.8.8.8'})),
     dnsOverrideKeys: {
       DnsOverrideKey.nameserver,
       DnsOverrideKey.nameserverPolicy,
@@ -23,9 +21,50 @@ void main() {
   bool overridesUser(MitmNetworkChange change) => mitmChangeOverridesUser(
     change,
     overrides: overrides,
-    androidExclusions: null,
+    vpnExclusions: null,
     hosts: const {'own.test': '127.0.0.1'},
   );
+
+  for (final type in [ProfileType.custom, ProfileType.url]) {
+    test('a server list left empty is not the user\'s, ${type.name}', () {
+      const dns = Dns(enable: true, nameserver: [], fakeIpFilter: []);
+      const keys = {
+        DnsOverrideKey.enable,
+        DnsOverrideKey.nameserver,
+        DnsOverrideKey.fakeIpFilter,
+      };
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(
+            () => TestProfiles([
+              Profile(
+                id: 1,
+                type: type,
+                autoUpdateDuration: Duration.zero,
+                overrides: const ProfileOverrides(
+                  dns: dns,
+                  dnsOverrideKeys: keys,
+                ),
+              ),
+            ]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(dns: dns, dnsOverrideKeys: keys));
+
+      bool replaced(MitmNetworkKey key) => mitmChangeOverridesUser(
+        MitmNetworkChange(key, edit: const MitmListEdit(replace: true)),
+        overrides: container.read(profileOverridesProvider(1)),
+        hosts: const {},
+        vpnExclusions: null,
+      );
+      expect(replaced(MitmNetworkKey.nameserver), isFalse);
+      expect(replaced(MitmNetworkKey.fakeIpFilter), isTrue);
+    });
+  }
 
   test('Android owns its exclusions independently of desktop overrides', () {
     bool replaced(List<String>? android, {bool replace = true}) =>
@@ -38,7 +77,7 @@ void main() {
             tunOverrideKeys: {TunOverrideKey.routeExcludeAddress},
           ),
           hosts: const {},
-          androidExclusions: android,
+          vpnExclusions: android,
         );
 
     expect(replaced(null), isTrue);
@@ -47,7 +86,6 @@ void main() {
     expect(replaced(['192.0.2.0/24'], replace: false), isFalse);
   });
 
-  const own = ['192.0.2.0/24'];
   const extra = ['203.0.113.0/24'];
   for (final (name, replace, values) in const [
     ('no module', null, <String>[]),
@@ -59,83 +97,34 @@ void main() {
       'routeExcludeAddress': {'replace': replace, 'after': values},
     };
 
-    test('VPN exclusions and takeover with private bypass: $name', () async {
-      final container = ProviderContainer(
-        overrides: [
-          enabledMitmModulesProvider.overrideWith(
-            (_) async => [
-              if (replace != null)
-                (
-                  module: MitmModule(
-                    id: 1,
-                    name: 'One',
-                    lastUpdateTime: DateTime.utc(2026),
+    test(
+      'a module takes the VPN exclusions over only in full: $name',
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            enabledMitmModulesProvider.overrideWith(
+              (_) async => [
+                if (replace != null)
+                  (
+                    module: MitmModule(
+                      id: 1,
+                      name: 'One',
+                      lastUpdateTime: DateTime.utc(2026),
+                    ),
+                    details: moduleDetails('', moduleRead(network: network)),
                   ),
-                  details: moduleDetails('', moduleRead(network: network)),
-                ),
-            ],
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-      container
-          .read(patchClashConfigProvider.notifier)
-          .update((state) => state.copyWith.tun(routeExcludeAddress: own));
-      container
-          .read(networkSettingProvider.notifier)
-          .update((state) => state.copyWith(bypassPrivateRoute: true));
-
-      final excluded = replace == true
-          ? values
-          : [...own, ...privateRouteAddress, ...values];
-      expect(
-        await container.read(vpnRouteAddressProvider.future),
-        subtractCidrs(const [], excluded, wholeWhenEmpty: true),
-      );
-      final takeover = await container.read(mitmTakeoverProvider.future);
-      expect(
-        takeover.keys[MitmNetworkKey.routeExcludeAddress],
-        replace == true ? 'One' : null,
-      );
-    });
-
-    test('desktop exclusions with private bypass: $name', () {
-      final patch = recipePatchOf(
-        PatchInputs(
-          os: 'linux',
-          patchConfig: const PatchClashConfig(mitm: Mitm(enable: true)),
-          overrides: const ProfileOverrides(
-            tun: ProfileTun(routeExcludeAddress: own),
-            tunOverrideKeys: {TunOverrideKey.routeExcludeAddress},
-          ),
-          bypassPrivateRoute: true,
-          appendSystemDns: false,
-          defaultUA: 'FlClash-Test',
-          mitmModules: [
-            if (replace != null)
-              MitmModuleSource(
-                name: 'One',
-                path: 'modules/1.sgmodule',
-                text: '#!name=One',
-                network: network,
-              ),
+              ],
+            ),
           ],
-        ),
-      );
-      expect(
-        [
-          for (final entry in patch)
-            if (entry.path.last == 'route-exclude-address')
-              [entry.op, entry.value],
-        ],
-        [
-          [PatchOp.replace, own],
-          [PatchOp.append, privateRouteAddress],
-          if (replace != null)
-            [replace ? PatchOp.replace : PatchOp.append, values],
-        ],
-      );
-    });
+        );
+        addTearDown(container.dispose);
+        final takeover = await container.read(mitmTakeoverProvider.future);
+        expect(
+          takeover.keys[MitmNetworkKey.routeExcludeAddress],
+          replace == true ? 'One' : null,
+        );
+      },
+    );
   }
 
   test('a module goes over a setting the user made only in full', () {

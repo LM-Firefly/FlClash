@@ -1,0 +1,17 @@
+{
+  "currentProfileName": "Work",
+  "onlyStatisticsProxy": true,
+  "showStopAction": false,
+  "mitm": true,
+  "startTip": "Démarrage du VPN…",
+  "stopTip": "Arrêt du VPN…",
+  "stopText": "Arrêter",
+  "pausedOn": "En pause sur {network}",
+  "resumesOnLeave": "Reprend dès votre départ",
+  "keepRunning": "Continuer",
+  "suspended": "En pause",
+  "running": "En cours d’exécution",
+  "notRunning": "À l’arrêt",
+  "cellularNetwork": "Réseau mobile",
+  "wiredNetwork": "Réseau filaire"
+}

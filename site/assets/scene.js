@@ -121,16 +121,23 @@
     for (const scene of scenes) {
       scene.top = topOf(scene.el);
       scene.height = scene.el.offsetHeight;
+      const travel = Math.max(scene.height - page.h, 0);
+      scene.places = scene.items
+        ? Array.from({ length: scene.items }, (_, i) => (i * (travel - TAIL)) / (scene.items - 1))
+        : (scene.stops ?? []).map((p) => p * travel);
     }
     // A scene reads its places and returns what it writes, so that no write comes between two reads.
     const writes = scenes.map((scene) => scene.measure?.());
     for (const write of writes) write?.();
     draw(true);
+    if (running().length) wake();
   }
 
-  function play(scene) {
+  function play(scene, all) {
+    const past = page.y - scene.top;
+    if (scene.items) return scene.update(follow(scene, all), past);
     const travel = scene.height - page.h;
-    scene.update(live && travel > 0 ? unit((page.y - scene.top) / travel) : scene.still ?? 0, page.y - scene.top);
+    scene.update(live && travel > 0 ? unit(past / travel) : scene.still ?? 0, past);
   }
 
   // The screen is at `scroll` while `y` is still on its way, so what lies between the two is in view as well.
@@ -140,30 +147,25 @@
   }
 
   function draw(all) {
-    for (const scene of scenes) if (all || near(scene.top, scene.height)) play(scene);
-    chrome();
+    for (const scene of scenes) {
+      if (all || near(scene.top, scene.height)) play(scene, all);
+      else scene.item = null;
+    }
+    chrome(all);
   }
 
   // A scene that moves by itself keeps the loop going while it is on screen.
   function running() {
-    return scenes.filter((scene) => live && scene.moves && scene.top < page.y + page.h && scene.top + scene.height > page.y);
+    return scenes.filter(
+      (scene) => live && (scene.moves || scene.busy) && scene.top < page.y + page.h && scene.top + scene.height > page.y,
+    );
   }
 
-  function paceHere() {
-    const line = page.y + page.h * 0.5;
-    const own = scenes.findLast((scene) => scene.top <= line);
-    const pace = own?.pace ?? 70;
-    if (typeof pace === 'number') return pace;
-    const p = unit((page.y - own.top) / Math.max(own.height - page.h, 1));
-    const next = pace.findIndex(([at]) => at >= p);
-    if (next < 1) return pace.at(next)[1];
-    const [[a, from], [b, to]] = [pace[next - 1], pace[next]];
-    return lerp(from, to, (p - a) / (b - a));
-  }
+  const paceHere = () => scenes.findLast((scene) => scene.top <= page.y + page.h * 0.5)?.pace ?? 70;
 
   function tick(time) {
-    // What moves by itself needs no more than 60 frames a second, whatever the screen can do.
-    if (lastTime && time - lastTime < 14 && page.y === page.scroll && !tweens.size) {
+    // What goes on by itself needs no more than 60 frames a second, whatever the screen can do.
+    if (lastTime && time - lastTime < 14 && page.y === page.scroll && !tweens.size && !running().some(({ busy }) => busy === 2)) {
       frame = requestAnimationFrame(tick);
       return;
     }
@@ -178,7 +180,11 @@
     page.y = live && Math.abs(gap) > 0.4 && Math.abs(gap) < page.h * 3 ? page.y + gap * (1 - Math.exp(-step / page.pace)) : page.scroll;
     for (const tween of tweens) tween(time);
     if (first || tweens.size || page.y !== from) draw(false);
-    else running().forEach(play);
+    else {
+      const own = running();
+      own.forEach((scene) => play(scene));
+      if (own.includes(themeScene)) paintTheme();
+    }
     page.step = 0;
     if (tweens.size || page.y !== page.scroll || running().length) frame = requestAnimationFrame(tick);
     else frame = lastTime = 0;
@@ -206,10 +212,107 @@
   }
 
   function scene(el, spec) {
-    if (el) scenes.push({ el, top: 0, height: 0, ...spec });
+    const own = { el, top: 0, height: 0, places: [], item: null, busy: 0, ...spec };
+    scenes.push(own);
+    if (own.items) el.style.setProperty('--items', own.items);
+    return own;
   }
 
-  // `stops` stand more than a screen apart, as closer ones would also hold a slow scroll.
+  // ---- One item at a time ----------------------------------------------------------------------------------------
+
+  // The last item rests this many px before its pin leaves, so the next section's edge is not in view yet.
+  const TAIL = 56;
+
+  // A value on its way to another by the clock. Sent elsewhere before it is there, it goes on from where it is, at the
+  // speed it has.
+  class Glide {
+    constructor(at) {
+      this.set(at);
+    }
+
+    set(at) {
+      this.at = this.from = this.to = at;
+      this.speed = this.push = this.spent = this.ms = 0;
+      this.next = null;
+    }
+
+    go(to, { ms = 0, after = 0, even = false }) {
+      if (this.next?.to === to) return;
+      this.next = to === this.to ? null : { to, ms, even, wait: after };
+    }
+
+    // Returns 2 while it moves, 1 while it waits or moves evenly, as time passing by, and 0 at rest.
+    step(by) {
+      if (this.next && (this.next.wait -= by) <= 0) {
+        const { to, ms, even } = this.next;
+        const reach = 3 * Math.abs(to - this.at);
+        Object.assign(this, { from: this.at, to, ms, even, spent: 0, next: null });
+        this.push = Math.min(Math.max(this.speed * ms, -reach), reach);
+      }
+      if (this.at !== this.to || this.spent < this.ms) {
+        this.spent += by;
+        const { from, to, push, ms, even } = this;
+        const t = ms ? unit(this.spent / ms) : 1;
+        const far = to - from;
+        this.at = t === 1 ? to : even ? from + far * t : from + far * t * t * (3 - 2 * t) + push * t * (1 - t) ** 2;
+        this.speed = t === 1 ? 0 : (even ? far : 6 * far * t * (1 - t) + push * (1 - t) * (1 - 3 * t)) / ms;
+      }
+      if (this.spent < this.ms) return this.even ? 1 : 2;
+      return this.next ? 1 : 0;
+    }
+  }
+
+  // Where a value stands at each item of a scene: a number, or `{ to, ms, after }` for one that gets there in its own
+  // time. With `play` it starts from `to` and goes on to there by itself, once the section has come in.
+  function cue(ms, ...stands) {
+    return { glide: new Glide(0), stands: stands.map((stand) => ({ ms, ...(typeof stand === 'number' ? { to: stand } : stand) })) };
+  }
+
+  // The way a scroll goes, it picks the next item a quarter of the way there, and turning round takes a tenth: resting
+  // anywhere in between, the item stays.
+  const EARLY = 0.25;
+  const TURN = 0.1;
+
+  function itemAt(own, at) {
+    if (own.item === null) Object.assign(own, { way: 1, turn: at });
+    else if ((at - own.turn) * own.way < -TURN) Object.assign(own, { way: -own.way, turn: at });
+    else if ((at - own.turn) * own.way > 0) own.turn = at;
+    const item = own.way > 0 ? Math.max(own.item ?? 0, Math.floor(at + 1 - EARLY)) : Math.min(own.item, Math.ceil(at - 1 + EARLY));
+    return Math.min(Math.max(item, 0), own.items - 1);
+  }
+
+  // The scroll only picks the item; what is drawn then goes to it through the cues.
+  function follow(own, all) {
+    const cues = Object.entries(own.cues);
+    const fresh = own.item === null;
+    const at = live ? (page.scroll - own.top) / own.places[1] : own.still ?? 0;
+    const item = itemAt(own, at);
+    const now = { item, fresh, moved: all || item !== own.item };
+    if (item !== own.item) {
+      own.item = item;
+      own.played = !live;
+      for (const [, { glide, stands }] of cues) {
+        const stand = stands[item];
+        if (fresh) glide.set(stand.to);
+        else if (!stand.play) glide.go(stand.to, stand);
+      }
+    }
+    const last = own.top + own.places.at(-1);
+    if (!own.played && page.scroll > own.top - page.h / 2 && page.scroll < last + page.h / 2) {
+      own.played = true;
+      for (const [, { glide, stands }] of cues) if (stands[item].play) glide.go(stands[item].play.to, stands[item].play);
+    }
+    own.busy = 0;
+    for (const [name, { glide }] of cues) {
+      const before = glide.at;
+      own.busy = Math.max(own.busy, glide.step(page.step));
+      now[name] = glide.at;
+      now.moved ||= glide.at !== before;
+    }
+    return now;
+  }
+
+  // Stops stand more than a screen apart, as closer ones would also hold a slow scroll.
   const halts = [];
 
   function buildStops() {
@@ -218,28 +321,30 @@
     host.className = 'stops';
     host.setAttribute('aria-hidden', 'true');
     for (const own of scenes) {
-      for (const p of own.stops ?? []) halts.push({ own, p, node: host.appendChild(document.createElement('i')) });
+      for (let i = 0; i < (own.items ?? own.stops?.length ?? 0); i++) halts.push({ own, i, node: host.appendChild(document.createElement('i')) });
     }
     document.body.append(host);
   }
 
   function placeStops() {
-    for (const { own, p, node } of halts) {
-      const top = `${Math.round(own.top + p * Math.max(own.height - page.h, 0) + page.h / 2)}px`;
+    for (const { own, i, node } of halts) {
+      const top = `${Math.round(own.top + own.places[i] + page.h / 2)}px`;
       if (node.style.top !== top) node.style.top = top;
     }
   }
 
-  function seek(el, p) {
+  function seek(el, i) {
     const own = scenes.find((entry) => entry.el === el);
-    scrollTo({ top: own.top + p * (own.height - page.h), behavior: 'smooth' });
+    scrollTo({ top: own.top + own.places[i], behavior: 'smooth' });
   }
 
   // ---- Theme -----------------------------------------------------------------------------------------------------
 
   const ACCENTS = ['vermilion', 'blue', 'purple', 'pink', 'orange', 'yellow', 'green', 'graphite'];
   const SWATCH_FORMS = ['cookie9', 'clover', 'sunny', 'flower', 'cookie6', 'softBurst', 'clover8', 'cookie12'];
-  const theme = { picked: null, style: 'vivid', mode: 'system', auto: 'purple' };
+  // The theme section goes through colors of its own until the reader picks one; from there each item takes the next one
+  // in the row. `item` is the one the color was picked at, and `shown` the color the section has come to.
+  const theme = { picked: null, item: 0, shown: 'purple', style: 'vivid', mode: 'system' };
 
   function isDark() {
     return theme.mode === 'system' ? darkQuery.matches : theme.mode === 'dark';
@@ -252,35 +357,57 @@
     if (node.dataset.style !== theme.style) node.dataset.style = theme.style;
   }
 
-  function paintTheme() {
-    for (const { el, step } of zones) wear(el, theme.picked ?? step ?? theme.auto);
-    const here = accentHere();
-    wear(bar, here);
-    wear(rail, here);
-    if (theme.picked) wear(root, theme.picked);
-    const shown = theme.picked ?? theme.auto;
-    if (theme.shown === shown) return;
-    theme.shown = shown;
-    for (const swatch of $$('.swatch')) swatch.setAttribute('aria-checked', String(swatch.dataset.accent === shown));
+  function pick(accent) {
+    theme.picked = accent;
+    theme.item = themeScene.item ?? 0;
+  }
+
+  function colorOf(item) {
+    if (!theme.picked) return COLOR_WALK[item];
+    return ACCENTS[(ACCENTS.indexOf(theme.picked) + item - theme.item + ACCENTS.length) % ACCENTS.length];
+  }
+
+  // A picked color is the whole page's, and stays the one the theme section was left with.
+  const wornBy = (step) => (theme.picked ? theme.shown : step);
+
+  // What is out of view takes a new color one section a frame, as all of them at once would drop one. The root alone
+  // drops one, so it waits until the page rests; nothing of it shows before.
+  function paintTheme(all) {
+    const aside = [];
+    for (const { el, step, top, height } of zones) {
+      const accent = step === null ? skinAt(page.w / 2, page.h / 2) : wornBy(step);
+      if (all || step === null || near(top, height)) wear(el, accent);
+      else if (el.dataset.accent !== accent) aside.push([el, accent]);
+    }
+    const late = theme.picked && root.dataset.accent !== theme.shown;
+    if (aside.length) wear(...aside[0]);
+    else if (theme.picked && (all || (late && page.y === page.scroll && dressed.length === 1))) wear(root, theme.shown);
+    if (core.worn !== core.el.dataset.accent) {
+      core.worn = core.el.dataset.accent;
+      core.engine.refresh();
+    }
+    for (const { node, x, y } of preview.parts) wear(node, skinAt(x, y));
+    const here = zones.findLast(({ top }) => top <= page.y + page.h * 0.5) ?? zones[0];
+    wear(bar, here.step === null ? skinAt(page.w / 2, 0) : wornBy(here.step));
+    wear(rail, here.step === null ? skinAt(page.w / 2, page.h) : wornBy(here.step));
+    if (theme.checked !== theme.shown) {
+      theme.checked = theme.shown;
+      for (const swatch of $$('.swatch')) swatch.setAttribute('aria-checked', String(swatch.dataset.accent === theme.shown));
+    }
+    if (aside.length || late) themeScene.busy = 2;
   }
 
   // Only what is on screen eases to a new theme. The scroll keeps it marked, as the system changes its mode before any
-  // script hears of it. The theme section changes color as it scrolls, so its parts have transitions of their own.
+  // script hears of it. In the theme section the color that fills the screen eases, and the parts on it do so by themselves.
   function easeOnScreen() {
     const { y, h } = page;
     for (const { el, step, top, height } of zones) el.classList.toggle('eases', step !== null && top < y + h && top + height > y);
   }
 
   function repaint() {
-    paintTheme();
+    paintTheme(true);
     core.engine.refresh();
     if (!live) paintStill();
-  }
-
-  function accentHere() {
-    if (theme.picked) return theme.picked;
-    const own = zones.findLast(({ top }) => top <= page.y + page.h * 0.5) ?? zones[0];
-    return own.step ?? theme.auto;
   }
 
   function checkRadio(group, value) {
@@ -426,7 +553,8 @@
 
   const METRICS = ['memory', 'cpu', 'throughput'];
   const METRIC_FORMS = ['clover8', 'cookie9', 'sunny'];
-  const METRIC_STOPS = [0.745, 0.85, 0.97];
+  const RULES_AT = 1;
+  const METRICS_AT = 2;
 
   const core = {
     el: $('#core'),
@@ -444,7 +572,6 @@
     shown: { ...PERF.all },
     set: 'all',
     active: -1,
-    p: -1,
     lean: [0, 0],
     aim: [0, 0],
   };
@@ -476,7 +603,7 @@
     setText($('#perf-scope'), PERF[set].scope);
     const from = { ...core.shown };
     core.stop?.();
-    core.stop = tween(700, (t) => {
+    core.stop = tween(400, (t) => {
       for (const metric of METRICS) core.shown[metric] = lerp(from[metric], PERF[set][metric] ?? 0, easeOut(t));
       writeFigures();
       if (!live) paintStill();
@@ -498,7 +625,7 @@
   });
   $('#perf-metrics').addEventListener('click', (event) => {
     const at = METRICS.indexOf(event.target.closest('[data-metric]')?.dataset.metric);
-    if (at >= 0) seek(core.el, METRIC_STOPS[at]);
+    if (at >= 0) seek(core.el, METRICS_AT + at);
   });
   if (matchMedia('(hover: hover)').matches) {
     core.pin.addEventListener('pointermove', (event) => {
@@ -558,10 +685,30 @@
     });
   }
 
+  const atFigures = (stand) => METRICS.map(() => stand);
   scene(core.el, {
     moves: true,
-    stops: [0, 0.319, 0.529, METRIC_STOPS[0], METRIC_STOPS[2]],
-    pace: [[0, 120], [0.2, 120], [0.3, 70], [1, 70]],
+    items: METRICS_AT + METRICS.length,
+    pace: 90,
+    cues: {
+      zoom: cue(600, 0, 1, ...atFigures(1)),
+      intro: cue(180, { to: 1, ms: 300, after: 250 }, 0, ...atFigures(0)),
+      flow: cue(180, 0, { to: 1, ms: 400, after: 200 }, ...atFigures(0)),
+      perf: cue(180, 0, 0, ...atFigures({ to: 1, ms: 240, after: 60 })),
+      part: cue(500, 0, RULES_AT, ...atFigures({ to: METRICS_AT, ms: 320 })),
+      into: cue(180, 0, { to: 1, ms: 350, after: 300 }, ...atFigures(1)),
+      out: cue(180, 0, { to: 1, ms: 350, after: 400 }, ...atFigures(1)),
+      // The rules one after another, the last one left standing.
+      rule: cue(
+        300,
+        { to: 0, after: 200 },
+        { to: 0, play: { to: RULES.length - 0.1, ms: RULES.length * 460, after: 750, even: true } },
+        ...atFigures({ to: 0, after: 320 }),
+      ),
+      side: cue(350, 0, 0, ...atFigures(1)),
+      metric: cue(280, 0, 0, ...METRICS.keys()),
+      turn: cue(350, 0, { to: 0.8, ms: 650 }, ...METRICS.map((_, i) => 1.8 + i * 0.7)),
+    },
     measure() {
       core.flow.style.transform = core.perf.style.transform = '';
       const base = core.pin.getBoundingClientRect();
@@ -598,62 +745,55 @@
       const { clientWidth, clientHeight } = core.pin;
       return () => {
         core.engine.resize(clientWidth, clientHeight);
-        core.p = -1;
         writeFigures();
         if (live) return;
         placeRule(0, 1);
         paintStill();
       };
     },
-    update(p, past) {
+    update(now, past) {
       if (!live) return;
       const { engine, hub, stage } = core;
+      const { zoom, side, metric } = now;
       const enter = unit((past + page.h) / page.h);
       core.lean = core.lean.map((value, i) => lerp(value, core.aim[i], 1 - Math.exp(-page.step / 220)));
-      const zoom = span(p, 0.045, 0.2);
-      const at = span(p, 0.27, 0.62) * RULES.length;
-      const active = Math.min(Math.floor(at), RULES.length - 1);
-      const own = at - active;
-      const metric = smooth(span(p, 0.775, 0.825)) + smooth(span(p, 0.88, 0.93));
+      const active = Math.min(Math.max(Math.floor(now.rule), 0), RULES.length - 1);
+      const own = now.rule - active;
 
-      if (core.p !== p) {
-        core.p = p;
-        show(core.intro, 1 - span(p, 0.03, 0.075), -zoom * page.h * 0.5);
-        const flowOn = smooth(span(p, 0.2, 0.255));
-        show(core.flow, flowOn * (1 - smooth(span(p, 0.625, 0.66))), (1 - flowOn) * 70);
-        const perfOn = smooth(span(p, 0.665, 0.71));
-        show(core.perf, perfOn, (1 - perfOn) * 70);
+      if (now.moved) {
+        show(core.intro, now.intro, -zoom * page.h * 0.5);
+        show(core.flow, now.flow, (RULES_AT - now.part) * 70);
+        show(core.perf, now.perf, (METRICS_AT - now.part) * 70);
         placeRule(active, own);
         core.rows.forEach((row, i) => {
           row.style.transform = `translateY(${((i - metric) * 108).toFixed(2)}%)`;
           row.style.opacity = unit(1.6 - Math.abs(i - metric) * 2).toFixed(3);
         });
-        core.metrics.forEach((button, i) => button.setAttribute('aria-pressed', String(i === Math.round(metric))));
+        const picked = Math.max(now.item - METRICS_AT, 0);
+        core.metrics.forEach((button, i) => button.setAttribute('aria-pressed', String(i === picked)));
       }
 
       engine.begin();
       const eye = zoom < 1 ? engine.word({ zoom, enter, hub }) : { ...hub, room: Infinity };
       const pos = active + smooth(span(own, 0.24, 0.5));
       const k = Math.min(Math.floor(pos), CORE_FORMS.length - 2);
-      const side = smooth(span(p, 0.63, 0.71));
-      const m = Math.min(Math.floor(metric), METRICS.length - 2);
+      const m = Math.min(Math.max(Math.floor(metric), 0), METRICS.length - 2);
       const values = METRICS.map((name) => core.shown[name]);
-      const lit = [
-        RULES.map((_, i) => (i === active ? smooth(span(own, 0, 0.12)) * (1 - smooth(span(own, 0.92, 1))) : 0)),
-        RULES.map((_, i) => (i === active ? smooth(span(own, 0.44, 0.58)) * (1 - smooth(span(own, 0.92, 1))) : 0)),
-      ];
+      const lit = [[0, 0.12], [0.44, 0.58]].map(([from, to]) =>
+        RULES.map((_, i) => (i === active ? smooth(span(own, from, to)) * (1 - smooth(span(own, 0.92, 1))) : 0)),
+      );
       engine.engine(
         engineAt(null, {
           x: lerp(eye.x, stage.x, side),
           y: lerp(eye.y, stage.y, side),
           u: hub.u,
           reference: stage.reference,
-          at: p * 4,
-          drift: smooth(span(p, 0.3, 0.62)),
+          at: now.turn,
+          drift: smooth(now.rule / RULES.length),
           side,
           room: eye.room,
           beat: 1 + Math.sin(unit((own - 0.26) / 0.3) * Math.PI) * 0.09,
-          grow: [smooth(span(p, 0.2, 0.27)), smooth(span(p, 0.235, 0.3))],
+          grow: [now.into, now.out],
           lit,
           core: [CORE_FORMS[k], CORE_FORMS[k + 1], pos - k],
           form: [METRIC_FORMS[m], METRIC_FORMS[m + 1], metric - m],
@@ -729,7 +869,7 @@
     '<div class="lv lv-block"><i></i><i></i><i></i></div>' +
     '<div class="lv lv-mark"><svg class="lv-go" viewBox="0 0 1000 1000"><path/></svg><svg class="lv-pause" viewBox="0 0 24 24"><path d="M9 6.900v10.200M15 6.900v10.200"/></svg><i class="lv-pick" data-i18n="uiRule"></i><i class="sw on"></i><i class="sw"></i></div>' +
     '<div class="lv lv-text"><b data-i18n="uiStatus"></b><strong>203.0.113.42</strong><span class="s2" data-i18n="uiGlobal"></span><span class="s3" data-i18n="uiDirect"></span><em class="t1" data-i18n="uiSystemProxy"></em><em class="t2" data-i18n="uiTun"></em></div></div>' +
-    '<svg class="comb"><path class="comb-fill"/><path class="comb-hair"/><path class="comb-top"/><path class="comb-edge"/></svg>' +
+    '<svg class="comb"><path class="comb-fill"/><path class="comb-was"/><path class="comb-was"/><path class="comb-hair"/><path class="comb-top"/><path class="comb-edge"/></svg>' +
     '<p class="comb-key"><span data-i18n="cornerPlain"></span><span data-i18n="cornerSuper"></span></p>';
   drawForm($('.lv-go', ui.stage), 'cookie9');
   const stack = $('.stack', ui.stage);
@@ -739,13 +879,13 @@
   // Where each level comes to stand, with everything drawn on them kept on the topmost one.
   const LEVEL_RISE = [-128, 0, 128, 129, 130];
   const comb = $('.comb', ui.stage);
+  const [combFill, combWasEdge, combWasTop, combHair, combTop, combEdge] = comb.children;
   const combKeys = $$('.comb-key span', ui.stage);
 
   // The corner of a rounded square as |x|^n + |y|^n = 1: n = 2 over one radius is the arc, and stretching it over
   // 1.53 radii with n = 3.26 keeps the middle of the bend where the arc has it, as Apple's continuous corner does.
-  function drawComb(morph, shown) {
-    const size = ui.size;
-    if (!size) return;
+  function combOf(morph, shown) {
+    const { size } = ui;
     const radius = size * 0.5;
     const reach = radius * lerp(1, 1.53, morph);
     const power = lerp(2, 3.26, morph);
@@ -791,11 +931,16 @@
       top += `${i ? 'L' : 'M'}${tip}`;
       if (bends[i] * scale > 1) hair += `M${x.toFixed(1)} ${y.toFixed(1)}L${tip}`;
     });
-    const [fill, hairPath, topPath, edgePath] = comb.children;
-    fill.setAttribute('d', `${edge}H${end}Z`);
-    hairPath.setAttribute('d', hair);
-    topPath.setAttribute('d', top);
-    edgePath.setAttribute('d', edge);
+    return { fill: `${edge}H${end}Z`, hair, top, edge };
+  }
+
+  function drawComb(morph, shown) {
+    const { fill, hair, top, edge } = combOf(morph, shown);
+    write(combFill, fill);
+    write(combHair, hair);
+    write(combTop, top);
+    write(combEdge, edge);
+    combWasEdge.style.opacity = combWasTop.style.opacity = unit(morph * 4);
   }
 
   function labelLevels() {
@@ -810,53 +955,59 @@
   }
 
   scene($('#interface'), {
-    still: 0.42,
-    stops: [0, 0.42, 0.96],
-    pace: [[0, 90], [0.55, 90], [0.7, 60], [1, 60]],
+    // The corner has two: the arc, and the superellipse the scroll bends it into on the way there.
+    items: 4,
+    still: 1,
+    pace: 45,
+    cues: {
+      part: cue(320, 0, 1, 2, 2),
+      tilt: cue(320, 0, 1, 0, 0),
+      apart: cue(300, 0, { to: 1, after: 80 }, 0, 0),
+      // Counts the levels lit so far.
+      lit: cue(0, { to: 0, after: 100 }, { to: 0, play: { to: 2.1, ms: 850, after: 550, even: true } }, { to: 0, after: 100 }, 0),
+      form: cue(350, 0, 1, 2, 2),
+      corner: cue(260, 0, 0, { to: 1, after: 80 }, 1),
+      hairs: cue(260, 0, 0, { to: 1, after: 120 }, 1),
+    },
     measure() {
       ui.size = Math.min(ui.stage.clientWidth, ui.stage.clientHeight);
       return () => {
         comb.setAttribute('viewBox', `0 0 ${ui.size} ${ui.size}`);
         stack.style.setProperty('--k', (ui.size / 560).toFixed(3));
+        const { edge, top } = combOf(0, 1);
+        write(combWasEdge, edge);
+        write(combWasTop, top);
       };
     },
-    update(p, past) {
-      const stepAt = p < 0.32 ? 0 : p < 0.64 ? 1 : 2;
+    update({ moved, part, tilt, apart, lit, form, corner, hairs }, past) {
+      const [, , arc, bent] = this.places;
+      const round = live ? smooth(span((past - arc) / (bent - arc), 0.04, 0.84)) : 0;
+      const bloom = (live ? smooth(span(past + page.h, 0, page.h * 0.7)) : 1) * (1 - unit(corner));
+      uiForm.style.transform = `translate(-50%,-50%) scale(${lerp(0.55, 1, bloom).toFixed(3)}) rotate(${(form * 46.2).toFixed(1)}deg)`;
+      uiForm.style.opacity = unit(bloom * 1.6).toFixed(3);
+      if (!moved && round === ui.round) return;
+      ui.round = round;
+      drawForm(uiForm, 'cookie12', 'flower', unit(form) * 0.55);
       if (live) {
-        const stops = [0.32, 0.64];
         ui.steps.forEach((step, i) => {
-          const come = i === 0 ? 1 : smooth(span(p, stops[i - 1], stops[i - 1] + 0.07));
-          const go = i === 2 ? 0 : smooth(span(p, stops[i] - 0.05, stops[i] + 0.01));
-          step.style.opacity = come * (1 - go);
-          step.style.transform = `translateY(${((1 - come) * 70 - go * 70).toFixed(1)}px)`;
-          step.style.visibility = come * (1 - go) < 0.02 ? 'hidden' : '';
+          const seen = smooth(1 - Math.abs(i - part) * 1.8);
+          step.style.opacity = seen.toFixed(3);
+          step.style.transform = `translateY(${((i - part) * 70).toFixed(1)}px)`;
+          step.style.visibility = seen < 0.02 ? 'hidden' : '';
         });
       }
-      const joined = 1 - smooth(span(p, 0.6, 0.7));
-      const tilt = smooth(span(p, 0.03, 0.38)) * joined;
-      const apart = smooth(span(p, 0.23, 0.4)) * joined;
-      const level = live && stepAt === 1 ? Math.min(Math.floor(span(p, 0.38, 0.6) * 3), 2) : -1;
       stack.style.transform = `scale(calc(var(--k) * ${lerp(0.94, 0.8, tilt).toFixed(3)})) translate(${(tilt * 6).toFixed(1)}px,${(apart * -8).toFixed(1)}px) rotateX(${(tilt * 56).toFixed(2)}deg) rotateZ(${(tilt * -42).toFixed(2)}deg)`;
-      stack.style.opacity = 1 - smooth(span(p, 0.66, 0.73));
+      stack.style.opacity = 1 - unit(corner);
       planes.forEach((plane, i) => {
         plane.style.transform = `translateZ(${(LEVEL_RISE[i] * apart).toFixed(1)}px)`;
-        plane.classList.toggle('lit', i === level);
+        plane.classList.toggle('lit', i < ui.levels.length && i < lit);
       });
-      ui.levels.forEach((node, i) => node.classList.toggle('on', i === level));
-      for (const print of prints) print.style.opacity = apart;
-      const bloom = (live ? smooth(span(past + page.h * 0.7, 0, page.h * 0.7)) : 1) * (1 - smooth(span(p, 0.6, 0.72)));
-      drawForm(uiForm, 'cookie12', 'flower', smooth(span(p, 0.05, 0.42)) * 0.55);
-      uiForm.style.transform = `translate(-50%,-50%) scale(${lerp(0.55, 1, bloom).toFixed(3)}) rotate(${(p * 110).toFixed(1)}deg)`;
-      uiForm.style.opacity = unit(bloom * 1.6).toFixed(3);
-      const comb0 = smooth(span(p, 0.68, 0.76));
-      comb.style.opacity = comb0;
-      if (comb0 > 0 || !live) {
-        const morph = smooth(span(p, 0.8, 0.94));
-        drawComb(morph, smooth(span(p, 0.7, 0.8)));
-        combKeys[0].classList.toggle('on', morph < 0.5);
-        combKeys[1].classList.toggle('on', morph >= 0.5);
-      }
-      combKeys[0].parentNode.style.opacity = comb0;
+      ui.levels.forEach((node, i) => node.classList.toggle('on', i < lit));
+      for (const print of prints) print.style.opacity = unit(apart);
+      comb.style.opacity = combKeys[0].parentNode.style.opacity = unit(corner);
+      if (corner > 0) drawComb(round, unit(hairs));
+      combKeys[0].classList.toggle('on', round < 0.5);
+      combKeys[1].classList.toggle('on', round >= 0.5);
     },
   });
 
@@ -872,47 +1023,91 @@
   const swatchNodes = [...swatches.children];
   swatchNodes.forEach((node, i) => drawForm(node.firstChild, SWATCH_FORMS[i]));
   // The colors the scroll goes through, from the one of the section before to the one of the section after.
-  const COLOR_WALK = ['purple', 'blue', 'green', 'orange'];
+  const GROW = { ms: 500 };
+  const COLOR_WALK = ['purple', 'green', 'orange'];
   const skins = $('#skins');
-  skins.innerHTML = [...COLOR_WALK, null]
-    .map((accent) => `<div class="${accent ? 'skin' : 'skin-front'}" data-accent="${accent ?? COLOR_WALK[0]}" data-style="${theme.style}"></div>`)
-    .join('');
-  const front = skins.lastChild;
-  const layers = [...skins.children].slice(0, -1);
-  const preview = { stage: $('#theme-stage'), dashes: layers.map(buildDash), origins: {}, busy: false, at: COLOR_WALK[0] };
+  skins.innerHTML = COLOR_WALK.map(
+    (accent) => `<div class="skin" data-accent="${accent}" data-style="${theme.style}"><div class="skin-rim"></div><div class="skin-face"></div></div>`,
+  ).join('');
+  const layers = [...skins.children].map((el) => ({ el, rim: el.firstChild, face: el.lastChild, dash: buildDash(el.lastChild), grown: new Glide(1) }));
+  // The colors on show, from the one that fills the screen to the last one that grows over it.
+  let dressed = [layers[0]];
+  const preview = { stage: $('#theme-stage'), origins: {}, parts: [] };
 
-  function skinOf(accent, other) {
-    const own = layers.find((layer) => layer !== other && layer.dataset.accent === accent) ?? layers.find((layer) => layer !== other);
-    wear(own, accent);
-    return own;
-  }
-
-  function paintSkins(from, to, t) {
-    const moving = from !== to && t > 0 && t < 1;
-    preview.at = t < 0.5 ? from : to;
-    const under = skinOf(t < 1 ? from : to);
-    const over = moving ? skinOf(to, under) : null;
-    for (const layer of layers) {
-      layer.style.opacity = layer === under || layer === over ? 1 : 0;
-      layer.style.zIndex = layer === over ? 2 : 0;
-      if (layer !== over) layer.style.clipPath = '';
+  // Grows a color over the ones on show, or takes the last one back when the color under it is asked for again.
+  function dress(accent, atOnce) {
+    if (atOnce) {
+      dressed = [layers.find(({ el }) => el.dataset.accent === accent) ?? dressed[0]];
+      dressed[0].grown.set(1);
+      return wear(dressed[0].el, accent);
     }
-    front.style.visibility = moving ? 'visible' : 'hidden';
-    if (!moving) return;
-    wear(front, to);
-    const { x, y, size } = preview.origins[to];
-    const full = 2.1 * Math.hypot(Math.max(x, page.w - x), Math.max(y, page.h - y));
-    const form = SWATCH_FORMS[ACCENTS.indexOf(to)];
-    const k = smooth(t);
-    const grown = (rim) =>
-      `path("${shapePath(form, 'circle', smooth(k * 1.6 - 0.6), { cx: x, cy: y, size: size * (full / size) ** k + rim, turn: t * 1.4 })}")`;
-    front.style.clipPath = grown(64 * Math.sin(Math.PI * Math.sqrt(t)));
-    over.style.clipPath = grown(0);
+    const under = dressed.at(-2);
+    const top = dressed.at(-1);
+    if (top.el.dataset.accent === accent) return top.grown.go(1, GROW);
+    if (under?.el.dataset.accent === accent) {
+      under.grown.go(1, GROW);
+      return top.grown.go(0, GROW);
+    }
+    const free = layers.filter((layer) => !dressed.includes(layer));
+    const next = free.find(({ el }) => el.dataset.accent === accent) ?? free[0];
+    // With every layer still on its way, the color waits for one to be done.
+    if (!next) return;
+    wear(next.el, accent);
+    next.grown.set(0);
+    next.grown.go(1, GROW);
+    dressed.push(next);
   }
 
-  scene($('#theme'), {
-    stops: [0, 0.97],
+  // Moves the growing colors on and lets go of the layers that are done, for `dress` to use again.
+  function growSkins() {
+    for (const { grown } of dressed) grown.step(page.step);
+    dressed = dressed.slice(dressed.findLastIndex(({ grown }) => grown.at === 1)).filter(({ grown }, i) => i === 0 || grown.at > 0 || grown.to > 0);
+  }
+
+  // The color on show at a point of the screen. What stands on the colors takes this one, so it changes as the edge of
+  // the growing color passes it. LEAD makes up for the time the change takes.
+  const LEAD = 0.15;
+
+  function skinAt(x, y) {
+    return dressed.findLast(({ reach, el }, i) => {
+      const from = preview.origins[el.dataset.accent];
+      return i === 0 || Math.hypot(x - from.x, y - from.y) < reach;
+    }).el.dataset.accent;
+  }
+
+  function paintSkins() {
+    for (const layer of layers) {
+      const { el, rim, face, grown } = layer;
+      const k = grown.at;
+      const depth = dressed.indexOf(layer);
+      const partly = depth > 0 && k < 1;
+      el.style.opacity = depth < 0 ? 0 : 1;
+      el.style.zIndex = Math.max(depth, 0);
+      // Not in the frame it takes its color in, or it would come from the one it had before.
+      el.classList.toggle('eases', depth >= 0 && k > 0);
+      rim.style.visibility = partly ? '' : 'hidden';
+      layer.reach = Infinity;
+      if (!partly) {
+        face.style.clipPath = '';
+        continue;
+      }
+      const { x, y, size } = preview.origins[el.dataset.accent];
+      const full = 2.1 * Math.hypot(Math.max(x, page.w - x), Math.max(y, page.h - y));
+      const form = SWATCH_FORMS[ACCENTS.indexOf(el.dataset.accent)];
+      const acrossAt = (at) => size * (full / size) ** at;
+      const across = acrossAt(k);
+      layer.reach = acrossAt(k + (grown.to ? LEAD : -LEAD)) / 2;
+      const shape = (more) =>
+        `path("${shapePath(form, 'circle', smooth(k * 1.6 - 0.6), { cx: x, cy: y, size: across + more, turn: k * 1.4 })}")`;
+      rim.style.clipPath = shape(64 * Math.sin(Math.PI * Math.sqrt(unit(k))));
+      face.style.clipPath = shape(0);
+    }
+  }
+
+  const themeScene = scene($('#theme'), {
+    items: COLOR_WALK.length,
     pace: 50,
+    cues: { turn: cue(GROW.ms, ...COLOR_WALK.map((_, i) => i * 60)) },
     measure() {
       const base = skins.getBoundingClientRect();
       const box = preview.stage.getBoundingClientRect();
@@ -924,8 +1119,12 @@
           size: node.firstChild.clientWidth,
         };
       }
+      preview.parts = $$('.title, .sub, .swatch span, .seg', this.el).map((node) => {
+        const own = node.getBoundingClientRect();
+        return { node, x: own.left - base.left + own.width / 2, y: own.top - base.top + own.height / 2 };
+      });
       return () => {
-        for (const dash of preview.dashes) {
+        for (const { dash } of layers) {
           const { w, h } = dash.layout(1);
           const scale = Math.min(box.width / (w + 4), box.height / (h + 4));
           dash.root.style.left = `${(box.left - base.left + box.width / 2).toFixed(1)}px`;
@@ -934,39 +1133,39 @@
         }
       };
     },
-    update(p) {
-      if (live) {
+    update(now) {
+      // Come back to at another item, the section goes on from the color the page wears.
+      if (now.fresh && theme.picked) pick(theme.shown);
+      theme.shown = colorOf(now.item);
+      if (live && now.moved) {
         swatchNodes.forEach((node, i) => {
-          node.firstChild.style.transform = `rotate(${(p * 120 * (i % 2 ? -1 : 1)).toFixed(1)}deg)`;
+          node.firstChild.style.transform = `rotate(${(now.turn * (i % 2 ? -1 : 1)).toFixed(1)}deg)`;
         });
       }
-      if (preview.busy) return;
-      if (theme.picked) return paintSkins(theme.picked, theme.picked, 0);
-      const at = span(p, 0.03, 0.97) * (COLOR_WALK.length - 1);
-      const step = Math.min(Math.floor(at), COLOR_WALK.length - 2);
-      paintSkins(COLOR_WALK[step], COLOR_WALK[step + 1], span(at - step, 0.08, 0.92));
-      theme.auto = preview.at;
+      growSkins();
+      dress(theme.shown, now.fresh || !live);
+      paintSkins();
+      if (dressed.length > 1) this.busy = 2;
     },
   });
 
   function pickAccent(accent) {
-    const from = preview.at;
-    theme.picked = accent;
+    pick(accent);
+    if (live) {
+      themeScene.busy = 2;
+      return wake();
+    }
+    theme.shown = accent;
+    dress(accent, true);
+    paintSkins();
     repaint();
-    preview.stop?.();
-    preview.busy = from !== accent;
-    if (!preview.busy) return paintSkins(accent, accent, 0);
-    preview.stop = tween(900, (t) => {
-      paintSkins(from, accent, t);
-      if (t === 1) preview.busy = false;
-    });
   }
 
   wireRadio(swatches, pickAccent);
   wireRadio($('#style-seg'), (style) => {
     theme.style = style;
-    theme.picked ||= preview.at;
-    for (const node of skins.children) node.dataset.style = style;
+    if (!theme.picked) pick(theme.shown);
+    for (const { el } of layers) el.dataset.style = style;
     checkRadio($('#style-seg'), style);
     followTheme();
   });
@@ -994,8 +1193,6 @@
     [0, -120, -220, 32, 0, 0],
   ];
   const DECK_WIDTH = 320;
-  // The part of the section's scroll that turns the cards.
-  const DECK_SPAN = [0.03, 0.97];
   const deck = { cards: $$('.deck-card'), views: $('#feat-views'), scale: 1, at: 0 };
   for (const svg of $$('#deck svg[data-form]')) drawForm(svg, svg.dataset.form);
 
@@ -1034,12 +1231,12 @@
         `translate(-50%,-50%) perspective(${(1000 * k).toFixed(0)}px) translate3d(${(x * k).toFixed(1)}px,${(y * k).toFixed(1)}px,${(z * k).toFixed(1)}px) ` +
         `rotateX(${tilt.toFixed(2)}deg) rotateY(${turn.toFixed(2)}deg)`;
     });
-    showView(deck.views, Math.round(at) % deck.cards.length);
   }
 
   scene($('#features'), {
-    stops: [0, 0.5, DECK_SPAN[1]],
+    items: deck.cards.length,
     pace: 45,
+    cues: { at: cue(260, ...deck.cards.keys()) },
     measure() {
       deck.scale = deck.cards[0].offsetWidth / DECK_WIDTH;
       const net = $('#v-net');
@@ -1054,16 +1251,16 @@
         if (!live) placeDeck(deck.at);
       };
     },
-    update(p) {
-      if (!live) return;
-      const at = span(p, ...DECK_SPAN) * (deck.cards.length - 1);
-      const from = Math.floor(at);
-      placeDeck(from + smooth(span(at - from, 0.2, 0.8)));
+    update({ item, moved, at }) {
+      if (!live || !moved) return;
+      placeDeck(at);
+      showView(deck.views, item);
     },
   });
   wireViews(deck.views, (i) => {
-    if (live) seek($('#features'), lerp(...DECK_SPAN, i / (deck.cards.length - 1)));
-    else placeDeck(i);
+    if (live) return seek($('#features'), i);
+    placeDeck(i);
+    showView(deck.views, i);
   });
 
   // ---- Download, edges and footer --------------------------------------------------------------------------------
@@ -1177,9 +1374,9 @@
     });
   }
 
-  function chrome() {
+  function chrome(all) {
     for (const edge of edges) drawEdge(edge);
-    paintTheme();
+    paintTheme(all);
     easeOnScreen();
     const y = page.scroll;
     if (y < 80) bar.classList.remove('away');
@@ -1217,7 +1414,7 @@
   addEventListener('resize', () => {
     page.view = innerHeight;
     if (sizeNow() !== size) relayout();
-    else chrome();
+    else chrome(false);
   });
   addEventListener(
     'scroll',

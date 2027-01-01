@@ -18,7 +18,7 @@ void main() {
             return ValueKey(item);
           },
           estimatedItemExtent: 40,
-          itemBuilder: (item, striped, _) => SizedBox(
+          itemBuilder: (item, striped) => SizedBox(
             height: 40,
             child: Text('$item ${striped ? 'odd' : 'even'}'),
           ),

@@ -1,19 +1,17 @@
-use crate::service::acl::{check_install_security, AllowAce, SecurityDescriptor};
 use crate::service::core::EXPECTED_CORE_SHA256;
 use crate::service::firewall::{allow_core, remove_rule};
 use crate::service::install_copy::{needs_copy, remove_install_dir, sync_install_dir};
 use crate::service::owner::{
     is_valid_owner_sid, owner_sid_arguments, service_command, ServiceCommand,
 };
-use crate::service::peer::{process_sid, serve_until, sid_to_string};
+use crate::service::peer::{process_sid, serve_until};
 
 use anyhow::{bail, Context, Result};
-use std::ffi::{c_void, OsStr, OsString};
-use std::fmt;
+use std::ffi::{OsStr, OsString};
 use std::io::Error as IoError;
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::ffi::OsStringExt;
 use std::os::windows::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::ptr::null_mut;
 use std::sync::OnceLock;
@@ -24,15 +22,6 @@ use tokio::runtime::Runtime;
 use tokio::sync::watch;
 
 use windows_sys::core::{GUID, PWSTR};
-use windows_sys::Win32::Foundation::{
-    LocalFree, ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_NO_SECURITY_ON_OBJECT,
-    ERROR_SUCCESS,
-};
-use windows_sys::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
-use windows_sys::Win32::Security::{
-    GetAce, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION,
-    OWNER_SECURITY_INFORMATION,
-};
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::UI::Shell::{
     FOLDERID_ProgramFiles, FOLDERID_System, SHGetKnownFolderPath, KF_FLAG_DEFAULT,
@@ -64,33 +53,8 @@ const ERROR_SERVICE_DOES_NOT_EXIST: i32 = 1060;
 const ERROR_SERVICE_CANNOT_ACCEPT_CTRL: i32 = 1061;
 const ERROR_SERVICE_NOT_ACTIVE: i32 = 1062;
 const ERROR_SERVICE_MARKED_FOR_DELETE: i32 = 1072;
-const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
-const ACCESS_ALLOWED_CALLBACK_ACE_TYPE: u8 = 9;
-
-// Coupled to `helperInsecureInstallDirExitCode` in `lib/core/desktop/privilege.dart`.
-pub const EXIT_CODE_INSECURE_INSTALL_DIR: u8 = 78;
 
 static OWNER_SID: OnceLock<String> = OnceLock::new();
-
-#[derive(Debug)]
-pub struct InsecureInstallDirError {
-    pub path: PathBuf,
-    pub reason: String,
-}
-
-impl fmt::Display for InsecureInstallDirError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "the folder the helper is copied to can be modified by other accounts; \
-             check its permissions and try again ({}: {})",
-            self.path.display(),
-            self.reason,
-        )
-    }
-}
-
-impl std::error::Error for InsecureInstallDirError {}
 
 pub fn main() -> Result<()> {
     match service_command(std::env::args_os().skip(1))? {
@@ -214,8 +178,7 @@ fn install_service(owner_pid: u32) -> Result<()> {
     )
     .context("open Windows service manager")?;
     remove_existing_service(&manager)?;
-    let executable_path = install_copy_of_helper(&owner_sid)?;
-    verify_install_dir(&executable_path, &owner_sid)?;
+    let executable_path = install_copy_of_helper()?;
     let core = executable_path.with_file_name(env!("CORE_NAME"));
     if let Err(error) = allow_core(&core, netsh) {
         eprintln!(
@@ -253,7 +216,7 @@ fn install_service(owner_pid: u32) -> Result<()> {
     wait_for_running(&service)
 }
 
-fn install_copy_of_helper(owner_sid: &str) -> Result<PathBuf> {
+fn install_copy_of_helper() -> Result<PathBuf> {
     let source_exe = std::env::current_exe().context("resolve helper executable path")?;
     let source = source_exe
         .parent()
@@ -261,17 +224,10 @@ fn install_copy_of_helper(owner_sid: &str) -> Result<PathBuf> {
     let destination = installed_dir().context("locate Program Files")?;
     let helper = helper_file_name();
     if needs_copy(source, &destination) {
-        std::fs::create_dir_all(&destination)
-            .with_context(|| format!("create {}", destination.display()))?;
-        verify_path(&destination, owner_sid)?;
-        let files: Vec<&str> = [helper.as_str(), env!("CORE_NAME"), env!("CORE_LIBRARY")]
-            .into_iter()
-            .filter(|name| !name.is_empty())
-            .collect();
         sync_install_dir(
             source,
             &destination,
-            &files,
+            &[helper.as_str(), env!("CORE_NAME")],
             env!("CORE_NAME"),
             EXPECTED_CORE_SHA256,
         )
@@ -326,96 +282,6 @@ fn known_folder(id: &GUID) -> Result<PathBuf, IoError> {
     };
     unsafe { CoTaskMemFree(raw.cast()) };
     folder
-}
-
-fn verify_install_dir(executable_path: &Path, owner_sid: &str) -> Result<()> {
-    let install_dir = executable_path
-        .parent()
-        .context("resolve helper installation directory")?;
-    verify_path(install_dir, owner_sid)?;
-    verify_path(executable_path, owner_sid)
-}
-
-fn verify_path(path: &Path, owner_sid: &str) -> Result<()> {
-    let descriptor = read_security_descriptor(path)
-        .with_context(|| format!("read security descriptor of {}", path.display()))?;
-    if let Err(reason) = check_install_security(&descriptor, owner_sid) {
-        let path = path.to_path_buf();
-        return Err(InsecureInstallDirError { path, reason }.into());
-    }
-    Ok(())
-}
-
-struct LocalMem(*mut c_void);
-
-impl Drop for LocalMem {
-    fn drop(&mut self) {
-        // SAFETY: the pointer came from `GetNamedSecurityInfoW`; `LocalFree` accepts null.
-        unsafe { LocalFree(self.0) };
-    }
-}
-
-fn read_security_descriptor(path: &Path) -> Result<SecurityDescriptor> {
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-    let mut owner = null_mut();
-    let mut dacl: *mut ACL = null_mut();
-    let mut buffer = null_mut();
-    // SAFETY: `wide` is NUL-terminated; `owner`, `dacl` and every ACE point into
-    // `buffer`, which `_buffer` frees only after they are copied out.
-    unsafe {
-        let status = GetNamedSecurityInfoW(
-            wide.as_ptr(),
-            SE_FILE_OBJECT,
-            OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-            &mut owner,
-            null_mut(),
-            &mut dacl,
-            null_mut(),
-            &mut buffer,
-        );
-        let _buffer = LocalMem(buffer);
-        match status {
-            ERROR_SUCCESS => {}
-            ERROR_INVALID_FUNCTION | ERROR_NOT_SUPPORTED | ERROR_NO_SECURITY_ON_OBJECT => {
-                return Ok(SecurityDescriptor {
-                    owner: None,
-                    aces: None,
-                });
-            }
-            _ => return Err(IoError::from_raw_os_error(status as i32).into()),
-        }
-        let owner = if owner.is_null() {
-            None
-        } else {
-            Some(sid_to_string(owner)?)
-        };
-        if dacl.is_null() {
-            return Ok(SecurityDescriptor { owner, aces: None });
-        }
-        let mut aces = Vec::new();
-        for index in 0..u32::from((*dacl).AceCount) {
-            let mut ace = null_mut();
-            if GetAce(dacl, index, &mut ace) == 0 {
-                return Err(IoError::last_os_error().into());
-            }
-            let header = &*(ace as *const ACE_HEADER);
-            if matches!(
-                header.AceType,
-                ACCESS_ALLOWED_ACE_TYPE | ACCESS_ALLOWED_CALLBACK_ACE_TYPE
-            ) {
-                let allow = &*(ace as *const ACCESS_ALLOWED_ACE);
-                aces.push(AllowAce {
-                    sid: sid_to_string(&allow.SidStart as *const u32 as *mut c_void)?,
-                    mask: allow.Mask,
-                    flags: header.AceFlags,
-                });
-            }
-        }
-        Ok(SecurityDescriptor {
-            owner,
-            aces: Some(aces),
-        })
-    }
 }
 
 /// The SCM side of the Linux unit's `Restart=on-failure`; a clean stop stays stopped.
@@ -556,6 +422,7 @@ fn service_status(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn registers_under_the_name_the_app_looks_for() {

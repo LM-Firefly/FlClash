@@ -1,3 +1,4 @@
+import 'package:bridge/bridge.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/main.dart';
 import 'package:fl_clash/pages/error.dart';
@@ -35,6 +36,20 @@ void main() {
         contains('package:fl_clash/main.dart:1'),
       ),
     ]);
+  });
+
+  test('a portable copy that cannot start logs why', () {
+    final printed = <String>[];
+    final original = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+    addTearDown(() => debugPrint = original);
+
+    initFailureApp(
+      const HostFailure(fault: HostFault.inUse, reason: 'F: locked'),
+      StackTrace.empty,
+    );
+
+    expect(printed.single, contains('Startup failed: inUse: F: locked'));
   });
 
   testWidgets(

@@ -6,6 +6,23 @@ import 'support.dart';
 
 const _document = 'proxies:\n  - name: a\n    port: 80\nrules:\n  - MATCH,a';
 
+const _keys = {
+  'A': LogicalKeyboardKey.keyA,
+  'D': LogicalKeyboardKey.keyD,
+  'V': LogicalKeyboardKey.keyV,
+  'X': LogicalKeyboardKey.keyX,
+  'Y': LogicalKeyboardKey.keyY,
+  'Z': LogicalKeyboardKey.keyZ,
+  'Up': LogicalKeyboardKey.arrowUp,
+  'Down': LogicalKeyboardKey.arrowDown,
+  'Left': LogicalKeyboardKey.arrowLeft,
+  'Right': LogicalKeyboardKey.arrowRight,
+  'Home': LogicalKeyboardKey.home,
+  'End': LogicalKeyboardKey.end,
+  'Backspace': LogicalKeyboardKey.backspace,
+  'Delete': LogicalKeyboardKey.delete,
+};
+
 Future<void> _chord(
   WidgetTester tester,
   LogicalKeyboardKey key, {
@@ -206,4 +223,135 @@ void main() {
     await _chord(tester, LogicalKeyboardKey.backspace, meta: true);
     expect(controller.getLineText(1), ': a');
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  group('the shortcuts', () {
+    const text = 'one two\nthree four\nfive six';
+
+    // Each chord is held against the call it stands for, made on the same text.
+    Future<void> check(
+      WidgetTester tester,
+      String chord,
+      void Function(CodeForgeController, UndoRedoController) call, {
+      bool undoFirst = false,
+    }) async {
+      final (controller, _, undo) = await pump(tester);
+      Future<(String, TextSelection)> after(Future<void> Function() act) async {
+        controller.text = text;
+        undo.clear();
+        controller.selection = const TextSelection.collapsed(offset: 14);
+        controller.duplicateLine();
+        if (undoFirst) undo.undo();
+        controller.selection = const TextSelection.collapsed(offset: 25);
+        await settle(tester, 2);
+        final before = (controller.text, controller.selection);
+        await act();
+        await settle(tester, 2);
+        final result = (controller.text, controller.selection);
+        expect(result, isNot(before), reason: '$chord does something');
+        return result;
+      }
+
+      mockClipboard(tester).text = 'pasted';
+      final expected = await after(() async => call(controller, undo));
+      final keys = chord.split('+');
+      final pressed = await after(
+        () => _chord(
+          tester,
+          _keys[keys.last]!,
+          control: keys.contains('Ctrl'),
+          meta: keys.contains('Cmd'),
+          alt: keys.contains('Alt'),
+          shift: keys.contains('Shift'),
+        ),
+      );
+      expect(pressed, expected, reason: chord);
+    }
+
+    Future<void> checkAll(WidgetTester tester, {required bool apple}) async {
+      final command = apple ? 'Cmd' : 'Ctrl', word = apple ? 'Alt' : 'Ctrl';
+      final line = apple ? 'Alt' : 'Ctrl+Shift';
+      final top = apple ? 'Cmd+Up' : 'Ctrl+Home';
+      final bottom = apple ? 'Cmd+Down' : 'Ctrl+End';
+      final shiftTop = top.replaceFirst('+', '+Shift+');
+      final shiftBottom = bottom.replaceFirst('+', '+Shift+');
+      final bindings =
+          <String, void Function(CodeForgeController, UndoRedoController)>{
+            '$command+A': (c, _) => c.selectAll(),
+            '$command+X': (c, _) => c.cut(),
+            '$command+V': (c, _) => c.paste(),
+            '$command+D': (c, _) => c.duplicateLine(),
+            '$command+Z': (_, undo) => undo.undo(),
+            '$word+Backspace': (c, _) => c.deleteWordBackward(),
+            '$word+Delete': (c, _) => c.deleteWordForward(),
+            '$word+Left': (c, _) => c.moveWordLeft(),
+            '$word+Right': (c, _) => c.moveWordRight(),
+            '$word+Shift+Left': (c, _) => c.moveWordLeft(extend: true),
+            '$word+Shift+Right': (c, _) => c.moveWordRight(extend: true),
+            '$line+Up': (c, _) => c.moveLineUp(),
+            '$line+Down': (c, _) => c.moveLineDown(),
+            top: (c, _) => c.pressDocumentHomeKey(),
+            bottom: (c, _) => c.pressDocumentEndKey(),
+            shiftTop: (c, _) => c.pressDocumentHomeKey(isShiftPressed: true),
+            shiftBottom: (c, _) => c.pressDocumentEndKey(isShiftPressed: true),
+            'Shift+Up': (c, _) => c.pressUpArrowKey(isShiftPressed: true),
+            'Shift+Down': (c, _) => c.pressDownArrowKey(isShiftPressed: true),
+            'Shift+Left': (c, _) => c.pressLeftArrowKey(isShiftPressed: true),
+            'Shift+Right': (c, _) => c.pressRightArrowKey(isShiftPressed: true),
+            'Home': (c, _) => c.pressHomeKey(),
+            'End': (c, _) => c.pressEndKey(),
+            'Shift+Home': (c, _) => c.pressHomeKey(isShiftPressed: true),
+            'Shift+End': (c, _) => c.pressEndKey(isShiftPressed: true),
+            if (apple) ...{
+              'Cmd+Backspace': (c, _) => c.deleteToLineStart(),
+              'Cmd+Left': (c, _) => c.pressHomeKey(),
+              'Cmd+Right': (c, _) => c.pressEndKey(),
+              'Cmd+Shift+Left': (c, _) => c.pressHomeKey(isShiftPressed: true),
+              'Cmd+Shift+Right': (c, _) => c.pressEndKey(isShiftPressed: true),
+            },
+          };
+      for (final MapEntry(key: chord, value: call) in bindings.entries) {
+        await check(tester, chord, call);
+      }
+      for (final chord in ['$command+Shift+Z', if (!apple) 'Ctrl+Y']) {
+        await check(tester, chord, (_, undo) => undo.redo(), undoFirst: true);
+      }
+    }
+
+    testWidgets(
+      'on Apple platforms',
+      (tester) => checkAll(tester, apple: true),
+      variant: const TargetPlatformVariant({
+        TargetPlatform.macOS,
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
+      'on the other platforms',
+      (tester) => checkAll(tester, apple: false),
+      variant: TargetPlatformVariant.all(
+        excluding: const {TargetPlatform.macOS, TargetPlatform.iOS},
+      ),
+    );
+
+    testWidgets('leave Shift+Up and Shift+Down to the caret while suggestions '
+        'show', (tester) async {
+      final (controller, _, _) = await pump(tester);
+      controller.selection = const TextSelection.collapsed(offset: 12);
+      await settle(tester, 2);
+      controller.suggestionsNotifier.value = const [
+        CodeForgeSuggestion(label: 'a'),
+        CodeForgeSuggestion(label: 'b'),
+      ];
+      await tester.pump();
+
+      await _chord(tester, LogicalKeyboardKey.arrowDown, shift: true);
+      expect(controller.selection.baseOffset, 12);
+      expect(controller.selection.extentOffset, greaterThan(12));
+      controller.selection = const TextSelection.collapsed(offset: 12);
+      await _chord(tester, LogicalKeyboardKey.arrowUp, shift: true);
+      expect(controller.selection.baseOffset, 12);
+      expect(controller.selection.extentOffset, lessThan(12));
+    });
+  });
 }

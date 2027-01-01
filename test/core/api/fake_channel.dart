@@ -2,58 +2,34 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:fl_clash/core/api/core_client.dart';
+import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/core/api/frame_channel.dart';
 
-class FakeFrameChannel implements TargetedFrameChannel {
+final class CoreHello implements SessionHello {
+  final String version;
+
+  @override
+  final int maxMessage;
+
+  CoreHello.fromJson(JsonMap json)
+    : version = (json['server'] as JsonMap)['version'] as String,
+      maxMessage = (json['limits'] as JsonMap)['maxMessage'] as int;
+}
+
+final class CoreClient extends RpcClient<CoreHello> {
+  CoreClient(super._channel, {super.clientVersion = '', super.connectTimeout})
+    : super(hello: 'core.hello', readHello: CoreHello.fromJson);
+}
+
+class FakeFrameChannel implements FrameChannel {
   final _frames = StreamController<Uint8List>.broadcast(sync: true);
-  final _events = StreamController<ChannelEvent>.broadcast(sync: true);
   final List<Map<String, Object?>> sent = [];
-  int? _generation;
-  int _next = 0;
-  Completer<int>? _waiting;
   bool failSend = false;
   void Function(Map<String, Object?> message)? sentListener;
 
   @override
   Stream<Uint8List> get frames => _frames.stream;
-
-  @override
-  Stream<ChannelEvent> get events => _events.stream;
-
-  @override
-  int? get generation => _generation;
-
-  void connect() {
-    final generation = ++_next;
-    _generation = generation;
-    _events.add(ChannelConnected(generation));
-    _waiting?.complete(generation);
-    _waiting = null;
-  }
-
-  /// Takes the next connection without its events, as a transport does
-  /// before they are delivered.
-  void replaceSilently() {
-    _generation = ++_next;
-  }
-
-  void disconnect({Object? error}) {
-    final generation = _generation;
-    if (generation == null) {
-      return;
-    }
-    _generation = null;
-    _events.add(ChannelDisconnected(generation, error: error));
-  }
-
-  @override
-  Future<int> waitUntilConnected(Duration timeout) {
-    final generation = _generation;
-    if (generation != null) {
-      return Future.value(generation);
-    }
-    return (_waiting ??= Completer<int>()).future.timeout(timeout);
-  }
 
   @override
   void send(List<int> frame) {
@@ -71,19 +47,7 @@ class FakeFrameChannel implements TargetedFrameChannel {
   }
 
   @override
-  bool sendTo(List<int> frame, int generation) {
-    if (generation != _generation) {
-      return false;
-    }
-    send(frame);
-    return true;
-  }
-
-  @override
-  Future<void> close() async {
-    await _frames.close();
-    await _events.close();
-  }
+  Future<void> close() => _frames.close();
 
   Iterable<Map<String, Object?>> calls(String method) =>
       sent.where((message) => message['method'] == method);

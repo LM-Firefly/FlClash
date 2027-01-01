@@ -73,11 +73,7 @@ class _SavedExit extends ConsumerWidget {
           trailing: Text(l.clearText, style: context.listValueStyle),
           onTap: () {
             if (ref.read(tailscaleSettingProvider).exitNode == saved) {
-              _updateTailscale(
-                ref,
-                (s) => s.exitNode,
-                (s) => s.copyWith(exitNode: ''),
-              );
+              _updateTailscale(ref, (s) => s.copyWith(exitNode: ''));
             }
           },
         ),
@@ -104,7 +100,7 @@ class _ConnectionPrompt extends ConsumerWidget {
     BuildContext context, {
     required TailnetPhase scene,
     required String label,
-    required String description,
+    String? description,
     bool stopped = false,
     Widget? action,
   }) => Align(
@@ -128,14 +124,16 @@ class _ConnectionPrompt extends ConsumerWidget {
             textAlign: TextAlign.center,
             style: AppTextStyle.headline.of(context),
           ),
-          const SizedBox(height: infoSectionContentGap),
-          Text(
-            description,
-            textAlign: TextAlign.center,
-            style: AppTextStyle.subheadline
-                .of(context)
-                .copyWith(color: context.colorScheme.onSurfaceVariant),
-          ),
+          if (description != null) ...[
+            const SizedBox(height: infoSectionContentGap),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          ],
           if (action != null) ...[
             const SizedBox(height: infoSectionSpacing),
             action,
@@ -145,57 +143,77 @@ class _ConnectionPrompt extends ConsumerWidget {
     ),
   );
 
+  TonalButton _button(String label, VoidCallback onPressed) => TonalButton(
+    size: TonalButtonSize.bar,
+    label: label,
+    onPressed: onPressed,
+  );
+
+  Widget _loginPrompt(BuildContext context, WidgetRef ref, MeshStatus? status) {
+    final l = context.appLocalizations;
+    final pending = ref.watch(tailnetSignInProvider);
+    final hasKey = ref.watch(
+      tailscaleSettingProvider.select((s) => s.authKey.isNotEmpty),
+    );
+    final link = status?.loginUrl ?? '';
+    final error = status?.loginError ?? '';
+    return _prompt(
+      context,
+      scene: error.isNotEmpty ? TailnetPhase.failed : phase,
+      label: error.isEmpty ? l.needsSignIn : l.tailnetLoginFailed,
+      description: error.isNotEmpty
+          ? error
+          : switch (pending) {
+              MeshLoginBy.link => l.tailnetSignInPending,
+              MeshLoginBy.authKey => l.connecting,
+              null => l.tailnetSignInDesc,
+            },
+      action: pending != null
+          ? const ActivityIndicator()
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: infoSectionContentGap,
+              children: [
+                _button(
+                  link.isEmpty ? l.signIn : l.tailnetNewLink,
+                  () => unawaited(
+                    ref.read(tailnetSignInProvider.notifier).signIn(),
+                  ),
+                ),
+                if (link.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () {
+                      if (ref.read(tailnetStatusProvider).current?.loginUrl ==
+                          link) {
+                        unawaited(dialogs.copy(link));
+                      }
+                    },
+                    icon: const GlyphIcon(AppGlyphs.copy),
+                    label: Text(l.copyLink),
+                  ),
+                if (hasKey)
+                  TextButton.icon(
+                    onPressed: () => unawaited(
+                      ref
+                          .read(tailnetSignInProvider.notifier)
+                          .signIn(MeshLoginBy.authKey),
+                    ),
+                    icon: const GlyphIcon(AppGlyphs.key),
+                    label: Text(l.tailnetSignInWithKey),
+                  ),
+              ],
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
     final snapshot = ref.watch(tailnetStatusProvider);
     final status = snapshot.current;
     final stopped = status?.state == MeshState.stopped;
-    TonalButton button(String label, VoidCallback onPressed) => TonalButton(
-      size: TonalButtonSize.bar,
-      label: label,
-      onPressed: onPressed,
-    );
-
     if (phase == TailnetPhase.needsLogin) {
-      final pending = ref.watch(tailnetSignInProvider);
-      final link = status?.loginUrl ?? '';
-      final error = status?.loginError ?? '';
-      return _prompt(
-        context,
-        scene: error.isNotEmpty ? TailnetPhase.failed : phase,
-        label: error.isEmpty ? l.needsSignIn : l.tailnetLoginFailed,
-        description: error.isNotEmpty
-            ? error
-            : pending
-            ? l.tailnetSignInPending
-            : l.tailnetSignInDesc,
-        action: pending
-            ? const ActivityIndicator()
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: infoSectionContentGap,
-                children: [
-                  button(
-                    link.isEmpty ? l.signIn : l.tailnetNewLink,
-                    () => unawaited(
-                      ref.read(tailnetSignInProvider.notifier).signIn(),
-                    ),
-                  ),
-                  if (link.isNotEmpty)
-                    TextButton.icon(
-                      onPressed: () {
-                        if (ref.read(tailnetStatusProvider).current?.loginUrl ==
-                            link) {
-                          unawaited(dialogs.copy(link));
-                        }
-                      },
-                      icon: const GlyphIcon(AppGlyphs.copy),
-                      label: Text(l.copyLink),
-                    ),
-                ],
-              ),
-      );
+      return _loginPrompt(context, ref, status);
     }
 
     return switch (phase) {
@@ -203,14 +221,9 @@ class _ConnectionPrompt extends ConsumerWidget {
         context,
         scene: phase,
         label: l.tailnetOff,
-        description: l.tailnetEnableHint,
-        action: button(
+        action: _button(
           l.enableTailscale,
-          () => _updateTailscale(
-            ref,
-            (s) => s.enable,
-            (s) => s.copyWith(enable: true),
-          ),
+          () => _updateTailscale(ref, (s) => s.copyWith(enable: true)),
         ),
       ),
       TailnetPhase.idle => _prompt(
@@ -239,8 +252,7 @@ class _ConnectionPrompt extends ConsumerWidget {
         scene: stopped ? TailnetPhase.idle : TailnetPhase.failed,
         stopped: stopped,
         label: stopped ? l.disconnected : l.tailnetWatchFailed,
-        description: l.tailnetRetryHint,
-        action: button(l.retry, () => ref.invalidate(tailnetStatusProvider)),
+        action: _button(l.retry, () => ref.invalidate(tailnetStatusProvider)),
       ),
       TailnetPhase.failed => _prompt(
         context,
@@ -249,7 +261,7 @@ class _ConnectionPrompt extends ConsumerWidget {
         description: status != null && status.error.isNotEmpty
             ? status.error
             : l.tailnetFailureHint,
-        action: button(l.openSettings, () => _openSettings(context)),
+        action: _button(l.openSettings, () => _openSettings(context)),
       ),
       _ when ref.watch(coreStatusProvider) != CoreStatus.connected => _prompt(
         context,
@@ -261,7 +273,6 @@ class _ConnectionPrompt extends ConsumerWidget {
         context,
         scene: status == null ? TailnetPhase.idle : phase,
         label: l.connecting,
-        description: l.tailnetConnectingDesc,
       ),
     };
   }
@@ -275,6 +286,11 @@ class _Summary extends ConsumerWidget {
     final status = ref.watch(tailnetStatusProvider).current;
     if (status == null) return const SizedBox.shrink();
     final own = status.own;
+    final hasExit =
+        ref.watch(
+          tailscaleSettingProvider.select((s) => s.exitNode.isNotEmpty),
+        ) ||
+        status.exitNode.isNotEmpty;
     final l = context.appLocalizations;
     Widget copy(String label, String value) => ListItem(
       title: Text(label),
@@ -294,11 +310,10 @@ class _Summary extends ConsumerWidget {
           phase: TailnetPhase.connected,
           status: status,
           ring: context.raisedSurfaceLevel.colorOf(context.colorScheme),
-          live: true,
           pageTitle: l.connected,
         ),
         generateSection(
-          footer: status.exitNode.isEmpty ? null : l.meshExitNodeNote,
+          footer: hasExit ? l.meshExitNodeNote : l.meshNoExitNodeNote,
           items: [_ExitNodeItem(status)],
         ),
         if (own != null)
@@ -323,7 +338,8 @@ class _ExitNodeItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
-    final saved = ref.watch(tailscaleSettingProvider.select((s) => s.exitNode));
+    final seen = ref.watch(tailscaleSettingProvider);
+    final saved = seen.exitNode;
     final pending = ref.watch(tailnetExitProvider);
     final actual = status.exitPeer;
     final candidates = status.peers.where(
@@ -377,7 +393,6 @@ class _ExitNodeItem extends ConsumerWidget {
               ),
       );
     }
-    final node = _runningNode(ref, status);
     return ListItem<String?>.options(
       leading: icon,
       title: title,
@@ -386,19 +401,12 @@ class _ExitNodeItem extends ConsumerWidget {
       options: ['', ...byId.keys],
       textBuilder: label,
       onChanged: (id) {
-        if (id == null ||
-            id == current && !mismatch ||
-            !context.mounted ||
-            node == null) {
+        if (id == null || id == current && !mismatch || !context.mounted) {
           return;
         }
-        final latest = ref.read(tailnetStatusProvider).current;
-        if (_runningNode(ref, latest) != node ||
-            latest?.exitNode != status.exitNode ||
-            ref.read(tailscaleSettingProvider).exitNode != saved) {
-          return;
-        }
-        unawaited(ref.read(tailnetExitProvider.notifier).select(byId[id]));
+        unawaited(
+          ref.read(tailnetExitProvider.notifier).select(seen, status, byId[id]),
+        );
       },
     );
   }

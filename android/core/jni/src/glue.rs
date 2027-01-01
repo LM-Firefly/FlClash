@@ -10,6 +10,7 @@ use jni::refs::{Global, LoaderContext};
 use jni::sys::{JNI_VERSION_1_6, jboolean, jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, jni_mangle};
 
+use crate::host::host;
 use crate::{concord, logcat, open};
 
 #[allow(
@@ -225,6 +226,52 @@ pub fn send_frame<'local>(
 pub fn close_session<'local>(mut env: EnvUnowned<'local>, _class: JObject<'local>, session: jlong) {
     env.with_env(|_| -> Result<(), Error> {
         unsafe { concord::concord_close(session as u64) };
+        Ok(())
+    })
+    .resolve::<Logcat>()
+}
+
+#[jni_mangle("com.follow.clash.core.mobile.Mobile")]
+pub fn open_host<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JObject<'local>,
+    given: JString<'local>,
+    receiver: FrameReceiver<'local>,
+) -> jlong {
+    env.with_env(|env| -> Result<jlong, Error> {
+        let Some(host) = host() else {
+            return Ok(0);
+        };
+        let given = given.try_to_string(env)?;
+        let context = Box::into_raw(Box::new(env.new_global_ref(&receiver)?));
+        Ok(unsafe { host.open(&given, deliver, context.cast(), release_receiver) } as jlong)
+    })
+    .resolve::<Logcat>()
+}
+
+#[jni_mangle("com.follow.clash.core.mobile.Mobile")]
+pub fn send_to_host<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JObject<'local>,
+    session: jlong,
+    frame: JByteArray<'local>,
+) -> jboolean {
+    env.with_env(|env| -> Result<jboolean, Error> {
+        let frame = env.convert_byte_array(&frame)?;
+        let send = |host: &crate::host::Host| unsafe {
+            (host.send)(session as u64, frame.as_ptr(), frame.len())
+        };
+        Ok(host().is_some_and(|host| send(host) != 0))
+    })
+    .resolve::<Logcat>()
+}
+
+#[jni_mangle("com.follow.clash.core.mobile.Mobile")]
+pub fn close_host<'local>(mut env: EnvUnowned<'local>, _class: JObject<'local>, session: jlong) {
+    env.with_env(|_| -> Result<(), Error> {
+        if let Some(host) = host() {
+            unsafe { (host.close)(session as u64) };
+        }
         Ok(())
     })
     .resolve::<Logcat>()

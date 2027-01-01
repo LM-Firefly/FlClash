@@ -125,13 +125,12 @@ class EditorPage extends ConsumerStatefulWidget {
 }
 
 class _EditorPageState extends ConsumerState<EditorPage>
-    with RouteSettledMixin<EditorPage> {
+    with KeepsOpen<EditorPage> {
   final _editorKey = GlobalKey<EditorViewState>();
   late UndoRedoController _undoController;
   late TextEditingController _titleController;
   late bool readOnly = false;
   CodeForgeDocument? _document;
-  CodeForgeDocument? _heldDocument;
   var _openGeneration = 0;
   bool _saving = false;
   ({bool isDirty, bool canUndo, bool canRedo}) _barState = (
@@ -143,23 +142,13 @@ class _EditorPageState extends ConsumerState<EditorPage>
   EditorViewState? get _editor => _editorKey.currentState;
 
   Map<ShortcutActivator, VoidCallback> get _shortcuts {
-    final apple = switch (defaultTargetPlatform) {
-      TargetPlatform.macOS || TargetPlatform.iOS => true,
-      _ => false,
-    };
     SingleActivator primary(LogicalKeyboardKey key, {bool alt = false}) =>
-        SingleActivator(
-          key,
-          control: !apple,
-          meta: apple,
-          alt: alt,
-          includeRepeats: false,
-        );
+        controlSingleActivator(key, alt: alt, includeRepeats: false);
     return {
       primary(LogicalKeyboardKey.keyS): _handleSave,
       primary(LogicalKeyboardKey.keyF): _searchFromKeys,
       // `Cmd + H` hides the application on macOS before the page sees it.
-      apple
+      usesCommandKey
           ? primary(LogicalKeyboardKey.keyF, alt: true)
           : primary(LogicalKeyboardKey.keyH): () =>
           _searchFromKeys(replace: true),
@@ -171,6 +160,10 @@ class _EditorPageState extends ConsumerState<EditorPage>
     return controller != null &&
         (controller.isModified || _titleController.text != widget.title);
   }
+
+  @override
+  bool get keepsOpen =>
+      _isDirty || _saving || _editor?.controller?.hasPendingEdits == true;
 
   @override
   void initState() {
@@ -240,15 +233,6 @@ class _EditorPageState extends ConsumerState<EditorPage>
     document.dispose();
   }
 
-  @override
-  void didSettleRoute() {
-    final held = _heldDocument;
-    _heldDocument = null;
-    if (held != null) {
-      _show(held);
-    }
-  }
-
   Future<void> _open(Future<CodeForgeDocument> Function() open) async {
     final generation = ++_openGeneration;
     final document = await globalState.safeRun(() async {
@@ -271,11 +255,6 @@ class _EditorPageState extends ConsumerState<EditorPage>
       }
       return;
     }
-    if (!routeSettled) {
-      _heldDocument?.dispose();
-      _heldDocument = document;
-      return;
-    }
     _show(document);
   }
 
@@ -293,7 +272,6 @@ class _EditorPageState extends ConsumerState<EditorPage>
     _undoController.dispose();
     _titleController.dispose();
     _document?.dispose();
-    _heldDocument?.dispose();
     super.dispose();
   }
 

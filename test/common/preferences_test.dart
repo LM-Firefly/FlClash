@@ -1,22 +1,10 @@
-import 'dart:convert';
-
 import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/preferences.dart';
-import 'package:fl_clash/models/models.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/preferences.dart';
-
-const _sharedState = SharedState(
-  stopTip: 'stop',
-  startTip: 'start',
-  currentProfileName: 'profile',
-  stopText: 'stopped',
-  onlyStatisticsProxy: true,
-);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -28,162 +16,39 @@ void main() {
     store = await SharedPreferences.getInstance();
   });
 
-  group('shared state', () {
-    test(
-      'a save keeps the setup an app from before saved applies left',
-      () async {
-        const old = {
-          'selection': {'G': 'a'},
-          'tailscaleInbound': {
-            'tcp': [22],
-          },
-        };
-        await store.setString(
-          sharedStateKey,
-          json.encode({'setupParams': old}),
-        );
+  group('the settings of the host', () {
+    test('are read as they are, without what belongs to others', () async {
+      await store.setString('config', '{oops');
+      await store.setInt('version', 1);
+      await store.setString(bootRecordKey, '{}');
 
-        await preferences.saveShareState(_sharedState);
-
-        final saved = json.decode(store.getString(sharedStateKey)!) as Map;
-        expect(saved['setupParams'], old);
-        expect(saved['currentProfileName'], 'profile');
-      },
-    );
-
-    test('an unreadable shared state is replaced and logged', () async {
-      await store.setString(
-        sharedStateKey,
-        '{"setupParams": {"secret": "hunter2"}, ',
-      );
-      final logged = <String>[];
-      final print = debugPrint;
-      debugPrint = (message, {wrapWidth}) => logged.add(message ?? '');
-      addTearDown(() => debugPrint = print);
-
-      await preferences.saveShareState(_sharedState);
-
-      expect(logged.join('\n'), contains('shared state: invalid JSON'));
-      expect(logged.join('\n'), contains('FormatException'));
-      expect(logged.join('\n'), contains('hunter2'));
-      expect(
-        SharedState.fromJson(
-          json.decode(store.getString(sharedStateKey)!) as Map<String, Object?>,
-        ),
-        _sharedState,
-      );
-    });
-  });
-
-  group('host credential', () {
-    test('is made once, kept, and stays out of the config', () async {
-      final made = await preferences.getHostCredential();
-      final [user, password] = made.split(':');
-      expect(user, hasLength(16));
-      expect(password, hasLength(32));
-      expect(await preferences.getHostCredential(), made);
-
-      expect(store.getKeys(), {hostCredentialKey});
-    });
-  });
-
-  group('version', () {
-    test('defaults to 0 when never written', () async {
-      expect(await preferences.getVersion(), 0);
+      expect(await preferences.hosted(), {'config': '{oops', 'version': 1});
     });
 
-    test('round-trips a written version', () async {
-      await preferences.setVersion(7);
+    test('are not said to be none where they cannot be read', () async {
+      await mockUnreadablePreferences();
 
-      expect(await preferences.getVersion(), 7);
-    });
-  });
-
-  group('config', () {
-    test('getConfigMap returns null when nothing is stored', () async {
-      expect(await preferences.getConfigMap(), isNull);
+      expect(await preferences.hosted(), isNull);
+      await expectLater(preferences.clearHosted(), throwsStateError);
     });
 
-    test('saveConfig then getConfigMap round-trips the model', () async {
-      const config = Config(
-        themeProps: defaultThemeProps,
-        currentProfileId: 42,
-        excludeSSIDs: ['home'],
-      );
+    test('are cleared alone', () async {
+      await store.setString(bootRecordKey, '{}');
+      await store.setString('config', '{}');
 
-      expect(await preferences.saveConfig(config), isTrue);
-      final stored = await preferences.getConfigMap();
+      await preferences.clearHosted();
 
-      expect(stored, isNotNull);
-      final restored = Config.fromJson(stored!);
-      expect(restored.currentProfileId, 42);
-      expect(restored.excludeSSIDs, ['home']);
+      expect(store.getKeys(), {bootRecordKey});
     });
-
-    test('getConfigMap returns null for malformed JSON', () async {
-      await store.setString(configKey, 'not-json');
-
-      expect(await preferences.getConfigMap(), isNull);
-    });
-
-    test('getConfigMap returns null when the payload is not a map', () async {
-      await store.setString(configKey, '123');
-
-      expect(await preferences.getConfigMap(), isNull);
-    });
-  });
-
-  group('clash config', () {
-    test('getClashConfigMap returns null when nothing is stored', () async {
-      expect(await preferences.getClashConfigMap(), isNull);
-    });
-
-    test('getClashConfigMap decodes a stored map', () async {
-      await store.setString(clashConfigKey, json.encode({'mode': 'rule'}));
-
-      expect(await preferences.getClashConfigMap(), {'mode': 'rule'});
-    });
-
-    test('getClashConfigMap returns null for malformed JSON', () async {
-      await store.setString(clashConfigKey, '{oops');
-
-      expect(await preferences.getClashConfigMap(), isNull);
-    });
-
-    test('clearClashConfig removes only the clash config entry', () async {
-      await store.setString(clashConfigKey, json.encode({'mode': 'rule'}));
-      await preferences.setVersion(3);
-
-      await preferences.clearClashConfig();
-
-      expect(await preferences.getClashConfigMap(), isNull);
-      expect(await preferences.getVersion(), 3);
-    });
-  });
-
-  test('saveShareState writes the encoded shared state', () async {
-    await preferences.saveShareState(_sharedState);
-
-    final raw = store.getString('sharedState');
-    expect(raw, isNotNull);
-    expect(
-      SharedState.fromJson(json.decode(raw!) as Map<String, Object?>),
-      _sharedState,
-    );
   });
 
   test('clearPreferences empties every stored key', () async {
-    await preferences.setVersion(9);
-    await preferences.saveConfig(const Config(themeProps: defaultThemeProps));
+    await store.setString(bootRecordKey, '{}');
+    await store.setInt('version', 9);
 
     await preferences.clearPreferences();
 
-    expect(await preferences.getVersion(), 0);
-    expect(await preferences.getConfigMap(), isNull);
-  });
-
-  test('isInit resolves true once shared preferences are available', () async {
-    expect(await preferences.isInit, isTrue);
+    expect(store.getKeys(), isEmpty);
   });
 
   group('boot record', () {

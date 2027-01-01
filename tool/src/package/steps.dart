@@ -6,7 +6,7 @@ sealed class Step {
 
   String describe();
 
-  Future<void> run({required bool verbose});
+  Future<void> run();
 }
 
 final class Command extends Step {
@@ -33,7 +33,7 @@ final class Command extends Step {
   }
 
   @override
-  Future<void> run({required bool verbose}) async {
+  Future<void> run() async {
     stdout.writeln('\$ ${describe()}');
     final process = await Process.start(
       executable,
@@ -63,7 +63,7 @@ final class Task extends Step {
   String describe() => '# $description';
 
   @override
-  Future<void> run({required bool verbose}) async {
+  Future<void> run() async {
     stdout.writeln(describe());
     await action();
   }
@@ -93,7 +93,7 @@ Future<String> capture(
   if (result.exitCode != 0) {
     throw PackageError(
       '$executable ${arguments.join(' ')} exited with ${result.exitCode}: '
-      '${result.stderr}',
+      '${result.stderr}${result.stdout}',
     );
   }
   return (result.stdout as String).trim();

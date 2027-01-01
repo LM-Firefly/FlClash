@@ -14,7 +14,7 @@ void main() {
     final edited = source.replaceFirst(cool, '$cool opacity="0.5"');
     expect(edited, isNot(source));
 
-    final svg = darkPlateDocument(edited, 1024);
+    final svg = _asset(edited, 'plate_dark');
 
     expect(svg, endsWith('</defs><use xlink:href="#plate-fill"/></svg>'));
     final dark = _ids(svg);
@@ -47,12 +47,8 @@ void main() {
   });
 
   test('the dark art changes only the shadow and lights of app.svg', () {
-    final light = iconProducts(source)
-        .whereType<ImageProduct>()
-        .singleWhere((product) => product.path.endsWith('/Assets/art.png'))
-        .svg;
-
-    final svg = darkArtDocument(source, 1024);
+    final light = _asset(source, 'art');
+    final svg = _asset(source, 'art_dark');
 
     Map<String, String?> drawnThrough(String id) {
       final element = _drawnThrough(svg, id);
@@ -73,25 +69,33 @@ void main() {
   });
 
   test('the dark art follows its lights, not their light colors', () {
-    final recolored = darkArtDocument(
+    final recolored = _asset(
       source.replaceFirst('#ff9789', '#ff9788'),
-      1024,
+      'art_dark',
     );
     expect(_drawnThrough(recolored, 'drop').getAttribute('fill'), '#120204');
     expect(
-      () => darkArtDocument(
-        source.replaceFirst('filter="url(#drop)" ', ''),
-        1024,
-      ),
+      () => _asset(source.replaceFirst('filter="url(#drop)" ', ''), 'art_dark'),
       throwsStateError,
     );
   });
 
-  test('the macOS icon swaps both layers under the dark icon style', () {
-    const icon = 'macos/Runner/AppIcon.icon';
+  for (final (platform, icon) in [
+    ('macOS', 'macos/Runner/AppIcon.icon'),
+    ('iOS', 'ios/Runner/AppIcon.icon'),
+  ]) {
+    _iconTest(platform, icon);
+  }
+}
+
+void _iconTest(String platform, String icon) {
+  test('the $platform icon swaps both layers under the dark icon style', () {
     final document =
         jsonDecode(File('$icon/icon.json').readAsStringSync())
             as Map<String, dynamic>;
+    expect(document['supported-platforms'], {
+      'squares': [platform],
+    });
     final layers = {
       for (final group in document['groups'] as List)
         for (final layer in (group as Map)['layers'] as List)
@@ -116,6 +120,13 @@ void main() {
     }
   });
 }
+
+String _asset(String source, String name) => iconProducts(source)
+    .whereType<ImageProduct>()
+    .singleWhere(
+      (product) => product.path == 'macos/Runner/AppIcon.icon/Assets/$name.png',
+    )
+    .svg;
 
 Map<String, XmlElement> _ids(String svg) => {
   for (final element in XmlDocument.parse(svg).descendantElements)

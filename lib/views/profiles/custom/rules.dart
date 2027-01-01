@@ -2,10 +2,12 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/clash_config.dart';
+import 'package:fl_clash/models/config.dart' show tailscaleOutbound;
 import 'package:fl_clash/models/custom_profile_issues.dart';
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/profiles/custom/pickers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,14 +45,10 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
 
   Future<void> _handleConfirmDelete(Rule rule) async {
     final appLocalizations = context.appLocalizations;
-    final res = await dialogs.showMessage(
-      message: TextSpan(
-        text: appLocalizations.deleteTip(appLocalizations.rule),
-      ),
-      destructive: true,
-      confirmText: appLocalizations.delete,
+    final confirmed = await dialogs.confirmDelete(
+      appLocalizations.deleteTip(appLocalizations.rule),
     );
-    if (res == true && mounted) {
+    if (confirmed && mounted) {
       _handleDelete({rule.id});
     }
   }
@@ -115,10 +113,10 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
           }
         } on RuleLineException catch (error) {
           throw MessageException(
-            appLocalizations.lineIssueTip(
-              error.line,
-              appLocalizations.ruleTextInvalid,
-            ),
+            appLocalizations.lineIssueTip(error.line, switch (error.option) {
+              final option? => appLocalizations.ruleOptionUnsupported(option),
+              null => appLocalizations.ruleTextInvalid,
+            }),
           );
         }
         notifier.setAll(rules);
@@ -160,7 +158,6 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
               isEditing: isEditing,
               isSelected: isSelected,
               rule: rule,
-              meshOutbounds: ref.watch(meshOutboundsProvider),
               onSelected: onToggleSelected,
               onEdit: (rule) {
                 _handleAddOrUpdate(rule: rule);
@@ -181,7 +178,7 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
       menuItemsOf: _menuItems,
       searchFieldsOf: (rule) => rule.searchFields,
       emptyLabel: appLocalizations.ruleEmpty,
-      itemExtent: ruleItemHeight,
+      prototypeItem: ruleRowPrototype,
     );
   }
 }
@@ -200,76 +197,18 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
     NestedFormSheet.bindSave(context, _handleSave);
   }
 
-  Widget _buildItem({
-    required String title,
-    TextStyle? titleStyle,
-    Widget? trailing,
-    bool? invalid,
-    final VoidCallback? onPressed,
-  }) {
-    return FormRow(
-      invalid: invalid ?? false,
-      onPressed: onPressed,
-      title: title,
-      titleStyle: titleStyle,
-      trailing: trailing,
-    );
-  }
-
-  Future<void> _handleSelectedType() async {
-    final res = await Navigator.of(context).push(
-      PagedSheetRoute(
-        builder: (context) => SelectionSheet<RuleAction>(
-          title: context.appLocalizations.proxyType,
-          sections: [
-            SelectionSection(
-              items: [
-                for (final action in RuleAction.values)
-                  if (action != RuleAction.SUB_RULE) action,
-              ],
-              subtitleBuilder: (context, item) => item.getDesc(context),
-            ),
-          ],
-          labelBuilder: (item) => item.value,
-          selectedOf: (ref) =>
-              ref.watch(ruleProvider.select((state) => state.ruleAction)),
-          onSelected: (item) => Navigator.of(context).pop(item),
-        ),
-      ),
-    );
-    if (res == null) {
-      return;
-    }
-    ref
-        .read(ruleProvider.notifier)
-        .update((state) => state.copyWith(ruleAction: res));
-  }
-
   Widget _buildTypeItem(RuleAction action) {
-    return _buildItem(
+    return RuleTypeRow(
       title: context.appLocalizations.proxyType,
-      onPressed: () {
-        _handleSelectedType();
-      },
-      trailing: Row(
-        spacing: 4,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: TooltipText(
-              text: Text(
-                action.value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.listTitleStyle.copyWith(
-                  color: context.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ),
-          const GlyphIcon(AppGlyphs.chevronForward),
-        ],
-      ),
+      type: action,
+      typesOf: () => [
+        for (final action in RuleAction.values)
+          if (action != RuleAction.SUB_RULE &&
+              action.matchedOn(ref.read(hostFeaturesProvider)))
+            action,
+      ],
+      onPicked: (action) =>
+          _update((state) => state.copyWith(ruleAction: action)),
     );
   }
 
@@ -290,7 +229,7 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
       },
       hintText: appLocalizations.inputRuleContent,
     );
-    return _buildItem(
+    return FormRow(
       invalid: payloadError != null,
       title: appLocalizations.content,
       trailing: Row(
@@ -304,72 +243,12 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
     );
   }
 
-  Future<void> _handleSelectedRuleProvider() async {
-    final res = await Navigator.of(context).push(
-      PagedSheetRoute(
-        builder: (context) => Consumer(
-          builder: (_, ref, _) {
-            final ruleProviders = ref.watch(
-              appProviderNamesProvider(ProviderKind.rule),
-            );
-            return SelectionSheet<String>(
-              title: context.appLocalizations.ruleSet,
-              sections: [SelectionSection(items: ruleProviders.toList())],
-              labelBuilder: (item) => item,
-              selectedOf: (ref) =>
-                  ref.watch(ruleProvider.select((state) => state.ruleProvider)),
-              onSelected: (item) => Navigator.of(context).pop(item),
-              emptyLabel: context.appLocalizations.nullTip(
-                context.appLocalizations.ruleProviders,
-              ),
-            );
-          },
-        ),
-      ),
-    );
-    if (res == null) {
-      return;
-    }
-    ref
-        .read(ruleProvider.notifier)
-        .update((state) => state.copyWith(ruleProvider: res));
-  }
-
   Widget _buildRuleProviderItem(int profileId, String? ruleProvider) {
-    final appLocalizations = context.appLocalizations;
-    final invalid =
-        ruleProvider != null &&
-        !ref.watch(
-          customProfileRuleProviderIsValidProvider(profileId, ruleProvider),
-        );
-    final foregroundColor = invalid
-        ? context.colorScheme.error
-        : context.colorScheme.onSurfaceVariant;
-    return _buildItem(
-      invalid: invalid,
-      title: appLocalizations.ruleSet,
-      onPressed: _handleSelectedRuleProvider,
-      trailing: Row(
-        spacing: 4,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (invalid)
-            InfoMessageButton(
-              message: appLocalizations.invalidRuleSet(ruleProvider),
-            ),
-          Flexible(
-            child: TooltipText(
-              text: Text(
-                ruleProvider ?? appLocalizations.selectRuleSet,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.listTitleStyle.copyWith(color: foregroundColor),
-              ),
-            ),
-          ),
-          GlyphIcon(AppGlyphs.chevronForward, color: foregroundColor),
-        ],
-      ),
+    return RuleSetRow(
+      profileId: profileId,
+      name: ruleProvider,
+      onPicked: (name) =>
+          _update((state) => state.copyWith(ruleProvider: name)),
     );
   }
 
@@ -378,45 +257,28 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
       PagedSheetRoute(
         builder: (context) => Consumer(
           builder: (_, ref, _) {
-            final profileId = ProfileIdProvider.of(context)!.profileId;
-            final profileData = ref.watch(customProfileDataProvider(profileId));
-            final groupTypes = {
-              for (final item
-                  in profileData?.proxyGroups ?? const <ProxyGroup>[])
-                item.name: item.type.name,
-            };
-            final named = profileData?.namedProxies ?? const <String>{};
-            final proxyTypes = {
-              for (final item
-                  in ref.watch(customProxiesProvider).value ??
-                      const <CustomProxy>[])
-                if (named.contains(item.name)) item.name: item.type,
-            };
+            final target = ref.watch(
+              ruleProvider.select((state) => state.ruleTarget),
+            );
             return SelectionSheet<String>(
               title: context.appLocalizations.splitStrategy,
-              sections: [
-                SelectionSection(
-                  label: context.appLocalizations.basicStrategy,
-                  items: [
-                    for (final name in RuleTarget.ruleTargetNames)
-                      if (!groupTypes.containsKey(name)) name,
-                    ...ref.watch(meshOutboundsProvider),
-                  ],
-                ),
-                SelectionSection(
-                  label: context.appLocalizations.ruleTarget,
-                  items: groupTypes.keys.toList(),
-                  subtitleBuilder: (context, name) => groupTypes[name] ?? '',
-                ),
-                SelectionSection(
-                  label: context.appLocalizations.localProxies,
-                  items: proxyTypes.keys.toList(),
-                  subtitleBuilder: (context, name) => proxyTypes[name],
-                ),
-              ],
+              foldsSections: true,
+              sections: outboundSections(
+                context,
+                ref,
+                ProfileIdProvider.of(context)!.profileId,
+                basics: [
+                  ...RuleTarget.ruleTargetNames,
+                  ...ref.watch(
+                    offeredMeshOutboundsProvider(
+                      picked: target == tailscaleOutbound,
+                    ),
+                  ),
+                ],
+                groupLabel: context.appLocalizations.ruleTarget,
+              ),
               labelBuilder: (item) => item,
-              selectedOf: (ref) =>
-                  ref.watch(ruleProvider.select((state) => state.ruleTarget)),
+              selectedOf: (_) => target,
               onSelected: (item) => Navigator.of(context).pop(item),
             );
           },
@@ -438,73 +300,21 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
         final invalid = !ref.watch(
           customProfileTargetIsValidProvider(profileId, target),
         );
-        final foregroundColor = invalid
-            ? context.colorScheme.error
-            : context.colorScheme.onSurfaceVariant;
-        return _buildItem(
-          invalid: invalid,
+        return PickerFormRow(
           title: appLocalizations.splitStrategy,
+          value: target ?? appLocalizations.selectSplitStrategy,
+          invalid: invalid,
+          message: invalid && target != null
+              ? appLocalizations.invalidPolicy(target)
+              : null,
           onPressed: _handleSelectedTarget,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (invalid && target != null)
-                InfoMessageButton(
-                  message: appLocalizations.invalidPolicy(target),
-                ),
-              Flexible(
-                flex: 1,
-                child: TooltipText(
-                  text: Text(
-                    target ?? appLocalizations.selectSplitStrategy,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.listTitleStyle.copyWith(
-                      color: foregroundColor,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              GlyphIcon(AppGlyphs.chevronForward, color: foregroundColor),
-            ],
-          ),
         );
       },
     );
   }
 
-  Widget _buildNoResolveItem(bool noResolve, bool src) {
-    final appLocalizations = context.appLocalizations;
-    // The core turns no-resolve on with src, so the switch cannot disagree.
-    return _buildItem(
-      title: appLocalizations.noResolveHostname,
-      trailing: Switch(
-        value: noResolve || src,
-        onChanged: src
-            ? null
-            : (value) {
-                ref
-                    .read(ruleProvider.notifier)
-                    .update((state) => state.copyWith(noResolve: value));
-              },
-      ),
-    );
-  }
-
-  Widget _buildSrcItem(bool src) {
-    final appLocalizations = context.appLocalizations;
-    return _buildItem(
-      title: appLocalizations.matchSourceIp,
-      trailing: Switch(
-        value: src,
-        onChanged: (value) {
-          ref
-              .read(ruleProvider.notifier)
-              .update((state) => state.copyWith(src: value));
-        },
-      ),
-    );
+  void _update(Rule Function(Rule state) update) {
+    ref.read(ruleProvider.notifier).update(update);
   }
 
   Future<void> _handleSave() async {
@@ -518,14 +328,10 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
 
   Future<void> _handleDelete(int profileId) async {
     final appLocalizations = context.appLocalizations;
-    final res = await dialogs.showMessage(
-      message: TextSpan(
-        text: appLocalizations.deleteTip(appLocalizations.rule),
-      ),
-      destructive: true,
-      confirmText: appLocalizations.delete,
+    final confirmed = await dialogs.confirmDelete(
+      appLocalizations.deleteTip(appLocalizations.rule),
     );
-    if (res == true && mounted) {
+    if (confirmed && mounted) {
       final id = ref.read(ruleProvider).id;
       ref.read(profileRulesProvider(profileId).notifier).delAll([id]);
       context.safeNestedPop();
@@ -555,18 +361,18 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
             ],
           ),
           if (rule.ruleAction.hasParams)
-            generateSection(
-              title: appLocalizations.additionalParameters,
-              items: [
-                _buildNoResolveItem(rule.noResolve, rule.src),
-                _buildSrcItem(rule.src),
-              ],
+            RuleParamsSection(
+              noResolve: rule.noResolve,
+              src: rule.src,
+              onNoResolve: (value) =>
+                  _update((state) => state.copyWith(noResolve: value)),
+              onSrc: (value) => _update((state) => state.copyWith(src: value)),
             ),
           generateSection(
             title: appLocalizations.action,
             items: [
               if (rule.id != -1)
-                _buildItem(
+                FormRow(
                   title: appLocalizations.delete,
                   titleStyle: TextStyle(color: context.colorScheme.error),
                   onPressed: () {

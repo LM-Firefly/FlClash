@@ -29,6 +29,21 @@ object Mobile {
     external fun closeSession(session: Long)
 
     @JvmStatic
+    external fun openHost(
+        given: String,
+        receiver: FrameReceiver,
+    ): Long
+
+    @JvmStatic
+    external fun sendToHost(
+        session: Long,
+        frame: ByteArray,
+    ): Boolean
+
+    @JvmStatic
+    external fun closeHost(session: Long)
+
+    @JvmStatic
     external fun setPlatformHost(host: PlatformHost?)
 
     @JvmStatic

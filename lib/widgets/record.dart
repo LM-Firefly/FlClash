@@ -9,45 +9,16 @@ import 'record_label_line.dart';
 
 const _valueGap = 24.0;
 
-class RecordTextStyles {
-  final TextStyle title;
-  final TextStyle primary;
-  final TextStyle secondary;
-
-  const RecordTextStyles._({
-    required this.title,
-    required this.primary,
-    required this.secondary,
-  });
-
-  factory RecordTextStyles.of(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    return RecordTextStyles._(
-      title: AppTextStyle.subheadline
-          .of(context, emphasized: true)
-          .copyWith(color: colorScheme.onSurface),
-      primary: AppTextStyle.subheadline
-          .of(context)
-          .copyWith(color: colorScheme.onSurface),
-      secondary: AppTextStyle.footnote
-          .of(context)
-          .copyWith(color: colorScheme.onSurfaceVariant),
-    );
-  }
-}
-
 const recordListEstimatedExtent = 100.0;
 
 class RecordLabel extends StatelessWidget {
   final String label;
   final RecordTone tone;
-  final VoidCallback? onPressed;
 
   const RecordLabel({
     super.key,
     required this.label,
     this.tone = RecordTone.neutral,
-    this.onPressed,
   });
 
   @override
@@ -56,7 +27,6 @@ class RecordLabel extends StatelessWidget {
       label: label,
       color: tone.labelContainerColor(context),
       foregroundColor: tone.labelColor(context),
-      onPressed: onPressed,
     );
   }
 }
@@ -138,6 +108,7 @@ class DetailRow extends StatelessWidget {
 }
 
 /// A row one level up from its run, marked at its start.
+/// Painted, not stacked, so a separator still finds the row beside it.
 class RecordSelectedRow extends StatelessWidget {
   final Widget child;
 
@@ -145,27 +116,38 @@ class RecordSelectedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        SurfaceScope(level: context.raisedSurfaceLevel, child: child),
-        PositionedDirectional(
-          start: 0,
-          top: 0,
-          bottom: 0,
-          child: Center(
-            child: Container(
-              width: 3,
-              height: 16,
-              decoration: ShapeDecoration(
-                color: context.colorScheme.primary,
-                shape: AppShape.full,
-              ),
-            ),
-          ),
-        ),
-      ],
+    return CustomPaint(
+      foregroundPainter: _SelectedMarkPainter(
+        color: context.colorScheme.primary,
+        textDirection: Directionality.of(context),
+      ),
+      child: SurfaceScope(level: context.raisedSurfaceLevel, child: child),
     );
   }
+}
+
+class _SelectedMarkPainter extends CustomPainter {
+  static const _size = Size(3, 16);
+
+  final Color color;
+  final TextDirection textDirection;
+
+  const _SelectedMarkPainter({
+    required this.color,
+    required this.textDirection,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final mark = AlignmentDirectional.centerStart
+        .resolve(textDirection)
+        .inscribe(_size, Offset.zero & size);
+    AppShape.full.paintInterior(canvas, mark, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_SelectedMarkPainter oldDelegate) =>
+      color != oldDelegate.color || textDirection != oldDelegate.textDirection;
 }
 
 /// The head of a record's detail: its well, its name, a line under it, and
@@ -323,7 +305,10 @@ class DetailPaneState extends State<DetailPane> {
         if (pushed != null) ...[
           TopInsetScope(
             inset: top + TonalButtonSize.bar.button + _backGap,
-            child: Builder(builder: pushed.builder),
+            child: BackLayerScope(
+              onBack: _pop,
+              child: Builder(builder: pushed.builder),
+            ),
           ),
           PositionedDirectional(
             top: top,
@@ -449,7 +434,7 @@ class FigureCard extends StatelessWidget {
                 ],
               )
             else if (glyph == null)
-              labelText
+              SizedBox(width: double.infinity, child: labelText)
             else
               Row(
                 spacing: 4,

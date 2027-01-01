@@ -576,38 +576,35 @@ as int,
 
 }
 
-
 /// @nodoc
 mixin _$Metadata {
 
- int get uid; String get network; String get sourceIP; String get sourcePort; String get destinationIP; String get destinationPort; String get host; DnsMode? get dnsMode; String get process; String get processPath; String get remoteDestination; List<String> get sourceGeoIP; List<String> get destinationGeoIP; String get destinationIPASN; String get sourceIPASN; String get specialRules; String get specialProxy; bool get mitm; bool get mitmRefused;
+ int get uid; String get network; String get sourceIP; String get sourcePort; String get destinationIP; String get destinationPort; String get host; DnsMode? get dnsMode; String get process; String get processPath; String get remoteDestination; String get inboundType; List<String> get destinationGeoIP; String get destinationIPASN; String get specialRules; String get specialProxy; bool get mitm; ConnectionDecryption? get decryption;
 /// Create a copy of Metadata
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $MetadataCopyWith<Metadata> get copyWith => _$MetadataCopyWithImpl<Metadata>(this as Metadata, _$identity);
 
-  /// Serializes this Metadata to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
 bool operator ==(Object other) {
   final _this = this as Metadata;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Metadata&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.network, _this.network) || other.network == _this.network)&&(identical(other.sourceIP, _this.sourceIP) || other.sourceIP == _this.sourceIP)&&(identical(other.sourcePort, _this.sourcePort) || other.sourcePort == _this.sourcePort)&&(identical(other.destinationIP, _this.destinationIP) || other.destinationIP == _this.destinationIP)&&(identical(other.destinationPort, _this.destinationPort) || other.destinationPort == _this.destinationPort)&&(identical(other.host, _this.host) || other.host == _this.host)&&(identical(other.dnsMode, _this.dnsMode) || other.dnsMode == _this.dnsMode)&&(identical(other.process, _this.process) || other.process == _this.process)&&(identical(other.processPath, _this.processPath) || other.processPath == _this.processPath)&&(identical(other.remoteDestination, _this.remoteDestination) || other.remoteDestination == _this.remoteDestination)&&const DeepCollectionEquality().equals(other.sourceGeoIP, _this.sourceGeoIP)&&const DeepCollectionEquality().equals(other.destinationGeoIP, _this.destinationGeoIP)&&(identical(other.destinationIPASN, _this.destinationIPASN) || other.destinationIPASN == _this.destinationIPASN)&&(identical(other.sourceIPASN, _this.sourceIPASN) || other.sourceIPASN == _this.sourceIPASN)&&(identical(other.specialRules, _this.specialRules) || other.specialRules == _this.specialRules)&&(identical(other.specialProxy, _this.specialProxy) || other.specialProxy == _this.specialProxy)&&(identical(other.mitm, _this.mitm) || other.mitm == _this.mitm)&&(identical(other.mitmRefused, _this.mitmRefused) || other.mitmRefused == _this.mitmRefused));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Metadata&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.network, _this.network) || other.network == _this.network)&&(identical(other.sourceIP, _this.sourceIP) || other.sourceIP == _this.sourceIP)&&(identical(other.sourcePort, _this.sourcePort) || other.sourcePort == _this.sourcePort)&&(identical(other.destinationIP, _this.destinationIP) || other.destinationIP == _this.destinationIP)&&(identical(other.destinationPort, _this.destinationPort) || other.destinationPort == _this.destinationPort)&&(identical(other.host, _this.host) || other.host == _this.host)&&(identical(other.dnsMode, _this.dnsMode) || other.dnsMode == _this.dnsMode)&&(identical(other.process, _this.process) || other.process == _this.process)&&(identical(other.processPath, _this.processPath) || other.processPath == _this.processPath)&&(identical(other.remoteDestination, _this.remoteDestination) || other.remoteDestination == _this.remoteDestination)&&(identical(other.inboundType, _this.inboundType) || other.inboundType == _this.inboundType)&&const DeepCollectionEquality().equals(other.destinationGeoIP, _this.destinationGeoIP)&&(identical(other.destinationIPASN, _this.destinationIPASN) || other.destinationIPASN == _this.destinationIPASN)&&(identical(other.specialRules, _this.specialRules) || other.specialRules == _this.specialRules)&&(identical(other.specialProxy, _this.specialProxy) || other.specialProxy == _this.specialProxy)&&(identical(other.mitm, _this.mitm) || other.mitm == _this.mitm)&&(identical(other.decryption, _this.decryption) || other.decryption == _this.decryption));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as Metadata;
-  return Object.hashAll([runtimeType,_this.uid,_this.network,_this.sourceIP,_this.sourcePort,_this.destinationIP,_this.destinationPort,_this.host,_this.dnsMode,_this.process,_this.processPath,_this.remoteDestination,const DeepCollectionEquality().hash(_this.sourceGeoIP),const DeepCollectionEquality().hash(_this.destinationGeoIP),_this.destinationIPASN,_this.sourceIPASN,_this.specialRules,_this.specialProxy,_this.mitm,_this.mitmRefused]);
+  return Object.hash(runtimeType,_this.uid,_this.network,_this.sourceIP,_this.sourcePort,_this.destinationIP,_this.destinationPort,_this.host,_this.dnsMode,_this.process,_this.processPath,_this.remoteDestination,_this.inboundType,const DeepCollectionEquality().hash(_this.destinationGeoIP),_this.destinationIPASN,_this.specialRules,_this.specialProxy,_this.mitm,_this.decryption);
 }
 
 @override
 String toString() {
   final _this = this as Metadata;
-  return 'Metadata(uid: ${_this.uid}, network: ${_this.network}, sourceIP: ${_this.sourceIP}, sourcePort: ${_this.sourcePort}, destinationIP: ${_this.destinationIP}, destinationPort: ${_this.destinationPort}, host: ${_this.host}, dnsMode: ${_this.dnsMode}, process: ${_this.process}, processPath: ${_this.processPath}, remoteDestination: ${_this.remoteDestination}, sourceGeoIP: ${_this.sourceGeoIP}, destinationGeoIP: ${_this.destinationGeoIP}, destinationIPASN: ${_this.destinationIPASN}, sourceIPASN: ${_this.sourceIPASN}, specialRules: ${_this.specialRules}, specialProxy: ${_this.specialProxy}, mitm: ${_this.mitm}, mitmRefused: ${_this.mitmRefused})';
+  return 'Metadata(uid: ${_this.uid}, network: ${_this.network}, sourceIP: ${_this.sourceIP}, sourcePort: ${_this.sourcePort}, destinationIP: ${_this.destinationIP}, destinationPort: ${_this.destinationPort}, host: ${_this.host}, dnsMode: ${_this.dnsMode}, process: ${_this.process}, processPath: ${_this.processPath}, remoteDestination: ${_this.remoteDestination}, inboundType: ${_this.inboundType}, destinationGeoIP: ${_this.destinationGeoIP}, destinationIPASN: ${_this.destinationIPASN}, specialRules: ${_this.specialRules}, specialProxy: ${_this.specialProxy}, mitm: ${_this.mitm}, decryption: ${_this.decryption})';
 }
 
 
@@ -618,11 +615,11 @@ abstract mixin class $MetadataCopyWith<$Res>  {
   factory $MetadataCopyWith(Metadata value, $Res Function(Metadata) _then) = _$MetadataCopyWithImpl;
 @useResult
 $Res call({
- int uid, String network, String sourceIP, String sourcePort, String destinationIP, String destinationPort, String host, DnsMode? dnsMode, String process, String processPath, String remoteDestination, List<String> sourceGeoIP, List<String> destinationGeoIP, String destinationIPASN, String sourceIPASN, String specialRules, String specialProxy, bool mitm, bool mitmRefused
+ int uid, String network, String sourceIP, String sourcePort, String destinationIP, String destinationPort, String host, DnsMode? dnsMode, String process, String processPath, String remoteDestination, String inboundType, List<String> destinationGeoIP, String destinationIPASN, String specialRules, String specialProxy, bool mitm, ConnectionDecryption? decryption
 });
 
 
-
+$ConnectionDecryptionCopyWith<$Res>? get decryption;
 
 }
 /// @nodoc
@@ -635,7 +632,7 @@ class _$MetadataCopyWithImpl<$Res>
 
 /// Create a copy of Metadata
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? network = null,Object? sourceIP = null,Object? sourcePort = null,Object? destinationIP = null,Object? destinationPort = null,Object? host = null,Object? dnsMode = freezed,Object? process = null,Object? processPath = null,Object? remoteDestination = null,Object? sourceGeoIP = null,Object? destinationGeoIP = null,Object? destinationIPASN = null,Object? sourceIPASN = null,Object? specialRules = null,Object? specialProxy = null,Object? mitm = null,Object? mitmRefused = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? network = null,Object? sourceIP = null,Object? sourcePort = null,Object? destinationIP = null,Object? destinationPort = null,Object? host = null,Object? dnsMode = freezed,Object? process = null,Object? processPath = null,Object? remoteDestination = null,Object? inboundType = null,Object? destinationGeoIP = null,Object? destinationIPASN = null,Object? specialRules = null,Object? specialProxy = null,Object? mitm = null,Object? decryption = freezed,}) {
   return _then(Metadata(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
 as int,network: null == network ? _self.network : network // ignore: cast_nullable_to_non_nullable
@@ -648,18 +645,29 @@ as String,dnsMode: freezed == dnsMode ? _self.dnsMode : dnsMode // ignore: cast_
 as DnsMode?,process: null == process ? _self.process : process // ignore: cast_nullable_to_non_nullable
 as String,processPath: null == processPath ? _self.processPath : processPath // ignore: cast_nullable_to_non_nullable
 as String,remoteDestination: null == remoteDestination ? _self.remoteDestination : remoteDestination // ignore: cast_nullable_to_non_nullable
-as String,sourceGeoIP: null == sourceGeoIP ? _self.sourceGeoIP : sourceGeoIP // ignore: cast_nullable_to_non_nullable
-as List<String>,destinationGeoIP: null == destinationGeoIP ? _self.destinationGeoIP : destinationGeoIP // ignore: cast_nullable_to_non_nullable
+as String,inboundType: null == inboundType ? _self.inboundType : inboundType // ignore: cast_nullable_to_non_nullable
+as String,destinationGeoIP: null == destinationGeoIP ? _self.destinationGeoIP : destinationGeoIP // ignore: cast_nullable_to_non_nullable
 as List<String>,destinationIPASN: null == destinationIPASN ? _self.destinationIPASN : destinationIPASN // ignore: cast_nullable_to_non_nullable
-as String,sourceIPASN: null == sourceIPASN ? _self.sourceIPASN : sourceIPASN // ignore: cast_nullable_to_non_nullable
 as String,specialRules: null == specialRules ? _self.specialRules : specialRules // ignore: cast_nullable_to_non_nullable
 as String,specialProxy: null == specialProxy ? _self.specialProxy : specialProxy // ignore: cast_nullable_to_non_nullable
 as String,mitm: null == mitm ? _self.mitm : mitm // ignore: cast_nullable_to_non_nullable
-as bool,mitmRefused: null == mitmRefused ? _self.mitmRefused : mitmRefused // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,decryption: freezed == decryption ? _self.decryption : decryption // ignore: cast_nullable_to_non_nullable
+as ConnectionDecryption?,
   ));
 }
+/// Create a copy of Metadata
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ConnectionDecryptionCopyWith<$Res>? get decryption {
+    if (_self.decryption == null) {
+    return null;
+  }
 
+  return $ConnectionDecryptionCopyWith<$Res>(_self.decryption!, (value) {
+    return _then(_self.copyWith(decryption: value));
+  });
+}
 }
 
 
@@ -741,10 +749,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int uid,  String network,  String sourceIP,  String sourcePort,  String destinationIP,  String destinationPort,  String host,  DnsMode? dnsMode,  String process,  String processPath,  String remoteDestination,  List<String> sourceGeoIP,  List<String> destinationGeoIP,  String destinationIPASN,  String sourceIPASN,  String specialRules,  String specialProxy,  bool mitm,  bool mitmRefused)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int uid,  String network,  String sourceIP,  String sourcePort,  String destinationIP,  String destinationPort,  String host,  DnsMode? dnsMode,  String process,  String processPath,  String remoteDestination,  String inboundType,  List<String> destinationGeoIP,  String destinationIPASN,  String specialRules,  String specialProxy,  bool mitm,  ConnectionDecryption? decryption)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Metadata() when $default != null:
-return $default(_that.uid,_that.network,_that.sourceIP,_that.sourcePort,_that.destinationIP,_that.destinationPort,_that.host,_that.dnsMode,_that.process,_that.processPath,_that.remoteDestination,_that.sourceGeoIP,_that.destinationGeoIP,_that.destinationIPASN,_that.sourceIPASN,_that.specialRules,_that.specialProxy,_that.mitm,_that.mitmRefused);case _:
+return $default(_that.uid,_that.network,_that.sourceIP,_that.sourcePort,_that.destinationIP,_that.destinationPort,_that.host,_that.dnsMode,_that.process,_that.processPath,_that.remoteDestination,_that.inboundType,_that.destinationGeoIP,_that.destinationIPASN,_that.specialRules,_that.specialProxy,_that.mitm,_that.decryption);case _:
   return orElse();
 
 }
@@ -762,10 +770,10 @@ return $default(_that.uid,_that.network,_that.sourceIP,_that.sourcePort,_that.de
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int uid,  String network,  String sourceIP,  String sourcePort,  String destinationIP,  String destinationPort,  String host,  DnsMode? dnsMode,  String process,  String processPath,  String remoteDestination,  List<String> sourceGeoIP,  List<String> destinationGeoIP,  String destinationIPASN,  String sourceIPASN,  String specialRules,  String specialProxy,  bool mitm,  bool mitmRefused)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int uid,  String network,  String sourceIP,  String sourcePort,  String destinationIP,  String destinationPort,  String host,  DnsMode? dnsMode,  String process,  String processPath,  String remoteDestination,  String inboundType,  List<String> destinationGeoIP,  String destinationIPASN,  String specialRules,  String specialProxy,  bool mitm,  ConnectionDecryption? decryption)  $default,) {final _that = this;
 switch (_that) {
 case _Metadata():
-return $default(_that.uid,_that.network,_that.sourceIP,_that.sourcePort,_that.destinationIP,_that.destinationPort,_that.host,_that.dnsMode,_that.process,_that.processPath,_that.remoteDestination,_that.sourceGeoIP,_that.destinationGeoIP,_that.destinationIPASN,_that.sourceIPASN,_that.specialRules,_that.specialProxy,_that.mitm,_that.mitmRefused);case _:
+return $default(_that.uid,_that.network,_that.sourceIP,_that.sourcePort,_that.destinationIP,_that.destinationPort,_that.host,_that.dnsMode,_that.process,_that.processPath,_that.remoteDestination,_that.inboundType,_that.destinationGeoIP,_that.destinationIPASN,_that.specialRules,_that.specialProxy,_that.mitm,_that.decryption);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -782,10 +790,10 @@ return $default(_that.uid,_that.network,_that.sourceIP,_that.sourcePort,_that.de
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int uid,  String network,  String sourceIP,  String sourcePort,  String destinationIP,  String destinationPort,  String host,  DnsMode? dnsMode,  String process,  String processPath,  String remoteDestination,  List<String> sourceGeoIP,  List<String> destinationGeoIP,  String destinationIPASN,  String sourceIPASN,  String specialRules,  String specialProxy,  bool mitm,  bool mitmRefused)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int uid,  String network,  String sourceIP,  String sourcePort,  String destinationIP,  String destinationPort,  String host,  DnsMode? dnsMode,  String process,  String processPath,  String remoteDestination,  String inboundType,  List<String> destinationGeoIP,  String destinationIPASN,  String specialRules,  String specialProxy,  bool mitm,  ConnectionDecryption? decryption)?  $default,) {final _that = this;
 switch (_that) {
 case _Metadata() when $default != null:
-return $default(_that.uid,_that.network,_that.sourceIP,_that.sourcePort,_that.destinationIP,_that.destinationPort,_that.host,_that.dnsMode,_that.process,_that.processPath,_that.remoteDestination,_that.sourceGeoIP,_that.destinationGeoIP,_that.destinationIPASN,_that.sourceIPASN,_that.specialRules,_that.specialProxy,_that.mitm,_that.mitmRefused);case _:
+return $default(_that.uid,_that.network,_that.sourceIP,_that.sourcePort,_that.destinationIP,_that.destinationPort,_that.host,_that.dnsMode,_that.process,_that.processPath,_that.remoteDestination,_that.inboundType,_that.destinationGeoIP,_that.destinationIPASN,_that.specialRules,_that.specialProxy,_that.mitm,_that.decryption);case _:
   return null;
 
 }
@@ -794,11 +802,11 @@ return $default(_that.uid,_that.network,_that.sourceIP,_that.sourcePort,_that.de
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _Metadata implements Metadata {
-  const _Metadata({this.uid = 0, this.network = '', this.sourceIP = '', this.sourcePort = '', this.destinationIP = '', this.destinationPort = '', this.host = '', this.dnsMode, this.process = '', this.processPath = '', this.remoteDestination = '',  List<String> sourceGeoIP = const [],  List<String> destinationGeoIP = const [], this.destinationIPASN = '', this.sourceIPASN = '', this.specialRules = '', this.specialProxy = '', this.mitm = false, this.mitmRefused = false}): _sourceGeoIP = sourceGeoIP,_destinationGeoIP = destinationGeoIP;
-  factory _Metadata.fromJson(Map<String, dynamic> json) => _$MetadataFromJson(json);
+  const _Metadata({this.uid = 0, this.network = '', this.sourceIP = '', this.sourcePort = '', this.destinationIP = '', this.destinationPort = '', this.host = '', this.dnsMode, this.process = '', this.processPath = '', this.remoteDestination = '', this.inboundType = '',  List<String> destinationGeoIP = const [], this.destinationIPASN = '', this.specialRules = '', this.specialProxy = '', this.mitm = false, this.decryption}): _destinationGeoIP = destinationGeoIP;
+  
 
 @override@JsonKey() final  int uid;
 @override@JsonKey() final  String network;
@@ -811,13 +819,7 @@ class _Metadata implements Metadata {
 @override@JsonKey() final  String process;
 @override@JsonKey() final  String processPath;
 @override@JsonKey() final  String remoteDestination;
- final  List<String> _sourceGeoIP;
-@override@JsonKey() List<String> get sourceGeoIP {
-  if (_sourceGeoIP is EqualUnmodifiableListView) return _sourceGeoIP;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_sourceGeoIP);
-}
-
+@override@JsonKey() final  String inboundType;
  final  List<String> _destinationGeoIP;
 @override@JsonKey() List<String> get destinationGeoIP {
   if (_destinationGeoIP is EqualUnmodifiableListView) return _destinationGeoIP;
@@ -826,11 +828,10 @@ class _Metadata implements Metadata {
 }
 
 @override@JsonKey() final  String destinationIPASN;
-@override@JsonKey() final  String sourceIPASN;
 @override@JsonKey() final  String specialRules;
 @override@JsonKey() final  String specialProxy;
 @override@JsonKey() final  bool mitm;
-@override@JsonKey() final  bool mitmRefused;
+@override final  ConnectionDecryption? decryption;
 
 /// Create a copy of Metadata
 /// with the given fields replaced by the non-null parameter values.
@@ -838,25 +839,22 @@ class _Metadata implements Metadata {
 @pragma('vm:prefer-inline')
 _$MetadataCopyWith<_Metadata> get copyWith => __$MetadataCopyWithImpl<_Metadata>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$MetadataToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Metadata&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.network, network) || other.network == network)&&(identical(other.sourceIP, sourceIP) || other.sourceIP == sourceIP)&&(identical(other.sourcePort, sourcePort) || other.sourcePort == sourcePort)&&(identical(other.destinationIP, destinationIP) || other.destinationIP == destinationIP)&&(identical(other.destinationPort, destinationPort) || other.destinationPort == destinationPort)&&(identical(other.host, host) || other.host == host)&&(identical(other.dnsMode, dnsMode) || other.dnsMode == dnsMode)&&(identical(other.process, process) || other.process == process)&&(identical(other.processPath, processPath) || other.processPath == processPath)&&(identical(other.remoteDestination, remoteDestination) || other.remoteDestination == remoteDestination)&&const DeepCollectionEquality().equals(other.sourceGeoIP, _sourceGeoIP)&&const DeepCollectionEquality().equals(other.destinationGeoIP, _destinationGeoIP)&&(identical(other.destinationIPASN, destinationIPASN) || other.destinationIPASN == destinationIPASN)&&(identical(other.sourceIPASN, sourceIPASN) || other.sourceIPASN == sourceIPASN)&&(identical(other.specialRules, specialRules) || other.specialRules == specialRules)&&(identical(other.specialProxy, specialProxy) || other.specialProxy == specialProxy)&&(identical(other.mitm, mitm) || other.mitm == mitm)&&(identical(other.mitmRefused, mitmRefused) || other.mitmRefused == mitmRefused));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Metadata&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.network, network) || other.network == network)&&(identical(other.sourceIP, sourceIP) || other.sourceIP == sourceIP)&&(identical(other.sourcePort, sourcePort) || other.sourcePort == sourcePort)&&(identical(other.destinationIP, destinationIP) || other.destinationIP == destinationIP)&&(identical(other.destinationPort, destinationPort) || other.destinationPort == destinationPort)&&(identical(other.host, host) || other.host == host)&&(identical(other.dnsMode, dnsMode) || other.dnsMode == dnsMode)&&(identical(other.process, process) || other.process == process)&&(identical(other.processPath, processPath) || other.processPath == processPath)&&(identical(other.remoteDestination, remoteDestination) || other.remoteDestination == remoteDestination)&&(identical(other.inboundType, inboundType) || other.inboundType == inboundType)&&const DeepCollectionEquality().equals(other.destinationGeoIP, _destinationGeoIP)&&(identical(other.destinationIPASN, destinationIPASN) || other.destinationIPASN == destinationIPASN)&&(identical(other.specialRules, specialRules) || other.specialRules == specialRules)&&(identical(other.specialProxy, specialProxy) || other.specialProxy == specialProxy)&&(identical(other.mitm, mitm) || other.mitm == mitm)&&(identical(other.decryption, decryption) || other.decryption == decryption));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,uid,network,sourceIP,sourcePort,destinationIP,destinationPort,host,dnsMode,process,processPath,remoteDestination,const DeepCollectionEquality().hash(_sourceGeoIP),const DeepCollectionEquality().hash(_destinationGeoIP),destinationIPASN,sourceIPASN,specialRules,specialProxy,mitm,mitmRefused]);
+    return Object.hash(runtimeType,uid,network,sourceIP,sourcePort,destinationIP,destinationPort,host,dnsMode,process,processPath,remoteDestination,inboundType,const DeepCollectionEquality().hash(_destinationGeoIP),destinationIPASN,specialRules,specialProxy,mitm,decryption);
 }
 
 @override
 String toString() {
-    return 'Metadata(uid: $uid, network: $network, sourceIP: $sourceIP, sourcePort: $sourcePort, destinationIP: $destinationIP, destinationPort: $destinationPort, host: $host, dnsMode: $dnsMode, process: $process, processPath: $processPath, remoteDestination: $remoteDestination, sourceGeoIP: $sourceGeoIP, destinationGeoIP: $destinationGeoIP, destinationIPASN: $destinationIPASN, sourceIPASN: $sourceIPASN, specialRules: $specialRules, specialProxy: $specialProxy, mitm: $mitm, mitmRefused: $mitmRefused)';
+    return 'Metadata(uid: $uid, network: $network, sourceIP: $sourceIP, sourcePort: $sourcePort, destinationIP: $destinationIP, destinationPort: $destinationPort, host: $host, dnsMode: $dnsMode, process: $process, processPath: $processPath, remoteDestination: $remoteDestination, inboundType: $inboundType, destinationGeoIP: $destinationGeoIP, destinationIPASN: $destinationIPASN, specialRules: $specialRules, specialProxy: $specialProxy, mitm: $mitm, decryption: $decryption)';
 }
 
 
@@ -867,11 +865,11 @@ abstract mixin class _$MetadataCopyWith<$Res> implements $MetadataCopyWith<$Res>
   factory _$MetadataCopyWith(_Metadata value, $Res Function(_Metadata) _then) = __$MetadataCopyWithImpl;
 @override @useResult
 $Res call({
- int uid, String network, String sourceIP, String sourcePort, String destinationIP, String destinationPort, String host, DnsMode? dnsMode, String process, String processPath, String remoteDestination, List<String> sourceGeoIP, List<String> destinationGeoIP, String destinationIPASN, String sourceIPASN, String specialRules, String specialProxy, bool mitm, bool mitmRefused
+ int uid, String network, String sourceIP, String sourcePort, String destinationIP, String destinationPort, String host, DnsMode? dnsMode, String process, String processPath, String remoteDestination, String inboundType, List<String> destinationGeoIP, String destinationIPASN, String specialRules, String specialProxy, bool mitm, ConnectionDecryption? decryption
 });
 
 
-
+@override $ConnectionDecryptionCopyWith<$Res>? get decryption;
 
 }
 /// @nodoc
@@ -884,7 +882,7 @@ class __$MetadataCopyWithImpl<$Res>
 
 /// Create a copy of Metadata
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? network = null,Object? sourceIP = null,Object? sourcePort = null,Object? destinationIP = null,Object? destinationPort = null,Object? host = null,Object? dnsMode = freezed,Object? process = null,Object? processPath = null,Object? remoteDestination = null,Object? sourceGeoIP = null,Object? destinationGeoIP = null,Object? destinationIPASN = null,Object? sourceIPASN = null,Object? specialRules = null,Object? specialProxy = null,Object? mitm = null,Object? mitmRefused = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? network = null,Object? sourceIP = null,Object? sourcePort = null,Object? destinationIP = null,Object? destinationPort = null,Object? host = null,Object? dnsMode = freezed,Object? process = null,Object? processPath = null,Object? remoteDestination = null,Object? inboundType = null,Object? destinationGeoIP = null,Object? destinationIPASN = null,Object? specialRules = null,Object? specialProxy = null,Object? mitm = null,Object? decryption = freezed,}) {
   return _then(_Metadata(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
 as int,network: null == network ? _self.network : network // ignore: cast_nullable_to_non_nullable
@@ -897,34 +895,309 @@ as String,dnsMode: freezed == dnsMode ? _self.dnsMode : dnsMode // ignore: cast_
 as DnsMode?,process: null == process ? _self.process : process // ignore: cast_nullable_to_non_nullable
 as String,processPath: null == processPath ? _self.processPath : processPath // ignore: cast_nullable_to_non_nullable
 as String,remoteDestination: null == remoteDestination ? _self.remoteDestination : remoteDestination // ignore: cast_nullable_to_non_nullable
-as String,sourceGeoIP: null == sourceGeoIP ? _self._sourceGeoIP : sourceGeoIP // ignore: cast_nullable_to_non_nullable
-as List<String>,destinationGeoIP: null == destinationGeoIP ? _self._destinationGeoIP : destinationGeoIP // ignore: cast_nullable_to_non_nullable
+as String,inboundType: null == inboundType ? _self.inboundType : inboundType // ignore: cast_nullable_to_non_nullable
+as String,destinationGeoIP: null == destinationGeoIP ? _self._destinationGeoIP : destinationGeoIP // ignore: cast_nullable_to_non_nullable
 as List<String>,destinationIPASN: null == destinationIPASN ? _self.destinationIPASN : destinationIPASN // ignore: cast_nullable_to_non_nullable
-as String,sourceIPASN: null == sourceIPASN ? _self.sourceIPASN : sourceIPASN // ignore: cast_nullable_to_non_nullable
 as String,specialRules: null == specialRules ? _self.specialRules : specialRules // ignore: cast_nullable_to_non_nullable
 as String,specialProxy: null == specialProxy ? _self.specialProxy : specialProxy // ignore: cast_nullable_to_non_nullable
 as String,mitm: null == mitm ? _self.mitm : mitm // ignore: cast_nullable_to_non_nullable
-as bool,mitmRefused: null == mitmRefused ? _self.mitmRefused : mitmRefused // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,decryption: freezed == decryption ? _self.decryption : decryption // ignore: cast_nullable_to_non_nullable
+as ConnectionDecryption?,
+  ));
+}
+
+/// Create a copy of Metadata
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ConnectionDecryptionCopyWith<$Res>? get decryption {
+    if (_self.decryption == null) {
+    return null;
+  }
+
+  return $ConnectionDecryptionCopyWith<$Res>(_self.decryption!, (value) {
+    return _then(_self.copyWith(decryption: value));
+  });
+}
+}
+
+/// @nodoc
+mixin _$ConnectionDecryption {
+
+ DecryptionOutcome get outcome; UndecryptedReason? get reason;
+/// Create a copy of ConnectionDecryption
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ConnectionDecryptionCopyWith<ConnectionDecryption> get copyWith => _$ConnectionDecryptionCopyWithImpl<ConnectionDecryption>(this as ConnectionDecryption, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ConnectionDecryption;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionDecryption&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.reason, _this.reason) || other.reason == _this.reason));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as ConnectionDecryption;
+  return Object.hash(runtimeType,_this.outcome,_this.reason);
+}
+
+@override
+String toString() {
+  final _this = this as ConnectionDecryption;
+  return 'ConnectionDecryption(outcome: ${_this.outcome}, reason: ${_this.reason})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ConnectionDecryptionCopyWith<$Res>  {
+  factory $ConnectionDecryptionCopyWith(ConnectionDecryption value, $Res Function(ConnectionDecryption) _then) = _$ConnectionDecryptionCopyWithImpl;
+@useResult
+$Res call({
+ DecryptionOutcome outcome, UndecryptedReason? reason
+});
+
+
+
+
+}
+/// @nodoc
+class _$ConnectionDecryptionCopyWithImpl<$Res>
+    implements $ConnectionDecryptionCopyWith<$Res> {
+  _$ConnectionDecryptionCopyWithImpl(this._self, this._then);
+
+  final ConnectionDecryption _self;
+  final $Res Function(ConnectionDecryption) _then;
+
+/// Create a copy of ConnectionDecryption
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? outcome = null,Object? reason = freezed,}) {
+  return _then(ConnectionDecryption(
+outcome: null == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as DecryptionOutcome,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as UndecryptedReason?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [ConnectionDecryption].
+extension ConnectionDecryptionPatterns on ConnectionDecryption {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ConnectionDecryption value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ConnectionDecryption() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ConnectionDecryption value)  $default,){
+final _that = this;
+switch (_that) {
+case _ConnectionDecryption():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ConnectionDecryption value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ConnectionDecryption() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DecryptionOutcome outcome,  UndecryptedReason? reason)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ConnectionDecryption() when $default != null:
+return $default(_that.outcome,_that.reason);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DecryptionOutcome outcome,  UndecryptedReason? reason)  $default,) {final _that = this;
+switch (_that) {
+case _ConnectionDecryption():
+return $default(_that.outcome,_that.reason);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DecryptionOutcome outcome,  UndecryptedReason? reason)?  $default,) {final _that = this;
+switch (_that) {
+case _ConnectionDecryption() when $default != null:
+return $default(_that.outcome,_that.reason);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _ConnectionDecryption implements ConnectionDecryption {
+  const _ConnectionDecryption({required this.outcome, this.reason});
+  
+
+@override final  DecryptionOutcome outcome;
+@override final  UndecryptedReason? reason;
+
+/// Create a copy of ConnectionDecryption
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ConnectionDecryptionCopyWith<_ConnectionDecryption> get copyWith => __$ConnectionDecryptionCopyWithImpl<_ConnectionDecryption>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConnectionDecryption&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.reason, reason) || other.reason == reason));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,outcome,reason);
+}
+
+@override
+String toString() {
+    return 'ConnectionDecryption(outcome: $outcome, reason: $reason)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ConnectionDecryptionCopyWith<$Res> implements $ConnectionDecryptionCopyWith<$Res> {
+  factory _$ConnectionDecryptionCopyWith(_ConnectionDecryption value, $Res Function(_ConnectionDecryption) _then) = __$ConnectionDecryptionCopyWithImpl;
+@override @useResult
+$Res call({
+ DecryptionOutcome outcome, UndecryptedReason? reason
+});
+
+
+
+
+}
+/// @nodoc
+class __$ConnectionDecryptionCopyWithImpl<$Res>
+    implements _$ConnectionDecryptionCopyWith<$Res> {
+  __$ConnectionDecryptionCopyWithImpl(this._self, this._then);
+
+  final _ConnectionDecryption _self;
+  final $Res Function(_ConnectionDecryption) _then;
+
+/// Create a copy of ConnectionDecryption
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? outcome = null,Object? reason = freezed,}) {
+  return _then(_ConnectionDecryption(
+outcome: null == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as DecryptionOutcome,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as UndecryptedReason?,
   ));
 }
 
 
 }
 
-
 /// @nodoc
 mixin _$ConnectionFailure {
 
-@JsonKey(unknownEnumValue: ConnectionFailureKind.other) ConnectionFailureKind get kind; String get message;
+ ConnectionFailureKind get kind; String get message;
 /// Create a copy of ConnectionFailure
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $ConnectionFailureCopyWith<ConnectionFailure> get copyWith => _$ConnectionFailureCopyWithImpl<ConnectionFailure>(this as ConnectionFailure, _$identity);
 
-  /// Serializes this ConnectionFailure to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
@@ -933,7 +1206,7 @@ bool operator ==(Object other) {
   return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionFailure&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.message, _this.message) || other.message == _this.message));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as ConnectionFailure;
@@ -954,7 +1227,7 @@ abstract mixin class $ConnectionFailureCopyWith<$Res>  {
   factory $ConnectionFailureCopyWith(ConnectionFailure value, $Res Function(ConnectionFailure) _then) = _$ConnectionFailureCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: ConnectionFailureKind.other) ConnectionFailureKind kind, String message
+ ConnectionFailureKind kind, String message
 });
 
 
@@ -1060,7 +1333,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ConnectionFailureKind.other)  ConnectionFailureKind kind,  String message)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ConnectionFailureKind kind,  String message)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ConnectionFailure() when $default != null:
 return $default(_that.kind,_that.message);case _:
@@ -1081,7 +1354,7 @@ return $default(_that.kind,_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ConnectionFailureKind.other)  ConnectionFailureKind kind,  String message)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ConnectionFailureKind kind,  String message)  $default,) {final _that = this;
 switch (_that) {
 case _ConnectionFailure():
 return $default(_that.kind,_that.message);case _:
@@ -1101,7 +1374,7 @@ return $default(_that.kind,_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: ConnectionFailureKind.other)  ConnectionFailureKind kind,  String message)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ConnectionFailureKind kind,  String message)?  $default,) {final _that = this;
 switch (_that) {
 case _ConnectionFailure() when $default != null:
 return $default(_that.kind,_that.message);case _:
@@ -1113,13 +1386,13 @@ return $default(_that.kind,_that.message);case _:
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _ConnectionFailure implements ConnectionFailure {
-  const _ConnectionFailure({@JsonKey(unknownEnumValue: ConnectionFailureKind.other) required this.kind, this.message = ''});
-  factory _ConnectionFailure.fromJson(Map<String, dynamic> json) => _$ConnectionFailureFromJson(json);
+  const _ConnectionFailure({required this.kind, this.message = ''});
+  
 
-@override@JsonKey(unknownEnumValue: ConnectionFailureKind.other) final  ConnectionFailureKind kind;
+@override final  ConnectionFailureKind kind;
 @override@JsonKey() final  String message;
 
 /// Create a copy of ConnectionFailure
@@ -1128,17 +1401,14 @@ class _ConnectionFailure implements ConnectionFailure {
 @pragma('vm:prefer-inline')
 _$ConnectionFailureCopyWith<_ConnectionFailure> get copyWith => __$ConnectionFailureCopyWithImpl<_ConnectionFailure>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$ConnectionFailureToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConnectionFailure&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.message, message) || other.message == message));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
     return Object.hash(runtimeType,kind,message);
@@ -1157,7 +1427,7 @@ abstract mixin class _$ConnectionFailureCopyWith<$Res> implements $ConnectionFai
   factory _$ConnectionFailureCopyWith(_ConnectionFailure value, $Res Function(_ConnectionFailure) _then) = __$ConnectionFailureCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: ConnectionFailureKind.other) ConnectionFailureKind kind, String message
+ ConnectionFailureKind kind, String message
 });
 
 
@@ -1185,7 +1455,6 @@ as String,
 
 }
 
-
 /// @nodoc
 mixin _$ConnectionTiming {
 
@@ -1196,8 +1465,6 @@ mixin _$ConnectionTiming {
 @pragma('vm:prefer-inline')
 $ConnectionTimingCopyWith<ConnectionTiming> get copyWith => _$ConnectionTimingCopyWithImpl<ConnectionTiming>(this as ConnectionTiming, _$identity);
 
-  /// Serializes this ConnectionTiming to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
@@ -1206,7 +1473,7 @@ bool operator ==(Object other) {
   return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionTiming&&(identical(other.accepted, _this.accepted) || other.accepted == _this.accepted)&&(identical(other.dnsStart, _this.dnsStart) || other.dnsStart == _this.dnsStart)&&(identical(other.dnsEnd, _this.dnsEnd) || other.dnsEnd == _this.dnsEnd)&&(identical(other.routed, _this.routed) || other.routed == _this.routed)&&(identical(other.dialStart, _this.dialStart) || other.dialStart == _this.dialStart)&&(identical(other.connected, _this.connected) || other.connected == _this.connected)&&(identical(other.tls, _this.tls) || other.tls == _this.tls)&&(identical(other.dialEnd, _this.dialEnd) || other.dialEnd == _this.dialEnd)&&(identical(other.decrypted, _this.decrypted) || other.decrypted == _this.decrypted));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as ConnectionTiming;
@@ -1393,11 +1660,11 @@ return $default(_that.accepted,_that.dnsStart,_that.dnsEnd,_that.routed,_that.di
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _ConnectionTiming implements ConnectionTiming {
   const _ConnectionTiming({required this.accepted, this.dnsStart, this.dnsEnd, this.routed, this.dialStart, this.connected, this.tls, this.dialEnd, this.decrypted});
-  factory _ConnectionTiming.fromJson(Map<String, dynamic> json) => _$ConnectionTimingFromJson(json);
+  
 
 @override final  DateTime accepted;
 @override final  int? dnsStart;
@@ -1415,17 +1682,14 @@ class _ConnectionTiming implements ConnectionTiming {
 @pragma('vm:prefer-inline')
 _$ConnectionTimingCopyWith<_ConnectionTiming> get copyWith => __$ConnectionTimingCopyWithImpl<_ConnectionTiming>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$ConnectionTimingToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConnectionTiming&&(identical(other.accepted, accepted) || other.accepted == accepted)&&(identical(other.dnsStart, dnsStart) || other.dnsStart == dnsStart)&&(identical(other.dnsEnd, dnsEnd) || other.dnsEnd == dnsEnd)&&(identical(other.routed, routed) || other.routed == routed)&&(identical(other.dialStart, dialStart) || other.dialStart == dialStart)&&(identical(other.connected, connected) || other.connected == connected)&&(identical(other.tls, tls) || other.tls == tls)&&(identical(other.dialEnd, dialEnd) || other.dialEnd == dialEnd)&&(identical(other.decrypted, decrypted) || other.decrypted == decrypted));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
     return Object.hash(runtimeType,accepted,dnsStart,dnsEnd,routed,dialStart,connected,tls,dialEnd,decrypted);
@@ -1479,38 +1743,36 @@ as int?,
 
 }
 
-
 /// @nodoc
 mixin _$ConnectionEnd {
 
-@JsonKey(unknownEnumValue: ConnectionEndReason.error) ConnectionEndReason get reason; DateTime get endedAt; String get message;
+ ConnectionEndReason get reason; DateTime get endedAt; String get message;/// Decrypted, and ended by its client before any request came.
+ bool get noRequest;
 /// Create a copy of ConnectionEnd
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $ConnectionEndCopyWith<ConnectionEnd> get copyWith => _$ConnectionEndCopyWithImpl<ConnectionEnd>(this as ConnectionEnd, _$identity);
 
-  /// Serializes this ConnectionEnd to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
 bool operator ==(Object other) {
   final _this = this as ConnectionEnd;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionEnd&&(identical(other.reason, _this.reason) || other.reason == _this.reason)&&(identical(other.endedAt, _this.endedAt) || other.endedAt == _this.endedAt)&&(identical(other.message, _this.message) || other.message == _this.message));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionEnd&&(identical(other.reason, _this.reason) || other.reason == _this.reason)&&(identical(other.endedAt, _this.endedAt) || other.endedAt == _this.endedAt)&&(identical(other.message, _this.message) || other.message == _this.message)&&(identical(other.noRequest, _this.noRequest) || other.noRequest == _this.noRequest));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as ConnectionEnd;
-  return Object.hash(runtimeType,_this.reason,_this.endedAt,_this.message);
+  return Object.hash(runtimeType,_this.reason,_this.endedAt,_this.message,_this.noRequest);
 }
 
 @override
 String toString() {
   final _this = this as ConnectionEnd;
-  return 'ConnectionEnd(reason: ${_this.reason}, endedAt: ${_this.endedAt}, message: ${_this.message})';
+  return 'ConnectionEnd(reason: ${_this.reason}, endedAt: ${_this.endedAt}, message: ${_this.message}, noRequest: ${_this.noRequest})';
 }
 
 
@@ -1521,7 +1783,7 @@ abstract mixin class $ConnectionEndCopyWith<$Res>  {
   factory $ConnectionEndCopyWith(ConnectionEnd value, $Res Function(ConnectionEnd) _then) = _$ConnectionEndCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: ConnectionEndReason.error) ConnectionEndReason reason, DateTime endedAt, String message
+ ConnectionEndReason reason, DateTime endedAt, String message, bool noRequest
 });
 
 
@@ -1538,12 +1800,13 @@ class _$ConnectionEndCopyWithImpl<$Res>
 
 /// Create a copy of ConnectionEnd
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? reason = null,Object? endedAt = null,Object? message = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? reason = null,Object? endedAt = null,Object? message = null,Object? noRequest = null,}) {
   return _then(ConnectionEnd(
 reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
 as ConnectionEndReason,endedAt: null == endedAt ? _self.endedAt : endedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String,
+as String,noRequest: null == noRequest ? _self.noRequest : noRequest // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -1628,10 +1891,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ConnectionEndReason.error)  ConnectionEndReason reason,  DateTime endedAt,  String message)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ConnectionEndReason reason,  DateTime endedAt,  String message,  bool noRequest)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ConnectionEnd() when $default != null:
-return $default(_that.reason,_that.endedAt,_that.message);case _:
+return $default(_that.reason,_that.endedAt,_that.message,_that.noRequest);case _:
   return orElse();
 
 }
@@ -1649,10 +1912,10 @@ return $default(_that.reason,_that.endedAt,_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ConnectionEndReason.error)  ConnectionEndReason reason,  DateTime endedAt,  String message)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ConnectionEndReason reason,  DateTime endedAt,  String message,  bool noRequest)  $default,) {final _that = this;
 switch (_that) {
 case _ConnectionEnd():
-return $default(_that.reason,_that.endedAt,_that.message);case _:
+return $default(_that.reason,_that.endedAt,_that.message,_that.noRequest);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1669,10 +1932,10 @@ return $default(_that.reason,_that.endedAt,_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: ConnectionEndReason.error)  ConnectionEndReason reason,  DateTime endedAt,  String message)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ConnectionEndReason reason,  DateTime endedAt,  String message,  bool noRequest)?  $default,) {final _that = this;
 switch (_that) {
 case _ConnectionEnd() when $default != null:
-return $default(_that.reason,_that.endedAt,_that.message);case _:
+return $default(_that.reason,_that.endedAt,_that.message,_that.noRequest);case _:
   return null;
 
 }
@@ -1681,15 +1944,17 @@ return $default(_that.reason,_that.endedAt,_that.message);case _:
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _ConnectionEnd implements ConnectionEnd {
-  const _ConnectionEnd({@JsonKey(unknownEnumValue: ConnectionEndReason.error) required this.reason, required this.endedAt, this.message = ''});
-  factory _ConnectionEnd.fromJson(Map<String, dynamic> json) => _$ConnectionEndFromJson(json);
+  const _ConnectionEnd({required this.reason, required this.endedAt, this.message = '', this.noRequest = false});
+  
 
-@override@JsonKey(unknownEnumValue: ConnectionEndReason.error) final  ConnectionEndReason reason;
+@override final  ConnectionEndReason reason;
 @override final  DateTime endedAt;
 @override@JsonKey() final  String message;
+/// Decrypted, and ended by its client before any request came.
+@override@JsonKey() final  bool noRequest;
 
 /// Create a copy of ConnectionEnd
 /// with the given fields replaced by the non-null parameter values.
@@ -1697,25 +1962,22 @@ class _ConnectionEnd implements ConnectionEnd {
 @pragma('vm:prefer-inline')
 _$ConnectionEndCopyWith<_ConnectionEnd> get copyWith => __$ConnectionEndCopyWithImpl<_ConnectionEnd>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$ConnectionEndToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConnectionEnd&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&(identical(other.message, message) || other.message == message));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConnectionEnd&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&(identical(other.message, message) || other.message == message)&&(identical(other.noRequest, noRequest) || other.noRequest == noRequest));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
-    return Object.hash(runtimeType,reason,endedAt,message);
+    return Object.hash(runtimeType,reason,endedAt,message,noRequest);
 }
 
 @override
 String toString() {
-    return 'ConnectionEnd(reason: $reason, endedAt: $endedAt, message: $message)';
+    return 'ConnectionEnd(reason: $reason, endedAt: $endedAt, message: $message, noRequest: $noRequest)';
 }
 
 
@@ -1726,7 +1988,7 @@ abstract mixin class _$ConnectionEndCopyWith<$Res> implements $ConnectionEndCopy
   factory _$ConnectionEndCopyWith(_ConnectionEnd value, $Res Function(_ConnectionEnd) _then) = __$ConnectionEndCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: ConnectionEndReason.error) ConnectionEndReason reason, DateTime endedAt, String message
+ ConnectionEndReason reason, DateTime endedAt, String message, bool noRequest
 });
 
 
@@ -1743,18 +2005,18 @@ class __$ConnectionEndCopyWithImpl<$Res>
 
 /// Create a copy of ConnectionEnd
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? reason = null,Object? endedAt = null,Object? message = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? reason = null,Object? endedAt = null,Object? message = null,Object? noRequest = null,}) {
   return _then(_ConnectionEnd(
 reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
 as ConnectionEndReason,endedAt: null == endedAt ? _self.endedAt : endedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String,
+as String,noRequest: null == noRequest ? _self.noRequest : noRequest // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
 
 }
-
 
 /// @nodoc
 mixin _$TrackerInfo {
@@ -1767,8 +2029,6 @@ mixin _$TrackerInfo {
 @pragma('vm:prefer-inline')
 $TrackerInfoCopyWith<TrackerInfo> get copyWith => _$TrackerInfoCopyWithImpl<TrackerInfo>(this as TrackerInfo, _$identity);
 
-  /// Serializes this TrackerInfo to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
@@ -1777,7 +2037,7 @@ bool operator ==(Object other) {
   return identical(this, other) || (other.runtimeType == runtimeType&&other is TrackerInfo&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.upload, _this.upload) || other.upload == _this.upload)&&(identical(other.download, _this.download) || other.download == _this.download)&&(identical(other.start, _this.start) || other.start == _this.start)&&(identical(other.metadata, _this.metadata) || other.metadata == _this.metadata)&&const DeepCollectionEquality().equals(other.chains, _this.chains)&&(identical(other.rule, _this.rule) || other.rule == _this.rule)&&(identical(other.rulePayload, _this.rulePayload) || other.rulePayload == _this.rulePayload)&&(identical(other.downloadSpeed, _this.downloadSpeed) || other.downloadSpeed == _this.downloadSpeed)&&(identical(other.uploadSpeed, _this.uploadSpeed) || other.uploadSpeed == _this.uploadSpeed)&&(identical(other.closedAt, _this.closedAt) || other.closedAt == _this.closedAt)&&(identical(other.failure, _this.failure) || other.failure == _this.failure)&&(identical(other.timing, _this.timing) || other.timing == _this.timing)&&(identical(other.ruleIndex, _this.ruleIndex) || other.ruleIndex == _this.ruleIndex)&&const DeepCollectionEquality().equals(other.dnsQueries, _this.dnsQueries)&&(identical(other.end, _this.end) || other.end == _this.end));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as TrackerInfo;
@@ -2016,11 +2276,11 @@ return $default(_that.id,_that.upload,_that.download,_that.start,_that.metadata,
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _TrackerInfo implements TrackerInfo {
   const _TrackerInfo({required this.id, this.upload = 0, this.download = 0, required this.start, required this.metadata, required  List<String> chains, required this.rule, required this.rulePayload, this.downloadSpeed, this.uploadSpeed, this.closedAt, this.failure, this.timing, this.ruleIndex,  List<int> dnsQueries = const [], this.end}): _chains = chains,_dnsQueries = dnsQueries;
-  factory _TrackerInfo.fromJson(Map<String, dynamic> json) => _$TrackerInfoFromJson(json);
+  
 
 @override final  int id;
 @override@JsonKey() final  int upload;
@@ -2059,17 +2319,14 @@ class _TrackerInfo implements TrackerInfo {
 @pragma('vm:prefer-inline')
 _$TrackerInfoCopyWith<_TrackerInfo> get copyWith => __$TrackerInfoCopyWithImpl<_TrackerInfo>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$TrackerInfoToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is _TrackerInfo&&(identical(other.id, id) || other.id == id)&&(identical(other.upload, upload) || other.upload == upload)&&(identical(other.download, download) || other.download == download)&&(identical(other.start, start) || other.start == start)&&(identical(other.metadata, metadata) || other.metadata == metadata)&&const DeepCollectionEquality().equals(other.chains, _chains)&&(identical(other.rule, rule) || other.rule == rule)&&(identical(other.rulePayload, rulePayload) || other.rulePayload == rulePayload)&&(identical(other.downloadSpeed, downloadSpeed) || other.downloadSpeed == downloadSpeed)&&(identical(other.uploadSpeed, uploadSpeed) || other.uploadSpeed == uploadSpeed)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt)&&(identical(other.failure, failure) || other.failure == failure)&&(identical(other.timing, timing) || other.timing == timing)&&(identical(other.ruleIndex, ruleIndex) || other.ruleIndex == ruleIndex)&&const DeepCollectionEquality().equals(other.dnsQueries, _dnsQueries)&&(identical(other.end, end) || other.end == end));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
     return Object.hash(runtimeType,id,upload,download,start,metadata,const DeepCollectionEquality().hash(_chains),rule,rulePayload,downloadSpeed,uploadSpeed,closedAt,failure,timing,ruleIndex,const DeepCollectionEquality().hash(_dnsQueries),end);
@@ -2175,19 +2432,16 @@ $ConnectionEndCopyWith<$Res>? get end {
 }
 }
 
-
 /// @nodoc
 mixin _$Log {
 
-@JsonKey(name: 'LogLevel') LogLevel get logLevel;@JsonKey(name: 'Payload') String get payload;@JsonKey(fromJson: _logDateTime) String get dateTime;
+ LogLevel get logLevel; String get payload; DateTime get dateTime;
 /// Create a copy of Log
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $LogCopyWith<Log> get copyWith => _$LogCopyWithImpl<Log>(this as Log, _$identity);
 
-  /// Serializes this Log to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
@@ -2196,7 +2450,7 @@ bool operator ==(Object other) {
   return identical(this, other) || (other.runtimeType == runtimeType&&other is Log&&(identical(other.logLevel, _this.logLevel) || other.logLevel == _this.logLevel)&&(identical(other.payload, _this.payload) || other.payload == _this.payload)&&(identical(other.dateTime, _this.dateTime) || other.dateTime == _this.dateTime));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as Log;
@@ -2217,7 +2471,7 @@ abstract mixin class $LogCopyWith<$Res>  {
   factory $LogCopyWith(Log value, $Res Function(Log) _then) = _$LogCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'LogLevel') LogLevel logLevel,@JsonKey(name: 'Payload') String payload,@JsonKey(fromJson: _logDateTime) String dateTime
+ LogLevel logLevel, String payload, DateTime dateTime
 });
 
 
@@ -2239,7 +2493,7 @@ class _$LogCopyWithImpl<$Res>
 logLevel: null == logLevel ? _self.logLevel : logLevel // ignore: cast_nullable_to_non_nullable
 as LogLevel,payload: null == payload ? _self.payload : payload // ignore: cast_nullable_to_non_nullable
 as String,dateTime: null == dateTime ? _self.dateTime : dateTime // ignore: cast_nullable_to_non_nullable
-as String,
+as DateTime,
   ));
 }
 
@@ -2324,7 +2578,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'LogLevel')  LogLevel logLevel, @JsonKey(name: 'Payload')  String payload, @JsonKey(fromJson: _logDateTime)  String dateTime)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( LogLevel logLevel,  String payload,  DateTime dateTime)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Log() when $default != null:
 return $default(_that.logLevel,_that.payload,_that.dateTime);case _:
@@ -2345,7 +2599,7 @@ return $default(_that.logLevel,_that.payload,_that.dateTime);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'LogLevel')  LogLevel logLevel, @JsonKey(name: 'Payload')  String payload, @JsonKey(fromJson: _logDateTime)  String dateTime)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( LogLevel logLevel,  String payload,  DateTime dateTime)  $default,) {final _that = this;
 switch (_that) {
 case _Log():
 return $default(_that.logLevel,_that.payload,_that.dateTime);case _:
@@ -2365,7 +2619,7 @@ return $default(_that.logLevel,_that.payload,_that.dateTime);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'LogLevel')  LogLevel logLevel, @JsonKey(name: 'Payload')  String payload, @JsonKey(fromJson: _logDateTime)  String dateTime)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( LogLevel logLevel,  String payload,  DateTime dateTime)?  $default,) {final _that = this;
 switch (_that) {
 case _Log() when $default != null:
 return $default(_that.logLevel,_that.payload,_that.dateTime);case _:
@@ -2377,15 +2631,15 @@ return $default(_that.logLevel,_that.payload,_that.dateTime);case _:
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _Log implements Log {
-  const _Log({@JsonKey(name: 'LogLevel') this.logLevel = LogLevel.info, @JsonKey(name: 'Payload') this.payload = '', @JsonKey(fromJson: _logDateTime) required this.dateTime});
-  factory _Log.fromJson(Map<String, dynamic> json) => _$LogFromJson(json);
+  const _Log({this.logLevel = LogLevel.info, this.payload = '', required this.dateTime});
+  
 
-@override@JsonKey(name: 'LogLevel') final  LogLevel logLevel;
-@override@JsonKey(name: 'Payload') final  String payload;
-@override@JsonKey(fromJson: _logDateTime) final  String dateTime;
+@override@JsonKey() final  LogLevel logLevel;
+@override@JsonKey() final  String payload;
+@override final  DateTime dateTime;
 
 /// Create a copy of Log
 /// with the given fields replaced by the non-null parameter values.
@@ -2393,17 +2647,14 @@ class _Log implements Log {
 @pragma('vm:prefer-inline')
 _$LogCopyWith<_Log> get copyWith => __$LogCopyWithImpl<_Log>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$LogToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is _Log&&(identical(other.logLevel, logLevel) || other.logLevel == logLevel)&&(identical(other.payload, payload) || other.payload == payload)&&(identical(other.dateTime, dateTime) || other.dateTime == dateTime));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
     return Object.hash(runtimeType,logLevel,payload,dateTime);
@@ -2422,7 +2673,7 @@ abstract mixin class _$LogCopyWith<$Res> implements $LogCopyWith<$Res> {
   factory _$LogCopyWith(_Log value, $Res Function(_Log) _then) = __$LogCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'LogLevel') LogLevel logLevel,@JsonKey(name: 'Payload') String payload,@JsonKey(fromJson: _logDateTime) String dateTime
+ LogLevel logLevel, String payload, DateTime dateTime
 });
 
 
@@ -2444,321 +2695,42 @@ class __$LogCopyWithImpl<$Res>
 logLevel: null == logLevel ? _self.logLevel : logLevel // ignore: cast_nullable_to_non_nullable
 as LogLevel,payload: null == payload ? _self.payload : payload // ignore: cast_nullable_to_non_nullable
 as String,dateTime: null == dateTime ? _self.dateTime : dateTime // ignore: cast_nullable_to_non_nullable
-as String,
+as DateTime,
   ));
 }
 
 
 }
-
-/// @nodoc
-mixin _$LogsState {
-
- List<Log> get logs; String get query; bool get autoScrollToEnd;
-/// Create a copy of LogsState
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$LogsStateCopyWith<LogsState> get copyWith => _$LogsStateCopyWithImpl<LogsState>(this as LogsState, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  final _this = this as LogsState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LogsState&&const DeepCollectionEquality().equals(other.logs, _this.logs)&&(identical(other.query, _this.query) || other.query == _this.query)&&(identical(other.autoScrollToEnd, _this.autoScrollToEnd) || other.autoScrollToEnd == _this.autoScrollToEnd));
-}
-
-
-@override
-int get hashCode {
-  final _this = this as LogsState;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.logs),_this.query,_this.autoScrollToEnd);
-}
-
-@override
-String toString() {
-  final _this = this as LogsState;
-  return 'LogsState(logs: ${_this.logs}, query: ${_this.query}, autoScrollToEnd: ${_this.autoScrollToEnd})';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $LogsStateCopyWith<$Res>  {
-  factory $LogsStateCopyWith(LogsState value, $Res Function(LogsState) _then) = _$LogsStateCopyWithImpl;
-@useResult
-$Res call({
- List<Log> logs, String query, bool autoScrollToEnd
-});
-
-
-
-
-}
-/// @nodoc
-class _$LogsStateCopyWithImpl<$Res>
-    implements $LogsStateCopyWith<$Res> {
-  _$LogsStateCopyWithImpl(this._self, this._then);
-
-  final LogsState _self;
-  final $Res Function(LogsState) _then;
-
-/// Create a copy of LogsState
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? logs = null,Object? query = null,Object? autoScrollToEnd = null,}) {
-  return _then(LogsState(
-logs: null == logs ? _self.logs : logs // ignore: cast_nullable_to_non_nullable
-as List<Log>,query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
-as String,autoScrollToEnd: null == autoScrollToEnd ? _self.autoScrollToEnd : autoScrollToEnd // ignore: cast_nullable_to_non_nullable
-as bool,
-  ));
-}
-
-}
-
-
-/// Adds pattern-matching-related methods to [LogsState].
-extension LogsStatePatterns on LogsState {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _LogsState value)?  $default,{required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case _LogsState() when $default != null:
-return $default(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _LogsState value)  $default,){
-final _that = this;
-switch (_that) {
-case _LogsState():
-return $default(_that);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _LogsState value)?  $default,){
-final _that = this;
-switch (_that) {
-case _LogsState() when $default != null:
-return $default(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<Log> logs,  String query,  bool autoScrollToEnd)?  $default,{required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case _LogsState() when $default != null:
-return $default(_that.logs,_that.query,_that.autoScrollToEnd);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<Log> logs,  String query,  bool autoScrollToEnd)  $default,) {final _that = this;
-switch (_that) {
-case _LogsState():
-return $default(_that.logs,_that.query,_that.autoScrollToEnd);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<Log> logs,  String query,  bool autoScrollToEnd)?  $default,) {final _that = this;
-switch (_that) {
-case _LogsState() when $default != null:
-return $default(_that.logs,_that.query,_that.autoScrollToEnd);case _:
-  return null;
-
-}
-}
-
-}
-
-/// @nodoc
-
-
-class _LogsState implements LogsState {
-  const _LogsState({ List<Log> logs = const [], this.query = '', this.autoScrollToEnd = true}): _logs = logs;
-  
-
- final  List<Log> _logs;
-@override@JsonKey() List<Log> get logs {
-  if (_logs is EqualUnmodifiableListView) return _logs;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_logs);
-}
-
-@override@JsonKey() final  String query;
-@override@JsonKey() final  bool autoScrollToEnd;
-
-/// Create a copy of LogsState
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$LogsStateCopyWith<_LogsState> get copyWith => __$LogsStateCopyWithImpl<_LogsState>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LogsState&&const DeepCollectionEquality().equals(other.logs, _logs)&&(identical(other.query, query) || other.query == query)&&(identical(other.autoScrollToEnd, autoScrollToEnd) || other.autoScrollToEnd == autoScrollToEnd));
-}
-
-
-@override
-int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_logs),query,autoScrollToEnd);
-}
-
-@override
-String toString() {
-    return 'LogsState(logs: $logs, query: $query, autoScrollToEnd: $autoScrollToEnd)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$LogsStateCopyWith<$Res> implements $LogsStateCopyWith<$Res> {
-  factory _$LogsStateCopyWith(_LogsState value, $Res Function(_LogsState) _then) = __$LogsStateCopyWithImpl;
-@override @useResult
-$Res call({
- List<Log> logs, String query, bool autoScrollToEnd
-});
-
-
-
-
-}
-/// @nodoc
-class __$LogsStateCopyWithImpl<$Res>
-    implements _$LogsStateCopyWith<$Res> {
-  __$LogsStateCopyWithImpl(this._self, this._then);
-
-  final _LogsState _self;
-  final $Res Function(_LogsState) _then;
-
-/// Create a copy of LogsState
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? logs = null,Object? query = null,Object? autoScrollToEnd = null,}) {
-  return _then(_LogsState(
-logs: null == logs ? _self._logs : logs // ignore: cast_nullable_to_non_nullable
-as List<Log>,query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
-as String,autoScrollToEnd: null == autoScrollToEnd ? _self.autoScrollToEnd : autoScrollToEnd // ignore: cast_nullable_to_non_nullable
-as bool,
-  ));
-}
-
-
-}
-
 
 /// @nodoc
 mixin _$DnsQuery {
 
- int? get id; String get domain; String get type;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) DnsQueryInitiator? get initiator; String get upstream; bool get cached; List<String> get answers; String get rcode; String get error; int get delay; DateTime get time;
+ int? get id; String get domain; String get type; DnsQueryInitiator? get initiator; String get upstream; bool get cached; List<String> get answers; String get rcode; String get error; bool get timedOut; int get delay; DateTime get time;
 /// Create a copy of DnsQuery
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $DnsQueryCopyWith<DnsQuery> get copyWith => _$DnsQueryCopyWithImpl<DnsQuery>(this as DnsQuery, _$identity);
 
-  /// Serializes this DnsQuery to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
 bool operator ==(Object other) {
   final _this = this as DnsQuery;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DnsQuery&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.domain, _this.domain) || other.domain == _this.domain)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.initiator, _this.initiator) || other.initiator == _this.initiator)&&(identical(other.upstream, _this.upstream) || other.upstream == _this.upstream)&&(identical(other.cached, _this.cached) || other.cached == _this.cached)&&const DeepCollectionEquality().equals(other.answers, _this.answers)&&(identical(other.rcode, _this.rcode) || other.rcode == _this.rcode)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.delay, _this.delay) || other.delay == _this.delay)&&(identical(other.time, _this.time) || other.time == _this.time));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DnsQuery&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.domain, _this.domain) || other.domain == _this.domain)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.initiator, _this.initiator) || other.initiator == _this.initiator)&&(identical(other.upstream, _this.upstream) || other.upstream == _this.upstream)&&(identical(other.cached, _this.cached) || other.cached == _this.cached)&&const DeepCollectionEquality().equals(other.answers, _this.answers)&&(identical(other.rcode, _this.rcode) || other.rcode == _this.rcode)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.timedOut, _this.timedOut) || other.timedOut == _this.timedOut)&&(identical(other.delay, _this.delay) || other.delay == _this.delay)&&(identical(other.time, _this.time) || other.time == _this.time));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as DnsQuery;
-  return Object.hash(runtimeType,_this.id,_this.domain,_this.type,_this.initiator,_this.upstream,_this.cached,const DeepCollectionEquality().hash(_this.answers),_this.rcode,_this.error,_this.delay,_this.time);
+  return Object.hash(runtimeType,_this.id,_this.domain,_this.type,_this.initiator,_this.upstream,_this.cached,const DeepCollectionEquality().hash(_this.answers),_this.rcode,_this.error,_this.timedOut,_this.delay,_this.time);
 }
 
 @override
 String toString() {
   final _this = this as DnsQuery;
-  return 'DnsQuery(id: ${_this.id}, domain: ${_this.domain}, type: ${_this.type}, initiator: ${_this.initiator}, upstream: ${_this.upstream}, cached: ${_this.cached}, answers: ${_this.answers}, rcode: ${_this.rcode}, error: ${_this.error}, delay: ${_this.delay}, time: ${_this.time})';
+  return 'DnsQuery(id: ${_this.id}, domain: ${_this.domain}, type: ${_this.type}, initiator: ${_this.initiator}, upstream: ${_this.upstream}, cached: ${_this.cached}, answers: ${_this.answers}, rcode: ${_this.rcode}, error: ${_this.error}, timedOut: ${_this.timedOut}, delay: ${_this.delay}, time: ${_this.time})';
 }
 
 
@@ -2769,7 +2741,7 @@ abstract mixin class $DnsQueryCopyWith<$Res>  {
   factory $DnsQueryCopyWith(DnsQuery value, $Res Function(DnsQuery) _then) = _$DnsQueryCopyWithImpl;
 @useResult
 $Res call({
- int? id, String domain, String type,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) DnsQueryInitiator? initiator, String upstream, bool cached, List<String> answers, String rcode, String error, int delay, DateTime time
+ int? id, String domain, String type, DnsQueryInitiator? initiator, String upstream, bool cached, List<String> answers, String rcode, String error, bool timedOut, int delay, DateTime time
 });
 
 
@@ -2786,7 +2758,7 @@ class _$DnsQueryCopyWithImpl<$Res>
 
 /// Create a copy of DnsQuery
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? domain = null,Object? type = null,Object? initiator = freezed,Object? upstream = null,Object? cached = null,Object? answers = null,Object? rcode = null,Object? error = null,Object? delay = null,Object? time = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? domain = null,Object? type = null,Object? initiator = freezed,Object? upstream = null,Object? cached = null,Object? answers = null,Object? rcode = null,Object? error = null,Object? timedOut = null,Object? delay = null,Object? time = null,}) {
   return _then(DnsQuery(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,domain: null == domain ? _self.domain : domain // ignore: cast_nullable_to_non_nullable
@@ -2797,7 +2769,8 @@ as String,cached: null == cached ? _self.cached : cached // ignore: cast_nullabl
 as bool,answers: null == answers ? _self.answers : answers // ignore: cast_nullable_to_non_nullable
 as List<String>,rcode: null == rcode ? _self.rcode : rcode // ignore: cast_nullable_to_non_nullable
 as String,error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as String,delay: null == delay ? _self.delay : delay // ignore: cast_nullable_to_non_nullable
+as String,timedOut: null == timedOut ? _self.timedOut : timedOut // ignore: cast_nullable_to_non_nullable
+as bool,delay: null == delay ? _self.delay : delay // ignore: cast_nullable_to_non_nullable
 as int,time: null == time ? _self.time : time // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));
@@ -2884,10 +2857,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? id,  String domain,  String type, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  DnsQueryInitiator? initiator,  String upstream,  bool cached,  List<String> answers,  String rcode,  String error,  int delay,  DateTime time)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? id,  String domain,  String type,  DnsQueryInitiator? initiator,  String upstream,  bool cached,  List<String> answers,  String rcode,  String error,  bool timedOut,  int delay,  DateTime time)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DnsQuery() when $default != null:
-return $default(_that.id,_that.domain,_that.type,_that.initiator,_that.upstream,_that.cached,_that.answers,_that.rcode,_that.error,_that.delay,_that.time);case _:
+return $default(_that.id,_that.domain,_that.type,_that.initiator,_that.upstream,_that.cached,_that.answers,_that.rcode,_that.error,_that.timedOut,_that.delay,_that.time);case _:
   return orElse();
 
 }
@@ -2905,10 +2878,10 @@ return $default(_that.id,_that.domain,_that.type,_that.initiator,_that.upstream,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? id,  String domain,  String type, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  DnsQueryInitiator? initiator,  String upstream,  bool cached,  List<String> answers,  String rcode,  String error,  int delay,  DateTime time)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? id,  String domain,  String type,  DnsQueryInitiator? initiator,  String upstream,  bool cached,  List<String> answers,  String rcode,  String error,  bool timedOut,  int delay,  DateTime time)  $default,) {final _that = this;
 switch (_that) {
 case _DnsQuery():
-return $default(_that.id,_that.domain,_that.type,_that.initiator,_that.upstream,_that.cached,_that.answers,_that.rcode,_that.error,_that.delay,_that.time);case _:
+return $default(_that.id,_that.domain,_that.type,_that.initiator,_that.upstream,_that.cached,_that.answers,_that.rcode,_that.error,_that.timedOut,_that.delay,_that.time);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2925,10 +2898,10 @@ return $default(_that.id,_that.domain,_that.type,_that.initiator,_that.upstream,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? id,  String domain,  String type, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  DnsQueryInitiator? initiator,  String upstream,  bool cached,  List<String> answers,  String rcode,  String error,  int delay,  DateTime time)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? id,  String domain,  String type,  DnsQueryInitiator? initiator,  String upstream,  bool cached,  List<String> answers,  String rcode,  String error,  bool timedOut,  int delay,  DateTime time)?  $default,) {final _that = this;
 switch (_that) {
 case _DnsQuery() when $default != null:
-return $default(_that.id,_that.domain,_that.type,_that.initiator,_that.upstream,_that.cached,_that.answers,_that.rcode,_that.error,_that.delay,_that.time);case _:
+return $default(_that.id,_that.domain,_that.type,_that.initiator,_that.upstream,_that.cached,_that.answers,_that.rcode,_that.error,_that.timedOut,_that.delay,_that.time);case _:
   return null;
 
 }
@@ -2937,16 +2910,16 @@ return $default(_that.id,_that.domain,_that.type,_that.initiator,_that.upstream,
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _DnsQuery implements DnsQuery {
-  const _DnsQuery({this.id, required this.domain, required this.type, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.initiator, this.upstream = '', this.cached = false,  List<String> answers = const [], this.rcode = '', this.error = '', this.delay = 0, required this.time}): _answers = answers;
-  factory _DnsQuery.fromJson(Map<String, dynamic> json) => _$DnsQueryFromJson(json);
+  const _DnsQuery({this.id, required this.domain, required this.type, this.initiator, this.upstream = '', this.cached = false,  List<String> answers = const [], this.rcode = '', this.error = '', this.timedOut = false, this.delay = 0, required this.time}): _answers = answers;
+  
 
 @override final  int? id;
 @override final  String domain;
 @override final  String type;
-@override@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  DnsQueryInitiator? initiator;
+@override final  DnsQueryInitiator? initiator;
 @override@JsonKey() final  String upstream;
 @override@JsonKey() final  bool cached;
  final  List<String> _answers;
@@ -2958,6 +2931,7 @@ class _DnsQuery implements DnsQuery {
 
 @override@JsonKey() final  String rcode;
 @override@JsonKey() final  String error;
+@override@JsonKey() final  bool timedOut;
 @override@JsonKey() final  int delay;
 @override final  DateTime time;
 
@@ -2967,25 +2941,22 @@ class _DnsQuery implements DnsQuery {
 @pragma('vm:prefer-inline')
 _$DnsQueryCopyWith<_DnsQuery> get copyWith => __$DnsQueryCopyWithImpl<_DnsQuery>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$DnsQueryToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DnsQuery&&(identical(other.id, id) || other.id == id)&&(identical(other.domain, domain) || other.domain == domain)&&(identical(other.type, type) || other.type == type)&&(identical(other.initiator, initiator) || other.initiator == initiator)&&(identical(other.upstream, upstream) || other.upstream == upstream)&&(identical(other.cached, cached) || other.cached == cached)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.rcode, rcode) || other.rcode == rcode)&&(identical(other.error, error) || other.error == error)&&(identical(other.delay, delay) || other.delay == delay)&&(identical(other.time, time) || other.time == time));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DnsQuery&&(identical(other.id, id) || other.id == id)&&(identical(other.domain, domain) || other.domain == domain)&&(identical(other.type, type) || other.type == type)&&(identical(other.initiator, initiator) || other.initiator == initiator)&&(identical(other.upstream, upstream) || other.upstream == upstream)&&(identical(other.cached, cached) || other.cached == cached)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.rcode, rcode) || other.rcode == rcode)&&(identical(other.error, error) || other.error == error)&&(identical(other.timedOut, timedOut) || other.timedOut == timedOut)&&(identical(other.delay, delay) || other.delay == delay)&&(identical(other.time, time) || other.time == time));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,domain,type,initiator,upstream,cached,const DeepCollectionEquality().hash(_answers),rcode,error,delay,time);
+    return Object.hash(runtimeType,id,domain,type,initiator,upstream,cached,const DeepCollectionEquality().hash(_answers),rcode,error,timedOut,delay,time);
 }
 
 @override
 String toString() {
-    return 'DnsQuery(id: $id, domain: $domain, type: $type, initiator: $initiator, upstream: $upstream, cached: $cached, answers: $answers, rcode: $rcode, error: $error, delay: $delay, time: $time)';
+    return 'DnsQuery(id: $id, domain: $domain, type: $type, initiator: $initiator, upstream: $upstream, cached: $cached, answers: $answers, rcode: $rcode, error: $error, timedOut: $timedOut, delay: $delay, time: $time)';
 }
 
 
@@ -2996,7 +2967,7 @@ abstract mixin class _$DnsQueryCopyWith<$Res> implements $DnsQueryCopyWith<$Res>
   factory _$DnsQueryCopyWith(_DnsQuery value, $Res Function(_DnsQuery) _then) = __$DnsQueryCopyWithImpl;
 @override @useResult
 $Res call({
- int? id, String domain, String type,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) DnsQueryInitiator? initiator, String upstream, bool cached, List<String> answers, String rcode, String error, int delay, DateTime time
+ int? id, String domain, String type, DnsQueryInitiator? initiator, String upstream, bool cached, List<String> answers, String rcode, String error, bool timedOut, int delay, DateTime time
 });
 
 
@@ -3013,7 +2984,7 @@ class __$DnsQueryCopyWithImpl<$Res>
 
 /// Create a copy of DnsQuery
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? domain = null,Object? type = null,Object? initiator = freezed,Object? upstream = null,Object? cached = null,Object? answers = null,Object? rcode = null,Object? error = null,Object? delay = null,Object? time = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? domain = null,Object? type = null,Object? initiator = freezed,Object? upstream = null,Object? cached = null,Object? answers = null,Object? rcode = null,Object? error = null,Object? timedOut = null,Object? delay = null,Object? time = null,}) {
   return _then(_DnsQuery(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,domain: null == domain ? _self.domain : domain // ignore: cast_nullable_to_non_nullable
@@ -3024,7 +2995,8 @@ as String,cached: null == cached ? _self.cached : cached // ignore: cast_nullabl
 as bool,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
 as List<String>,rcode: null == rcode ? _self.rcode : rcode // ignore: cast_nullable_to_non_nullable
 as String,error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as String,delay: null == delay ? _self.delay : delay // ignore: cast_nullable_to_non_nullable
+as String,timedOut: null == timedOut ? _self.timedOut : timedOut // ignore: cast_nullable_to_non_nullable
+as bool,delay: null == delay ? _self.delay : delay // ignore: cast_nullable_to_non_nullable
 as int,time: null == time ? _self.time : time // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));
@@ -3037,7 +3009,7 @@ as DateTime,
 /// @nodoc
 mixin _$DAVProps {
 
- String get uri; String get user;@JsonKey(fromJson: _decodeDavPassword, toJson: _encodeDavPassword) String get password; String get fileName;
+ String get uri; String get user; String get password; String get fileName;
 /// Create a copy of DAVProps
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3075,7 +3047,7 @@ abstract mixin class $DAVPropsCopyWith<$Res>  {
   factory $DAVPropsCopyWith(DAVProps value, $Res Function(DAVProps) _then) = _$DAVPropsCopyWithImpl;
 @useResult
 $Res call({
- String uri, String user,@JsonKey(fromJson: _decodeDavPassword, toJson: _encodeDavPassword) String password, String fileName
+ String uri, String user, String password, String fileName
 });
 
 
@@ -3183,7 +3155,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String uri,  String user, @JsonKey(fromJson: _decodeDavPassword, toJson: _encodeDavPassword)  String password,  String fileName)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String uri,  String user,  String password,  String fileName)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DAVProps() when $default != null:
 return $default(_that.uri,_that.user,_that.password,_that.fileName);case _:
@@ -3204,7 +3176,7 @@ return $default(_that.uri,_that.user,_that.password,_that.fileName);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String uri,  String user, @JsonKey(fromJson: _decodeDavPassword, toJson: _encodeDavPassword)  String password,  String fileName)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String uri,  String user,  String password,  String fileName)  $default,) {final _that = this;
 switch (_that) {
 case _DAVProps():
 return $default(_that.uri,_that.user,_that.password,_that.fileName);case _:
@@ -3224,7 +3196,7 @@ return $default(_that.uri,_that.user,_that.password,_that.fileName);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String uri,  String user, @JsonKey(fromJson: _decodeDavPassword, toJson: _encodeDavPassword)  String password,  String fileName)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String uri,  String user,  String password,  String fileName)?  $default,) {final _that = this;
 switch (_that) {
 case _DAVProps() when $default != null:
 return $default(_that.uri,_that.user,_that.password,_that.fileName);case _:
@@ -3239,12 +3211,12 @@ return $default(_that.uri,_that.user,_that.password,_that.fileName);case _:
 @JsonSerializable()
 
 class _DAVProps implements DAVProps {
-  const _DAVProps({required this.uri, required this.user, @JsonKey(fromJson: _decodeDavPassword, toJson: _encodeDavPassword) this.password = '', this.fileName = defaultDavFileName});
+  const _DAVProps({required this.uri, required this.user, this.password = '', this.fileName = defaultDavFileName});
   factory _DAVProps.fromJson(Map<String, dynamic> json) => _$DAVPropsFromJson(json);
 
 @override final  String uri;
 @override final  String user;
-@override@JsonKey(fromJson: _decodeDavPassword, toJson: _encodeDavPassword) final  String password;
+@override@JsonKey() final  String password;
 @override@JsonKey() final  String fileName;
 
 /// Create a copy of DAVProps
@@ -3282,7 +3254,7 @@ abstract mixin class _$DAVPropsCopyWith<$Res> implements $DAVPropsCopyWith<$Res>
   factory _$DAVPropsCopyWith(_DAVProps value, $Res Function(_DAVProps) _then) = __$DAVPropsCopyWithImpl;
 @override @useResult
 $Res call({
- String uri, String user,@JsonKey(fromJson: _decodeDavPassword, toJson: _encodeDavPassword) String password, String fileName
+ String uri, String user, String password, String fileName
 });
 
 
@@ -3579,7 +3551,6 @@ as DateTime?,
 
 }
 
-
 /// @nodoc
 mixin _$Traffic {
 
@@ -3590,8 +3561,6 @@ mixin _$Traffic {
 @pragma('vm:prefer-inline')
 $TrafficCopyWith<Traffic> get copyWith => _$TrafficCopyWithImpl<Traffic>(this as Traffic, _$identity);
 
-  /// Serializes this Traffic to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
@@ -3600,7 +3569,7 @@ bool operator ==(Object other) {
   return identical(this, other) || (other.runtimeType == runtimeType&&other is Traffic&&(identical(other.up, _this.up) || other.up == _this.up)&&(identical(other.down, _this.down) || other.down == _this.down));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as Traffic;
@@ -3780,11 +3749,11 @@ return $default(_that.up,_that.down);case _:
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _Traffic implements Traffic {
   const _Traffic({this.up = 0, this.down = 0});
-  factory _Traffic.fromJson(Map<String, dynamic> json) => _$TrafficFromJson(json);
+  
 
 @override@JsonKey() final  num up;
 @override@JsonKey() final  num down;
@@ -3795,17 +3764,14 @@ class _Traffic implements Traffic {
 @pragma('vm:prefer-inline')
 _$TrafficCopyWith<_Traffic> get copyWith => __$TrafficCopyWithImpl<_Traffic>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$TrafficToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is _Traffic&&(identical(other.up, up) || other.up == up)&&(identical(other.down, down) || other.down == down));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
     return Object.hash(runtimeType,up,down);
@@ -4119,19 +4085,16 @@ as String,
 
 }
 
-
 /// @nodoc
 mixin _$Group {
 
-@JsonKey(fromJson: GroupType.parse) GroupType get type; List<Proxy> get all; String? get now; bool? get hidden; String? get testUrl; String get icon; String get name;
+ GroupType get type; List<Proxy> get all; String? get now; bool? get hidden; String? get testUrl; String get icon; String get name;
 /// Create a copy of Group
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $GroupCopyWith<Group> get copyWith => _$GroupCopyWithImpl<Group>(this as Group, _$identity);
 
-  /// Serializes this Group to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
@@ -4140,7 +4103,7 @@ bool operator ==(Object other) {
   return identical(this, other) || (other.runtimeType == runtimeType&&other is Group&&(identical(other.type, _this.type) || other.type == _this.type)&&const DeepCollectionEquality().equals(other.all, _this.all)&&(identical(other.now, _this.now) || other.now == _this.now)&&(identical(other.hidden, _this.hidden) || other.hidden == _this.hidden)&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.icon, _this.icon) || other.icon == _this.icon)&&(identical(other.name, _this.name) || other.name == _this.name));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
   final _this = this as Group;
@@ -4161,7 +4124,7 @@ abstract mixin class $GroupCopyWith<$Res>  {
   factory $GroupCopyWith(Group value, $Res Function(Group) _then) = _$GroupCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(fromJson: GroupType.parse) GroupType type, List<Proxy> all, String? now, bool? hidden, String? testUrl, String icon, String name
+ GroupType type, List<Proxy> all, String? now, bool? hidden, String? testUrl, String icon, String name
 });
 
 
@@ -4272,7 +4235,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(fromJson: GroupType.parse)  GroupType type,  List<Proxy> all,  String? now,  bool? hidden,  String? testUrl,  String icon,  String name)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GroupType type,  List<Proxy> all,  String? now,  bool? hidden,  String? testUrl,  String icon,  String name)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Group() when $default != null:
 return $default(_that.type,_that.all,_that.now,_that.hidden,_that.testUrl,_that.icon,_that.name);case _:
@@ -4293,7 +4256,7 @@ return $default(_that.type,_that.all,_that.now,_that.hidden,_that.testUrl,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(fromJson: GroupType.parse)  GroupType type,  List<Proxy> all,  String? now,  bool? hidden,  String? testUrl,  String icon,  String name)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GroupType type,  List<Proxy> all,  String? now,  bool? hidden,  String? testUrl,  String icon,  String name)  $default,) {final _that = this;
 switch (_that) {
 case _Group():
 return $default(_that.type,_that.all,_that.now,_that.hidden,_that.testUrl,_that.icon,_that.name);case _:
@@ -4313,7 +4276,7 @@ return $default(_that.type,_that.all,_that.now,_that.hidden,_that.testUrl,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(fromJson: GroupType.parse)  GroupType type,  List<Proxy> all,  String? now,  bool? hidden,  String? testUrl,  String icon,  String name)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GroupType type,  List<Proxy> all,  String? now,  bool? hidden,  String? testUrl,  String icon,  String name)?  $default,) {final _that = this;
 switch (_that) {
 case _Group() when $default != null:
 return $default(_that.type,_that.all,_that.now,_that.hidden,_that.testUrl,_that.icon,_that.name);case _:
@@ -4325,13 +4288,13 @@ return $default(_that.type,_that.all,_that.now,_that.hidden,_that.testUrl,_that.
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _Group implements Group {
-  const _Group({@JsonKey(fromJson: GroupType.parse) required this.type,  List<Proxy> all = const [], this.now, this.hidden, this.testUrl, this.icon = '', required this.name}): _all = all;
-  factory _Group.fromJson(Map<String, dynamic> json) => _$GroupFromJson(json);
+  const _Group({required this.type,  List<Proxy> all = const [], this.now, this.hidden, this.testUrl, this.icon = '', required this.name}): _all = all;
+  
 
-@override@JsonKey(fromJson: GroupType.parse) final  GroupType type;
+@override final  GroupType type;
  final  List<Proxy> _all;
 @override@JsonKey() List<Proxy> get all {
   if (_all is EqualUnmodifiableListView) return _all;
@@ -4351,17 +4314,14 @@ class _Group implements Group {
 @pragma('vm:prefer-inline')
 _$GroupCopyWith<_Group> get copyWith => __$GroupCopyWithImpl<_Group>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$GroupToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is _Group&&(identical(other.type, type) || other.type == type)&&const DeepCollectionEquality().equals(other.all, _all)&&(identical(other.now, now) || other.now == now)&&(identical(other.hidden, hidden) || other.hidden == hidden)&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.icon, icon) || other.icon == icon)&&(identical(other.name, name) || other.name == name));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode {
     return Object.hash(runtimeType,type,const DeepCollectionEquality().hash(_all),now,hidden,testUrl,icon,name);
@@ -4380,7 +4340,7 @@ abstract mixin class _$GroupCopyWith<$Res> implements $GroupCopyWith<$Res> {
   factory _$GroupCopyWith(_Group value, $Res Function(_Group) _then) = __$GroupCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(fromJson: GroupType.parse) GroupType type, List<Proxy> all, String? now, bool? hidden, String? testUrl, String icon, String name
+ GroupType type, List<Proxy> all, String? now, bool? hidden, String? testUrl, String icon, String name
 });
 
 
@@ -4406,273 +4366,6 @@ as String?,hidden: freezed == hidden ? _self.hidden : hidden // ignore: cast_nul
 as bool?,testUrl: freezed == testUrl ? _self.testUrl : testUrl // ignore: cast_nullable_to_non_nullable
 as String?,icon: null == icon ? _self.icon : icon // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,
-  ));
-}
-
-
-}
-
-/// @nodoc
-mixin _$IpInfo {
-
- String get ip; String get countryCode;
-/// Create a copy of IpInfo
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$IpInfoCopyWith<IpInfo> get copyWith => _$IpInfoCopyWithImpl<IpInfo>(this as IpInfo, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  final _this = this as IpInfo;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is IpInfo&&(identical(other.ip, _this.ip) || other.ip == _this.ip)&&(identical(other.countryCode, _this.countryCode) || other.countryCode == _this.countryCode));
-}
-
-
-@override
-int get hashCode {
-  final _this = this as IpInfo;
-  return Object.hash(runtimeType,_this.ip,_this.countryCode);
-}
-
-@override
-String toString() {
-  final _this = this as IpInfo;
-  return 'IpInfo(ip: ${_this.ip}, countryCode: ${_this.countryCode})';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $IpInfoCopyWith<$Res>  {
-  factory $IpInfoCopyWith(IpInfo value, $Res Function(IpInfo) _then) = _$IpInfoCopyWithImpl;
-@useResult
-$Res call({
- String ip, String countryCode
-});
-
-
-
-
-}
-/// @nodoc
-class _$IpInfoCopyWithImpl<$Res>
-    implements $IpInfoCopyWith<$Res> {
-  _$IpInfoCopyWithImpl(this._self, this._then);
-
-  final IpInfo _self;
-  final $Res Function(IpInfo) _then;
-
-/// Create a copy of IpInfo
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? ip = null,Object? countryCode = null,}) {
-  return _then(IpInfo(
-ip: null == ip ? _self.ip : ip // ignore: cast_nullable_to_non_nullable
-as String,countryCode: null == countryCode ? _self.countryCode : countryCode // ignore: cast_nullable_to_non_nullable
-as String,
-  ));
-}
-
-}
-
-
-/// Adds pattern-matching-related methods to [IpInfo].
-extension IpInfoPatterns on IpInfo {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _IpInfo value)?  $default,{required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case _IpInfo() when $default != null:
-return $default(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _IpInfo value)  $default,){
-final _that = this;
-switch (_that) {
-case _IpInfo():
-return $default(_that);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _IpInfo value)?  $default,){
-final _that = this;
-switch (_that) {
-case _IpInfo() when $default != null:
-return $default(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String ip,  String countryCode)?  $default,{required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case _IpInfo() when $default != null:
-return $default(_that.ip,_that.countryCode);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String ip,  String countryCode)  $default,) {final _that = this;
-switch (_that) {
-case _IpInfo():
-return $default(_that.ip,_that.countryCode);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String ip,  String countryCode)?  $default,) {final _that = this;
-switch (_that) {
-case _IpInfo() when $default != null:
-return $default(_that.ip,_that.countryCode);case _:
-  return null;
-
-}
-}
-
-}
-
-/// @nodoc
-
-
-class _IpInfo implements IpInfo {
-  const _IpInfo({required this.ip, required this.countryCode});
-  
-
-@override final  String ip;
-@override final  String countryCode;
-
-/// Create a copy of IpInfo
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$IpInfoCopyWith<_IpInfo> get copyWith => __$IpInfoCopyWithImpl<_IpInfo>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _IpInfo&&(identical(other.ip, ip) || other.ip == ip)&&(identical(other.countryCode, countryCode) || other.countryCode == countryCode));
-}
-
-
-@override
-int get hashCode {
-    return Object.hash(runtimeType,ip,countryCode);
-}
-
-@override
-String toString() {
-    return 'IpInfo(ip: $ip, countryCode: $countryCode)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$IpInfoCopyWith<$Res> implements $IpInfoCopyWith<$Res> {
-  factory _$IpInfoCopyWith(_IpInfo value, $Res Function(_IpInfo) _then) = __$IpInfoCopyWithImpl;
-@override @useResult
-$Res call({
- String ip, String countryCode
-});
-
-
-
-
-}
-/// @nodoc
-class __$IpInfoCopyWithImpl<$Res>
-    implements _$IpInfoCopyWith<$Res> {
-  __$IpInfoCopyWithImpl(this._self, this._then);
-
-  final _IpInfo _self;
-  final $Res Function(_IpInfo) _then;
-
-/// Create a copy of IpInfo
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? ip = null,Object? countryCode = null,}) {
-  return _then(_IpInfo(
-ip: null == ip ? _self.ip : ip // ignore: cast_nullable_to_non_nullable
-as String,countryCode: null == countryCode ? _self.countryCode : countryCode // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -4956,546 +4649,6 @@ action: null == action ? _self.action : action // ignore: cast_nullable_to_non_n
 as HotAction,key: freezed == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
 as int?,modifiers: null == modifiers ? _self._modifiers : modifiers // ignore: cast_nullable_to_non_nullable
 as Set<KeyboardModifier>,
-  ));
-}
-
-
-}
-
-/// @nodoc
-mixin _$Field {
-
- String get label; String get value; Validator? get validator;
-/// Create a copy of Field
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$FieldCopyWith<Field> get copyWith => _$FieldCopyWithImpl<Field>(this as Field, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  final _this = this as Field;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Field&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.value, _this.value) || other.value == _this.value)&&(identical(other.validator, _this.validator) || other.validator == _this.validator));
-}
-
-
-@override
-int get hashCode {
-  final _this = this as Field;
-  return Object.hash(runtimeType,_this.label,_this.value,_this.validator);
-}
-
-@override
-String toString() {
-  final _this = this as Field;
-  return 'Field(label: ${_this.label}, value: ${_this.value}, validator: ${_this.validator})';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $FieldCopyWith<$Res>  {
-  factory $FieldCopyWith(Field value, $Res Function(Field) _then) = _$FieldCopyWithImpl;
-@useResult
-$Res call({
- String label, String value, Validator? validator
-});
-
-
-
-
-}
-/// @nodoc
-class _$FieldCopyWithImpl<$Res>
-    implements $FieldCopyWith<$Res> {
-  _$FieldCopyWithImpl(this._self, this._then);
-
-  final Field _self;
-  final $Res Function(Field) _then;
-
-/// Create a copy of Field
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? label = null,Object? value = null,Object? validator = freezed,}) {
-  return _then(Field(
-label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
-as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
-as String,validator: freezed == validator ? _self.validator : validator // ignore: cast_nullable_to_non_nullable
-as Validator?,
-  ));
-}
-
-}
-
-
-/// Adds pattern-matching-related methods to [Field].
-extension FieldPatterns on Field {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _Field value)?  $default,{required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case _Field() when $default != null:
-return $default(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _Field value)  $default,){
-final _that = this;
-switch (_that) {
-case _Field():
-return $default(_that);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _Field value)?  $default,){
-final _that = this;
-switch (_that) {
-case _Field() when $default != null:
-return $default(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String label,  String value,  Validator? validator)?  $default,{required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case _Field() when $default != null:
-return $default(_that.label,_that.value,_that.validator);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String label,  String value,  Validator? validator)  $default,) {final _that = this;
-switch (_that) {
-case _Field():
-return $default(_that.label,_that.value,_that.validator);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String label,  String value,  Validator? validator)?  $default,) {final _that = this;
-switch (_that) {
-case _Field() when $default != null:
-return $default(_that.label,_that.value,_that.validator);case _:
-  return null;
-
-}
-}
-
-}
-
-/// @nodoc
-
-
-class _Field implements Field {
-  const _Field({required this.label, required this.value, this.validator});
-  
-
-@override final  String label;
-@override final  String value;
-@override final  Validator? validator;
-
-/// Create a copy of Field
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$FieldCopyWith<_Field> get copyWith => __$FieldCopyWithImpl<_Field>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Field&&(identical(other.label, label) || other.label == label)&&(identical(other.value, value) || other.value == value)&&(identical(other.validator, validator) || other.validator == validator));
-}
-
-
-@override
-int get hashCode {
-    return Object.hash(runtimeType,label,value,validator);
-}
-
-@override
-String toString() {
-    return 'Field(label: $label, value: $value, validator: $validator)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$FieldCopyWith<$Res> implements $FieldCopyWith<$Res> {
-  factory _$FieldCopyWith(_Field value, $Res Function(_Field) _then) = __$FieldCopyWithImpl;
-@override @useResult
-$Res call({
- String label, String value, Validator? validator
-});
-
-
-
-
-}
-/// @nodoc
-class __$FieldCopyWithImpl<$Res>
-    implements _$FieldCopyWith<$Res> {
-  __$FieldCopyWithImpl(this._self, this._then);
-
-  final _Field _self;
-  final $Res Function(_Field) _then;
-
-/// Create a copy of Field
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? label = null,Object? value = null,Object? validator = freezed,}) {
-  return _then(_Field(
-label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
-as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
-as String,validator: freezed == validator ? _self.validator : validator // ignore: cast_nullable_to_non_nullable
-as Validator?,
-  ));
-}
-
-
-}
-
-/// @nodoc
-mixin _$Result<T> {
-
- T? get data; ResultType get type; String get message;
-/// Create a copy of Result
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$ResultCopyWith<T, Result<T>> get copyWith => _$ResultCopyWithImpl<T, Result<T>>(this as Result<T>, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  final _this = this as Result<T>;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Result<T>&&const DeepCollectionEquality().equals(other.data, _this.data)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.message, _this.message) || other.message == _this.message));
-}
-
-
-@override
-int get hashCode {
-  final _this = this as Result<T>;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.data),_this.type,_this.message);
-}
-
-@override
-String toString() {
-  final _this = this as Result<T>;
-  return 'Result<$T>(data: ${_this.data}, type: ${_this.type}, message: ${_this.message})';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $ResultCopyWith<T,$Res>  {
-  factory $ResultCopyWith(Result<T> value, $Res Function(Result<T>) _then) = _$ResultCopyWithImpl;
-@useResult
-$Res call({
- T? data, ResultType type, String message
-});
-
-
-
-
-}
-/// @nodoc
-class _$ResultCopyWithImpl<T,$Res>
-    implements $ResultCopyWith<T, $Res> {
-  _$ResultCopyWithImpl(this._self, this._then);
-
-  final Result<T> _self;
-  final $Res Function(Result<T>) _then;
-
-/// Create a copy of Result
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? data = freezed,Object? type = null,Object? message = null,}) {
-  return _then(Result(
-data: freezed == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
-as T?,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
-as ResultType,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String,
-  ));
-}
-
-}
-
-
-/// Adds pattern-matching-related methods to [Result].
-extension ResultPatterns<T> on Result<T> {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _Result<T> value)?  $default,{required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case _Result() when $default != null:
-return $default(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _Result<T> value)  $default,){
-final _that = this;
-switch (_that) {
-case _Result():
-return $default(_that);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _Result<T> value)?  $default,){
-final _that = this;
-switch (_that) {
-case _Result() when $default != null:
-return $default(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( T? data,  ResultType type,  String message)?  $default,{required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case _Result() when $default != null:
-return $default(_that.data,_that.type,_that.message);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( T? data,  ResultType type,  String message)  $default,) {final _that = this;
-switch (_that) {
-case _Result():
-return $default(_that.data,_that.type,_that.message);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( T? data,  ResultType type,  String message)?  $default,) {final _that = this;
-switch (_that) {
-case _Result() when $default != null:
-return $default(_that.data,_that.type,_that.message);case _:
-  return null;
-
-}
-}
-
-}
-
-/// @nodoc
-
-
-class _Result<T> implements Result<T> {
-  const _Result({required this.data, required this.type, required this.message});
-  
-
-@override final  T? data;
-@override final  ResultType type;
-@override final  String message;
-
-/// Create a copy of Result
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$ResultCopyWith<T, _Result<T>> get copyWith => __$ResultCopyWithImpl<T, _Result<T>>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Result<T>&&const DeepCollectionEquality().equals(other.data, data)&&(identical(other.type, type) || other.type == type)&&(identical(other.message, message) || other.message == message));
-}
-
-
-@override
-int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(data),type,message);
-}
-
-@override
-String toString() {
-    return 'Result<$T>(data: $data, type: $type, message: $message)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$ResultCopyWith<T,$Res> implements $ResultCopyWith<T, $Res> {
-  factory _$ResultCopyWith(_Result<T> value, $Res Function(_Result<T>) _then) = __$ResultCopyWithImpl;
-@override @useResult
-$Res call({
- T? data, ResultType type, String message
-});
-
-
-
-
-}
-/// @nodoc
-class __$ResultCopyWithImpl<T,$Res>
-    implements _$ResultCopyWith<T, $Res> {
-  __$ResultCopyWithImpl(this._self, this._then);
-
-  final _Result<T> _self;
-  final $Res Function(_Result<T>) _then;
-
-/// Create a copy of Result
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? data = freezed,Object? type = null,Object? message = null,}) {
-  return _then(_Result<T>(
-data: freezed == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
-as T?,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
-as ResultType,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String,
   ));
 }
 
@@ -5787,7 +4940,11 @@ as int?,
 /// @nodoc
 mixin _$MitmModule {
 
- int get id; String get name; String get description; String? get url; bool get enabled; int? get order; Map<String, String> get arguments; Map<String, String> get resources; String? get system;/// Its scripts FlClash runs, which turning it on asks about first.
+ int get id; String get name; String get description; String? get url;/// A key of `mitmModuleUserAgents` or a User-Agent of the user's own, for
+/// its downloads; null leaves it to the link's extension.
+ String? get userAgent;/// The URL or data URI its text names: empty for none, null while the text
+/// has not been read for one.
+ String? get icon; bool get enabled; int? get order; Map<String, String> get arguments; Map<String, String> get resources; String? get system;/// Its scripts FlClash runs, which turning it on asks about first.
  int get scripts;/// Network changes, skipped verification or limited clients, which
 /// turning it on also asks about.
  bool get asksConsent;/// The user's answer to what turning it on asks about: once agreed, its
@@ -5806,20 +4963,20 @@ $MitmModuleCopyWith<MitmModule> get copyWith => _$MitmModuleCopyWithImpl<MitmMod
 @override
 bool operator ==(Object other) {
   final _this = this as MitmModule;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MitmModule&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.order, _this.order) || other.order == _this.order)&&const DeepCollectionEquality().equals(other.arguments, _this.arguments)&&const DeepCollectionEquality().equals(other.resources, _this.resources)&&(identical(other.system, _this.system) || other.system == _this.system)&&(identical(other.scripts, _this.scripts) || other.scripts == _this.scripts)&&(identical(other.asksConsent, _this.asksConsent) || other.asksConsent == _this.asksConsent)&&(identical(other.accepted, _this.accepted) || other.accepted == _this.accepted)&&(identical(other.lastUpdateTime, _this.lastUpdateTime) || other.lastUpdateTime == _this.lastUpdateTime));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MitmModule&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.userAgent, _this.userAgent) || other.userAgent == _this.userAgent)&&(identical(other.icon, _this.icon) || other.icon == _this.icon)&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.order, _this.order) || other.order == _this.order)&&const DeepCollectionEquality().equals(other.arguments, _this.arguments)&&const DeepCollectionEquality().equals(other.resources, _this.resources)&&(identical(other.system, _this.system) || other.system == _this.system)&&(identical(other.scripts, _this.scripts) || other.scripts == _this.scripts)&&(identical(other.asksConsent, _this.asksConsent) || other.asksConsent == _this.asksConsent)&&(identical(other.accepted, _this.accepted) || other.accepted == _this.accepted)&&(identical(other.lastUpdateTime, _this.lastUpdateTime) || other.lastUpdateTime == _this.lastUpdateTime));
 }
 
 
 @override
 int get hashCode {
   final _this = this as MitmModule;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.description,_this.url,_this.enabled,_this.order,const DeepCollectionEquality().hash(_this.arguments),const DeepCollectionEquality().hash(_this.resources),_this.system,_this.scripts,_this.asksConsent,_this.accepted,_this.lastUpdateTime);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.description,_this.url,_this.userAgent,_this.icon,_this.enabled,_this.order,const DeepCollectionEquality().hash(_this.arguments),const DeepCollectionEquality().hash(_this.resources),_this.system,_this.scripts,_this.asksConsent,_this.accepted,_this.lastUpdateTime);
 }
 
 @override
 String toString() {
   final _this = this as MitmModule;
-  return 'MitmModule(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, url: ${_this.url}, enabled: ${_this.enabled}, order: ${_this.order}, arguments: ${_this.arguments}, resources: ${_this.resources}, system: ${_this.system}, scripts: ${_this.scripts}, asksConsent: ${_this.asksConsent}, accepted: ${_this.accepted}, lastUpdateTime: ${_this.lastUpdateTime})';
+  return 'MitmModule(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, url: ${_this.url}, userAgent: ${_this.userAgent}, icon: ${_this.icon}, enabled: ${_this.enabled}, order: ${_this.order}, arguments: ${_this.arguments}, resources: ${_this.resources}, system: ${_this.system}, scripts: ${_this.scripts}, asksConsent: ${_this.asksConsent}, accepted: ${_this.accepted}, lastUpdateTime: ${_this.lastUpdateTime})';
 }
 
 
@@ -5830,7 +4987,7 @@ abstract mixin class $MitmModuleCopyWith<$Res>  {
   factory $MitmModuleCopyWith(MitmModule value, $Res Function(MitmModule) _then) = _$MitmModuleCopyWithImpl;
 @useResult
 $Res call({
- int id, String name, String description, String? url, bool enabled, int? order, Map<String, String> arguments, Map<String, String> resources, String? system, int scripts, bool asksConsent, bool? accepted, DateTime lastUpdateTime
+ int id, String name, String description, String? url, String? userAgent, String? icon, bool enabled, int? order, Map<String, String> arguments, Map<String, String> resources, String? system, int scripts, bool asksConsent, bool? accepted, DateTime lastUpdateTime
 });
 
 
@@ -5847,12 +5004,14 @@ class _$MitmModuleCopyWithImpl<$Res>
 
 /// Create a copy of MitmModule
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? url = freezed,Object? enabled = null,Object? order = freezed,Object? arguments = null,Object? resources = null,Object? system = freezed,Object? scripts = null,Object? asksConsent = null,Object? accepted = freezed,Object? lastUpdateTime = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? url = freezed,Object? userAgent = freezed,Object? icon = freezed,Object? enabled = null,Object? order = freezed,Object? arguments = null,Object? resources = null,Object? system = freezed,Object? scripts = null,Object? asksConsent = null,Object? accepted = freezed,Object? lastUpdateTime = null,}) {
   return _then(MitmModule(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: null == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String,url: freezed == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
+as String?,userAgent: freezed == userAgent ? _self.userAgent : userAgent // ignore: cast_nullable_to_non_nullable
+as String?,icon: freezed == icon ? _self.icon : icon // ignore: cast_nullable_to_non_nullable
 as String?,enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,order: freezed == order ? _self.order : order // ignore: cast_nullable_to_non_nullable
 as int?,arguments: null == arguments ? _self.arguments : arguments // ignore: cast_nullable_to_non_nullable
@@ -5947,10 +5106,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name,  String description,  String? url,  bool enabled,  int? order,  Map<String, String> arguments,  Map<String, String> resources,  String? system,  int scripts,  bool asksConsent,  bool? accepted,  DateTime lastUpdateTime)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name,  String description,  String? url,  String? userAgent,  String? icon,  bool enabled,  int? order,  Map<String, String> arguments,  Map<String, String> resources,  String? system,  int scripts,  bool asksConsent,  bool? accepted,  DateTime lastUpdateTime)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MitmModule() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.url,_that.enabled,_that.order,_that.arguments,_that.resources,_that.system,_that.scripts,_that.asksConsent,_that.accepted,_that.lastUpdateTime);case _:
+return $default(_that.id,_that.name,_that.description,_that.url,_that.userAgent,_that.icon,_that.enabled,_that.order,_that.arguments,_that.resources,_that.system,_that.scripts,_that.asksConsent,_that.accepted,_that.lastUpdateTime);case _:
   return orElse();
 
 }
@@ -5968,10 +5127,10 @@ return $default(_that.id,_that.name,_that.description,_that.url,_that.enabled,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name,  String description,  String? url,  bool enabled,  int? order,  Map<String, String> arguments,  Map<String, String> resources,  String? system,  int scripts,  bool asksConsent,  bool? accepted,  DateTime lastUpdateTime)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name,  String description,  String? url,  String? userAgent,  String? icon,  bool enabled,  int? order,  Map<String, String> arguments,  Map<String, String> resources,  String? system,  int scripts,  bool asksConsent,  bool? accepted,  DateTime lastUpdateTime)  $default,) {final _that = this;
 switch (_that) {
 case _MitmModule():
-return $default(_that.id,_that.name,_that.description,_that.url,_that.enabled,_that.order,_that.arguments,_that.resources,_that.system,_that.scripts,_that.asksConsent,_that.accepted,_that.lastUpdateTime);case _:
+return $default(_that.id,_that.name,_that.description,_that.url,_that.userAgent,_that.icon,_that.enabled,_that.order,_that.arguments,_that.resources,_that.system,_that.scripts,_that.asksConsent,_that.accepted,_that.lastUpdateTime);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -5988,10 +5147,10 @@ return $default(_that.id,_that.name,_that.description,_that.url,_that.enabled,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name,  String description,  String? url,  bool enabled,  int? order,  Map<String, String> arguments,  Map<String, String> resources,  String? system,  int scripts,  bool asksConsent,  bool? accepted,  DateTime lastUpdateTime)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name,  String description,  String? url,  String? userAgent,  String? icon,  bool enabled,  int? order,  Map<String, String> arguments,  Map<String, String> resources,  String? system,  int scripts,  bool asksConsent,  bool? accepted,  DateTime lastUpdateTime)?  $default,) {final _that = this;
 switch (_that) {
 case _MitmModule() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.url,_that.enabled,_that.order,_that.arguments,_that.resources,_that.system,_that.scripts,_that.asksConsent,_that.accepted,_that.lastUpdateTime);case _:
+return $default(_that.id,_that.name,_that.description,_that.url,_that.userAgent,_that.icon,_that.enabled,_that.order,_that.arguments,_that.resources,_that.system,_that.scripts,_that.asksConsent,_that.accepted,_that.lastUpdateTime);case _:
   return null;
 
 }
@@ -6003,13 +5162,19 @@ return $default(_that.id,_that.name,_that.description,_that.url,_that.enabled,_t
 
 
 class _MitmModule implements MitmModule {
-  const _MitmModule({required this.id, required this.name, this.description = '', this.url, this.enabled = true, this.order,  Map<String, String> arguments = const {},  Map<String, String> resources = const {}, this.system, this.scripts = 0, this.asksConsent = false, this.accepted, required this.lastUpdateTime}): _arguments = arguments,_resources = resources;
+  const _MitmModule({required this.id, required this.name, this.description = '', this.url, this.userAgent, this.icon, this.enabled = true, this.order,  Map<String, String> arguments = const {},  Map<String, String> resources = const {}, this.system, this.scripts = 0, this.asksConsent = false, this.accepted, required this.lastUpdateTime}): _arguments = arguments,_resources = resources;
   
 
 @override final  int id;
 @override final  String name;
 @override@JsonKey() final  String description;
 @override final  String? url;
+/// A key of `mitmModuleUserAgents` or a User-Agent of the user's own, for
+/// its downloads; null leaves it to the link's extension.
+@override final  String? userAgent;
+/// The URL or data URI its text names: empty for none, null while the text
+/// has not been read for one.
+@override final  String? icon;
 @override@JsonKey() final  bool enabled;
 @override final  int? order;
  final  Map<String, String> _arguments;
@@ -6049,18 +5214,18 @@ _$MitmModuleCopyWith<_MitmModule> get copyWith => __$MitmModuleCopyWithImpl<_Mit
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MitmModule&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.url, url) || other.url == url)&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.order, order) || other.order == order)&&const DeepCollectionEquality().equals(other.arguments, _arguments)&&const DeepCollectionEquality().equals(other.resources, _resources)&&(identical(other.system, system) || other.system == system)&&(identical(other.scripts, scripts) || other.scripts == scripts)&&(identical(other.asksConsent, asksConsent) || other.asksConsent == asksConsent)&&(identical(other.accepted, accepted) || other.accepted == accepted)&&(identical(other.lastUpdateTime, lastUpdateTime) || other.lastUpdateTime == lastUpdateTime));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MitmModule&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.url, url) || other.url == url)&&(identical(other.userAgent, userAgent) || other.userAgent == userAgent)&&(identical(other.icon, icon) || other.icon == icon)&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.order, order) || other.order == order)&&const DeepCollectionEquality().equals(other.arguments, _arguments)&&const DeepCollectionEquality().equals(other.resources, _resources)&&(identical(other.system, system) || other.system == system)&&(identical(other.scripts, scripts) || other.scripts == scripts)&&(identical(other.asksConsent, asksConsent) || other.asksConsent == asksConsent)&&(identical(other.accepted, accepted) || other.accepted == accepted)&&(identical(other.lastUpdateTime, lastUpdateTime) || other.lastUpdateTime == lastUpdateTime));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,description,url,enabled,order,const DeepCollectionEquality().hash(_arguments),const DeepCollectionEquality().hash(_resources),system,scripts,asksConsent,accepted,lastUpdateTime);
+    return Object.hash(runtimeType,id,name,description,url,userAgent,icon,enabled,order,const DeepCollectionEquality().hash(_arguments),const DeepCollectionEquality().hash(_resources),system,scripts,asksConsent,accepted,lastUpdateTime);
 }
 
 @override
 String toString() {
-    return 'MitmModule(id: $id, name: $name, description: $description, url: $url, enabled: $enabled, order: $order, arguments: $arguments, resources: $resources, system: $system, scripts: $scripts, asksConsent: $asksConsent, accepted: $accepted, lastUpdateTime: $lastUpdateTime)';
+    return 'MitmModule(id: $id, name: $name, description: $description, url: $url, userAgent: $userAgent, icon: $icon, enabled: $enabled, order: $order, arguments: $arguments, resources: $resources, system: $system, scripts: $scripts, asksConsent: $asksConsent, accepted: $accepted, lastUpdateTime: $lastUpdateTime)';
 }
 
 
@@ -6071,7 +5236,7 @@ abstract mixin class _$MitmModuleCopyWith<$Res> implements $MitmModuleCopyWith<$
   factory _$MitmModuleCopyWith(_MitmModule value, $Res Function(_MitmModule) _then) = __$MitmModuleCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String name, String description, String? url, bool enabled, int? order, Map<String, String> arguments, Map<String, String> resources, String? system, int scripts, bool asksConsent, bool? accepted, DateTime lastUpdateTime
+ int id, String name, String description, String? url, String? userAgent, String? icon, bool enabled, int? order, Map<String, String> arguments, Map<String, String> resources, String? system, int scripts, bool asksConsent, bool? accepted, DateTime lastUpdateTime
 });
 
 
@@ -6088,12 +5253,14 @@ class __$MitmModuleCopyWithImpl<$Res>
 
 /// Create a copy of MitmModule
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? url = freezed,Object? enabled = null,Object? order = freezed,Object? arguments = null,Object? resources = null,Object? system = freezed,Object? scripts = null,Object? asksConsent = null,Object? accepted = freezed,Object? lastUpdateTime = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? url = freezed,Object? userAgent = freezed,Object? icon = freezed,Object? enabled = null,Object? order = freezed,Object? arguments = null,Object? resources = null,Object? system = freezed,Object? scripts = null,Object? asksConsent = null,Object? accepted = freezed,Object? lastUpdateTime = null,}) {
   return _then(_MitmModule(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: null == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String,url: freezed == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
+as String?,userAgent: freezed == userAgent ? _self.userAgent : userAgent // ignore: cast_nullable_to_non_nullable
+as String?,icon: freezed == icon ? _self.icon : icon // ignore: cast_nullable_to_non_nullable
 as String?,enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,order: freezed == order ? _self.order : order // ignore: cast_nullable_to_non_nullable
 as int?,arguments: null == arguments ? _self._arguments : arguments // ignore: cast_nullable_to_non_nullable

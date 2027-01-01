@@ -67,11 +67,12 @@ class _MemoryDetailSheetState extends ConsumerState<MemoryDetailSheet>
       if (_stale) setState(() => _stale = false);
       if (released) {
         final memory = reading.sample;
+        final total = memory.total;
         final comparable =
             before != null &&
             (widget.coreInProcess ||
                 (before.coreTotal == null) == (memory.coreTotal == null));
-        final drop = comparable ? before.total - memory.total : 0;
+        final drop = comparable && total != null ? before.total - total : 0;
         final l = context.appLocalizations;
         dialogs.showBanner(
           drop > 0 ? l.memoryReleasedSize(drop.traffic.show) : l.memoryReleased,
@@ -143,6 +144,7 @@ class _MemoryDetailSheetState extends ConsumerState<MemoryDetailSheet>
                 ? null
                 : _memoryParts(context, snapshot, status),
           ),
+          const SizedBox(height: listSectionGap),
           ...switch (status) {
             CoreStatus.connected =>
               _MemoryRows(context, ref, diagnostics).build(
@@ -244,21 +246,15 @@ typedef _Budget = ({int used, int limit});
 
 const _pendingValue = '—';
 
-String? _size(int? bytes) {
-  if (bytes == null) {
-    return null;
-  }
-  final value = bytes.traffic;
-  return '${value.value} ${value.unit}';
-}
+String? _size(int? bytes) => bytes == null ? null : dashboardTraffic(bytes);
 
 String _byteBudget(_Budget pair) {
   final used = pair.used.traffic;
   final limit = pair.limit.traffic;
   final amount = used.unit == limit.unit || pair.used == 0
       ? used.value
-      : '${used.value} ${used.unit}';
-  return '$amount / ${limit.value} ${limit.unit}';
+      : dashboardTraffic(pair.used);
+  return '$amount / ${dashboardTraffic(pair.limit)}';
 }
 
 class _MemoryRows {
@@ -271,8 +267,10 @@ class _MemoryRows {
       _stats = diagnostics?.stats ?? const CoreMemoryStats(),
       _pending = _placeholders(ref, diagnostics);
 
-  static ({String? engine, String? mitm, String? config, String? go})
-  _placeholders(WidgetRef ref, _Diagnostics? diagnostics) {
+  static ({String? engine, String? mitm, String? config}) _placeholders(
+    WidgetRef ref,
+    _Diagnostics? diagnostics,
+  ) {
     if (diagnostics != null) {
       final summary = diagnostics.view == StatsView.summary;
       final stats = diagnostics.stats;
@@ -280,33 +278,23 @@ class _MemoryRows {
         engine: summary && stats.sharedIdleBytes != null ? _pendingValue : null,
         config: summary && stats.mainTableBytes != null ? _pendingValue : null,
         mitm: summary && stats.captureBytes != null ? _pendingValue : null,
-        go: null,
       );
     }
-    final applied = switch (globalState.appliedConfig) {
-      AppliedRunning(:final built) => built.inputs.$2,
-      _ => null,
-    };
+    final summary = ref.read(runStateProvider).applied.summary;
     final mitm =
-        applied?.patchConfig.mitm.enable ??
-        ref.read(patchClashConfigProvider).mitm.enable;
-    final go =
-        applied?.tailscale.enable ?? ref.read(tailscaleSettingProvider).enable;
+        summary?.mitm ?? ref.read(patchClashConfigProvider).mitm.enable;
     return (
       engine: _pendingValue,
       config: _pendingValue,
       mitm: mitm ? _pendingValue : null,
-      go: go ? _pendingValue : null,
     );
   }
-
-  late final _go = _size(_stats.goBytes) ?? _pending.go;
 
   final AppLocalizations _l;
   final NumberFormat _format;
   final TextStyle _style;
   final CoreMemoryStats _stats;
-  final ({String? engine, String? mitm, String? config, String? go}) _pending;
+  final ({String? engine, String? mitm, String? config}) _pending;
 
   String? _count(int? n) => n == null ? null : _format.format(n);
 
@@ -365,7 +353,6 @@ class _MemoryRows {
               _pending.config,
           AppGlyphs.rules,
         ),
-        ?_row(l.memoryTailscale, _go, AppGlyphs.link),
         ?_row(
           l.memoryBuffers,
           _size(stats.sharedIdleBytes) ?? _pending.engine,
@@ -380,7 +367,6 @@ class _MemoryRows {
     final stats = _stats;
     final network = stats.connections;
     return [
-      if (_go != null) ListFooter(text: l.memoryGoNote),
       ..._section(l.memoryScriptNetwork, [
         ?_row(l.memoryJsSlots, _budget(stats.quickJsSlots) ?? _pending.mitm),
         ?_row(l.memoryJqSlots, _budget(stats.jqSlots) ?? _pending.mitm),
@@ -427,13 +413,12 @@ class _MemoryRows {
     final groups = _groups();
     final diagnostics = _diagnostics();
     return [
-      if (groups.isNotEmpty) const SizedBox(height: listSectionGap),
       for (final (i, g) in groups.indexed) ...[
         if (i > 0) const SizedBox(height: infoSectionSpacing),
         generateGroup(g),
       ],
       if (diagnostics.isNotEmpty) ...[
-        const SizedBox(height: listSectionGap),
+        if (groups.isNotEmpty) const SizedBox(height: listSectionGap),
         generateGroup([
           ListItem(
             leading: const GlyphIcon(AppGlyphs.cpu),

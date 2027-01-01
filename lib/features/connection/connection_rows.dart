@@ -276,14 +276,13 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<int> {
     }
   }
 
-  /// Brings the list up to [log] after a time hidden, the rows whose details
-  /// changed taking them a few a frame rather than all in the first.
-  void catchUp(ConnectionLog log) {
+  /// Has the rows whose details the coming [update] changes take them a few a
+  /// frame rather than all in the first.
+  void staggerDetails() {
     _staggersDetails = true;
     SchedulerBinding.instance.addPostFrameCallback(
       (_) => _staggersDetails = false,
     );
-    update(log);
   }
 
   void _open(ConnectionLog log, int id, {required bool placing}) {

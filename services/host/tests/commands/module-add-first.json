@@ -1,0 +1,92 @@
+{
+ "calls": [
+  {
+   "method": "modules.create",
+   "params": {
+    "row": {
+     "id": 73,
+     "name": "New",
+     "description": "",
+     "url": null,
+     "user_agent": null,
+     "icon": null,
+     "arguments": {},
+     "resources": {
+      "a/b.bin": "given.bin",
+      "https://modules.example/b.js": "fetched.js"
+     },
+     "system": null,
+     "last_update_time": 1750000000
+    },
+    "read": {
+     "scripts": 0,
+     "asks_consent": false
+    },
+    "first": true
+   }
+  }
+ ],
+ "after": {
+  "mitm_modules": [
+   {
+    "id": 71,
+    "name": "Remote",
+    "description": "",
+    "url": "https://modules.example/a.module",
+    "enabled": 0,
+    "order": 1,
+    "arguments": {
+     "key": "value"
+    },
+    "resources": {},
+    "system": null,
+    "scripts": 1,
+    "asks_consent": 0,
+    "accepted": null,
+    "last_update_time": 1750000000,
+    "user_agent": null,
+    "icon": null
+   },
+   {
+    "id": 72,
+    "name": "Local",
+    "description": "",
+    "url": null,
+    "enabled": 1,
+    "order": 2,
+    "arguments": {},
+    "resources": {
+     "a/b.bin": "given.bin",
+     "https://modules.example/b.js": "fetched.js"
+    },
+    "system": null,
+    "scripts": 0,
+    "asks_consent": 0,
+    "accepted": null,
+    "last_update_time": 1750000000,
+    "user_agent": null,
+    "icon": null
+   },
+   {
+    "id": 73,
+    "name": "New",
+    "description": "",
+    "url": null,
+    "enabled": 1,
+    "order": 0,
+    "arguments": {},
+    "resources": {
+     "a/b.bin": "given.bin",
+     "https://modules.example/b.js": "fetched.js"
+    },
+    "system": null,
+    "scripts": 0,
+    "asks_consent": 0,
+    "accepted": null,
+    "last_update_time": 1750000000,
+    "user_agent": null,
+    "icon": null
+   }
+  ]
+ }
+}

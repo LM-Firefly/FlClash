@@ -1,0 +1,50 @@
+{
+  "files": [
+    {
+      "tag": "v0.9.5",
+      "sums": "FlClash-0.9.5-SHA256SUMS",
+      "assets": [
+        ["android", "arm", "FlClash-0.9.5-android-armv7.apk"],
+        ["android", "aarch64", "FlClash-0.9.5-android-arm64.apk"],
+        ["android", "x86_64", "FlClash-0.9.5-android-amd64.apk"],
+        ["windows", "aarch64", "FlClash-0.9.5-windows-arm64-setup.exe"],
+        ["macos", "aarch64", "FlClash-0.9.5-macos-arm64.dmg"],
+        ["windows", "x86_64", "FlClash-0.9.5-windows-amd64-setup.exe"],
+        ["macos", "x86_64", "FlClash-0.9.5-macos-amd64.dmg"]
+      ]
+    },
+    {
+      "tag": "v0.9.6-pre.3+2",
+      "sums": "FlClash-0.9.6-pre.3.2-SHA256SUMS",
+      "assets": [
+        ["android", "arm", "FlClash-0.9.6-pre.3.2-android-armv7.apk"],
+        ["android", "aarch64", "FlClash-0.9.6-pre.3.2-android-arm64.apk"],
+        ["android", "x86_64", "FlClash-0.9.6-pre.3.2-android-amd64.apk"],
+        ["windows", "aarch64", "FlClash-0.9.6-pre.3.2-windows-arm64-setup.exe"],
+        ["macos", "aarch64", "FlClash-0.9.6-pre.3.2-macos-arm64.dmg"],
+        ["windows", "x86_64", "FlClash-0.9.6-pre.3.2-windows-amd64-setup.exe"],
+        ["macos", "x86_64", "FlClash-0.9.6-pre.3.2-macos-amd64.dmg"]
+      ]
+    }
+  ],
+  "unnamed": ["nightly", "v1.3.0-beta-1", "v1.2", ""],
+  "ascending": [
+    "v0.8.90",
+    "v0.9.0-pre.1",
+    "v0.9.0-pre.2",
+    "v0.9.0-pre.2+1",
+    "v0.9.0-pre.2+10",
+    "v0.9.0-pre.10",
+    "v0.9.0-pre.18446744073709551616",
+    "v0.9.0-pre.beta",
+    "v0.9.0-pre.beta.1",
+    "v0.9.0-rs.1",
+    "v0.9.0",
+    "v0.9.0+1",
+    "v0.10.0",
+    "v1.0.0"
+  ],
+  "published": ["v0.9.5", "v0.9.6-pre.3", "v0.9.6-pre.3+2"],
+  "unpublished": ["v0.9.5+1", "v0.9.5-rs.3", "v0.9.5-pre", "v0.9.5-pre.x", "v0.9.5-pre.1.2"],
+  "unparsed": ["nightly", "v1.2", "1.2.3.4", "v1.2.3-", "v1.2.3+x", ""]
+}

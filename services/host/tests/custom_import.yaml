@@ -1,0 +1,70 @@
+proxy-providers:
+  One:
+    type: http
+    url: https://a.example/one
+    interval: 86400
+    exclude-filter: (?i)expire
+    health-check: &check {enable: true, url: https://a.example/204, interval: 300}
+    override: {additional-prefix: '[One] '}
+  Two:
+    type: http
+    url: https://a.example/two
+    interval: 86400
+    exclude-filter: (?i)expire
+    health-check: *check
+    override: {additional-prefix: '[Two] '}
+  Three:
+    type: http
+    url: https://a.example/three
+    interval: 86400
+    exclude-filter: (?i)expire
+    health-check: *check
+    override: {additional-prefix: '[Three] '}
+  Four:
+    type: http
+    url: https://a.example/four
+    interval: 86400
+    exclude-filter: (?i)expire
+    health-check: *check
+    override: {additional-prefix: '[Four] '}
+proxies:
+  - {name: '[One] Local', type: ss, server: a.example, port: 8388, cipher: aes-128-gcm, password: p}
+  - {name: Spare, type: ss, server: b.example, port: 8388, cipher: aes-128-gcm, password: p}
+proxy-groups:
+  - {name: Pick, type: select, proxies: [One Auto, Two Auto, Three Auto, Four Auto]}
+  - {name: One Auto, type: url-test, include-all: true, filter: '^\[One\]'}
+  - {name: Two Auto, type: url-test, include-all: true, filter: '^\[Two\]'}
+  - {name: Three Auto, type: url-test, include-all: true, filter: '^\[Three\]'}
+  - {name: Four Auto, type: url-test, include-all: true, filter: '^\[Four\]'}
+  - name: Every
+    type: select
+    proxies: [DIRECT]
+    include-all-providers: true
+    use: [Elsewhere]
+    use-position: {One: 0}
+  - {name: Own, type: select, include-all-proxies: true, filter: Spare}
+rules:
+  - MATCH,Pick
+dns:
+  enable: true
+  listen: 127.0.0.1:1053
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter: ['+.lan', 'geosite:private']
+  default-nameserver: [223.5.5.5]
+  respect-rules: true
+  nameserver: ['https://dns.example/dns-query#One Auto', '1.1.1.1#Pick&h3=true']
+  proxy-server-nameserver: [223.5.5.5]
+  nameserver-policy:
+    '+.example.org': ['8.8.8.8#Two Auto', '8.8.4.4']
+    '+.example.net': '9.9.9.9#Two Auto'
+  fallback-filter: {geoip: true, geoip-code: CN, ipcidr: [240.0.0.0/4]}
+sniffer:
+  enable: true
+  parse-pure-ip: false
+  skip-domain: ['+.push.apple.com']
+  sniff:
+    TLS: {ports: [443, 8443]}
+    HTTP: {ports: [80, 8080-8880], override-destination: true}
+ntp: {enable: true, server: ntp.example.com, port: 1123, interval: 60}

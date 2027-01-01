@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Logo glyph: two bars and a dot on a 30° lattice, pitch 61.76, radius 23.16.
-     The Android notification drawables ic.xml and ic_service.xml carry the same geometry as fill paths. -->
+     The Android notification drawables ic.xml and ic_service.xml and FlClash.symbolset in ios/Widget carry the same
+     geometry as fill paths. -->
 <svg width="240" height="240" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
   <title>glyph</title>
   <defs>

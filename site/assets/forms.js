@@ -9,7 +9,9 @@
   const SIN = Float64Array.from({ length: SAMPLES }, (_, i) => Math.sin((i / SAMPLES) * TAU));
   const radiiCache = new Map();
 
+  // A name, or what `blendShape` made.
   function radiiOf(name) {
+    if (typeof name !== 'string') return name;
     let radii = radiiCache.get(name);
     if (radii) return radii;
     const points = [];
@@ -61,6 +63,11 @@
     }
   }
 
+  function blendShape(from, to, t) {
+    const b = radiiOf(to);
+    return radiiOf(from).map((r, i) => r + (b[i] - r) * t);
+  }
+
   function shapePath(from, to, t, at = {}) {
     const digits = (at.size ?? 1000) > 400 ? 1 : 2;
     const text = (...values) => values.map((value) => value.toFixed(digits)).join(' ');
@@ -75,5 +82,5 @@
     ctx.closePath();
   }
 
-  globalThis.FlClashForms = { shapePath, traceShape };
+  globalThis.FlClashForms = { shapePath, traceShape, blendShape };
 })();

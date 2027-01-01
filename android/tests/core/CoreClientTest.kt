@@ -23,6 +23,8 @@ private fun helloAnswer(maxMessage: Long = 64L * 1024 * 1024) =
         """"platform":{"os":"android","privileged":false,"capabilities":[]},""" +
         """"limits":{"maxMessage":$maxMessage,"maxBatchBytes":51200},"methods":["core.hello"],""" +
         """"features":{"mitm":true,"ech":false,"systemStack":false},"engine":{"state":"created"}}"""
+private const val CREATED =
+    """"error":{"code":-32000,"message":"core.init has not run","data":{"kind":"conflict","state":"created"}}"""
 private const val OPENED = """"result":{"sub":7,"snapshot":{}}"""
 
 private class FakeCore(
@@ -38,7 +40,6 @@ private class FakeCore(
 
     /** Runs on each message the client hands over; false fails its send. */
     var onSend: ((method: String) -> Boolean)? = null
-    val delivering: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
     private val receivers = ConcurrentHashMap<Long, FrameReceiver>()
 
     override fun open(receiver: FrameReceiver): Long {
@@ -83,12 +84,7 @@ private class FakeCore(
         json: String,
         session: Long = opened.toLong(),
     ) {
-        delivering.set(true)
-        try {
-            receivers.getValue(session).onFrame(json.toByteArray())
-        } finally {
-            delivering.set(false)
-        }
+        receivers.getValue(session).onFrame(json.toByteArray())
     }
 
     fun methods() = sent.map { it.get("method").asString }
@@ -180,7 +176,7 @@ class CoreClientTest {
 
         val error = assertThrows(CoreCallException::class.java) { CoreClient(core).call("a") }
 
-        assertEquals(CoreCallException.NOT_RUNNING, error.kind)
+        assertEquals("unavailable", error.kind)
         assertTrue(core.sent.isEmpty())
         assertTrue(core.closed.isEmpty())
     }
@@ -199,25 +195,6 @@ class CoreClientTest {
         assertTrue(error.cause is ExecutionException)
         assertTrue(core.closed.isEmpty())
         assertEquals(listOf("core.hello"), core.methods())
-    }
-
-    @Test
-    fun `a call for a Core that may not run passes where none is known to run and nowhere else`() {
-        val absent = FakeCore().apply { refuseOpen = true }
-        CoreClient(absent).callIfRunning("usage.stop")
-        assertTrue(absent.sent.isEmpty())
-
-        val failures =
-            listOf(
-                FakeCore().apply { openFailure = IllegalStateException("no reference to the receiver") },
-                FakeCore().apply { openFailure = RuntimeException("the core runs but opened no session") },
-                FakeCore().apply { hello = RESULT },
-                FakeCore().apply { onSend = { method -> method != "usage.stop" } },
-            )
-        failures.forEach { core ->
-            val error = assertThrows(CoreCallException::class.java) { CoreClient(core).callIfRunning("usage.stop") }
-            assertEquals("unavailable", error.kind)
-        }
     }
 
     @Test
@@ -254,28 +231,6 @@ class CoreClientTest {
     }
 
     @Test
-    fun `a quick setup checks the CA off the thread that delivers the Core's answers`() {
-        val core = FakeCore { method, _ -> if (method == "mitm.certificate") null else RESULT }
-        var checkedWhileDelivering: Boolean? = null
-
-        val setup =
-            CoreClient(core).quickSetup(JsonObject(), JsonParser.parseString("""{"platform":{}}""")) { pem ->
-                checkedWhileDelivering = core.delivering.get()
-                pem == "P"
-            }
-        val certificate = core.sent.single { it.get("method").asString == "mitm.certificate" }.get("id").asLong
-        core.push("""{"jsonrpc":"2.0","id":$certificate,"result":{"certificate":{"pem":"P","fingerprint":"F"}}}""")
-        setup.get(5, TimeUnit.SECONDS)
-
-        assertEquals(false, checkedWhileDelivering)
-        val apply = core.sent.single { it.get("method").asString == "config.apply" }
-        val replay = apply.getAsJsonObject("params").getAsJsonObject("source").getAsJsonObject("replay")
-        assertEquals("F", replay.getAsJsonObject("platform").get("mitmTrustedCa").asString)
-        assertEquals("config.apply", core.methods().last())
-        assertFalse("engine.start" in core.methods())
-    }
-
-    @Test
     fun `a lost session fails what waits and the next call opens another`() {
         val core = FakeCore()
         val client = CoreClient(core)
@@ -289,6 +244,33 @@ class CoreClientTest {
         assertEquals(2, core.opened)
         assertEquals(listOf(1L), core.closed)
         assertEquals("c", core.methods().last())
+    }
+
+    @Test
+    fun `only a Core that is not there or never began has no tunnel after a failed stop`() {
+        fun failure(core: FakeCore) =
+            assertThrows(CoreCallException::class.java) { CoreClient(core).call("tun.stop", timeoutMillis = 20) }
+
+        assertTrue(hasNoTunnel(failure(FakeCore().apply { refuseOpen = true })))
+        assertTrue(hasNoTunnel(failure(FakeCore { _, _ -> CREATED })))
+        assertFalse(hasNoTunnel(failure(FakeCore { _, _ -> null })))
+        assertFalse(hasNoTunnel(failure(FakeCore().apply { onSend = { it != "tun.stop" } })))
+    }
+
+    @Test
+    fun `what is sent as the session ends opens no other where only an open may`() {
+        val core = FakeCore()
+        val client = CoreClient(core, reopens = false)
+        client.open()
+        core.release()
+
+        assertFalse(client.send("answer"))
+        assertThrows(ExecutionException::class.java) { client.callAsync("start").get() }
+        assertEquals(1, core.opened)
+
+        client.open()
+        assertTrue(client.send("answer"))
+        assertEquals(2, core.opened)
     }
 
     @Test
@@ -473,52 +455,6 @@ class CoreClientTest {
     }
 
     @Test
-    fun `a silent native release ends the VPN watch and pending calls without another send`() {
-        val core = FakeCore { method, _ -> if (method == "engine.state") OPENED else null }
-        val client = CoreClient(core)
-        val messages = mutableListOf<String>()
-        var lost = 0
-        val watch = client.watchTunFault({ lost++ }) { messages.add(it) }
-        val pending = client.callAsync("pending")
-        val sent = core.methods()
-
-        core.release()
-
-        assertEquals(1, lost)
-        assertTrue(pending.isCompletedExceptionally)
-        assertEquals(sent, core.methods())
-        assertTrue(core.closed.isEmpty())
-        watch.close()
-        client.watchTunFault({ lost++ }) { messages.add(it) }.use {
-            val fault = """[{"faults":[{"service":"tun","message":"read"}]}]"""
-            core.push("""{"jsonrpc":"2.0","method":"${'$'}/event","params":{"sub":7,"seq":1,"data":$fault}}""")
-        }
-        core.release()
-        assertEquals(2, core.opened)
-        assertEquals(listOf("read"), messages)
-        assertEquals(1, lost)
-    }
-
-    @Test
-    fun `the VPN watch reads TUN faults from both the snapshot and events`() {
-        val core = FakeCore { method, _ ->
-            if (method == "engine.state") {
-                """"result":{"sub":7,"snapshot":{"state":"running","faults":[{"service":"tun","message":"read"}]}}"""
-            } else RESULT
-        }
-        val messages = mutableListOf<String>()
-        var lost = 0
-        val watch = CoreClient(core).watchTunFault({ lost++ }) { messages.add(it) }
-        assertEquals(listOf("read"), messages)
-        val updates = """[{"state":"running"},{"faults":[{"service":"dns","message":"dns"},{"service":"tun","message":"wait"}]}]"""
-        core.push("""{"jsonrpc":"2.0","method":"${'$'}/event","params":{"sub":7,"seq":1,"data":$updates}}""")
-        assertEquals(listOf("read", "wait"), messages)
-        core.push("""{"jsonrpc":"2.0","method":"${'$'}/event","params":{"sub":7,"seq":2,"resync":true}}""")
-        assertEquals(1, lost)
-        watch.close()
-    }
-
-    @Test
     fun `a watch hands out each event of a batch and gives credit back`() {
         val core = FakeCore { method, _ -> if (method == "traffic.watch") OPENED else RESULT }
         val client = CoreClient(core)
@@ -536,23 +472,6 @@ class CoreClientTest {
     }
 
     @Test
-    fun `a listener the Core refuses to start fails the start`() {
-        val core =
-            FakeCore { method, _ ->
-                when (method) {
-                    "engine.state" -> """"result":{"sub":7,"snapshot":{"state":"stopped"}}"""
-                    "engine.start" -> """"error":{"code":-32000,"message":"address in use","data":{"kind":"internal"}}"""
-                    else -> RESULT
-                }
-            }
-
-        val started = CoreClient(core).startEngine()
-
-        assertTrue(started.isFailure)
-        assertEquals("address in use", started.exceptionOrNull()!!.message)
-    }
-
-    @Test
     fun `a traffic watch asks for changes only and starts from the snapshot`() {
         val core =
             FakeCore { method, _ ->
@@ -567,22 +486,7 @@ class CoreClientTest {
         val params = core.sent.first { it.get("method").asString == "traffic.watch" }.getAsJsonObject("params")
         assertTrue(params.get("changesOnly").asBoolean)
         assertTrue(params.get("onlyProxy").asBoolean)
-        assertEquals(1000, params.get("intervalMs").asInt)
-    }
-
-    @Test
-    fun `a snapshot cancels the subscription it opened`() {
-        val core = FakeCore { _, _ -> OPENED }
-        val client = CoreClient(core)
-
-        val opened = client.snapshot("engine.state", emptyMap())
-
-        assertTrue(opened!!.has("snapshot"))
-        val request = core.sent.first { it.get("method").asString == "engine.state" }
-        assertEquals(0, request.getAsJsonObject("params").get("credit").asInt)
-        val cancel = core.sent.last()
-        assertEquals("${'$'}/cancel", cancel.get("method").asString)
-        assertEquals(request.get("id").asLong, cancel.getAsJsonObject("params").get("id").asLong)
+        assertEquals(3000, params.get("intervalMs").asInt)
     }
 
     @Test
@@ -627,25 +531,6 @@ class CoreClientTest {
         assertEquals(1, lost)
         assertTrue(seen.isEmpty())
         assertEquals(1, core.opened)
-    }
-
-    @Test
-    fun `a snapshot whose wait is interrupted still unsubscribes`() {
-        val core = FakeCore { _, _ -> null }
-        val client = CoreClient(core)
-        val sending = CountDownLatch(1)
-        core.onSend = { method ->
-            if (method == "engine.state") sending.countDown()
-            true
-        }
-        val waiter = thread { runCatching { client.snapshot("engine.state", emptyMap()) } }
-        sending.await()
-
-        waiter.interrupt()
-        waiter.join(5_000)
-
-        assertFalse(waiter.isAlive)
-        assertEquals(listOf(core.idOf("engine.state")), core.cancelled())
     }
 
     @Test

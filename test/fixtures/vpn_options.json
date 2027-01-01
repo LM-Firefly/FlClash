@@ -1,0 +1,36 @@
+{
+  "enable": true,
+  "accessControlProps": {
+    "enable": false,
+    "mode": "rejectSelected",
+    "acceptList": [],
+    "rejectList": [],
+    "sort": "none",
+    "isFilterSystemApp": true,
+    "isFilterNonInternetApp": true
+  },
+  "allowBypass": false,
+  "systemProxy": false,
+  "bypassDomain": [],
+  "tunnel": {
+    "addresses": [
+      "10.1.2.1/24",
+      "fd12::1/64"
+    ],
+    "dns": [
+      "10.1.2.2",
+      "fd12::2"
+    ],
+    "routes": [
+      "10.1.2.0/31",
+      "2000::/3",
+      "10.1.2.2/32",
+      "fd12::2/128"
+    ],
+    "mtu": 1400,
+    "hijackedDns": [
+      "0.0.0.0"
+    ],
+    "congestionController": "bbr"
+  }
+}

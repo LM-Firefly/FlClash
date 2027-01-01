@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
@@ -90,6 +91,8 @@ class _ConditionDialogState<T extends Object>
     null => _Operator.contains,
   };
 
+  late DecryptionOutcome? _picked = _initial?.outcome;
+
   FieldDraft<T> _draftOn(RecordField<T> field) =>
       widget.controller.draftOn(field, replacing: widget.editing);
 
@@ -118,6 +121,13 @@ class _ConditionDialogState<T extends Object>
       value,
       excludes: _operator.excludes,
       match: _operator.match,
+      outcome: switch (_field) {
+        ConnectionField.decryption
+            when _operator.match == ConditionMatch.equals &&
+                value == _picked?.label =>
+          _picked,
+        _ => null,
+      },
     );
   }
 
@@ -135,7 +145,16 @@ class _ConditionDialogState<T extends Object>
     Navigator.of(context).pop();
   }
 
-  void _fill(String value) {
+  /// One outcome's label may be inside another's, as in "Not decrypted".
+  void _choose(String value) {
+    if (_field case ConnectionField.decryption) {
+      setState(() {
+        _operator = _operator.excludes ? _Operator.notEquals : _Operator.equals;
+        _picked = DecryptionOutcome.values.firstWhereOrNull(
+          (outcome) => outcome.label == value,
+        );
+      });
+    }
     _value.value = TextEditingValue(
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
@@ -252,7 +271,7 @@ class _ConditionDialogState<T extends Object>
                     value: value,
                     count: _grouped.format(count),
                     fill: fill,
-                    onPressed: () => _fill(value),
+                    onPressed: () => _choose(value),
                   ),
               ],
             ),
@@ -270,12 +289,13 @@ class _ConditionDialogState<T extends Object>
                     .toTabular
                     .copyWith(color: colorScheme.onSurface),
               ),
-              Text(
-                widget.controller.conditionTip,
-                style: AppTextStyle.footnote
-                    .of(context)
-                    .copyWith(color: colorScheme.onSurfaceVariant),
-              ),
+              if (widget.controller.conditionTip case final tip?)
+                Text(
+                  tip,
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
+                ),
             ],
           ),
         ),
@@ -320,13 +340,18 @@ class _ChoiceGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final columns = choices.length > 4 ? 3 : 2;
     return Column(
       spacing: 6,
       children: [
-        for (final row in choices.slices(choices.length > 4 ? 3 : 2))
+        for (final row in choices.slices(columns))
           Row(
             spacing: 6,
-            children: [for (final choice in row) Expanded(child: choice)],
+            children: [
+              for (final choice in row) Expanded(child: choice),
+              for (var left = row.length; left < columns; left++)
+                const Spacer(),
+            ],
           ),
       ],
     );

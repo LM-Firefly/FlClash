@@ -3,6 +3,8 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/editor/editor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/concord_config.dart';
+
 CodeForgeCompletion? _complete(
   String document, {
   Language language = Language.yaml,
@@ -53,6 +55,25 @@ rule-providers:
 
 void main() {
   group('Clash YAML', () {
+    test('completes every rule type the core reads, with its options', () {
+      for (final type in concordSupportedKeys('rule-types')) {
+        expect(_labels(_complete('rules:\n  - $type|')), contains(type));
+        if (const {'MATCH', 'AND', 'OR', 'NOT', 'SUB-RULE'}.contains(type)) {
+          continue;
+        }
+        expect(
+          _labels(_complete('rules:\n  - $type,a,DIR|')),
+          contains('DIRECT'),
+          reason: type,
+        );
+        expect(
+          _labels(_complete('rules:\n  - $type,a,DIRECT,no-|')),
+          RuleAction.of(type)!.hasParams ? ['no-resolve'] : isEmpty,
+          reason: type,
+        );
+      }
+    });
+
     test('completes top-level keys and inserts the separator', () {
       final completion = _complete('mode: rule\nmix|');
       expect(_labels(completion).first, 'mixed-port');
@@ -188,11 +209,79 @@ void main() {
       }
       expect(
         _labels(_complete('$masque    network: h|')),
-        containsAll(['h2', 'h3-l4proxy']),
+        unorderedEquals(['h3', 'h2', 'h3-l4proxy']),
       );
       expect(
         _labels(_complete('$masque    name-|')),
         isNot(contains('name-cert-verify')),
+      );
+    });
+
+    test('completes what a MASQUE node reads under connect-ip', () {
+      const masque = 'proxies:\n  - name: a\n    type: masque\n';
+      expect(_labels(_complete('$masque    protocol: c|')), ['connect-ip']);
+      const standard = '$masque    protocol: connect-ip\n';
+      for (final key in ['username', 'path', 'headers', 'certificate']) {
+        final typed = key.substring(0, 3);
+        expect(_labels(_complete('$standard    $typed|')), contains(key));
+      }
+      expect(
+        _labels(_complete('$standard    publ|')),
+        isNot(contains('public-key')),
+      );
+      expect(
+        _labels(_complete('$standard    network: h|')),
+        unorderedEquals(['h3', 'h2', 'h1']),
+      );
+    });
+
+    test('completes a MASQUE listener', () {
+      const listener = 'listeners:\n  - name: a\n';
+      expect(
+        _labels(_complete('$listener    type: masq|')),
+        contains('masque'),
+      );
+      const masque = '$listener    type: masque\n';
+      expect(
+        _labels(_complete('$masque    adv|')),
+        contains('advertise-routes'),
+      );
+      expect(
+        _labels(_complete('$masque    network:\n      - h|')),
+        unorderedEquals(['h3', 'h2', 'h1']),
+      );
+    });
+
+    test('completes a nested value by the type of the map that holds it', () {
+      List<String> network(String head, String typed, [String tail = '']) =>
+          _labels(_complete('$head    network:\n      $typed|\n$tail'));
+
+      const versions = ['h3', 'h2', 'h1'];
+      String listener(String type) => '  - name: $type\n    type: $type\n';
+      final others = [
+        for (final type in ['tunnel', 'naive', 'masque', 'trusttunnel'])
+          listener(type),
+      ].join();
+      for (final type in ['tunnel', 'naive', 'trusttunnel']) {
+        final head = 'listeners:\n$others${listener(type)}';
+        expect(network(head, '- t', others), ['tcp'], reason: type);
+        expect(network(head, '- u', others), ['udp'], reason: type);
+        expect(network(head, '- h', others), isEmpty, reason: type);
+      }
+      final masque = 'listeners:\n$others${listener('masque')}';
+      expect(network(masque, '- h', others), unorderedEquals(versions));
+      expect(network(masque, '- t', others), isEmpty);
+      expect(
+        network('listeners:\n  - name: a\n', '- t', '    type: tunnel\n'),
+        ['tcp'],
+        reason: 'the type may follow',
+      );
+
+      const node = 'proxies:\n  - name: a\n    type: masque\n';
+      expect(network(node, 'h'), unorderedEquals(['h3', 'h2', 'h3-l4proxy']));
+      expect(
+        network('$node    protocol: connect-ip\n', 'h'),
+        unorderedEquals(versions),
       );
     });
 
@@ -201,6 +290,11 @@ void main() {
       expect(_labels(completion).first, 'name');
       const nested = 'proxy-groups:\n  - name: G\n    type: select\n  - pro|';
       expect(_inserted(_complete(nested), 'proxies'), 'proxies:\n  \t- ');
+    });
+
+    test('completes the protocol a client came in by', () {
+      expect(_labels(_complete('rules:\n  - IN-TYPE,MAS|')), ['MASQUE']);
+      expect(_labels(_complete('rules:\n  - IN-TYPE,NAI|')), ['NAIVE']);
     });
 
     test('completes rule types, matching segments and abbreviations', () {
@@ -349,6 +443,19 @@ void main() {
     test('stays quiet in comments', () {
       expect(_complete('# mix|'), isNull);
       expect(_complete('mode: rule # gl|'), isNull);
+      expect(_complete("mode: 'rule' # gl|"), isNull);
+    });
+
+    test('completes a name with a number sign inside quotes', () {
+      final completion = _complete('''
+proxies:
+  - name: 'JP #1'
+    type: vmess
+  - name: relay
+    dialer-proxy: 'JP #|
+''');
+      expect(completion!.prefix, 'JP #');
+      expect(_labels(completion), contains('JP #1'));
     });
   });
 

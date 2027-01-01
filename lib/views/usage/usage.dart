@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/host/generated/host_api.dart';
+import 'package:fl_clash/models/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/action.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -18,12 +19,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'usage_all.dart';
 import 'usage_detail.dart';
 import 'usage_summary.dart';
-
-const _dimensions = [
-  UsageDimension.app,
-  UsageDimension.domain,
-  UsageDimension.node,
-];
+import 'usage_table.dart';
 
 typedef _Shown = ({
   UsageRange range,
@@ -31,7 +27,7 @@ typedef _Shown = ({
   int from,
   int to,
   List<UsageSum> bars,
-  List<UsageTop> tops,
+  List<(UsageDimension, UsageTop)> tops,
 });
 
 void showUsageSheet(BuildContext context) {
@@ -59,20 +55,14 @@ class _UsageViewState extends ConsumerState<UsageView>
   late final ScrollController _controller;
   late var _period = ref.read(appSettingProvider).usagePeriod;
   var _offset = 0;
-  var _today = _currentDay();
+  var _today = currentDay();
   int? _selected;
   _Shown? _shown;
-
-  static DateTime _currentDay() {
-    final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day);
-  }
 
   @override
   Duration get pollInterval => const Duration(minutes: 1);
 
-  // Only on showing the page: the minute's take that follows is the app's, and
-  // on Android the service's.
+  // Only on showing the page: what starts the Core takes each minute after.
   @override
   void didStartPolling() {
     unawaited(ref.read(usageActionProvider.notifier).collect());
@@ -80,9 +70,10 @@ class _UsageViewState extends ConsumerState<UsageView>
 
   @override
   Future<void> poll(PollGuard isCurrent) async {
-    if (_currentDay() != _today) {
+    final today = currentDay();
+    if (today != _today) {
       setState(() {
-        _today = _currentDay();
+        _today = today;
         _selected = null;
       });
     }
@@ -111,7 +102,7 @@ class _UsageViewState extends ConsumerState<UsageView>
   }
 
   /// The last period read in full, so a switch never empties the page.
-  _Shown? _read() {
+  (_Shown?, bool failed) _read({required bool mobile}) {
     final range = UsageRange(_period, _offset, _today);
     // An hour has only its total stored, so the rankings stay on its day.
     final day = _period == UsagePeriod.day || _selected == null
@@ -119,12 +110,19 @@ class _UsageViewState extends ConsumerState<UsageView>
         : usageDay(range.dateOfBar(_selected!));
     final from = day ?? range.from;
     final to = day ?? range.to;
-    final bars = ref.watch(usageBarsProvider(range)).value;
+    final bars = ref.watch(usageBarsProvider(range));
     final tops = [
-      for (final dimension in _dimensions)
-        ref.watch(usageTopProvider(dimension, from, to)),
+      if (mobile)
+        for (final dimension in ref.watch(usageDimensionsProvider))
+          (dimension, ref.watch(usageTopProvider(dimension, from, to))),
     ];
-    if (bars != null && tops.every((top) => top.hasValue || top.hasError)) {
+    if ([
+      bars,
+      for (final (_, top) in tops) top,
+    ].any((read) => read.hasError && !read.hasValue)) {
+      return (null, true);
+    }
+    if (bars.value case final bars? when tops.every((top) => top.$2.hasValue)) {
       _shown = (
         range: range,
         selected: _selected,
@@ -132,28 +130,33 @@ class _UsageViewState extends ConsumerState<UsageView>
         to: to,
         bars: bars,
         tops: [
-          for (final top in tops)
-            top.value ?? (rows: const <UsageRank>[], count: 0),
+          for (final (dimension, top) in tops) (dimension, top.requireValue),
         ],
       );
     }
-    return _shown;
+    return (_shown, false);
   }
 
-  List<Widget> _items(
+  (String? note, String scope) _scopeOf(_Shown shown) {
+    final _Shown(:range, :selected) = shown;
+    final title = usageRangeTitle(context, range);
+    if (selected == null) {
+      return (null, title);
+    }
+    if (range.period == UsagePeriod.day) {
+      final note = context.appLocalizations.usageAllDay(title);
+      return (note, note);
+    }
+    return (null, usageBarName(context, range, selected));
+  }
+
+  List<Widget> _overview(
     _Shown shown, {
     required bool recording,
     required bool wide,
   }) {
     final l = context.appLocalizations;
-    final (:range, :selected, :from, :to, :bars, :tops) = shown;
-    final hour = range.period == UsagePeriod.day && selected != null;
-    final note = hour ? l.usageAllDay(usageRangeTitle(context, range)) : null;
-    final scope =
-        note ??
-        (selected == null
-            ? usageRangeTitle(context, range)
-            : usageBarName(context, range, selected));
+    final _Shown(:range, :selected, :bars) = shown;
     final periods = SegmentedControl<UsagePeriod>(
       segments: [
         (UsagePeriod.day, l.usageDay),
@@ -168,18 +171,6 @@ class _UsageViewState extends ConsumerState<UsageView>
             .update((state) => state.copyWith(usagePeriod: period));
       },
     );
-    final sections = [
-      for (final (index, dimension) in _dimensions.indexed)
-        _Ranking(
-          dimension: dimension,
-          top: tops[index],
-          note: note,
-          scope: scope,
-          range: range,
-          from: from,
-          to: to,
-        ),
-    ];
     return [
       if (!recording) ...const [_OffNotice(), SizedBox(height: 12)],
       if (wide)
@@ -203,27 +194,95 @@ class _UsageViewState extends ConsumerState<UsageView>
         onOlder: () => _show(_period, _offset + 1),
         onNewer: _offset == 0 ? null : () => _show(_period, _offset - 1),
       ),
-      if (wide)
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [for (final section in sections) Expanded(child: section)],
-        )
-      else
-        ...sections,
     ];
+  }
+
+  Widget _buildList(
+    _Shown shown,
+    List<Widget> overview,
+    EdgeInsets padding,
+    ScrollCacheExtent? cacheExtent,
+  ) {
+    final (note, scope) = _scopeOf(shown);
+    return ListView(
+      key: usageStoreKey,
+      controller: _controller,
+      scrollCacheExtent: cacheExtent,
+      padding: padding,
+      children: [
+        ...overview,
+        for (final (dimension, top) in shown.tops)
+          _Ranking(
+            dimension: dimension,
+            top: top,
+            note: note,
+            scope: scope,
+            range: shown.range,
+            from: shown.from,
+            to: shown.to,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildTable(
+    _Shown shown,
+    List<Widget> overview,
+    EdgeInsets padding,
+    ScrollCacheExtent? cacheExtent,
+    double width,
+  ) {
+    final (_, scope) = _scopeOf(shown);
+    return CustomScrollView(
+      key: usageStoreKey,
+      controller: _controller,
+      scrollCacheExtent: cacheExtent,
+      slivers: [
+        // Rows would show between the app bar and the table's pinned header.
+        PinnedHeaderSliver(
+          child: ColoredBox(
+            color: SurfaceLevel.page.colorOf(context.colorScheme),
+            child: SizedBox(height: padding.top),
+          ),
+        ),
+        SliverPadding(
+          padding: padding.copyWith(top: 0),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: overview,
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.only(top: 16),
+                sliver: UsageTable(
+                  width: width - padding.horizontal,
+                  scope: scope,
+                  range: shown.range,
+                  from: shown.from,
+                  to: shown.to,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    final shown = _read();
+    final mobile = ref.watch(isMobileViewProvider);
+    final (shown, failed) = _read(mobile: mobile);
     final recording = ref.watch(
       appSettingProvider.select((state) => state.trafficStatistics),
     );
     final history = recording ? null : ref.watch(usageRecordedProvider);
     final recorded = history == null || history.hasError ? true : history.value;
-    final loading = recorded == null || (recorded && shown == null);
+    final loading = recorded == null || (recorded && shown == null && !failed);
     return Scaffold(
       title: l.trafficUsage,
       isLoading: loading,
@@ -240,9 +299,22 @@ class _UsageViewState extends ConsumerState<UsageView>
                 onPressed: () => turnOnUsage(ref),
               ),
             )
+          : failed
+          ? NullStatus(
+              label: l.readFailed,
+              illustration: NullStatusIllustration.error,
+              action: TonalButton(
+                size: TonalButtonSize.bar,
+                label: l.retry,
+                onPressed: () {
+                  ref.invalidate(usageBarsProvider);
+                  ref.invalidate(usageTopProvider);
+                },
+              ),
+            )
           : LayoutBuilder(
               builder: (context, constraints) {
-                final items = _items(
+                final overview = _overview(
                   shown!,
                   recording: recording,
                   wide: constraints.maxWidth >= _columnsFrom,
@@ -252,13 +324,15 @@ class _UsageViewState extends ConsumerState<UsageView>
                   bottom: 20 + context.bottomInset,
                 );
                 return ArrivalCacheExtentBuilder(
-                  builder: (cacheExtent) => PrismListView(
-                    controller: _controller,
-                    scrollCacheExtent: cacheExtent,
-                    itemCount: items.length,
-                    itemBuilder: (_, index) => items[index],
-                    padding: padding,
-                  ),
+                  builder: (cacheExtent) => mobile
+                      ? _buildList(shown, overview, padding, cacheExtent)
+                      : _buildTable(
+                          shown,
+                          overview,
+                          padding,
+                          cacheExtent,
+                          constraints.maxWidth,
+                        ),
                 );
               },
             ),
@@ -380,10 +454,8 @@ class _Ranking extends StatelessWidget {
   }
 }
 
-int usageLargest(List<UsageRank> rows) => rows.fold(
-  1,
-  (value, row) => value > row.up + row.down ? value : row.up + row.down,
-);
+int usageLargest(List<UsageRank> rows) =>
+    rows.fold(1, (value, row) => value > row.total ? value : row.total);
 
 String usageItemName(
   BuildContext context,
@@ -400,6 +472,10 @@ String usageItemName(
         : null,
   );
 }
+
+/// The names folded together have no one item to open.
+bool usageIsFolded(UsageDimension dimension, String name) =>
+    name.isEmpty && dimension != UsageDimension.app;
 
 class UsageRankRow extends ConsumerWidget {
   const UsageRankRow({
@@ -419,21 +495,14 @@ class UsageRankRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final total = rank.up + rank.down;
+    final total = rank.total;
     final name = usageItemName(context, ref, dimension, rank.name);
-    // The names folded together have no one item to open.
-    final folded = rank.name.isEmpty && dimension != UsageDimension.app;
+    final folded = usageIsFolded(dimension, rank.name);
     final mark = dimension == UsageDimension.app
         ? UsageAppMark(name: rank.name, shown: name)
         : null;
     return DecorationListItem(
       minVerticalPadding: _verticalPadding,
-      minHeight: mark == null
-          ? null
-          : math.max(
-              context.listRowHeight,
-              mark.visibleSize(context) + 2 * _verticalPadding,
-            ),
       leading: mark,
       onPressed: folded ? null : onTap,
       title: Row(
@@ -457,18 +526,29 @@ class UsageRankRow extends ConsumerWidget {
       ),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 7),
-        child: ClipRSuperellipse(
-          borderRadius: AppRadius.full,
-          child: SizedBox(
-            height: 4,
-            child: ColoredBox(
-              color: SurfaceLevel.inset.colorOf(context.colorScheme),
-              child: FractionallySizedBox(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: (total / largest).clamp(0.02, 1),
-                child: ColoredBox(color: context.colorScheme.primary),
-              ),
-            ),
+        child: UsageShareBar(total / largest),
+      ),
+    );
+  }
+}
+
+class UsageShareBar extends StatelessWidget {
+  const UsageShareBar(this.share, {super.key});
+
+  final double share;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRSuperellipse(
+      borderRadius: AppRadius.full,
+      child: SizedBox(
+        height: 4,
+        child: ColoredBox(
+          color: SurfaceLevel.inset.colorOf(context.colorScheme),
+          child: FractionallySizedBox(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: share.clamp(0.02, 1),
+            child: ColoredBox(color: context.colorScheme.primary),
           ),
         ),
       ),
@@ -491,10 +571,6 @@ class UsageAppMark extends StatelessWidget implements ListLeadingSpace {
   @override
   ListLeadingFit leadingFitIn(BuildContext context) =>
       ListLeadingFit.ink(appIconMarginOf(size));
-
-  /// What the icon draws of its [size], without the margin it declares.
-  double visibleSize(BuildContext context) =>
-      size - 2 * leadingFitIn(context).ink;
 
   @override
   Widget build(BuildContext context) {

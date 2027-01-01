@@ -5,5 +5,7 @@ mod concord;
 #[cfg(target_os = "android")]
 mod glue;
 #[cfg(target_os = "android")]
+mod host;
+#[cfg(target_os = "android")]
 mod logcat;
 mod open;

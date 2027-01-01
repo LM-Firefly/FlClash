@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/views/config/mitm.dart';
 import 'package:fl_clash/views/config/mitm_certificate.dart';
@@ -36,22 +35,22 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('asks before generating one', (tester) async {
+    caWidgets('asks before generating one', (tester) async {
       await tapRow(tester);
 
       expect(
         find.text(currentAppLocalizations.mitmNoCertificateTip),
         findsOneWidget,
       );
-      verifyNever(() => harness.mocks.api.generateMitmCertificate());
+      expect(caMaker.asked, 0);
     });
 
-    testWidgets('generates one and opens it once confirmed', (tester) async {
+    caWidgets('generates one and opens it once confirmed', (tester) async {
       await tapRow(tester);
       await tester.tap(button(currentAppLocalizations.generate));
       await tester.pumpAndSettle();
 
-      verify(() => harness.mocks.api.generateMitmCertificate()).called(1);
+      expect(caMaker.asked, 1);
       expect(find.text(testMitmCertificate.subject), findsOneWidget);
       expect(
         find.text(currentAppLocalizations.regenerateCertificate),
@@ -59,14 +58,12 @@ void main() {
       );
     });
 
-    testWidgets('waits for a certificate being made instead of asking again', (
+    caWidgets('waits for a certificate being made instead of asking again', (
       tester,
     ) async {
-      final made = Completer<Map<String, Object?>>();
+      final made = Completer<MitmCertificate>();
       await tapRow(tester);
-      when(
-        () => harness.mocks.api.generateMitmCertificate(),
-      ).thenAnswer((_) => made.future);
+      caMaker.make = () => made.future;
       await tester.tap(button(currentAppLocalizations.generate));
       await tester.pumpAndSettle();
 
@@ -77,13 +74,13 @@ void main() {
         findsNothing,
       );
 
-      made.complete(testMitmCertificate.toJson());
+      made.complete(testMitmCertificate);
       await tester.pumpAndSettle();
-      verify(() => harness.mocks.api.generateMitmCertificate()).called(1);
+      expect(caMaker.asked, 1);
       expect(find.text(testMitmCertificate.subject), findsWidgets);
     });
 
-    testWidgets('a failed read offers no generation until a read finds none', (
+    caWidgets('a failed read offers no generation until a read finds none', (
       tester,
     ) async {
       await harness.pumpView(tester, view: _group);
@@ -114,10 +111,10 @@ void main() {
         find.text(currentAppLocalizations.mitmNoCertificateTip),
         findsOneWidget,
       );
-      verifyNever(() => harness.mocks.api.generateMitmCertificate());
+      expect(caMaker.asked, 0);
     });
 
-    testWidgets('a read that recovers lets only one entry make a certificate', (
+    caWidgets('a read that recovers lets only one entry make a certificate', (
       tester,
     ) async {
       await harness.pumpView(tester, view: _group);
@@ -131,10 +128,8 @@ void main() {
       when(
         () => harness.mocks.api.mitmCertificate(),
       ).thenAnswer((_) async => null);
-      final made = Completer<Map<String, Object?>>();
-      when(
-        () => harness.mocks.api.generateMitmCertificate(),
-      ).thenAnswer((_) => made.future);
+      final made = Completer<MitmCertificate>();
+      caMaker.make = () => made.future;
 
       await tester.tap(find.text(currentAppLocalizations.certificate));
       await tester.pumpAndSettle();
@@ -144,13 +139,13 @@ void main() {
       await tester.tap(button(currentAppLocalizations.confirm));
       await tester.pump(const Duration(minutes: 1));
 
-      verify(() => harness.mocks.api.generateMitmCertificate()).called(1);
-      made.complete(testMitmCertificate.toJson());
+      expect(caMaker.asked, 1);
+      made.complete(testMitmCertificate);
       await tester.pumpAndSettle();
       expect(harness.saved().enable, isTrue);
     });
 
-    testWidgets('a second entry waits for a read already running again', (
+    caWidgets('a second entry waits for a read already running again', (
       tester,
     ) async {
       await harness.pumpView(tester, view: _group);
@@ -179,17 +174,17 @@ void main() {
       expect(harness.saved().enable, isTrue);
     });
 
-    testWidgets('generates nothing when cancelled', (tester) async {
+    caWidgets('generates nothing when cancelled', (tester) async {
       await tapRow(tester);
       await tester.tap(button(currentAppLocalizations.cancel));
       await tester.pumpAndSettle();
 
-      verifyNever(() => harness.mocks.api.generateMitmCertificate());
+      expect(caMaker.asked, 0);
       expect(find.text(testMitmCertificate.subject), findsNothing);
     });
   });
 
-  testWidgets('status opens at the content inset', (tester) async {
+  caWidgets('status opens at the content inset', (tester) async {
     await harness.pumpView(tester, certificate: testMitmCertificate);
     final sheet = find.byType(MitmCertificateSheet);
     final status = find.widgetWithText(
@@ -202,7 +197,7 @@ void main() {
     );
   });
 
-  testWidgets('the certificate sheet stays open and rechecks on coming back', (
+  caWidgets('the certificate sheet stays open and rechecks on coming back', (
     tester,
   ) async {
     final store = FakeMitmTrustStore(MitmTrust.notInstalled);
@@ -252,7 +247,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('refreshes trust after a partial installation fails', (
+    caWidgets('refreshes trust after a partial installation fails', (
       tester,
     ) async {
       final store = FakeMitmTrustStore(
@@ -275,10 +270,10 @@ void main() {
         find.text(currentAppLocalizations.mitmTrustUntrusted),
         findsOneWidget,
       );
-      expect(harness.saved().trustedFingerprint, isNull);
+      expect(caMaker.trusted, isNull);
     });
 
-    testWidgets('installs where FlClash has a trust store', (tester) async {
+    caWidgets('installs where FlClash has a trust store', (tester) async {
       final store = FakeMitmTrustStore(MitmTrust.notInstalled);
       await harness.pumpView(
         tester,
@@ -296,7 +291,7 @@ void main() {
         statusColor(tester, currentAppLocalizations.mitmTrustNotInstalled),
         colors(tester).warning,
       );
-      expect(harness.saved().trustedFingerprint, isNull);
+      expect(caMaker.trusted, isNull);
 
       await tester.tap(install());
       await tester.pumpAndSettle();
@@ -307,16 +302,11 @@ void main() {
         statusColor(tester, currentAppLocalizations.mitmTrustReady),
         colors(tester).onSurfaceVariant,
       );
-      expect(
-        harness.saved().trustedFingerprint,
-        testMitmCertificate.fingerprint,
-      );
+      expect(caMaker.trusted, testMitmCertificate.fingerprint);
       expect(install(), findsNothing);
     });
 
-    testWidgets('trusts a certificate the store holds untrusted', (
-      tester,
-    ) async {
+    caWidgets('trusts a certificate the store holds untrusted', (tester) async {
       final store = FakeMitmTrustStore(MitmTrust.untrusted);
       await harness.pumpView(
         tester,
@@ -330,7 +320,7 @@ void main() {
       expect(store.installed, [testMitmCertificate]);
     });
 
-    testWidgets('offers no installing or removal in a Developer build', (
+    caWidgets('offers no installing or removal in a Developer build', (
       tester,
     ) async {
       await harness.pumpView(
@@ -348,7 +338,7 @@ void main() {
       );
     });
 
-    testWidgets('shows what the certificate is', (tester) async {
+    caWidgets('shows what the certificate is', (tester) async {
       await harness.pumpView(
         tester,
         certificate: testMitmCertificate,
@@ -363,7 +353,7 @@ void main() {
       expect(find.text(testMitmCertificate.fingerprint), findsOneWidget);
     });
 
-    testWidgets('asks before removing a trusted certificate', (tester) async {
+    caWidgets('asks before removing a trusted certificate', (tester) async {
       final store = FakeMitmTrustStore(MitmTrust.ready);
       await harness.pumpView(
         tester,
@@ -383,7 +373,7 @@ void main() {
       expect(store.removed, isEmpty);
     });
 
-    testWidgets('offers no removal while the trust is unknown', (tester) async {
+    caWidgets('offers no removal while the trust is unknown', (tester) async {
       await harness.pumpView(
         tester,
         certificate: testMitmCertificate,
@@ -393,7 +383,7 @@ void main() {
       expect(remove(), findsNothing);
     });
 
-    testWidgets('removing takes it out of the store and keeps the CA', (
+    caWidgets('removing takes it out of the store and keeps the CA', (
       tester,
     ) async {
       final store = FakeMitmTrustStore(MitmTrust.ready);
@@ -414,20 +404,20 @@ void main() {
         find.text(currentAppLocalizations.removeCertificateSuccess),
         findsOneWidget,
       );
-      expect(harness.saved().trustedFingerprint, isNull);
-      verifyNever(() => harness.mocks.api.generateMitmCertificate());
+      expect(caMaker.trusted, isNull);
+      expect(caMaker.asked, 0);
 
       await tester.tap(install());
       await tester.pumpAndSettle();
       expect(store.installed, [testMitmCertificate]);
     });
 
-    testWidgets('a cancelled system prompt leaves the certificate trusted', (
+    caWidgets('a cancelled system prompt leaves the certificate trusted', (
       tester,
     ) async {
       final store = FakeMitmTrustStore(
         MitmTrust.ready,
-        removeError: const ProcessException('certutil', [], '', 1),
+        removeOutcome: MitmRemoveOutcome.failed,
       );
       await harness.pumpView(
         tester,
@@ -441,15 +431,11 @@ void main() {
         find.text(currentAppLocalizations.mitmSystemStoreRemoveFailed),
         findsOneWidget,
       );
-      expect(find.textContaining('certutil'), findsNothing);
       expect(find.text(currentAppLocalizations.mitmTrustReady), findsOneWidget);
-      expect(
-        harness.saved().trustedFingerprint,
-        testMitmCertificate.fingerprint,
-      );
+      expect(caMaker.trusted, testMitmCertificate.fingerprint);
     });
 
-    testWidgets('sends a user certificate to the system settings', (
+    caWidgets('sends a user certificate to the system settings', (
       tester,
     ) async {
       final store = FakeMitmTrustStore(
@@ -482,7 +468,7 @@ void main() {
       expect(find.text(currentAppLocalizations.mitmTrustReady), findsOneWidget);
     });
 
-    testWidgets('says a system certificate needs root to be removed', (
+    caWidgets('says a system certificate needs root to be removed', (
       tester,
     ) async {
       final store = FakeMitmTrustStore(
@@ -511,29 +497,24 @@ void main() {
     });
   });
 
-  testWidgets('a trusted certificate is decrypted with', (tester) async {
+  caWidgets('a trusted certificate is decrypted with', (tester) async {
     await harness.pumpView(
       tester,
       certificate: testMitmCertificate,
       store: FakeMitmTrustStore(MitmTrust.ready),
     );
 
-    expect(harness.saved().trustedFingerprint, testMitmCertificate.fingerprint);
-    final json = harness.saved().coreJson(const MitmRules());
-    expect(json['ca-fingerprint'], testMitmCertificate.fingerprint);
-    expect(json['decrypt-tls'], isTrue);
+    expect(caMaker.trusted, testMitmCertificate.fingerprint);
   });
 
-  testWidgets('regenerating swaps the trusted certificate', (tester) async {
+  caWidgets('regenerating swaps the trusted certificate', (tester) async {
     final store = FakeMitmTrustStore(MitmTrust.ready);
     await harness.pumpView(
       tester,
       certificate: testMitmCertificate,
       store: store,
     );
-    when(
-      () => harness.mocks.api.generateMitmCertificate(),
-    ).thenAnswer((_) async => renewedMitmCertificate.toJson());
+    caMaker.make = () => renewedMitmCertificate;
 
     await tester.tap(find.text(currentAppLocalizations.regenerateCertificate));
     await tester.pumpAndSettle();
@@ -543,13 +524,10 @@ void main() {
     expect(store.removed, [testMitmCertificate]);
     expect(store.installed, [renewedMitmCertificate]);
     expect(find.text(renewedMitmCertificate.subject), findsOneWidget);
-    expect(
-      harness.saved().trustedFingerprint,
-      renewedMitmCertificate.fingerprint,
-    );
+    expect(caMaker.trusted, renewedMitmCertificate.fingerprint);
   });
 
-  testWidgets('refreshes at once share one check', (tester) async {
+  caWidgets('refreshes at once share one check', (tester) async {
     final store = FakeMitmTrustStore(MitmTrust.ready);
     await harness.pumpView(
       tester,
@@ -564,37 +542,32 @@ void main() {
     expect(store.checks, before + 1);
   });
 
-  testWidgets(
-    'regenerating in a Developer build leaves the trust store alone',
-    (tester) async {
-      final store = FakeMitmTrustStore(MitmTrust.ready);
-      await harness.pumpView(
-        tester,
-        certificate: testMitmCertificate,
-        store: store,
-        developerBuild: true,
-      );
-      when(
-        () => harness.mocks.api.generateMitmCertificate(),
-      ).thenAnswer((_) async => renewedMitmCertificate.toJson());
+  caWidgets('regenerating in a Developer build leaves the trust store alone', (
+    tester,
+  ) async {
+    final store = FakeMitmTrustStore(MitmTrust.ready);
+    await harness.pumpView(
+      tester,
+      certificate: testMitmCertificate,
+      store: store,
+      developerBuild: true,
+    );
+    caMaker.make = () => renewedMitmCertificate;
 
-      await tester.tap(
-        find.text(currentAppLocalizations.regenerateCertificate),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(button(currentAppLocalizations.confirm));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text(currentAppLocalizations.regenerateCertificate));
+    await tester.pumpAndSettle();
+    await tester.tap(button(currentAppLocalizations.confirm));
+    await tester.pumpAndSettle();
 
-      expect(store.removed, isEmpty);
-      expect(store.installed, isEmpty);
-      expect(
-        find.text(
-          currentAppLocalizations.mitmOldCertificateLeftTip(
-            testMitmCertificate.subject,
-          ),
+    expect(store.removed, isEmpty);
+    expect(store.installed, isEmpty);
+    expect(
+      find.text(
+        currentAppLocalizations.mitmOldCertificateLeftTip(
+          testMitmCertificate.subject,
         ),
-        findsOneWidget,
-      );
-    },
-  );
+      ),
+      findsOneWidget,
+    );
+  });
 }

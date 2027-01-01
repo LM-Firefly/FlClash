@@ -2,7 +2,7 @@ package com.follow.clash.core
 
 import com.google.gson.JsonElement
 
-private const val TRAFFIC_INTERVAL_MILLIS = 1000
+private const val TRAFFIC_INTERVAL_MILLIS = 3000
 
 /** The current rates first, then a sample only when one differs, so an idle tunnel sends nothing. */
 internal fun CoreClient.watchTraffic(

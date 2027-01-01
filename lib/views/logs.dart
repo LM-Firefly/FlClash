@@ -9,35 +9,22 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class LogListController extends ValueNotifier<LogsState> {
-  LogListController() : super(const LogsState());
+final _logSearchTexts = Expando<String>();
 
-  void search(String query) {
-    value = value.copyWith(query: query);
-  }
+class LogFeed extends RecordFeed<Log> {
+  LogFeed()
+    : super(
+        (log) => [log.payload, log.logLevel.name],
+        searchTexts: _logSearchTexts,
+      );
 
-  void setLogs(List<Log> logs) {
-    if (identical(logs, value.logs)) {
-      return;
-    }
-    value = value.copyWith(
-      logs: value.autoScrollToEnd
-          ? logs
-          : retainTrimmedHead(value.logs, logs, pausedMaxLogsLength),
-    );
-  }
-
-  void setAutoScrollToEnd(bool autoScrollToEnd) {
-    value = value.copyWith(autoScrollToEnd: autoScrollToEnd);
-  }
-
-  void resumeAutoScrollToEnd(List<Log> logs) {
-    value = value.copyWith(autoScrollToEnd: true, logs: logs);
-  }
+  void offer(List<Log> logs) => items = following
+      ? logs
+      : retainTrimmedHead(items, logs, pausedMaxLogsLength);
 }
 
 enum _LogStatus { all, error, warning, info, debug }
@@ -65,7 +52,6 @@ ConditionFilterController<Log, _LogStatus> _logFilters() =>
       statusHolds: (status, log) => status.holds(log),
       showsText: (count) => count,
       valuesInText: (field) => field,
-      conditionTip: () => '',
     );
 
 const _cellInset = 10.0;
@@ -77,7 +63,7 @@ const _tableCorner = 12.0;
 @immutable
 class LogTable {
   final List<TableColumn> columns;
-  final List<double> widths;
+  final ValueListenable<List<double>> widths;
 
   const LogTable(this.columns, this.widths);
 }
@@ -101,22 +87,18 @@ class LogsView extends ConsumerStatefulWidget {
 
 class _LogsViewState extends ConsumerState<LogsView>
     with RouteMotionHoldMixin<LogsView>, TableColumnWidthsMixin<LogsView> {
-  final _listController = LogListController();
+  final _feed = LogFeed();
   final _filters = _logFilters();
   final _selected = ValueNotifier<Log?>(null);
   late final ScrollController _scrollController;
-  late final _physics = FollowEndScrollPhysics(
-    isFollowing: () => _listController.value.autoScrollToEnd,
-  );
   LogTable? _table;
-  ({
-    double width,
-    Map<String, double> overrides,
-    AppLocalizations appLocalizations,
-  })?
-  _tableKey;
+  AppLocalizations? _tableText;
+  late final _live = LiveContent(
+    hold: updateWhenRouteSettled,
+    rests: () => !_pageActive && _feed.following,
+    show: () => _setLogs(ref.read(logsProvider).list),
+  );
   var _pageActive = true;
-  var _behind = false;
 
   @override
   String get tableId => 'logs';
@@ -126,9 +108,7 @@ class _LogsViewState extends ConsumerState<LogsView>
     super.initState();
     _scrollController = sheetScrollController(context);
     _setLogs(ref.read(logsProvider).list);
-    ref.listenManual(logsProvider.select((state) => state.revision), (_, _) {
-      updateLogsThrottler();
-    });
+    ref.listenManual(logsProvider, (_, _) => _live.changed());
   }
 
   List<PopupMenuItem> _buildMenuItems(BuildContext context, LogLevel logLevel) {
@@ -159,7 +139,8 @@ class _LogsViewState extends ConsumerState<LogsView>
 
   @override
   void dispose() {
-    _listController.dispose();
+    _live.dispose();
+    _feed.dispose();
     _filters.dispose();
     _selected.dispose();
     _scrollController.dispose();
@@ -181,35 +162,22 @@ class _LogsViewState extends ConsumerState<LogsView>
   }
 
   void _setLogs(List<Log> logs) {
-    _listController.setLogs(logs);
-    _filters.offer(_listController.value.logs);
+    _feed.offer(logs);
+    _filters.offer(_feed.items);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final wasActive = _pageActive;
     _pageActive = isPageActiveOf(context);
-    if (_pageActive && _behind) {
-      _behind = false;
+    if (_pageActive && !wasActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          updateWhenRouteSettled(() => _setLogs(ref.read(logsProvider).list));
+          updateWhenRouteSettled(_live.catchUp);
         }
       });
     }
-  }
-
-  void updateLogsThrottler() {
-    throttler.call(FunctionTag.logs, () {
-      if (!mounted) {
-        return;
-      }
-      if (!_pageActive && _listController.value.autoScrollToEnd) {
-        _behind = true;
-        return;
-      }
-      updateWhenRouteSettled(() => _setLogs(ref.read(logsProvider).list));
-    }, duration: renderThrottleDuration);
   }
 
   Future<void> _open(Log log) async {
@@ -220,32 +188,17 @@ class _LogsViewState extends ConsumerState<LogsView>
     }
   }
 
-  /// Kept while the width, the dragged widths and the locale stay, so the
-  /// rows built with it are not built again.
+  /// Kept while the locale stays, so the rows built with it are not built
+  /// again.
   LogTable _tableOf(BuildContext context, double width) {
-    final table = _table;
-    final key = _tableKey;
     final appLocalizations = context.appLocalizations;
-    final sameText = identical(key?.appLocalizations, appLocalizations);
-    if (table != null &&
-        key != null &&
-        sameText &&
-        key.width == width &&
-        identical(key.overrides, columnWidths)) {
-      return table;
+    if (!identical(_tableText, appLocalizations)) {
+      _tableText = appLocalizations;
+      _table = LogTable(_logColumns(context), columnWidths);
     }
-    final columns = table != null && sameText
-        ? table.columns
-        : _logColumns(context);
-    _tableKey = (
-      width: width,
-      overrides: columnWidths,
-      appLocalizations: appLocalizations,
-    );
-    return _table = LogTable(
-      columns,
-      tableColumnWidths(columns, width, columnWidths),
-    );
+    final table = _table!;
+    layOutColumns(table.columns, width);
+    return table;
   }
 
   @override
@@ -263,7 +216,7 @@ class _LogsViewState extends ConsumerState<LogsView>
             return Scaffold(
               keywords: _filters.keywords,
               menuItems: _buildMenuItems(context, logLevel),
-              searchState: AppBarSearchState(onSearch: _listController.search),
+              searchState: AppBarSearchState(onSearch: _feed.search),
               title: context.appLocalizations.logs,
               header: Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 12),
@@ -286,23 +239,22 @@ class _LogsViewState extends ConsumerState<LogsView>
   Widget _buildBody(BuildContext context, double? available) {
     final appLocalizations = context.appLocalizations;
     return ListenableBuilder(
-      listenable: Listenable.merge([_listController, _filters]),
+      listenable: Listenable.merge([_feed, _filters]),
       builder: (context, _) {
-        final state = _listController.value;
-        final logs = _filters.apply(state.list);
+        final logs = _filters.apply(_feed.shown);
         final table = available == null ? null : _tableOf(context, available);
         final bottomInset = context.bottomInset;
         final padding = context.listInsets.page(bottom: 16 + bottomInset);
         return NullStatusSwitcher(
           isEmpty: logs.isEmpty,
-          isSearching: state.isSearching || _filters.narrowsPastStatus,
+          isSearching: _feed.isSearching || _filters.narrowsPastStatus,
           nullStatus: NullStatus(
             illustration: NullStatusIllustration.logs,
             label: appLocalizations.nullTip(appLocalizations.logs),
           ),
           child: table == null
-              ? _buildList(state, logs, null, padding)
-              : _buildTable(context, state, logs, table, bottomInset),
+              ? _buildList(logs, null, padding)
+              : _buildTable(context, logs, table, bottomInset),
         );
       },
     );
@@ -310,7 +262,6 @@ class _LogsViewState extends ConsumerState<LogsView>
 
   Widget _buildTable(
     BuildContext context,
-    LogsState state,
     List<Log> logs,
     LogTable table,
     double bottomInset,
@@ -323,18 +274,12 @@ class _LogsViewState extends ConsumerState<LogsView>
         children: [
           _LogTableHeader(
             table: table,
-            onResize: (boundary, delta) =>
-                resizeColumn(table.columns, table.widths, boundary, delta),
+            onResize: resizeColumn,
             onResizeEnd: saveColumnWidths,
             onReset: resetColumnWidths,
           ),
           Expanded(
-            child: _buildList(
-              state,
-              logs,
-              table,
-              const EdgeInsets.only(top: 2),
-            ),
+            child: _buildList(logs, table, const EdgeInsets.only(top: 2)),
           ),
         ],
       ),
@@ -342,7 +287,6 @@ class _LogsViewState extends ConsumerState<LogsView>
   }
 
   Widget _buildList(
-    LogsState state,
     List<Log> logs,
     LogTable? table,
     EdgeInsetsGeometry padding,
@@ -353,20 +297,23 @@ class _LogsViewState extends ConsumerState<LogsView>
         controller: _scrollController,
         hintBuilder: (fraction) {
           final index = (fraction * (logs.length - 1)).round();
-          return logs[index].dateTime;
+          return logs[index].dateTime.showFull;
         },
         child: ScrollToEndBox(
           onCancelToEnd: () {
-            _listController.setAutoScrollToEnd(false);
+            _feed.following = false;
           },
           onResumeToEnd: () {
-            _listController.resumeAutoScrollToEnd(ref.read(logsProvider).list);
-            _filters.offer(_listController.value.logs);
+            _feed.following = true;
+            _setLogs(ref.read(logsProvider).list);
           },
           controller: _scrollController,
-          enable: state.autoScrollToEnd,
+          enable: _feed.following,
           child: RecordFeedList<Log>(
-            physics: _physics,
+            physics: FollowEndScrollPhysics.of(
+              context,
+              isFollowing: () => _feed.following,
+            ),
             reverse: true,
             shrinkWrap: true,
             grouped: table == null,
@@ -375,7 +322,7 @@ class _LogsViewState extends ConsumerState<LogsView>
             items: logs,
             keyOf: ObjectKey.new,
             estimatedItemExtent: table == null ? 72 : _tableRowHeight,
-            itemBuilder: (log, striped, _) => MemoBuilder(
+            itemBuilder: (log, striped) => MemoBuilder(
               inputs: [log, table, striped],
               builder: (_) => RecordSelected<Log>(
                 selected: _selected,
@@ -454,12 +401,6 @@ RecordTone _toneOf(LogLevel level) => switch (level) {
   LogLevel.info || LogLevel.debug || LogLevel.silent => RecordTone.neutral,
 };
 
-String _timeOf(Log log) {
-  final dateTime = log.dateTime;
-  final space = dateTime.lastIndexOf(' ');
-  return space < 0 ? dateTime : dateTime.substring(space + 1);
-}
-
 String _sourceOf(LogPayload payload) {
   final route = payload.route;
   if (route != null && route.sourceDetail.isNotEmpty) {
@@ -520,7 +461,7 @@ class LogItem extends StatelessWidget {
           height: _tableRowHeight,
           inset: _cellInset,
           cells: [
-            Text(_timeOf(log), style: secondary.toTabular),
+            Text(log.dateTime.showTime, style: secondary.toTabular),
             if (_toneOf(log.logLevel) == RecordTone.neutral)
               Text(log.logLevel.name, style: secondary)
             else
@@ -550,7 +491,7 @@ class LogItem extends StatelessWidget {
       title: Row(
         spacing: 8,
         children: [
-          Text(_timeOf(log), style: secondary.toTabular),
+          Text(log.dateTime.showTime, style: secondary.toTabular),
           RecordLabel(label: log.logLevel.name, tone: tone),
           Expanded(
             child: Text(
@@ -674,7 +615,7 @@ class _LogContent extends StatelessWidget {
 }
 
 String _copyText(Log log) =>
-    '${log.dateTime} [${log.logLevel.name}] ${log.payload}';
+    '${log.dateTime.showFull} [${log.logLevel.name}] ${log.payload}';
 
 Future<void> _showLogDetail(BuildContext context, Log log) {
   final appLocalizations = context.appLocalizations;
@@ -686,7 +627,7 @@ Future<void> _showLogDetail(BuildContext context, Log log) {
         IconButtonData(
           glyph: AppGlyphs.copy,
           tooltip: appLocalizations.copy,
-          onPressed: () => _copyLog(context, log),
+          onPressed: () => dialogs.copy(_copyText(log)),
         ),
       ],
       body: ListTextScope(
@@ -695,12 +636,6 @@ Future<void> _showLogDetail(BuildContext context, Log log) {
       ),
     ),
   );
-}
-
-Future<void> _copyLog(BuildContext context, Log log) async {
-  final copySuccess = context.appLocalizations.copySuccess;
-  await Clipboard.setData(ClipboardData(text: _copyText(log)));
-  dialogs.showBanner(copySuccess);
 }
 
 class _LogDetailView extends StatelessWidget {
@@ -719,7 +654,10 @@ class _LogDetailView extends StatelessWidget {
         generateSection(
           title: appLocalizations.basicInfo,
           items: [
-            DetailRow.text(title: appLocalizations.time, value: log.dateTime),
+            DetailRow.text(
+              title: appLocalizations.time,
+              value: log.dateTime.showFull,
+            ),
             DetailRow.text(
               title: appLocalizations.logLevel,
               value: log.logLevel.name,

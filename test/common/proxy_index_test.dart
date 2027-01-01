@@ -123,6 +123,48 @@ void main() {
       },
     );
 
+    test('puts an unavailable node, and a group that picked it, with the '
+        'timed-out ones', () {
+      const testUrl = 'https://default.test';
+      const bad = Proxy(name: 'bad', type: 'ss', unavailable: 'why');
+      const proxies = [
+        bad,
+        Proxy(name: 'picks-bad', type: 'Selector'),
+        Proxy(name: 'timeout', type: 'ss'),
+        Proxy(name: 'untested', type: 'ss'),
+        Proxy(name: 'fast', type: 'ss'),
+      ];
+      const delayMap = {
+        testUrl: {'bad': 5, 'timeout': -1, 'fast': 20},
+      };
+      final sorted = fastSortProxiesByDelay(
+        proxies: proxies,
+        delayMap: delayMap,
+        testUrl: testUrl,
+        groupRanks: groupDelayRanks(
+          groups: const [
+            Group(name: 'main', type: GroupType.Selector, all: proxies),
+            Group(
+              name: 'picks-bad',
+              type: GroupType.Selector,
+              now: 'bad',
+              all: [bad],
+            ),
+          ],
+          testUrl: testUrl,
+          selectedMap: const {},
+          delayMap: delayMap,
+        ),
+      );
+      expect(sorted.map((proxy) => proxy.name), [
+        'fast',
+        'untested',
+        'bad',
+        'picks-bad',
+        'timeout',
+      ]);
+    });
+
     test('returns the original list untouched when already ordered', () {
       const testUrl = 'https://default.test';
       final proxies = EqualUnmodifiableListView<Proxy>(const [

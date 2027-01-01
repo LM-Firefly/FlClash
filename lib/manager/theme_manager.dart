@@ -1,13 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart' show ViewMode;
+import 'package:fl_clash/enum/enum.dart' show ListStyle, ViewMode;
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/gestures.dart' show DeviceGestureSettings;
+import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -53,8 +58,9 @@ ThemeData watchAppTheme(WidgetRef ref, Brightness brightness) {
 
 class ThemeManager extends ConsumerWidget {
   final Widget child;
+  final bool? isOhos;
 
-  const ThemeManager({super.key, required this.child});
+  const ThemeManager({super.key, required this.child, this.isOhos});
 
   Widget _buildSystemUi(Widget child) {
     if (!system.isAndroid) {
@@ -87,7 +93,9 @@ class ThemeManager extends ConsumerWidget {
   @override
   Widget build(BuildContext context, ref) {
     globalState.measure = MeasureScope.of(context);
+    final isOhos = this.isOhos ?? system.isOhos;
     return _AppMediaQuery(
+      isOhos: isOhos,
       child: RepaintBoundary(
         // Every rebuild outside a nearer LayoutBuilder, a route transition's
         // on each of its frames, relays this one out; the boundaries keep
@@ -98,7 +106,13 @@ class ThemeManager extends ConsumerWidget {
             ref.read(themeActionProvider.notifier).updateViewSize(size);
             return AppViewScope(
               size: size,
-              child: RepaintBoundary(child: _buildSystemUi(child)),
+              child: RepaintBoundary(
+                child: PasteScope(
+                  // HarmonyOS grants READ_PASTEBOARD to few apps.
+                  canPaste: !isOhos,
+                  child: _buildSystemUi(child),
+                ),
+              ),
             );
           },
         ),
@@ -119,6 +133,9 @@ class AppViewScope extends ConsumerWidget {
     final filledPrefixIcons = ref.watch(
       themeSettingProvider.select((state) => state.filledPrefixIcons),
     );
+    final listStyle = ref.watch(
+      themeSettingProvider.select((state) => state.listStyle),
+    );
     return ViewScope(
       size: size,
       isMobile: isMobile,
@@ -127,16 +144,24 @@ class AppViewScope extends ConsumerWidget {
         version: ref.watch(versionProvider),
         isMobileView: isMobile,
       ),
-      child: ListLeadingStyle(
-        toneOf: filledPrefixIcons ? glyphToneOf : null,
-        child: child,
+      child: SegmentedListScope(
+        segmented: listStyle == ListStyle.segmented,
+        child: ListLeadingStyle(
+          toneOf: filledPrefixIcons ? glyphToneOf : null,
+          child: child,
+        ),
       ),
     );
   }
 }
 
+/// How far a finger goes on a UIScrollView before it scrolls.
+const _iosTouchSlop = 10.0;
+
 class _AppMediaQuery extends StatelessWidget {
-  const _AppMediaQuery({required this.child});
+  const _AppMediaQuery({required this.isOhos, required this.child});
+
+  final bool isOhos;
 
   final Widget child;
 
@@ -144,13 +169,49 @@ class _AppMediaQuery extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = MediaQuery.of(context);
     final padding = data.padding;
-    return MediaQuery(
-      data: data.copyWith(
-        padding: padding.copyWith(
-          top: padding.top > data.size.height * 0.3 ? 20.0 : padding.top,
-        ),
+    final adjusted = data.copyWith(
+      padding: padding.copyWith(
+        top: padding.top > data.size.height * 0.3 ? 20.0 : padding.top,
       ),
+      gestureSettings: defaultTargetPlatform == TargetPlatform.iOS
+          ? const DeviceGestureSettings(touchSlop: _iosTouchSlop)
+          : null,
+    );
+    if (!isOhos) return MediaQuery(data: adjusted, child: child);
+    // Flutter for HarmonyOS reports only where the keyboard ends up.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: data.viewInsets.bottom),
+      duration: data.disableAnimations
+          ? Duration.zero
+          : _KeyboardSpring.duration,
+      curve: _KeyboardSpring(data.viewInsets.bottom > 0 ? 0 : 4),
       child: child,
+      builder: (_, keyboard, child) => MediaQuery(
+        data: adjusted.copyWith(
+          viewInsets: data.viewInsets.copyWith(bottom: keyboard),
+          padding: adjusted.padding.copyWith(
+            bottom: math.max(0, data.viewPadding.bottom - keyboard),
+          ),
+        ),
+        child: child!,
+      ),
     );
   }
+}
+
+/// The system keyboard's own spring, as its window reports it on API 24.
+class _KeyboardSpring extends Curve {
+  const _KeyboardSpring(this.velocity);
+
+  static const duration = Duration(milliseconds: 500);
+
+  final double velocity;
+
+  @override
+  double transformInternal(double t) => SpringSimulation(
+    const SpringDescription(mass: 1, stiffness: 342, damping: 37),
+    0,
+    1,
+    velocity,
+  ).x(t * duration.inMilliseconds / 1000);
 }

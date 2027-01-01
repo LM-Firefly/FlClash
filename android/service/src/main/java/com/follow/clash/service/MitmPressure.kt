@@ -4,20 +4,18 @@ import android.app.ActivityManager
 import android.content.ComponentCallbacks2
 import com.follow.clash.core.Core
 
-// The levels of mitm.SetPressure in the Core.
+// The levels of core.setPressure in the Core.
 internal object MitmPressure {
     private const val NONE = 0
     private const val NO_SCRIPTS = 1
-    private const val NO_BODIES = 2
-    private const val RELAY = 3
+    private const val RELAY = 2
 
     @Suppress("DEPRECATION")
     fun onTrimMemory(level: Int) = report(
         when (level) {
-            ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> NO_SCRIPTS
-
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE,
             ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
-            ComponentCallbacks2.TRIM_MEMORY_MODERATE -> NO_BODIES
+            ComponentCallbacks2.TRIM_MEMORY_MODERATE -> NO_SCRIPTS
 
             ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
             ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> RELAY
@@ -29,11 +27,7 @@ internal object MitmPressure {
     fun onLowMemory() = report(RELAY)
 
     fun onMemoryInfo(info: ActivityManager.MemoryInfo) = report(
-        when {
-            info.lowMemory -> NO_BODIES
-            info.availMem < info.threshold * 2 -> NO_SCRIPTS
-            else -> NONE
-        },
+        if (info.lowMemory || info.availMem < info.threshold * 2) NO_SCRIPTS else NONE,
     )
 
     private fun report(level: Int) {

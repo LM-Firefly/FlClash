@@ -90,10 +90,10 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final editing = _editing != null;
     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
     final appLocalizations = context.appLocalizations;
-    return Scaffold(
+    Widget page(Widget status) => Scaffold(
       backgroundColor: DashboardColors.of(context).page,
       title: appLocalizations.dashboard,
-      statusActions: [if (!editing) const LiveStatusButton()],
+      statusActions: [if (!editing) status],
       confirmationAction: editing
           ? IconButtonData(
               glyph: AppGlyphs.check,
@@ -144,6 +144,34 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         },
       ),
     );
+    if (!platform.isDesktop) return page(const LiveStatusButton());
+    return LayoutBuilder(
+      builder: (context, constraints) => page(
+        ActivityBar(
+          room: _statusRoomOf(
+            context,
+            constraints.maxWidth,
+            appLocalizations.dashboard,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// What the app bar leaves its status beside the title and the edit button.
+  static double _statusRoomOf(
+    BuildContext context,
+    double width,
+    String title,
+  ) {
+    const gap = NavigationToolbar.kMiddleSpacing;
+    final text = Text(title, style: AppTextStyle.pageTitle.of(context));
+    return width -
+        gap * 2 -
+        MeasureScope.of(context).computeTextSize(text).width -
+        barButtonGap -
+        TonalButtonSize.bar.button -
+        appBarActionInset(context, ViewScope.isMobileOf(context));
   }
 }
 
@@ -173,7 +201,7 @@ class _FlowDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final saved = ref.watch(
-      dashboardStateProvider.select((state) => state.dashboardWidgets),
+      appSettingProvider.select((state) => state.dashboardWidgets),
     );
     final padding = _desktopPaddingOf(context);
     return SingleChildScrollView(
@@ -205,7 +233,8 @@ class _FlowDashboard extends ConsumerWidget {
 /// Four columns fill the window, the tables taking what the rows above them
 /// leave; a window too short for the tables gets the summary cards instead,
 /// so no list scrolls inside a page that scrolls. An edit swaps the cards of
-/// the third row and leaves every other card where it is.
+/// the third row and the desktop's two switches, and leaves every other card
+/// where it is.
 class _DesktopDashboard extends ConsumerWidget {
   const _DesktopDashboard({
     required this.platform,
@@ -221,7 +250,7 @@ class _DesktopDashboard extends ConsumerWidget {
 
   /// Of the fixed cards only the status card changes in an edit, so stays lit.
   Widget _topRow(Widget Function(List<(int, Widget)> cards) row) => row([
-    (2, AbsorbPointer(absorbing: editing, child: const StatusCard())),
+    (2, DashboardEditHold(editing: editing, child: const StatusCard())),
     (
       2,
       _Dimmed(
@@ -234,24 +263,68 @@ class _DesktopDashboard extends ConsumerWidget {
     ),
   ]);
 
+  List<DashboardSwitchKind> _watchSwitches(WidgetRef ref) =>
+      DashboardWidget.networkTakeover.platforms.contains(platform)
+      ? ref.watch(appSettingProvider.select((state) => state.dashboardSwitches))
+      : const [];
+
+  /// Without [switches] to swap, the VPN switch takes both of their columns, or
+  /// the outbound mode where there is no VPN to switch.
+  Widget _controlRow(
+    Widget Function(List<(int, Widget)> cards) row,
+    List<DashboardSwitchKind> switches,
+  ) {
+    final vpn = DashboardWidget.vpnButton.platforms.contains(platform);
+    return row([
+      (
+        switches.isEmpty && !vpn ? 4 : 2,
+        _Dimmed(dimmed: editing, child: const OutboundModeBar()),
+      ),
+      if (vpn)
+        (
+          2,
+          _Dimmed(
+            dimmed: editing,
+            child: const DashboardSwitchTile(
+              DashboardSwitchKind.vpn,
+              siblings: [DashboardSwitchKind.vpn],
+            ),
+          ),
+        ),
+      for (final kind in switches)
+        (
+          1,
+          DashboardEditHold(
+            editing: editing,
+            child: DashboardSwitchTile(kind, siblings: switches),
+          ),
+        ),
+    ]);
+  }
+
   List<Widget> _replaceBadges(
     BuildContext context, {
     required List<DashboardWidget> slots,
+    required List<DashboardSwitchKind> switches,
     required double statusTop,
-    required double top,
+    required double switchesTop,
+    required double slotsTop,
     required double start,
     required double column,
   }) {
     final badgeStart =
         start + DashboardEditBadge.overhang - DashboardEditBadge.size;
-    Widget slotBadges(int index, DashboardWidget slot) {
-      final paired =
-          slot == DashboardWidget.memoryInfo &&
-          platform != SupportPlatform.Android;
-      final slotStart = badgeStart + (column + gap) * index + column;
+    Widget badges(
+      int index, {
+      required double top,
+      required String label,
+      bool paired = false,
+      required VoidCallback onPressed,
+    }) {
+      final cellStart = badgeStart + (column + gap) * index + column;
       return PositionedDirectional(
         top: top - DashboardEditBadge.overhang,
-        start: slotStart - (paired ? DashboardEditBadge.pairedStep : 0),
+        start: cellStart - (paired ? DashboardEditBadge.pairedStep : 0),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -259,10 +332,8 @@ class _DesktopDashboard extends ConsumerWidget {
             DashboardEditBadge(
               paired: paired,
               glyph: AppGlyphs.swap,
-              tooltip: context.appLocalizations.dashboardReplaceCard(
-                slot.label(context),
-              ),
-              onPressed: () => showDashboardSlotSheet(context, slot: index),
+              tooltip: context.appLocalizations.dashboardReplaceCard(label),
+              onPressed: onPressed,
             ),
           ],
         ),
@@ -282,7 +353,23 @@ class _DesktopDashboard extends ConsumerWidget {
         start: badgeStart + column * 2 + gap,
         child: const StatusSettingsBadge(),
       ),
-      for (final (index, slot) in slots.indexed) slotBadges(index, slot),
+      for (final (index, kind) in switches.indexed)
+        badges(
+          _gridColumns - switches.length + index,
+          top: switchesTop,
+          label: kind.label(context),
+          onPressed: () => showDashboardSwitchSheet(context, slot: index),
+        ),
+      for (final (index, slot) in slots.indexed)
+        badges(
+          index,
+          top: slotsTop,
+          label: slot.label(context),
+          paired:
+              slot == DashboardWidget.memoryInfo &&
+              desktopPlatforms.contains(platform),
+          onPressed: () => showDashboardSlotSheet(context, slot: index),
+        ),
     ];
   }
 
@@ -294,6 +381,7 @@ class _DesktopDashboard extends ConsumerWidget {
     final slots = ref.watch(
       appSettingProvider.select((state) => state.dashboardSlots),
     );
+    final switches = _watchSwitches(ref);
     final base = _desktopPaddingOf(context);
     final tablesHeight = connectionsTableMinHeight(density, scale);
     return LayoutBuilder(
@@ -322,18 +410,12 @@ class _DesktopDashboard extends ConsumerWidget {
           dimmed: editing,
           child: SizedBox(height: height, child: child),
         );
-        final switches =
-            DashboardWidget.networkTakeover.platforms.contains(platform)
-            ? const [
-                (1, NetworkTakeoverTile(TakeoverSwitch.systemProxy)),
-                (1, NetworkTakeoverTile(TakeoverSwitch.tun)),
-              ]
-            : const [(2, VpnTile())];
         final summaries = row(const [
           (2, ConnectionStatsCard()),
           (2, ProxyGroupsSummaryCard()),
         ]);
-        final cellsTop = padding.top + heights.top + heights.control + gap * 2;
+        final switchesTop = padding.top + heights.top + gap;
+        final cellsTop = switchesTop + heights.control + gap;
         final rowsHeight = cellsTop + heights.middle + gap + padding.bottom;
         final tablesFit = constraints.maxHeight >= rowsHeight + tablesHeight;
         final fills = constraints.maxHeight >= rowsHeight + heights.summary;
@@ -350,14 +432,14 @@ class _DesktopDashboard extends ConsumerWidget {
                     spacing: gap,
                     children: [
                       SizedBox(height: heights.top, child: _topRow(row)),
-                      fixed(
-                        heights.control,
-                        row([(2, const OutboundModeBar()), ...switches]),
+                      SizedBox(
+                        height: heights.control,
+                        child: _controlRow(row, switches),
                       ),
                       SizedBox(
                         height: heights.middle,
-                        child: AbsorbPointer(
-                          absorbing: editing,
+                        child: DashboardEditHold(
+                          editing: editing,
                           child: row([
                             for (final slot in slots)
                               (1, slot.gridCard(gap: gap)),
@@ -401,8 +483,10 @@ class _DesktopDashboard extends ConsumerWidget {
                   ..._replaceBadges(
                     context,
                     slots: slots,
+                    switches: switches,
                     statusTop: padding.top,
-                    top: cellsTop,
+                    switchesTop: switchesTop,
+                    slotsTop: cellsTop,
                     start: padding.start,
                     column: column,
                   ),
@@ -427,8 +511,8 @@ class _Dimmed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final page = DashboardColors.of(context).page;
-    return AbsorbPointer(
-      absorbing: dimmed,
+    return DashboardEditHold(
+      editing: dimmed,
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: dimmed ? _dimAlpha : 0),
         duration: context.disableAnimations ? Duration.zero : _dimDuration,
@@ -465,7 +549,7 @@ class _MobileDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final saved = ref.watch(
-      dashboardStateProvider.select((state) => state.dashboardWidgets),
+      appSettingProvider.select((state) => state.dashboardWidgets),
     );
     final top = context.contentTopPadding;
     final bottom = 16 + context.bottomInset;

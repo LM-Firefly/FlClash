@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
 import 'package:fl_clash/models/models.dart' hide FileInfo;
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,13 +30,7 @@ Future<String> customProxyDeleteMessage(
   final users = await ref
       .read(profilesActionProvider.notifier)
       .proxyUsers(names);
-  if (users.isEmpty) {
-    return fallback;
-  }
-  return currentAppLocalizations.providerInUse(
-    names.join(', '),
-    users.map((profile) => profile.realLabel).join(', '),
-  );
+  return users.isEmpty ? fallback : currentAppLocalizations.providerInUse;
 }
 
 Future<bool> _handleSaveCustomProxy(
@@ -42,7 +38,13 @@ Future<bool> _handleSaveCustomProxy(
   WidgetRef ref, {
   required ValueChanged<String> onCoreRejected,
 }) async {
-  final proxy = ref.read(customProxyProvider);
+  final typed = ref.read(customProxyProvider);
+  final proxy = typed.copyWith(
+    definition: {
+      ...typed.definition,
+      if (typed.definition['name'] case final String name) 'name': name.trim(),
+    },
+  );
   // A source still loading reads as empty below and would pass any name.
   Set<String> groupNames = const {};
   try {
@@ -68,14 +70,18 @@ Future<bool> _handleSaveCustomProxy(
         issues.add(CustomIssue.coreRejected(issue));
       }
     } catch (error) {
-      issues.add(CustomIssue.coreRejected(compactError(error)));
+      issues.add(
+        CustomIssue.coreRejected(
+          userFacingErrorMessage(error, currentAppLocalizations),
+        ),
+      );
     }
   }
   if (!context.mounted) {
     return false;
   }
   // The form stays editable while the core checks the proxy.
-  if (!identical(ref.read(customProxyProvider), proxy)) {
+  if (!identical(ref.read(customProxyProvider), typed)) {
     return _handleSaveCustomProxy(context, ref, onCoreRejected: onCoreRejected);
   }
   if (issues.isNotEmpty) {
@@ -86,11 +92,15 @@ Future<bool> _handleSaveCustomProxy(
     return false;
   }
   final saved = proxy.id == -1 ? proxy.copyWith(id: snowflake.id) : proxy;
-  ref.read(customProxiesProvider.notifier).put(saved);
+  final saving = ref.read(customProxiesProvider.notifier).put(saved);
   // The closing form would otherwise take its stored copy for another proxy
   // with its name.
   ref.read(customProxyProvider.notifier).value = saved;
-  return true;
+  final isSaved = await globalState.safeRun(() async {
+    await saving;
+    return true;
+  });
+  return isSaved ?? false;
 }
 
 class EditCustomProxyView extends ConsumerStatefulWidget {
@@ -357,6 +367,7 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
     final key = field.path.join('.');
     final value = proxy.valueOf(field);
     final hintText = _requiredHint(proxy, key);
+    final choice = field.choiceLabel(appLocalizations, '${value ?? ''}');
     void update(Object? value) => _updateField(field, value);
     return switch (field.kind) {
       ProxyFieldKind.text || ProxyFieldKind.number => _buildTextItem(
@@ -377,15 +388,15 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
         leading: leading,
         onChanged: update,
       ),
-      ProxyFieldKind.toggle => ProxySwitchFieldRow(
+      ProxyFieldKind.toggle => SwitchFormRow(
         title: title,
         value: value == true,
         leading: leading,
         onChanged: (value) => _updateOption(field, value),
       ),
-      ProxyFieldKind.choice => ProxyPickerFieldRow(
+      ProxyFieldKind.choice => PickerFormRow(
         title: title,
-        value: value?.toString() ?? hintText ?? appLocalizations.optional,
+        value: choice.isEmpty ? hintText ?? appLocalizations.optional : choice,
         leading: leading,
         onPressed: () => _handleSelectChoice(field),
       ),
@@ -435,9 +446,14 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
             field,
             ref.read(customProxyProvider).choicesOf(field),
           ),
-      selectedOf: (state) => state.valueOf(field)?.toString(),
+      labelOf: (choice) => field.choiceLabel(context.appLocalizations, choice),
+      selectedOf: (state) => '${state.valueOf(field) ?? ''}',
     );
     if (res == null) {
+      return;
+    }
+    if (field == ProxyField.masqueMode) {
+      _syncShown(ref.read(customProxyProvider).withField(field, res));
       return;
     }
     _updateOption(field, res);
@@ -447,46 +463,17 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
     required String title,
     required List<String> items,
     required String? Function(CustomProxy state) selectedOf,
+    String Function(String item)? labelOf,
   }) {
     return Navigator.of(context).push(
       PagedSheetRoute(
         builder: (context) => SelectionSheet<String>(
           title: title,
           sections: [SelectionSection(items: items)],
-          labelBuilder: (item) => item,
+          labelBuilder: labelOf ?? (item) => item,
           selectedOf: (ref) =>
               ref.watch(customProxyProvider.select(selectedOf)),
           onSelected: (item) => Navigator.of(context).pop(item),
-        ),
-      ),
-    );
-  }
-
-  void _handleAddOption(List<ProxyField> fields) {
-    final appLocalizations = context.appLocalizations;
-    final sections = {
-      for (final section in ProxyOptionSection.values)
-        section: [
-          for (final field in fields)
-            if (field.section == section) field,
-        ],
-    };
-    Navigator.of(context).push(
-      PagedSheetRoute(
-        builder: (_) => SelectionSheet<ProxyField>(
-          title: appLocalizations.addSettingEntry,
-          sections: [
-            for (final MapEntry(:key, :value) in sections.entries)
-              if (value.isNotEmpty)
-                SelectionSection(
-                  label: key.label(appLocalizations),
-                  items: value,
-                ),
-          ],
-          labelBuilder: (field) => field.label(appLocalizations),
-          selectedOf: (_) => null,
-          removeOnSelect: true,
-          onSelected: _handleAddedOption,
         ),
       ),
     );
@@ -524,36 +511,19 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
 
   Widget _buildOptions(CustomProxy proxy) {
     final appLocalizations = context.appLocalizations;
-    final options = proxy.options;
-    final remaining = [
-      for (final field in options)
-        if (!_shown.contains(field)) field,
-    ];
-    void handleAdd() => _handleAddOption(remaining);
-    return generateAnimatedSection(
-      title: appLocalizations.options,
-      items: [
-        for (final field in options)
-          if (_shown.contains(field))
-            KeyedSubtree(
-              key: ValueKey(field),
-              child: _buildField(
-                proxy,
-                field,
-                leading: EntryButton.remove(
-                  onPressed: () => _handleRemoveOption(field),
-                ),
-              ),
-            ),
-        if (remaining.isNotEmpty)
-          FormRow(
-            key: const ValueKey(#add),
-            leading: EntryButton.add(onPressed: handleAdd),
-            title: appLocalizations.addSettingEntry,
-            titleStyle: TextStyle(color: context.colorScheme.primary),
-            onPressed: handleAdd,
-          ),
+    return OptionalRows(
+      options: proxy.options,
+      shown: _shown,
+      labelOf: (field) => field.label(appLocalizations),
+      sectionOf: (field) => field.section.label(appLocalizations),
+      sections: [
+        for (final section in ProxyOptionSection.values)
+          section.label(appLocalizations),
       ],
+      rowBuilder: (field, leading) =>
+          _buildField(proxy, field, leading: leading),
+      onAdded: _handleAddedOption,
+      onRemoved: _handleRemoveOption,
     );
   }
 
@@ -614,12 +584,8 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
     if (!mounted) {
       return;
     }
-    final res = await dialogs.showMessage(
-      message: TextSpan(text: message),
-      destructive: true,
-      confirmText: appLocalizations.delete,
-    );
-    if (res == true && mounted) {
+    final confirmed = await dialogs.confirmDelete(message);
+    if (confirmed && mounted) {
       ref.read(customProxiesProvider.notifier).delAll([id]);
       context.safeNestedPop();
     }
@@ -665,12 +631,7 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
       ),
       if (_coreError != null) CustomIssue.coreRejected(_coreError!),
     ].where((issue) => showIncomplete || !issue.isIncomplete).toList();
-    final nameInvalid = issues.any(
-      (issue) =>
-          issue is EmptyNameIssue ||
-          issue is ReservedNameIssue ||
-          issue is DuplicateNameIssue,
-    );
+    final nameInvalid = issues.any((issue) => issue.isAboutName);
     final easyTier = proxy.type == 'easytier';
     final fields = proxy.fields;
     return Scaffold(
@@ -697,7 +658,7 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
                       policyName: true,
                       invalid: nameInvalid,
                     ),
-                    ProxyPickerFieldRow(
+                    PickerFormRow(
                       title: appLocalizations.proxyType,
                       value: proxy.type,
                       onPressed: _handleSelectType,
@@ -721,7 +682,7 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
                     ],
                     for (final field in fields)
                       if (!field.isCredential) _buildField(proxy, field),
-                    ProxySwitchFieldRow(
+                    SwitchFormRow(
                       title: 'UDP',
                       value: proxy.definition['udp'] == true,
                       onChanged: (value) => _update('udp', value),

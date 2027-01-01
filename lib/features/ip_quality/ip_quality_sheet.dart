@@ -1,6 +1,5 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/ip_quality.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/host/ip_quality.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -27,8 +26,17 @@ class _IpQualitySheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final localizations = context.appLocalizations;
+    // Without a value the page itself says so.
+    ref.listen(ipQualityProvider(ip), (_, check) {
+      if (check.failures != null && check.quality != null) {
+        dialogs.showBanner(
+          localizations.ipQualityFailed,
+          level: BannerLevel.error,
+        );
+      }
+    });
     final isLoading = ref.watch(
-      ipQualityProvider(ip).select((result) => result.isLoading),
+      ipQualityProvider(ip).select((check) => check.isLoading),
     );
     return Scaffold(
       title: localizations.outboundIp,
@@ -38,7 +46,7 @@ class _IpQualitySheet extends ConsumerWidget {
             glyph: AppGlyphs.refresh,
             tooltip: localizations.ipQualityRetry,
             isLoading: isLoading,
-            onPressed: () => ref.invalidate(ipQualityProvider(ip)),
+            onPressed: () => ref.read(ipQualityProvider(ip).notifier).refresh(),
           ),
         ),
       ],
@@ -77,10 +85,10 @@ class _IpQualityDetail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final localizations = context.appLocalizations;
-    final result = ref.watch(ipQualityProvider(ip));
-    final quality = result.value;
-    final error = result.error;
-    final failed = quality == null && !result.isLoading;
+    final IpQualityCheck(:quality, :isLoading, :failures) = ref.watch(
+      ipQualityProvider(ip),
+    );
+    final failed = quality == null && !isLoading;
     return ListView(
       shrinkWrap: true,
       padding: context.listInsets.page().copyWith(
@@ -102,11 +110,11 @@ class _IpQualityDetail extends ConsumerWidget {
             if (!failed) ..._networkRows(context, quality),
           ],
         ),
-        if (failed && error is IpQualityLookupException)
+        if (failed && failures != null && failures.isNotEmpty)
           generateSection(
             title: localizations.ipQualitySources,
             items: [
-              for (final failure in error.failures)
+              for (final failure in failures)
                 DetailRow(
                   title: failure.source.label,
                   value: Text(failure.status.label(context)),

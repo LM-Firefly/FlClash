@@ -8,7 +8,7 @@ List<int> _ints(Object? value) => [
 
 /// `mitm.readModule`: how the Core reads a module with these argument values,
 /// each line by its line number in the module. The answer's `issues` and
-/// `views` are read by `ModelApi.mitmCheckOf` instead, and not kept twice.
+/// `views` are read by `ModelTools.mitmCheckOf` instead, and not kept twice.
 @immutable
 final class MitmModuleRead {
   const MitmModuleRead({
@@ -69,9 +69,7 @@ final class MitmModuleMeta {
   const MitmModuleMeta({
     this.name,
     this.desc,
-    this.author,
     this.icon,
-    this.homepage,
     this.category,
     this.system,
     this.requirement,
@@ -80,9 +78,7 @@ final class MitmModuleMeta {
 
   final String? name;
   final String? desc;
-  final String? author;
   final String? icon;
-  final String? homepage;
   final String? category;
   final String? system;
   final String? requirement;
@@ -91,9 +87,7 @@ final class MitmModuleMeta {
   factory MitmModuleMeta.fromJson(JsonMap json) => MitmModuleMeta(
     name: json['name'] as String?,
     desc: json['desc'] as String?,
-    author: json['author'] as String?,
     icon: json['icon'] as String?,
-    homepage: json['homepage'] as String?,
     category: json['category'] as String?,
     system: json['system'] as String?,
     requirement: json['requirement'] as String?,
@@ -196,7 +190,6 @@ final class MitmModuleRule {
     required this.rule,
     required this.policy,
     this.noResolve = false,
-    this.extendedMatching = false,
     this.requiresResolve = false,
   });
 
@@ -207,9 +200,6 @@ final class MitmModuleRule {
   final MitmModulePolicy policy;
   final bool noResolve;
 
-  /// Surge's `extended-matching`, which the Core reads but does not apply.
-  final bool extendedMatching;
-
   /// A `SCRIPT` rule's `requires-resolve`.
   final bool requiresResolve;
 
@@ -218,7 +208,6 @@ final class MitmModuleRule {
     rule: json['rule'] as String,
     policy: MitmModulePolicy.fromJson(_map(json['policy'])),
     noResolve: json['noResolve'] as bool? ?? false,
-    extendedMatching: json['extendedMatching'] as bool? ?? false,
     requiresResolve: json['requiresResolve'] as bool? ?? false,
   );
 }
@@ -294,39 +283,19 @@ final class MitmModuleIgnoredLine {
 final class MitmModuleStatus {
   const MitmModuleStatus({
     required this.name,
-    this.inForce = false,
-    this.problem,
-    this.problemDetail,
-    this.off,
     this.resources = const [],
     this.refusedRules = const [],
-    this.hostNetwork = const {},
   });
 
   final String name;
-  final bool inForce;
-
-  /// `unreadable` or `duplicate`.
-  final String? problem;
-  final String? problemDetail;
-  final String? off;
   final List<MitmModuleResourceStatus> resources;
   final List<MitmRefusedRule> refusedRules;
-  final JsonMap hostNetwork;
 
-  factory MitmModuleStatus.fromJson(JsonMap json) {
-    final problem = _optionalMap(json['problem']);
-    return MitmModuleStatus(
-      name: json['name'] as String,
-      inForce: json['inForce'] as bool? ?? false,
-      problem: problem?['reason'] as String?,
-      problemDetail: problem?['detail'] as String?,
-      off: _optionalMap(json['off'])?['reason'] as String?,
-      resources: _list(json['resources'], MitmModuleResourceStatus.fromJson),
-      refusedRules: _list(json['refusedRules'], MitmRefusedRule.fromJson),
-      hostNetwork: _optionalMap(json['hostNetwork']) ?? const {},
-    );
-  }
+  factory MitmModuleStatus.fromJson(JsonMap json) => MitmModuleStatus(
+    name: json['name'] as String,
+    resources: _list(json['resources'], MitmModuleResourceStatus.fromJson),
+    refusedRules: _list(json['refusedRules'], MitmRefusedRule.fromJson),
+  );
 }
 
 enum MitmResourceState {

@@ -14,12 +14,10 @@ const _uiRoots = [
 const _forbidden = <String, String>{
   r'globalState\.container':
       'read providers through a WidgetRef, not the global container',
-  r'(?<![\w.])coreController\b':
-      'reach Core through coreHandlerProvider, not the global singleton',
-  r'(?<![\w.])coreLib\b':
-      'reach Core through providers (coreHandlerProvider / separateCoreProvider), not the global coreLib',
-  r'''^\s*import\s+['"](?:package:fl_clash/)?(?:\.\./)*plugins/app\.dart['"]''':
-      'reach Android app plugin methods through systemActionProvider, not lib/plugins/app.dart',
+  r'(?<![\w.])HostedCore\b':
+      'reach Core through coreHandlerProvider, not a backend of its own',
+  r'''^\s*import\s+['"]package:system/''':
+      'reach the calls of plugins/system through systemActionProvider',
 };
 
 bool _isGenerated(String path) {

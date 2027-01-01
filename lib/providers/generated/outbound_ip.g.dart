@@ -8,19 +8,18 @@ part of '../outbound_ip.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Keyed by the outbound a lookup pins: a node name, `DIRECT`, or
-/// [routedOutbound] for whatever the rules pick right now.
+/// Keyed by the outbound a lookup pins: a node name, or [routedOutbound] for
+/// whatever the rules pick right now.
 
 @ProviderFor(OutboundIpProbe)
 final outboundIpProbeProvider = OutboundIpProbeProvider._();
 
-/// Keyed by the outbound a lookup pins: a node name, `DIRECT`, or
-/// [routedOutbound] for whatever the rules pick right now.
+/// Keyed by the outbound a lookup pins: a node name, or [routedOutbound] for
+/// whatever the rules pick right now.
 final class OutboundIpProbeProvider
-    extends
-        $NotifierProvider<OutboundIpProbe, RoutedProbeState<String, IpInfo>> {
-  /// Keyed by the outbound a lookup pins: a node name, `DIRECT`, or
-  /// [routedOutbound] for whatever the rules pick right now.
+    extends $NotifierProvider<OutboundIpProbe, Map<String, ExitEntry>> {
+  /// Keyed by the outbound a lookup pins: a node name, or [routedOutbound] for
+  /// whatever the rules pick right now.
   OutboundIpProbeProvider._()
     : super(
         from: null,
@@ -40,41 +39,31 @@ final class OutboundIpProbeProvider
   OutboundIpProbe create() => OutboundIpProbe();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(RoutedProbeState<String, IpInfo> value) {
+  Override overrideWithValue(Map<String, ExitEntry> value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<RoutedProbeState<String, IpInfo>>(
-        value,
-      ),
+      providerOverride: $SyncValueProvider<Map<String, ExitEntry>>(value),
     );
   }
 }
 
-String _$outboundIpProbeHash() => r'd0e8bacd6b0021985bc043bfd78119e8484de36a';
+String _$outboundIpProbeHash() => r'5f8fd4562c1713d1b7fba34325157ffe1a830b1f';
 
-/// Keyed by the outbound a lookup pins: a node name, `DIRECT`, or
-/// [routedOutbound] for whatever the rules pick right now.
+/// Keyed by the outbound a lookup pins: a node name, or [routedOutbound] for
+/// whatever the rules pick right now.
 
-abstract class _$OutboundIpProbe
-    extends $Notifier<RoutedProbeState<String, IpInfo>> {
-  RoutedProbeState<String, IpInfo> build();
+abstract class _$OutboundIpProbe extends $Notifier<Map<String, ExitEntry>> {
+  Map<String, ExitEntry> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
     final ref =
-        this.ref
-            as $Ref<
-              RoutedProbeState<String, IpInfo>,
-              RoutedProbeState<String, IpInfo>
-            >;
+        this.ref as $Ref<Map<String, ExitEntry>, Map<String, ExitEntry>>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<
-                RoutedProbeState<String, IpInfo>,
-                RoutedProbeState<String, IpInfo>
-              >,
-              RoutedProbeState<String, IpInfo>,
+              AnyNotifier<Map<String, ExitEntry>, Map<String, ExitEntry>>,
+              Map<String, ExitEntry>,
               Object?,
               Object?
             >;

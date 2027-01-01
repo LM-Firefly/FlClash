@@ -1,0 +1,61 @@
+[
+  {
+    "rev": 3,
+    "topics": {
+      "tables": {},
+      "updating": [],
+      "profiles": [
+        {
+          "id": 1,
+          "type": "url",
+          "label": "Live name",
+          "current_group_name": null,
+          "url": "https://example.com/live",
+          "age_secret_key": null,
+          "last_update_date": null,
+          "extend_type": "standard",
+          "script_id": null,
+          "exit_targets": {},
+          "auto_update_duration_millis": 86400000,
+          "subscription_info": null,
+          "auto_update": 1,
+          "trust_inbounds": 0,
+          "selected_map": {
+            "Select": "JP"
+          },
+          "unfold_set": [],
+          "order": 0,
+          "overrides": null
+        },
+        {
+          "id": 7,
+          "type": "custom",
+          "label": "Only here",
+          "current_group_name": null,
+          "url": "",
+          "age_secret_key": null,
+          "last_update_date": null,
+          "extend_type": "standard",
+          "script_id": null,
+          "exit_targets": {},
+          "auto_update_duration_millis": 86400000,
+          "subscription_info": null,
+          "auto_update": 0,
+          "trust_inbounds": 0,
+          "selected_map": {},
+          "unfold_set": [],
+          "order": 1,
+          "overrides": null
+        }
+      ]
+    }
+  },
+  {
+    "rev": 4,
+    "topics": {
+      "tables": {
+        "scripts": 1
+      }
+    }
+  }
+]

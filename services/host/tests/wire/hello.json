@@ -1,0 +1,8 @@
+{
+  "protocol": 1,
+  "run": "18f3a",
+  "build": "0.9.8+1",
+  "client": 1,
+  "phase": "ready",
+  "limits": { "maxMessage": 67108864, "maxBatchBytes": 51200 }
+}

@@ -401,7 +401,7 @@ class _HsvSliders extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
       decoration: ShapeDecoration(
         color: level.colorOf(colorScheme),
-        shape: AppShape.xl,
+        shape: AppShape.all(AppCorner.listGroup),
       ),
       child: SurfaceScope(
         level: level,

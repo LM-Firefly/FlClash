@@ -8,9 +8,7 @@ import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart';
 
-import 'current_outbound_exit.dart';
 import 'outbound_mode.dart';
 import 'profile_detail.dart';
 import 'status_metrics.dart';
@@ -27,47 +25,19 @@ class RunTimeStatusContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final density = DashboardDensityScope.of(context);
-    final metrics = statusMetricsOf(density);
-    final text = EdgeInsetsDirectional.only(start: _cellInset.left);
-    return Padding(
-      padding: metrics.padding.subtract(
-        EdgeInsetsDirectional.only(
-          start: _cellInset.left,
-          bottom: _cellInset.bottom,
-        ),
+    final metrics = statusMetricsOf(DashboardDensityScope.of(context));
+    return StatusColumn(
+      inset: _cellInset,
+      header: header,
+      hero: StatusFigure(
+        child: RepaintBoundary(child: _RunTime(style: metrics.figure)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(padding: text, child: header),
-          SizedBox(height: metrics.heroTop),
-          Padding(
-            padding: text,
-            child: SizedBox(
-              height: outboundExitHeight(
-                context,
-                ip: metrics.ip,
-                large: !density.isDesktop,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: RepaintBoundary(child: _RunTime(style: metrics.figure)),
-              ),
-            ),
-          ),
-          if (density.isDesktop)
-            const Spacer()
-          else
-            SizedBox(height: 16 - _cellInset.top),
-          _Cells(gap: metrics.cellGap - _cellInset.horizontal),
-        ],
-      ),
+      footer: _Cells(gap: metrics.cellGap - _cellInset.horizontal),
     );
   }
 }
 
-class _RunTime extends ConsumerWidget {
+class _RunTime extends LiveConsumerWidget {
   const _RunTime({required this.style});
 
   final AppTextStyle style;
@@ -75,13 +45,17 @@ class _RunTime extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final runTime = ref.watch(runTimeProvider);
+    final isUntimed =
+        runTime == null &&
+        ref.watch(isStartShownProvider) &&
+        !ref.watch(isStartingProvider);
     return Semantics(
       label: context.appLocalizations.runTime,
       child: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: AlignmentDirectional.centerStart,
         child: Text(
-          getTimeText(runTime),
+          isUntimed ? '—' : getTimeText(runTime),
           maxLines: 1,
           style: DashboardText.figure(
             context,
@@ -183,41 +157,28 @@ class _Cell extends StatelessWidget {
       onPressed: onPressed,
       child: Semantics(
         label: semanticLabel,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 2,
-          children: [
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: DashboardText.label(context),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 2,
-              children: [
-                Flexible(
-                  child: EmojiText(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.subheadline.of(
-                      context,
-                      emphasized: true,
-                    ),
-                  ),
+        child: StatusCell(
+          label: label,
+          value: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 2,
+            children: [
+              Flexible(
+                child: EmojiText(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: StatusCell.valueStyle(context),
                 ),
-                if (picks)
-                  GlyphIcon(
-                    AppGlyphs.picker,
-                    size: _pickerSize,
-                    color: secondary,
-                  ),
-              ],
-            ),
-          ],
+              ),
+              if (picks)
+                GlyphIcon(
+                  AppGlyphs.picker,
+                  size: _pickerSize,
+                  color: secondary,
+                ),
+            ],
+          ),
         ),
       ),
     );

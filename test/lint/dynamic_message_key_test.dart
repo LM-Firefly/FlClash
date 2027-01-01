@@ -48,7 +48,7 @@ void main() {
     final template =
         jsonDecode(File('$_arbDir/intl_en.arb').readAsStringSync())
             as Map<String, Object?>;
-    final placeholder = RegExp(r'\{([A-Za-z_][A-Za-z0-9_]*)');
+    final placeholder = RegExp(r'\{([A-Za-z_][A-Za-z0-9_]*)[,}]');
     final offenders = <String>[];
     for (final MapEntry(:key, :value) in template.entries) {
       if (key.startsWith('@') || value is! String) continue;

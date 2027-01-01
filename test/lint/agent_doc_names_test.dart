@@ -29,6 +29,9 @@ const _absent = <String, String>{
   'fl_window_state_monitor.cc': _engine,
   'FlViewRendererSubsurface': _engine,
   'fl_view_renderer_subsurface.cc': _engine,
+  'fl_view.cc': _engine,
+  'handle_geometry_changed': _engine,
+  'realize_cb': _engine,
   'round_superellipse_param.cc': _engine,
   'set_impeller_switch': _engine,
   'FLUTTER_ENGINE_SWITCHES': _engine,
@@ -39,6 +42,7 @@ const _absent = <String, String>{
   'panZoom': _platform,
   'latchBuffer': _platform,
   'ANDROID_SERIAL': _platform,
+  'COMMON_EVENT_DEVICE_IDLE_MODE_CHANGED': _platform,
 };
 
 /// Guidance that describes code outside the repository, so only its paths

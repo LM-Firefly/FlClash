@@ -1,0 +1,112 @@
+{
+ "profile types": [
+  "file",
+  "url",
+  "custom"
+ ],
+ "rule actions": [
+  "DOMAIN",
+  "DOMAIN_SUFFIX",
+  "DOMAIN_KEYWORD",
+  "DOMAIN_REGEX",
+  "DOMAIN_WILDCARD",
+  "GEOSITE",
+  "IP_CIDR",
+  "IP_CIDR6",
+  "IP_SUFFIX",
+  "IP_ASN",
+  "GEOIP",
+  "SRC_GEOIP",
+  "SRC_IP_ASN",
+  "SRC_IP_CIDR",
+  "SRC_IP_SUFFIX",
+  "DST_PORT",
+  "SRC_PORT",
+  "IN_PORT",
+  "IN_TYPE",
+  "IN_USER",
+  "IN_NAME",
+  "REMATCH_NAME",
+  "PROCESS_PATH",
+  "PROCESS_PATH_REGEX",
+  "PROCESS_PATH_WILDCARD",
+  "PROCESS_NAME",
+  "PROCESS_NAME_REGEX",
+  "PROCESS_NAME_WILDCARD",
+  "UID",
+  "NETWORK",
+  "DSCP",
+  "URL_REGEX",
+  "USER_AGENT",
+  "SCRIPT",
+  "RULE_SET",
+  "AND",
+  "OR",
+  "NOT",
+  "SUB_RULE",
+  "MATCH"
+ ],
+ "rule actions with commas": [
+  "DOMAIN_REGEX",
+  "PROCESS_PATH_REGEX",
+  "PROCESS_NAME_REGEX",
+  "AND",
+  "OR",
+  "NOT",
+  "SUB_RULE"
+ ],
+ "rule actions with params": [
+  "IP_CIDR",
+  "IP_CIDR6",
+  "IP_SUFFIX",
+  "IP_ASN",
+  "GEOIP",
+  "RULE_SET"
+ ],
+ "rule actions with rules in them": [
+  "AND",
+  "OR",
+  "NOT",
+  "SUB_RULE"
+ ],
+ "rule actions with quotes": [
+  "URL_REGEX",
+  "USER_AGENT"
+ ],
+ "group types": [
+  "select",
+  "url-test",
+  "fallback",
+  "load-balance",
+  "relay",
+  "smart"
+ ],
+ "rule set behaviors": [
+  "domain",
+  "ipcidr",
+  "classical"
+ ],
+ "rule set formats": [
+  "yaml",
+  "text",
+  "mrs"
+ ],
+ "module user agents": [
+  "surge",
+  "loon",
+  "shadowrocket",
+  "stash",
+  "quantumult-x"
+ ],
+ "refusing nodes": [
+  "REJECT",
+  "REJECT-DROP",
+  "REJECT-NO-DROP",
+  "REJECT-TINYGIF",
+  "REJECT-IMG",
+  "REJECT-DICT",
+  "REJECT-ARRAY",
+  "REJECT-200",
+  "REJECT-VIDEO"
+ ]
+}

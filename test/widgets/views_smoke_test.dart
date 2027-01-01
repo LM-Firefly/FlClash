@@ -1,4 +1,5 @@
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/generated/host_api.dart' show ProviderKind;
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
@@ -327,7 +328,6 @@ void main() {
         id: 200 + index,
         content: 'example$index.com',
         ruleTarget: 'DIRECT',
-        order: index.toString(),
       ),
     );
     final customProxies = List.generate(
@@ -402,10 +402,10 @@ void main() {
       }
 
       if (view is CustomRulesView) {
-        final list = tester.widget<PrismReorderableListView>(
-          find.byType(PrismReorderableListView),
+        final list = tester.widget<SliverPrismReorderableList>(
+          find.byType(SliverPrismReorderableList),
         );
-        list.onReorderItem(0, 1);
+        list.onReorderItem!(0, 1);
         await tester.pump();
 
         await tester.tap(find.byType(Checkbox).first);
@@ -464,7 +464,7 @@ void main() {
 
 class _IdleSetupAction extends SetupAction {
   @override
-  void autoApplyProfile() {}
+  void autoApplyEdits() {}
 }
 
 class _TestProxyDialers extends ProxyDialers {

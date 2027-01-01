@@ -1,0 +1,1018 @@
+{
+ "profile": 2,
+ "developerBuild": false,
+ "tunAllowed": false,
+ "userAgent": "FlClash/v0.0.0 clash-verge",
+ "hostname": "this-device",
+ "language": "zh-Hans-CN",
+ "settings": {
+  "networkProps": {
+   "systemProxy": true,
+   "bypassDomain": [
+    "*zhihu.com",
+    "*zhimg.com",
+    "*jd.com",
+    "100ime-iat-api.xfyun.cn",
+    "*360buyimg.com",
+    "localhost",
+    "*.local",
+    "127.*",
+    "10.*",
+    "172.16.*",
+    "172.17.*",
+    "172.18.*",
+    "172.19.*",
+    "172.20.*",
+    "172.21.*",
+    "172.22.*",
+    "172.23.*",
+    "172.24.*",
+    "172.25.*",
+    "172.26.*",
+    "172.27.*",
+    "172.28.*",
+    "172.29.*",
+    "172.30.*",
+    "172.31.*",
+    "192.168.*"
+   ],
+   "pacMode": false,
+   "pacScript": "function FindProxyForURL(url, host) {\n  if (isPlainHostName(host)) {\n    return \"DIRECT\";\n  }\n  return \"PROXY 127.0.0.1:%mixed-port%; SOCKS5 127.0.0.1:%mixed-port%; DIRECT\";\n}\n",
+   "bypassPrivateRoute": true,
+   "appendSystemDns": false,
+   "authentication": {
+    "enable": false,
+    "username": "",
+    "password": ""
+   }
+  },
+  "patchClashConfig": {
+   "mixed-port": 7890,
+   "socks-port": 0,
+   "port": 0,
+   "redir-port": 0,
+   "tproxy-port": 0,
+   "mode": "rule",
+   "allow-lan": false,
+   "log-level": "error",
+   "ipv6": false,
+   "find-process-mode": "strict",
+   "interface-name-mode": "clear",
+   "interface-name": "",
+   "keep-alive-interval": 30,
+   "keep-alive-idle": 15,
+   "disable-keep-alive": false,
+   "routing-mark": 0,
+   "unified-delay": true,
+   "tcp-concurrent": true,
+   "tun": {
+    "enable": true,
+    "device": "FlClash",
+    "route-address": [],
+    "mtu": 9000,
+    "congestion-controller": "cubic",
+    "route-exclude-address": []
+   },
+   "dns": {
+    "enable": true,
+    "listen": "0.0.0.0:1053",
+    "listen-routing-mark": 7,
+    "prefer-h3": true,
+    "use-hosts": false,
+    "use-system-hosts": false,
+    "respect-rules": true,
+    "ipv6": true,
+    "ipv6-timeout": 250,
+    "cache-algorithm": "arc",
+    "cache-max-size": 128,
+    "default-nameserver": [
+     "9.9.9.9"
+    ],
+    "enhanced-mode": "fake-ip",
+    "fake-ip-range": "198.19.0.1/16",
+    "fake-ip-range6": "fc00::/18",
+    "fake-ip-filter": [
+     "RULE-SET,filtered,real-ip",
+     "+.lan",
+     "NOT,((RULE-SET,no)),x"
+    ],
+    "fake-ip-filter-mode": "rule",
+    "fake-ip-ttl": 5,
+    "nameserver-policy": {
+     "+.example.org": "1.1.1.1, 8.8.8.8;tls://9.9.9.9",
+     "Rule-Set:policy,more:x": "1.1.1.1",
+     "rule-set:whole:name": " "
+    },
+    "nameserver": [
+     "1.1.1.1",
+     "system://"
+    ],
+    "fallback": [
+     "8.8.4.4"
+    ],
+    "fallback-lazy-query": true,
+    "proxy-server-nameserver": [
+     "223.5.5.5"
+    ],
+    "proxy-server-nameserver-policy": {
+     "a.example": "1.1.1.1 1.0.0.1"
+    },
+    "direct-nameserver": [
+     "119.29.29.29"
+    ],
+    "direct-nameserver-follow-policy": true,
+    "fallback-filter": {
+     "geoip": true,
+     "geoip-code": "CN",
+     "geosite": [
+      "gfw"
+     ],
+     "ipcidr": [
+      "240.0.0.0/4"
+     ],
+     "domain": [
+      "+.google.com"
+     ]
+    }
+   },
+   "dns-override-keys": [
+    "listen"
+   ],
+   "tun-override": {
+    "mtu": 1400,
+    "congestion-controller": "bbr",
+    "strict-route": true,
+    "route-address": [
+     "10.1.0.0/16"
+    ],
+    "route-exclude-address": [
+     "10.2.0.0/16"
+    ],
+    "dns-hijack": [
+     "tcp://any:53"
+    ],
+    "udp-timeout": 60,
+    "disable-icmp-forwarding": true,
+    "include-interface": [
+     "eth0"
+    ],
+    "exclude-interface": [
+     "eth1"
+    ],
+    "include-uid": [
+     1000
+    ],
+    "exclude-uid": [
+     1001
+    ],
+    "exclude-src-port": [
+     22
+    ],
+    "exclude-dst-port": [
+     23,
+     24
+    ]
+   },
+   "tun-override-keys": [
+    "mtu",
+    "strict-route"
+   ],
+   "geox-url": {
+    "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+    "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+    "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+   },
+   "global-ua": null,
+   "external-controller": "",
+   "secret": "",
+   "external-controller-cors": true,
+   "hosts": {},
+   "geo-auto-update": true,
+   "geo-update-interval": 24,
+   "test-url": "https://www.gstatic.com/generate_204",
+   "general-override-keys": [
+    "ipv6"
+   ],
+   "mitm": {
+    "enable": false,
+    "hostname": [],
+    "skip-server-cert-verify": false,
+    "auto-quic-block": true,
+    "h2": false,
+    "decrypt-untrusted": false,
+    "trusted-fingerprint": null,
+    "capture": false,
+    "capture-entries": null
+   }
+  },
+  "tailscale": {
+   "enable": false,
+   "hostname": "",
+   "authKey": "",
+   "controlUrl": "",
+   "ephemeral": false,
+   "acceptRoutes": false,
+   "exitNode": "",
+   "inbound": {
+    "tcp": [],
+    "udp": []
+   }
+  },
+  "appSettingProps": {
+   "trafficStatistics": true
+  }
+ },
+ "rows": {
+  "clash_providers": [
+   {
+    "id": 61,
+    "kind": "rule",
+    "label": "ads",
+    "url": "https://rules.example/ads.mrs",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 0
+   },
+   {
+    "id": 62,
+    "kind": "rule",
+    "label": "nested",
+    "url": "",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 1
+   },
+   {
+    "id": 63,
+    "kind": "rule",
+    "label": "unused",
+    "url": "https://rules.example/unused",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 2
+   },
+   {
+    "id": 64,
+    "kind": "rule",
+    "label": "filtered",
+    "url": "https://rules.example/filtered",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 3
+   },
+   {
+    "id": 65,
+    "kind": "rule",
+    "label": "no",
+    "url": "",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 4
+   },
+   {
+    "id": 66,
+    "kind": "rule",
+    "label": "policy",
+    "url": "https://rules.example/policy",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 5
+   },
+   {
+    "id": 67,
+    "kind": "rule",
+    "label": "more",
+    "url": "",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 6
+   },
+   {
+    "id": 68,
+    "kind": "rule",
+    "label": "whole:name",
+    "url": "",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 7
+   },
+   {
+    "id": 69,
+    "kind": "rule",
+    "label": "sniffed",
+    "url": "",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 8
+   }
+  ],
+  "custom_proxies": [
+   {
+    "id": 50,
+    "definition": {
+     "name": "HK",
+     "type": "direct",
+     "dialer-proxy": "old",
+     "udp": true
+    },
+    "order": "a0",
+    "empty_options": []
+   },
+   {
+    "id": 51,
+    "definition": {
+     "name": "JP",
+     "type": "direct",
+     "dialer-proxy": "old",
+     "udp": true
+    },
+    "order": "a1",
+    "empty_options": []
+   },
+   {
+    "id": 52,
+    "definition": {
+     "name": "Loop",
+     "type": "direct"
+    },
+    "order": "a2",
+    "empty_options": []
+   },
+   {
+    "id": 53,
+    "definition": {
+     "name": "Self",
+     "type": "direct",
+     "dialer-proxy": "old",
+     "tfo": false
+    },
+    "order": "a3",
+    "empty_options": []
+   },
+   {
+    "id": 54,
+    "definition": {
+     "name": 42,
+     "type": "direct"
+    },
+    "order": "a4",
+    "empty_options": []
+   },
+   {
+    "id": 55,
+    "definition": {
+     "name": "Unnamed",
+     "type": "direct"
+    },
+    "order": "a5",
+    "empty_options": []
+   },
+   {
+    "id": 56,
+    "definition": {
+     "name": "Odd",
+     "type": "direct",
+     "whole": 1.0,
+     "fraction": 0.1,
+     "long": 0.30000000000000004,
+     "small": 1e-06,
+     "smaller": 1.5e-07,
+     "large": 1.2345678901234568e+20,
+     "larger": 1e+21,
+     "negative": -2.5e+30,
+     "minus zero": -0.0,
+     "most": 9223372036854775807,
+     "least": -9223372036854775808,
+     "none": null,
+     "empty": "",
+     "empty map": {},
+     "empty list": [],
+     "nested": [
+      [
+       1,
+       [
+        "a"
+       ]
+      ],
+      {
+       "b": {
+        "c": false
+       },
+       "d": "e"
+      },
+      []
+     ],
+     "text": "line\n\n  indented\nlast",
+     "kept break": "line\nlast\n",
+     "two breaks": "line\n\n",
+     "leading break": "\nline",
+     "leading space": " line\nlast",
+     "leading tab": "\tline\nlast",
+     "carriage": "line\r\nlast",
+     "quotes": "\"a\" \\ 'b'",
+     "controls": "\u0000\u0007\b\t\u000b\f\r\u001b\u001f  ﻿",
+     "emoji": "🇭🇰 香港 é�",
+     "": "",
+     "true": "true",
+     "No": "No",
+     "~": "~",
+     "=": "=",
+     "1st": "1st",
+     "-dash": "-dash",
+     ".5": ".5",
+     "+.inf": "+.inf",
+     ".nan": ".nan",
+     "a: b": "a: b",
+     "a #b": "a #b",
+     "a#b": "a#b",
+     "a:": "a:",
+     "a:b": "a:b",
+     "trail ": "trail ",
+     " lead": " lead",
+     "tab\tkey": "tab\tkey",
+     "ключ": "ключ",
+     "键": "键",
+     "ab": "ab",
+     "quote\"d": "quote\"d",
+     "@at": "@at"
+    },
+    "order": "a6",
+    "empty_options": []
+   }
+  ],
+  "profiles": [
+   {
+    "id": 1,
+    "type": "url",
+    "label": " Airport ",
+    "url": "https://sub.example.org/a",
+    "extend_type": "standard",
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": [],
+    "order": 1
+   },
+   {
+    "id": 2,
+    "type": "custom",
+    "label": "Mine",
+    "url": "",
+    "extend_type": "script",
+    "script_id": 9,
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": [],
+    "order": 0,
+    "overrides": {
+     "dns": {
+      "enable": true,
+      "listen": "0.0.0.0:1053",
+      "listen-routing-mark": 7,
+      "prefer-h3": true,
+      "use-hosts": false,
+      "use-system-hosts": false,
+      "respect-rules": true,
+      "ipv6": true,
+      "ipv6-timeout": 250,
+      "cache-algorithm": "arc",
+      "cache-max-size": 128,
+      "default-nameserver": [
+       "9.9.9.9"
+      ],
+      "enhanced-mode": "fake-ip",
+      "fake-ip-range": "198.19.0.1/16",
+      "fake-ip-range6": "fc00::/18",
+      "fake-ip-filter": [
+       "RULE-SET,filtered,real-ip",
+       "+.lan",
+       "NOT,((RULE-SET,no)),x"
+      ],
+      "fake-ip-filter-mode": "rule",
+      "fake-ip-ttl": 5,
+      "nameserver-policy": {
+       "+.example.org": "1.1.1.1, 8.8.8.8;tls://9.9.9.9",
+       "Rule-Set:policy,more:x": "1.1.1.1",
+       "rule-set:whole:name": " "
+      },
+      "nameserver": [
+       "1.1.1.1",
+       "system://"
+      ],
+      "fallback": [
+       "8.8.4.4"
+      ],
+      "fallback-lazy-query": true,
+      "proxy-server-nameserver": [
+       "223.5.5.5"
+      ],
+      "proxy-server-nameserver-policy": {
+       "a.example": "1.1.1.1 1.0.0.1"
+      },
+      "direct-nameserver": [
+       "119.29.29.29"
+      ],
+      "direct-nameserver-follow-policy": true,
+      "fallback-filter": {
+       "geoip": true,
+       "geoip-code": "CN",
+       "geosite": [
+        "gfw"
+       ],
+       "ipcidr": [
+        "240.0.0.0/4"
+       ],
+       "domain": [
+        "+.google.com"
+       ]
+      }
+     },
+     "dns-override-keys": [
+      "enable",
+      "listen",
+      "listen-routing-mark",
+      "use-hosts",
+      "use-system-hosts",
+      "ipv6",
+      "ipv6-timeout",
+      "respect-rules",
+      "prefer-h3",
+      "cache-algorithm",
+      "cache-max-size",
+      "enhanced-mode",
+      "fake-ip-range",
+      "fake-ip-range6",
+      "fake-ip-filter",
+      "fake-ip-filter-mode",
+      "fake-ip-ttl",
+      "default-nameserver",
+      "nameserver-policy",
+      "nameserver",
+      "fallback",
+      "fallback-lazy-query",
+      "proxy-server-nameserver",
+      "proxy-server-nameserver-policy",
+      "direct-nameserver",
+      "direct-nameserver-follow-policy",
+      "fallback-filter.geoip",
+      "fallback-filter.geoip-code",
+      "fallback-filter.geosite",
+      "fallback-filter.ipcidr",
+      "fallback-filter.domain"
+     ],
+     "ntp": {
+      "enable": true,
+      "server": "ntp.example",
+      "port": 124,
+      "interval": 60,
+      "dialer-proxy": "Auto",
+      "write-to-system": true
+     },
+     "ntp-override-keys": [
+      "enable",
+      "server",
+      "port",
+      "interval",
+      "dialer-proxy",
+      "write-to-system"
+     ],
+     "sniffer": {
+      "enable": true,
+      "override-destination": false,
+      "force-dns-mapping": false,
+      "parse-pure-ip": false,
+      "force-domain": [
+       "rule-set:sniffed",
+       "+.v2ex.com"
+      ],
+      "skip-domain": [
+       "Mijia Cloud"
+      ],
+      "skip-src-address": [
+       "192.168.0.3/32"
+      ],
+      "skip-dst-address": [
+       "192.168.0.4/32"
+      ],
+      "sniff": {
+       "HTTP": {
+        "ports": [
+         "80",
+         "8080"
+        ],
+        "override-destination": true
+       },
+       "TLS": {
+        "ports": [
+         "443"
+        ]
+       }
+      }
+     },
+     "sniffer-override-keys": [
+      "enable",
+      "override-destination",
+      "force-dns-mapping",
+      "parse-pure-ip",
+      "force-domain",
+      "skip-domain",
+      "skip-src-address",
+      "skip-dst-address",
+      "sniff.HTTP",
+      "sniff.TLS",
+      "sniff.QUIC"
+     ],
+     "tun": {
+      "mtu": 1280,
+      "congestion-controller": "cubic",
+      "strict-route": false,
+      "route-address": [],
+      "route-exclude-address": [],
+      "dns-hijack": [
+       "any:53"
+      ],
+      "udp-timeout": 90,
+      "disable-icmp-forwarding": false,
+      "include-interface": [],
+      "exclude-interface": [],
+      "include-uid": [],
+      "exclude-uid": [],
+      "exclude-src-port": [],
+      "exclude-dst-port": []
+     },
+     "tun-override-keys": [
+      "mtu",
+      "udp-timeout"
+     ],
+     "proxy-providers": {
+      "Airport": {
+       "health-check": {
+        "url": "",
+        "interval": 300,
+        "timeout": 5000,
+        "lazy": false,
+        "expected-status": "204"
+       },
+       "filter": "HK|JP",
+       "exclude-filter": "",
+       "override": {
+        "additional-prefix": "[A] ",
+        "additional-suffix": "",
+        "udp": true,
+        "skip-cert-verify": false,
+        "ip-version": "ipv4-prefer"
+       },
+       "memberLayout": null
+      },
+      "Unused": {
+       "health-check": {
+        "url": null,
+        "interval": null,
+        "timeout": null,
+        "lazy": null,
+        "expected-status": null
+       },
+       "filter": "x",
+       "exclude-filter": null,
+       "override": {
+        "additional-prefix": null,
+        "additional-suffix": null,
+        "udp": null,
+        "skip-cert-verify": null,
+        "ip-version": null
+       },
+       "memberLayout": null
+      }
+     },
+     "tailscale-dialer-proxy": "Auto"
+    }
+   },
+   {
+    "id": 3,
+    "type": "url",
+    "label": "",
+    "url": "https://User:pw@Sub.Example.org:8443/b",
+    "extend_type": "standard",
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": [],
+    "order": 2
+   },
+   {
+    "id": 4,
+    "type": "file",
+    "label": "",
+    "url": "",
+    "extend_type": "standard",
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": [],
+    "order": 3
+   },
+   {
+    "id": 5,
+    "type": "file",
+    "label": "Airport",
+    "url": "",
+    "extend_type": "standard",
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": [],
+    "order": 4
+   },
+   {
+    "id": 7,
+    "type": "url",
+    "label": "",
+    "url": "https://Ä.%41%c3%a4.Example/c",
+    "extend_type": "standard",
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": [],
+    "order": 5
+   }
+  ],
+  "proxy_dialers": [
+   {
+    "profile_id": 2,
+    "proxy_id": 50,
+    "target": "DIRECT"
+   },
+   {
+    "profile_id": 2,
+    "proxy_id": 51,
+    "target": "Back"
+   },
+   {
+    "profile_id": 2,
+    "proxy_id": 52,
+    "target": "Pick"
+   },
+   {
+    "profile_id": 2,
+    "proxy_id": 53,
+    "target": "Self"
+   },
+   {
+    "profile_id": 2,
+    "proxy_id": 54,
+    "target": "Missing"
+   },
+   {
+    "profile_id": 2,
+    "proxy_id": 55,
+    "target": "Auto"
+   }
+  ],
+  "proxy_groups": [
+   {
+    "id": 21,
+    "profile_id": 2,
+    "name": "Auto",
+    "type": "url-test",
+    "proxies": [
+     "HK",
+     "JP",
+     "Loop",
+     "42"
+    ],
+    "use": [
+     "Airport",
+     "sub.example.org",
+     "4",
+     "Missing",
+     "ä.aä.example",
+     "%C3%84.a%C3%A4.example"
+    ],
+    "definition": {
+     "use-position": {
+      "Airport": 1,
+      "sub.example.org": 4,
+      "4": -2
+     },
+     "interval": 300,
+     "lazy": true,
+     "disable-udp": false,
+     "url": "https://test.example/204",
+     "timeout": 5000,
+     "max-failed-times": 3,
+     "filter": "(?i)hk|\\bjp\\b",
+     "exclude-filter": "x",
+     "exclude-type": "direct",
+     "expected-status": "200/302",
+     "tolerance": 50,
+     "policy-priority": "no",
+     "default-selected": "no",
+     "empty-fallback": "DIRECT",
+     "hidden": true,
+     "icon": "https://icons.example/a.png",
+     "memberLayout": [
+      "x"
+     ]
+    },
+    "order": "a0"
+   },
+   {
+    "id": 22,
+    "profile_id": 2,
+    "name": "Pick",
+    "type": "select",
+    "proxies": [
+     "Auto",
+     "DIRECT",
+     "Self",
+     "Odd"
+    ],
+    "definition": {
+     "filter": "",
+     "default-selected": "Auto"
+    },
+    "order": "a1"
+   },
+   {
+    "id": 23,
+    "profile_id": 2,
+    "name": "Balance",
+    "type": "load-balance",
+    "use": [
+     "Airport"
+    ],
+    "definition": {
+     "use-position": {
+      "Airport": 0
+     },
+     "strategy": "sticky-sessions",
+     "hash-key": "src"
+    },
+    "order": "a2"
+   },
+   {
+    "id": 24,
+    "profile_id": 2,
+    "name": "Round",
+    "type": "load-balance",
+    "definition": {
+     "strategy": "round-robin",
+     "hash-key": "src",
+     "include-all-providers": true
+    },
+    "order": "a3"
+   },
+   {
+    "id": 25,
+    "profile_id": 2,
+    "name": "Every",
+    "type": "smart",
+    "definition": {
+     "tolerance": 10,
+     "policy-priority": "HK:1.5",
+     "include-all-proxies": true
+    },
+    "order": "a4"
+   },
+   {
+    "id": 26,
+    "profile_id": 2,
+    "name": "Back",
+    "type": "fallback",
+    "proxies": [
+     "Every"
+    ],
+    "definition": {},
+    "order": "a5"
+   }
+  ],
+  "rules": [
+   {
+    "id": 30,
+    "profile_id": 2,
+    "rule_action": "DOMAIN_SUFFIX",
+    "content": "example.org",
+    "rule_target": "Auto",
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a0",
+    "custom_exit": 0
+   },
+   {
+    "id": 31,
+    "profile_id": 2,
+    "rule_action": "RULE_SET",
+    "rule_target": "REJECT",
+    "rule_provider": "ads",
+    "no_resolve": 1,
+    "src": 0,
+    "order": "a1",
+    "custom_exit": 0
+   },
+   {
+    "id": 32,
+    "profile_id": 2,
+    "rule_action": "AND",
+    "content": "((RULE-SET,nested),(NETWORK,udp))",
+    "rule_target": "Pick",
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a2",
+    "custom_exit": 0
+   },
+   {
+    "id": 33,
+    "profile_id": 2,
+    "rule_action": "IP_CIDR",
+    "content": "10.0.0.0/8",
+    "rule_target": "DIRECT",
+    "no_resolve": 1,
+    "src": 1,
+    "order": "a3",
+    "custom_exit": 0
+   },
+   {
+    "id": 34,
+    "profile_id": 2,
+    "rule_action": "DOMAIN_REGEX",
+    "content": "^a{1,2}: \"x\"\\.example$",
+    "rule_target": "Pick",
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a4",
+    "custom_exit": 0
+   },
+   {
+    "id": 35,
+    "profile_id": 2,
+    "rule_action": "SUB_RULE",
+    "content": "(NETWORK,tcp)",
+    "sub_rule": "sub",
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a5",
+    "custom_exit": 0
+   },
+   {
+    "id": 36,
+    "profile_id": 2,
+    "rule_action": "MATCH",
+    "rule_target": "Pick",
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a6",
+    "custom_exit": 0
+   }
+  ],
+  "scripts": [
+   {
+    "id": 9,
+    "label": "S",
+    "last_update_time": 1750000000
+   }
+  ]
+ },
+ "files": {
+  "providers/rules/3971cc8b7fd9be405125b7f1157f5b1e": "-",
+  "scripts/9.js": "function main() {}"
+ },
+ "made": {
+  "macos": {
+   "recipe": "{\"source\":{\"path\":\"{home}/profiles/sources/2.yaml\"},\"patch\":[{\"op\":\"replace\",\"path\":\"/interface-name\",\"value\":\"\"},{\"op\":\"replace\",\"path\":\"/ipv6\",\"value\":false},{\"op\":\"replace\",\"path\":\"/log-level\",\"value\":\"error\"},{\"op\":\"replace\",\"path\":\"/keep-alive-interval\",\"value\":30},{\"op\":\"replace\",\"path\":\"/keep-alive-idle\",\"value\":15},{\"op\":\"replace\",\"path\":\"/disable-keep-alive\",\"value\":false},{\"op\":\"replace\",\"path\":\"/routing-mark\",\"value\":0},{\"op\":\"replace\",\"path\":\"/mixed-port\",\"value\":7890},{\"op\":\"replace\",\"path\":\"/port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/socks-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/redir-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/tproxy-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/allow-lan\",\"value\":false},{\"op\":\"replace\",\"path\":\"/authentication\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/skip-auth-prefixes\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/find-process-mode\",\"value\":\"always\"},{\"op\":\"replace\",\"path\":\"/mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/geo-auto-update\",\"value\":true},{\"op\":\"replace\",\"path\":\"/geo-update-interval\",\"value\":24},{\"op\":\"replace\",\"path\":\"/tun/dns-hijack\",\"value\":[\"any:53\"]},{\"op\":\"replace\",\"path\":\"/tun/mtu\",\"value\":1280},{\"op\":\"replace\",\"path\":\"/tun/strict-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/udp-timeout\",\"value\":90},{\"op\":\"replace\",\"path\":\"/tun/enable\",\"value\":false},{\"op\":\"replace\",\"path\":\"/tun/device\",\"value\":\"FlClash\"},{\"op\":\"replace\",\"path\":\"/tun/auto-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/auto-detect-interface\",\"value\":true},{\"op\":\"append\",\"path\":\"/tun/route-exclude-address\",\"value\":[\"0.0.0.0/8\",\"10.0.0.0/8\",\"127.0.0.0/8\",\"169.254.0.0/16\",\"172.16.0.0/12\",\"192.168.0.0/16\",\"224.0.0.0/4\",\"255.255.255.255/32\",\"fc00::/7\",\"fe80::/10\",\"ff00::/8\"]},{\"op\":\"replace\",\"path\":\"/sniffer/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/sniffer/override-destination\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-dns-mapping\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/parse-pure-ip\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-domain\",\"value\":[\"rule-set:sniffed\",\"+.v2ex.com\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-domain\",\"value\":[\"Mijia Cloud\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-src-address\",\"value\":[\"192.168.0.3/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-dst-address\",\"value\":[\"192.168.0.4/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/HTTP\",\"value\":{\"ports\":[\"80\",\"8080\"],\"override-destination\":true}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/TLS\",\"value\":{\"ports\":[\"443\"]}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/QUIC\",\"value\":{\"ports\":[]}},{\"op\":\"replace\",\"path\":\"/mitm\",\"value\":{\"enable\":false,\"skip-server-cert-verify\":false,\"auto-quic-block\":true,\"h2\":false,\"hostname\":[],\"url-rewrite\":[],\"header-rewrite\":[],\"body-rewrite\":[],\"map-local\":[],\"request-body-mock\":[],\"client-source-address\":[],\"skip-server-cert-verify-hostname\":[],\"script\":[],\"decrypt-tls\":false,\"ca-fingerprint\":\"\"}},{\"op\":\"replace\",\"path\":\"/profile/store-selected\",\"value\":false},{\"op\":\"replace\",\"path\":\"/geox-url\",\"value\":{\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\",\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geosite\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\"}},{\"op\":\"replace\",\"path\":\"/global-ua\",\"value\":\"FlClash/v0.0.0 clash-verge\"},{\"op\":\"replace\",\"path\":\"/dns/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns\",\"value\":{\"enable\":true,\"enhanced-mode\":\"fake-ip\",\"fake-ip-range\":\"28.0.0.0/8\",\"fake-ip-filter\":[\"+.stun.*.*\",\"+.stun.*.*.*\",\"+.stun.*.*.*.*\",\"+.stun.*.*.*.*.*\",\"lens.l.google.com\",\"*.n.n.srv.nintendo.net\",\"+.stun.playstation.net\",\"xbox.*.*.microsoft.com\",\"*.*.xboxlive.com\",\"*.msftncsi.com\",\"*.msftconnecttest.com\",\"*.mcdn.bilivideo.cn\",\"WORKGROUP\"],\"nameserver\":[\"223.5.5.5\",\"119.29.29.29\",\"8.8.4.4\",\"1.0.0.1\",\"system://\"]},\"if\":{\"path\":\"/dns/enable\",\"is-not\":true}},{\"op\":\"replace\",\"path\":\"/dns/listen\",\"value\":\"0.0.0.0:1053\"},{\"op\":\"replace\",\"path\":\"/dns/listen-routing-mark\",\"value\":7},{\"op\":\"replace\",\"path\":\"/dns/use-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/use-system-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/ipv6\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/ipv6-timeout\",\"value\":250},{\"op\":\"replace\",\"path\":\"/dns/respect-rules\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/prefer-h3\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/cache-algorithm\",\"value\":\"arc\"},{\"op\":\"replace\",\"path\":\"/dns/cache-max-size\",\"value\":128},{\"op\":\"replace\",\"path\":\"/dns/enhanced-mode\",\"value\":\"fake-ip\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range\",\"value\":\"198.19.0.1/16\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range6\",\"value\":\"fc00::/18\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter\",\"value\":[\"RULE-SET,filtered,real-ip\",\"+.lan\",\"NOT,((RULE-SET,no)),x\"]},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter-mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-ttl\",\"value\":5},{\"op\":\"replace\",\"path\":\"/dns/default-nameserver\",\"value\":[\"9.9.9.9\"]},{\"op\":\"replace\",\"path\":\"/dns/nameserver-policy\",\"value\":{\"+.example.org\":[\"1.1.1.1\",\"8.8.8.8\",\"tls://9.9.9.9\"],\"Rule-Set:policy,more:x\":\"1.1.1.1\",\"rule-set:whole:name\":\" \"}},{\"op\":\"replace\",\"path\":\"/dns/nameserver\",\"value\":[\"1.1.1.1\",\"system://\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback\",\"value\":[\"8.8.4.4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-lazy-query\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver\",\"value\":[\"223.5.5.5\"]},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver-policy\",\"value\":{\"a.example\":[\"1.1.1.1\",\"1.0.0.1\"]}},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver\",\"value\":[\"119.29.29.29\"]},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver-follow-policy\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip-code\",\"value\":\"CN\"},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geosite\",\"value\":[\"gfw\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/ipcidr\",\"value\":[\"240.0.0.0/4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/domain\",\"value\":[\"+.google.com\"]},{\"op\":\"replace\",\"path\":\"/ntp/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/ntp/server\",\"value\":\"ntp.example\"},{\"op\":\"replace\",\"path\":\"/ntp/port\",\"value\":124},{\"op\":\"replace\",\"path\":\"/ntp/interval\",\"value\":60},{\"op\":\"replace\",\"path\":\"/ntp/dialer-proxy\",\"value\":\"Auto\"},{\"op\":\"replace\",\"path\":\"/ntp/write-to-system\",\"value\":true},{\"op\":\"delete\",\"path\":\"/mesh\"}]}",
+   "source": "proxies:\n  - name: \"HK\"\n    type: \"direct\"\n    dialer-proxy: \"DIRECT\"\n    udp: true\n  - name: \"JP\"\n    type: \"direct\"\n    udp: true\n  - name: \"Loop\"\n    type: \"direct\"\n  - name: \"Self\"\n    type: \"direct\"\n    tfo: false\n  - name: 42\n    type: \"direct\"\n    dialer-proxy: \"Missing\"\n  - name: \"Odd\"\n    type: \"direct\"\n    whole: 1.0\n    fraction: 0.1\n    long: 0.30000000000000004\n    small: 1e-6\n    smaller: 1.5e-7\n    large: 1.2345678901234568e+20\n    larger: 1e+21\n    negative: -2.5e+30\n    minus zero: -0.0\n    most: 9223372036854775807\n    least: -9223372036854775808\n    none: null\n    empty: \"\"\n    empty map: {}\n    empty list: []\n    nested:\n      - - 1\n        - - \"a\"\n      - b:\n          c: false\n        d: \"e\"\n      - []\n    text: |-\n      line\n\n        indented\n      last\n    kept break: |\n      line\n      last\n    two breaks: \"line\\n\\n\"\n    leading break: \"\\nline\"\n    leading space: \" line\\nlast\"\n    leading tab: \"\\tline\\nlast\"\n    carriage: \"line\\r\\nlast\"\n    quotes: \"\\\"a\\\" \\\\ 'b'\"\n    controls: \"\\0\\a\\b\\t\\v\\f\\r\\e\\x1f\\x7f\\N\\x9f\\L\\P\\ufeff\"\n    emoji: \"🇭🇰 香港 é�\"\n    \"\": \"\"\n    \"true\": \"true\"\n    \"No\": \"No\"\n    \"~\": \"~\"\n    \"=\": \"=\"\n    \"1st\": \"1st\"\n    \"-dash\": \"-dash\"\n    \".5\": \".5\"\n    \"+.inf\": \"+.inf\"\n    \".nan\": \".nan\"\n    \"a: b\": \"a: b\"\n    \"a #b\": \"a #b\"\n    a#b: \"a#b\"\n    \"a:\": \"a:\"\n    a:b: \"a:b\"\n    \"trail \": \"trail \"\n    \" lead\": \" lead\"\n    \"tab\\tkey\": \"tab\\tkey\"\n    ключ: \"ключ\"\n    键: \"键\"\n    \"a\\Nb\": \"a\\Nb\"\n    quote\"d: \"quote\\\"d\"\n    \"@at\": \"@at\"\nproxy-groups:\n  - name: \"Auto\"\n    type: \"url-test\"\n    proxies:\n      - \"HK\"\n      - \"JP\"\n      - \"Loop\"\n      - \"42\"\n    use:\n      - \"Airport\"\n      - \"sub.example.org\"\n      - \"4\"\n      - \"Missing\"\n      - \"ä.aä.example\"\n      - \"%C3%84.a%C3%A4.example\"\n    use-position:\n      Airport: 1\n      \"4\": 0\n    url: \"https://test.example/204\"\n    interval: 300\n    timeout: 5000\n    max-failed-times: 3\n    empty-fallback: \"DIRECT\"\n    lazy: true\n    disable-udp: false\n    filter: \"(?i)hk|\\\\bjp\\\\b\"\n    exclude-filter: \"x\"\n    exclude-type: \"direct\"\n    expected-status: \"200/302\"\n    hidden: true\n    icon: \"https://icons.example/a.png\"\n    tolerance: 50\n  - name: \"Pick\"\n    type: \"select\"\n    proxies:\n      - \"Auto\"\n      - \"DIRECT\"\n      - \"Self\"\n      - \"Odd\"\n    default-selected: \"Auto\"\n  - name: \"Balance\"\n    type: \"load-balance\"\n    use:\n      - \"Airport\"\n    strategy: \"sticky-sessions\"\n    hash-key: \"src\"\n  - name: \"Round\"\n    type: \"load-balance\"\n    include-all-providers: true\n    strategy: \"round-robin\"\n  - name: \"Every\"\n    type: \"smart\"\n    include-all-proxies: true\n    tolerance: 10\n    policy-priority: \"HK:1.5\"\n  - name: \"Back\"\n    type: \"fallback\"\n    proxies:\n      - \"Every\"\nrules:\n  - \"DOMAIN-SUFFIX,example.org,Auto\"\n  - \"RULE-SET,ads,REJECT,no-resolve\"\n  - \"AND,((RULE-SET,nested),(NETWORK,udp)),Pick\"\n  - \"IP-CIDR,10.0.0.0/8,DIRECT,src,no-resolve\"\n  - \"DOMAIN-REGEX,^a{1,2}: \\\"x\\\"\\\\.example$,Pick\"\n  - \"SUB-RULE,(NETWORK,tcp),sub\"\n  - \"MATCH,Pick\"\nproxy-providers:\n  Airport:\n    type: \"file\"\n    path: \"{home}/profiles/5.yaml\"\n    health-check:\n      enable: true\n      url: \"https://www.gstatic.com/generate_204\"\n      interval: 300\n      timeout: 5000\n      lazy: false\n      expected-status: \"204\"\n    filter: \"HK|JP\"\n    exclude-filter: \"\"\n    override:\n      additional-prefix: \"[A] \"\n      udp: true\n      skip-cert-verify: false\n      ip-version: \"ipv4-prefer\"\n  sub.example.org:\n    type: \"file\"\n    path: \"{home}/profiles/3.yaml\"\n  \"4\":\n    type: \"file\"\n    path: \"{home}/profiles/4.yaml\"\n  \"%C3%84.a%C3%A4.example\":\n    type: \"file\"\n    path: \"{home}/profiles/7.yaml\"\nrule-providers:\n  ads:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1cef2579224e17ff79aa9be5ff4a57b\"\n  nested:\n    type: \"file\"\n    path: \"{home}/providers/rules/3971cc8b7fd9be405125b7f1157f5b1e\"\n  filtered:\n    type: \"file\"\n    path: \"{home}/providers/rules/2c2d4fa8de00c84ba84297fb347645e9\"\n  \"no\":\n    type: \"file\"\n    path: \"{home}/providers/rules/4bb523db2f018de05153990928fa2045\"\n  policy:\n    type: \"file\"\n    path: \"{home}/providers/rules/e39360705eb8ae3c2e179d7d34f473e3\"\n  more:\n    type: \"file\"\n    path: \"{home}/providers/rules/150fc4b597d4e8bea2fb033782535436\"\n  whole:name:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1a77c61a741f9eabec1c93276e3f3fb\"\n  sniffed:\n    type: \"file\"\n    path: \"{home}/providers/rules/c999267784820e7e1d99a96b06266eb6\"\n"
+  },
+  "windows": {
+   "recipe": "{\"source\":{\"path\":\"{home}/profiles/sources/2.yaml\"},\"patch\":[{\"op\":\"replace\",\"path\":\"/interface-name\",\"value\":\"\"},{\"op\":\"replace\",\"path\":\"/ipv6\",\"value\":false},{\"op\":\"replace\",\"path\":\"/log-level\",\"value\":\"error\"},{\"op\":\"replace\",\"path\":\"/keep-alive-interval\",\"value\":30},{\"op\":\"replace\",\"path\":\"/keep-alive-idle\",\"value\":15},{\"op\":\"replace\",\"path\":\"/disable-keep-alive\",\"value\":false},{\"op\":\"replace\",\"path\":\"/routing-mark\",\"value\":0},{\"op\":\"replace\",\"path\":\"/mixed-port\",\"value\":7890},{\"op\":\"replace\",\"path\":\"/port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/socks-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/redir-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/tproxy-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/allow-lan\",\"value\":false},{\"op\":\"replace\",\"path\":\"/authentication\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/skip-auth-prefixes\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/find-process-mode\",\"value\":\"always\"},{\"op\":\"replace\",\"path\":\"/mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/geo-auto-update\",\"value\":true},{\"op\":\"replace\",\"path\":\"/geo-update-interval\",\"value\":24},{\"op\":\"replace\",\"path\":\"/tun/dns-hijack\",\"value\":[\"any:53\"]},{\"op\":\"replace\",\"path\":\"/tun/mtu\",\"value\":1280},{\"op\":\"replace\",\"path\":\"/tun/strict-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/udp-timeout\",\"value\":90},{\"op\":\"replace\",\"path\":\"/tun/enable\",\"value\":false},{\"op\":\"replace\",\"path\":\"/tun/device\",\"value\":\"FlClash\"},{\"op\":\"replace\",\"path\":\"/tun/auto-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/auto-detect-interface\",\"value\":true},{\"op\":\"append\",\"path\":\"/tun/route-exclude-address\",\"value\":[\"0.0.0.0/8\",\"10.0.0.0/8\",\"127.0.0.0/8\",\"169.254.0.0/16\",\"172.16.0.0/12\",\"192.168.0.0/16\",\"224.0.0.0/4\",\"255.255.255.255/32\",\"fc00::/7\",\"fe80::/10\",\"ff00::/8\"]},{\"op\":\"replace\",\"path\":\"/sniffer/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/sniffer/override-destination\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-dns-mapping\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/parse-pure-ip\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-domain\",\"value\":[\"rule-set:sniffed\",\"+.v2ex.com\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-domain\",\"value\":[\"Mijia Cloud\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-src-address\",\"value\":[\"192.168.0.3/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-dst-address\",\"value\":[\"192.168.0.4/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/HTTP\",\"value\":{\"ports\":[\"80\",\"8080\"],\"override-destination\":true}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/TLS\",\"value\":{\"ports\":[\"443\"]}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/QUIC\",\"value\":{\"ports\":[]}},{\"op\":\"replace\",\"path\":\"/mitm\",\"value\":{\"enable\":false,\"skip-server-cert-verify\":false,\"auto-quic-block\":true,\"h2\":false,\"hostname\":[],\"url-rewrite\":[],\"header-rewrite\":[],\"body-rewrite\":[],\"map-local\":[],\"request-body-mock\":[],\"client-source-address\":[],\"skip-server-cert-verify-hostname\":[],\"script\":[],\"decrypt-tls\":false,\"ca-fingerprint\":\"\"}},{\"op\":\"replace\",\"path\":\"/profile/store-selected\",\"value\":false},{\"op\":\"replace\",\"path\":\"/geox-url\",\"value\":{\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\",\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geosite\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\"}},{\"op\":\"replace\",\"path\":\"/global-ua\",\"value\":\"FlClash/v0.0.0 clash-verge\"},{\"op\":\"replace\",\"path\":\"/dns/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns\",\"value\":{\"enable\":true,\"enhanced-mode\":\"fake-ip\",\"fake-ip-range\":\"28.0.0.0/8\",\"fake-ip-filter\":[\"+.stun.*.*\",\"+.stun.*.*.*\",\"+.stun.*.*.*.*\",\"+.stun.*.*.*.*.*\",\"lens.l.google.com\",\"*.n.n.srv.nintendo.net\",\"+.stun.playstation.net\",\"xbox.*.*.microsoft.com\",\"*.*.xboxlive.com\",\"*.msftncsi.com\",\"*.msftconnecttest.com\",\"*.mcdn.bilivideo.cn\",\"WORKGROUP\"],\"nameserver\":[\"223.5.5.5\",\"119.29.29.29\",\"8.8.4.4\",\"1.0.0.1\",\"system://\"]},\"if\":{\"path\":\"/dns/enable\",\"is-not\":true}},{\"op\":\"replace\",\"path\":\"/dns/listen\",\"value\":\"0.0.0.0:1053\"},{\"op\":\"replace\",\"path\":\"/dns/listen-routing-mark\",\"value\":7},{\"op\":\"replace\",\"path\":\"/dns/use-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/use-system-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/ipv6\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/ipv6-timeout\",\"value\":250},{\"op\":\"replace\",\"path\":\"/dns/respect-rules\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/prefer-h3\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/cache-algorithm\",\"value\":\"arc\"},{\"op\":\"replace\",\"path\":\"/dns/cache-max-size\",\"value\":128},{\"op\":\"replace\",\"path\":\"/dns/enhanced-mode\",\"value\":\"fake-ip\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range\",\"value\":\"198.19.0.1/16\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range6\",\"value\":\"fc00::/18\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter\",\"value\":[\"RULE-SET,filtered,real-ip\",\"+.lan\",\"NOT,((RULE-SET,no)),x\"]},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter-mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-ttl\",\"value\":5},{\"op\":\"replace\",\"path\":\"/dns/default-nameserver\",\"value\":[\"9.9.9.9\"]},{\"op\":\"replace\",\"path\":\"/dns/nameserver-policy\",\"value\":{\"+.example.org\":[\"1.1.1.1\",\"8.8.8.8\",\"tls://9.9.9.9\"],\"Rule-Set:policy,more:x\":\"1.1.1.1\",\"rule-set:whole:name\":\" \"}},{\"op\":\"replace\",\"path\":\"/dns/nameserver\",\"value\":[\"1.1.1.1\",\"system://\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback\",\"value\":[\"8.8.4.4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-lazy-query\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver\",\"value\":[\"223.5.5.5\"]},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver-policy\",\"value\":{\"a.example\":[\"1.1.1.1\",\"1.0.0.1\"]}},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver\",\"value\":[\"119.29.29.29\"]},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver-follow-policy\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip-code\",\"value\":\"CN\"},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geosite\",\"value\":[\"gfw\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/ipcidr\",\"value\":[\"240.0.0.0/4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/domain\",\"value\":[\"+.google.com\"]},{\"op\":\"replace\",\"path\":\"/ntp/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/ntp/server\",\"value\":\"ntp.example\"},{\"op\":\"replace\",\"path\":\"/ntp/port\",\"value\":124},{\"op\":\"replace\",\"path\":\"/ntp/interval\",\"value\":60},{\"op\":\"replace\",\"path\":\"/ntp/dialer-proxy\",\"value\":\"Auto\"},{\"op\":\"replace\",\"path\":\"/ntp/write-to-system\",\"value\":true},{\"op\":\"delete\",\"path\":\"/mesh\"}]}",
+   "source": "proxies:\n  - name: \"HK\"\n    type: \"direct\"\n    dialer-proxy: \"DIRECT\"\n    udp: true\n  - name: \"JP\"\n    type: \"direct\"\n    udp: true\n  - name: \"Loop\"\n    type: \"direct\"\n  - name: \"Self\"\n    type: \"direct\"\n    tfo: false\n  - name: 42\n    type: \"direct\"\n    dialer-proxy: \"Missing\"\n  - name: \"Odd\"\n    type: \"direct\"\n    whole: 1.0\n    fraction: 0.1\n    long: 0.30000000000000004\n    small: 1e-6\n    smaller: 1.5e-7\n    large: 1.2345678901234568e+20\n    larger: 1e+21\n    negative: -2.5e+30\n    minus zero: -0.0\n    most: 9223372036854775807\n    least: -9223372036854775808\n    none: null\n    empty: \"\"\n    empty map: {}\n    empty list: []\n    nested:\n      - - 1\n        - - \"a\"\n      - b:\n          c: false\n        d: \"e\"\n      - []\n    text: |-\n      line\n\n        indented\n      last\n    kept break: |\n      line\n      last\n    two breaks: \"line\\n\\n\"\n    leading break: \"\\nline\"\n    leading space: \" line\\nlast\"\n    leading tab: \"\\tline\\nlast\"\n    carriage: \"line\\r\\nlast\"\n    quotes: \"\\\"a\\\" \\\\ 'b'\"\n    controls: \"\\0\\a\\b\\t\\v\\f\\r\\e\\x1f\\x7f\\N\\x9f\\L\\P\\ufeff\"\n    emoji: \"🇭🇰 香港 é�\"\n    \"\": \"\"\n    \"true\": \"true\"\n    \"No\": \"No\"\n    \"~\": \"~\"\n    \"=\": \"=\"\n    \"1st\": \"1st\"\n    \"-dash\": \"-dash\"\n    \".5\": \".5\"\n    \"+.inf\": \"+.inf\"\n    \".nan\": \".nan\"\n    \"a: b\": \"a: b\"\n    \"a #b\": \"a #b\"\n    a#b: \"a#b\"\n    \"a:\": \"a:\"\n    a:b: \"a:b\"\n    \"trail \": \"trail \"\n    \" lead\": \" lead\"\n    \"tab\\tkey\": \"tab\\tkey\"\n    ключ: \"ключ\"\n    键: \"键\"\n    \"a\\Nb\": \"a\\Nb\"\n    quote\"d: \"quote\\\"d\"\n    \"@at\": \"@at\"\nproxy-groups:\n  - name: \"Auto\"\n    type: \"url-test\"\n    proxies:\n      - \"HK\"\n      - \"JP\"\n      - \"Loop\"\n      - \"42\"\n    use:\n      - \"Airport\"\n      - \"sub.example.org\"\n      - \"4\"\n      - \"Missing\"\n      - \"ä.aä.example\"\n      - \"%C3%84.a%C3%A4.example\"\n    use-position:\n      Airport: 1\n      \"4\": 0\n    url: \"https://test.example/204\"\n    interval: 300\n    timeout: 5000\n    max-failed-times: 3\n    empty-fallback: \"DIRECT\"\n    lazy: true\n    disable-udp: false\n    filter: \"(?i)hk|\\\\bjp\\\\b\"\n    exclude-filter: \"x\"\n    exclude-type: \"direct\"\n    expected-status: \"200/302\"\n    hidden: true\n    icon: \"https://icons.example/a.png\"\n    tolerance: 50\n  - name: \"Pick\"\n    type: \"select\"\n    proxies:\n      - \"Auto\"\n      - \"DIRECT\"\n      - \"Self\"\n      - \"Odd\"\n    default-selected: \"Auto\"\n  - name: \"Balance\"\n    type: \"load-balance\"\n    use:\n      - \"Airport\"\n    strategy: \"sticky-sessions\"\n    hash-key: \"src\"\n  - name: \"Round\"\n    type: \"load-balance\"\n    include-all-providers: true\n    strategy: \"round-robin\"\n  - name: \"Every\"\n    type: \"smart\"\n    include-all-proxies: true\n    tolerance: 10\n    policy-priority: \"HK:1.5\"\n  - name: \"Back\"\n    type: \"fallback\"\n    proxies:\n      - \"Every\"\nrules:\n  - \"DOMAIN-SUFFIX,example.org,Auto\"\n  - \"RULE-SET,ads,REJECT,no-resolve\"\n  - \"AND,((RULE-SET,nested),(NETWORK,udp)),Pick\"\n  - \"IP-CIDR,10.0.0.0/8,DIRECT,src,no-resolve\"\n  - \"DOMAIN-REGEX,^a{1,2}: \\\"x\\\"\\\\.example$,Pick\"\n  - \"SUB-RULE,(NETWORK,tcp),sub\"\n  - \"MATCH,Pick\"\nproxy-providers:\n  Airport:\n    type: \"file\"\n    path: \"{home}/profiles/5.yaml\"\n    health-check:\n      enable: true\n      url: \"https://www.gstatic.com/generate_204\"\n      interval: 300\n      timeout: 5000\n      lazy: false\n      expected-status: \"204\"\n    filter: \"HK|JP\"\n    exclude-filter: \"\"\n    override:\n      additional-prefix: \"[A] \"\n      udp: true\n      skip-cert-verify: false\n      ip-version: \"ipv4-prefer\"\n  sub.example.org:\n    type: \"file\"\n    path: \"{home}/profiles/3.yaml\"\n  \"4\":\n    type: \"file\"\n    path: \"{home}/profiles/4.yaml\"\n  \"%C3%84.a%C3%A4.example\":\n    type: \"file\"\n    path: \"{home}/profiles/7.yaml\"\nrule-providers:\n  ads:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1cef2579224e17ff79aa9be5ff4a57b\"\n  nested:\n    type: \"file\"\n    path: \"{home}/providers/rules/3971cc8b7fd9be405125b7f1157f5b1e\"\n  filtered:\n    type: \"file\"\n    path: \"{home}/providers/rules/2c2d4fa8de00c84ba84297fb347645e9\"\n  \"no\":\n    type: \"file\"\n    path: \"{home}/providers/rules/4bb523db2f018de05153990928fa2045\"\n  policy:\n    type: \"file\"\n    path: \"{home}/providers/rules/e39360705eb8ae3c2e179d7d34f473e3\"\n  more:\n    type: \"file\"\n    path: \"{home}/providers/rules/150fc4b597d4e8bea2fb033782535436\"\n  whole:name:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1a77c61a741f9eabec1c93276e3f3fb\"\n  sniffed:\n    type: \"file\"\n    path: \"{home}/providers/rules/c999267784820e7e1d99a96b06266eb6\"\n"
+  },
+  "linux": {
+   "recipe": "{\"source\":{\"path\":\"{home}/profiles/sources/2.yaml\"},\"patch\":[{\"op\":\"replace\",\"path\":\"/interface-name\",\"value\":\"\"},{\"op\":\"replace\",\"path\":\"/ipv6\",\"value\":false},{\"op\":\"replace\",\"path\":\"/log-level\",\"value\":\"error\"},{\"op\":\"replace\",\"path\":\"/keep-alive-interval\",\"value\":30},{\"op\":\"replace\",\"path\":\"/keep-alive-idle\",\"value\":15},{\"op\":\"replace\",\"path\":\"/disable-keep-alive\",\"value\":false},{\"op\":\"replace\",\"path\":\"/routing-mark\",\"value\":0},{\"op\":\"replace\",\"path\":\"/mixed-port\",\"value\":7890},{\"op\":\"replace\",\"path\":\"/port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/socks-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/redir-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/tproxy-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/allow-lan\",\"value\":false},{\"op\":\"replace\",\"path\":\"/authentication\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/skip-auth-prefixes\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/find-process-mode\",\"value\":\"always\"},{\"op\":\"replace\",\"path\":\"/mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/geo-auto-update\",\"value\":true},{\"op\":\"replace\",\"path\":\"/geo-update-interval\",\"value\":24},{\"op\":\"replace\",\"path\":\"/tun/dns-hijack\",\"value\":[\"any:53\"]},{\"op\":\"replace\",\"path\":\"/tun/mtu\",\"value\":1280},{\"op\":\"replace\",\"path\":\"/tun/strict-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/udp-timeout\",\"value\":90},{\"op\":\"replace\",\"path\":\"/tun/enable\",\"value\":false},{\"op\":\"replace\",\"path\":\"/tun/device\",\"value\":\"FlClash\"},{\"op\":\"replace\",\"path\":\"/tun/auto-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/auto-detect-interface\",\"value\":true},{\"op\":\"append\",\"path\":\"/tun/route-exclude-address\",\"value\":[\"0.0.0.0/8\",\"10.0.0.0/8\",\"127.0.0.0/8\",\"169.254.0.0/16\",\"172.16.0.0/12\",\"192.168.0.0/16\",\"224.0.0.0/4\",\"255.255.255.255/32\",\"fc00::/7\",\"fe80::/10\",\"ff00::/8\"]},{\"op\":\"replace\",\"path\":\"/sniffer/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/sniffer/override-destination\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-dns-mapping\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/parse-pure-ip\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-domain\",\"value\":[\"rule-set:sniffed\",\"+.v2ex.com\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-domain\",\"value\":[\"Mijia Cloud\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-src-address\",\"value\":[\"192.168.0.3/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-dst-address\",\"value\":[\"192.168.0.4/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/HTTP\",\"value\":{\"ports\":[\"80\",\"8080\"],\"override-destination\":true}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/TLS\",\"value\":{\"ports\":[\"443\"]}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/QUIC\",\"value\":{\"ports\":[]}},{\"op\":\"replace\",\"path\":\"/mitm\",\"value\":{\"enable\":false,\"skip-server-cert-verify\":false,\"auto-quic-block\":true,\"h2\":false,\"hostname\":[],\"url-rewrite\":[],\"header-rewrite\":[],\"body-rewrite\":[],\"map-local\":[],\"request-body-mock\":[],\"client-source-address\":[],\"skip-server-cert-verify-hostname\":[],\"script\":[],\"decrypt-tls\":false,\"ca-fingerprint\":\"\"}},{\"op\":\"replace\",\"path\":\"/profile/store-selected\",\"value\":false},{\"op\":\"replace\",\"path\":\"/geox-url\",\"value\":{\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\",\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geosite\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\"}},{\"op\":\"replace\",\"path\":\"/global-ua\",\"value\":\"FlClash/v0.0.0 clash-verge\"},{\"op\":\"replace\",\"path\":\"/dns/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns\",\"value\":{\"enable\":true,\"enhanced-mode\":\"fake-ip\",\"fake-ip-range\":\"28.0.0.0/8\",\"fake-ip-filter\":[\"+.stun.*.*\",\"+.stun.*.*.*\",\"+.stun.*.*.*.*\",\"+.stun.*.*.*.*.*\",\"lens.l.google.com\",\"*.n.n.srv.nintendo.net\",\"+.stun.playstation.net\",\"xbox.*.*.microsoft.com\",\"*.*.xboxlive.com\",\"*.msftncsi.com\",\"*.msftconnecttest.com\",\"*.mcdn.bilivideo.cn\",\"WORKGROUP\"],\"nameserver\":[\"223.5.5.5\",\"119.29.29.29\",\"8.8.4.4\",\"1.0.0.1\",\"system://\"]},\"if\":{\"path\":\"/dns/enable\",\"is-not\":true}},{\"op\":\"replace\",\"path\":\"/dns/listen\",\"value\":\"0.0.0.0:1053\"},{\"op\":\"replace\",\"path\":\"/dns/listen-routing-mark\",\"value\":7},{\"op\":\"replace\",\"path\":\"/dns/use-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/use-system-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/ipv6\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/ipv6-timeout\",\"value\":250},{\"op\":\"replace\",\"path\":\"/dns/respect-rules\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/prefer-h3\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/cache-algorithm\",\"value\":\"arc\"},{\"op\":\"replace\",\"path\":\"/dns/cache-max-size\",\"value\":128},{\"op\":\"replace\",\"path\":\"/dns/enhanced-mode\",\"value\":\"fake-ip\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range\",\"value\":\"198.19.0.1/16\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range6\",\"value\":\"fc00::/18\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter\",\"value\":[\"RULE-SET,filtered,real-ip\",\"+.lan\",\"NOT,((RULE-SET,no)),x\"]},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter-mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-ttl\",\"value\":5},{\"op\":\"replace\",\"path\":\"/dns/default-nameserver\",\"value\":[\"9.9.9.9\"]},{\"op\":\"replace\",\"path\":\"/dns/nameserver-policy\",\"value\":{\"+.example.org\":[\"1.1.1.1\",\"8.8.8.8\",\"tls://9.9.9.9\"],\"Rule-Set:policy,more:x\":\"1.1.1.1\",\"rule-set:whole:name\":\" \"}},{\"op\":\"replace\",\"path\":\"/dns/nameserver\",\"value\":[\"1.1.1.1\",\"system://\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback\",\"value\":[\"8.8.4.4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-lazy-query\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver\",\"value\":[\"223.5.5.5\"]},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver-policy\",\"value\":{\"a.example\":[\"1.1.1.1\",\"1.0.0.1\"]}},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver\",\"value\":[\"119.29.29.29\"]},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver-follow-policy\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip-code\",\"value\":\"CN\"},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geosite\",\"value\":[\"gfw\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/ipcidr\",\"value\":[\"240.0.0.0/4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/domain\",\"value\":[\"+.google.com\"]},{\"op\":\"replace\",\"path\":\"/ntp/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/ntp/server\",\"value\":\"ntp.example\"},{\"op\":\"replace\",\"path\":\"/ntp/port\",\"value\":124},{\"op\":\"replace\",\"path\":\"/ntp/interval\",\"value\":60},{\"op\":\"replace\",\"path\":\"/ntp/dialer-proxy\",\"value\":\"Auto\"},{\"op\":\"replace\",\"path\":\"/ntp/write-to-system\",\"value\":true},{\"op\":\"delete\",\"path\":\"/mesh\"}]}",
+   "source": "proxies:\n  - name: \"HK\"\n    type: \"direct\"\n    dialer-proxy: \"DIRECT\"\n    udp: true\n  - name: \"JP\"\n    type: \"direct\"\n    udp: true\n  - name: \"Loop\"\n    type: \"direct\"\n  - name: \"Self\"\n    type: \"direct\"\n    tfo: false\n  - name: 42\n    type: \"direct\"\n    dialer-proxy: \"Missing\"\n  - name: \"Odd\"\n    type: \"direct\"\n    whole: 1.0\n    fraction: 0.1\n    long: 0.30000000000000004\n    small: 1e-6\n    smaller: 1.5e-7\n    large: 1.2345678901234568e+20\n    larger: 1e+21\n    negative: -2.5e+30\n    minus zero: -0.0\n    most: 9223372036854775807\n    least: -9223372036854775808\n    none: null\n    empty: \"\"\n    empty map: {}\n    empty list: []\n    nested:\n      - - 1\n        - - \"a\"\n      - b:\n          c: false\n        d: \"e\"\n      - []\n    text: |-\n      line\n\n        indented\n      last\n    kept break: |\n      line\n      last\n    two breaks: \"line\\n\\n\"\n    leading break: \"\\nline\"\n    leading space: \" line\\nlast\"\n    leading tab: \"\\tline\\nlast\"\n    carriage: \"line\\r\\nlast\"\n    quotes: \"\\\"a\\\" \\\\ 'b'\"\n    controls: \"\\0\\a\\b\\t\\v\\f\\r\\e\\x1f\\x7f\\N\\x9f\\L\\P\\ufeff\"\n    emoji: \"🇭🇰 香港 é�\"\n    \"\": \"\"\n    \"true\": \"true\"\n    \"No\": \"No\"\n    \"~\": \"~\"\n    \"=\": \"=\"\n    \"1st\": \"1st\"\n    \"-dash\": \"-dash\"\n    \".5\": \".5\"\n    \"+.inf\": \"+.inf\"\n    \".nan\": \".nan\"\n    \"a: b\": \"a: b\"\n    \"a #b\": \"a #b\"\n    a#b: \"a#b\"\n    \"a:\": \"a:\"\n    a:b: \"a:b\"\n    \"trail \": \"trail \"\n    \" lead\": \" lead\"\n    \"tab\\tkey\": \"tab\\tkey\"\n    ключ: \"ключ\"\n    键: \"键\"\n    \"a\\Nb\": \"a\\Nb\"\n    quote\"d: \"quote\\\"d\"\n    \"@at\": \"@at\"\nproxy-groups:\n  - name: \"Auto\"\n    type: \"url-test\"\n    proxies:\n      - \"HK\"\n      - \"JP\"\n      - \"Loop\"\n      - \"42\"\n    use:\n      - \"Airport\"\n      - \"sub.example.org\"\n      - \"4\"\n      - \"Missing\"\n      - \"ä.aä.example\"\n      - \"%C3%84.a%C3%A4.example\"\n    use-position:\n      Airport: 1\n      \"4\": 0\n    url: \"https://test.example/204\"\n    interval: 300\n    timeout: 5000\n    max-failed-times: 3\n    empty-fallback: \"DIRECT\"\n    lazy: true\n    disable-udp: false\n    filter: \"(?i)hk|\\\\bjp\\\\b\"\n    exclude-filter: \"x\"\n    exclude-type: \"direct\"\n    expected-status: \"200/302\"\n    hidden: true\n    icon: \"https://icons.example/a.png\"\n    tolerance: 50\n  - name: \"Pick\"\n    type: \"select\"\n    proxies:\n      - \"Auto\"\n      - \"DIRECT\"\n      - \"Self\"\n      - \"Odd\"\n    default-selected: \"Auto\"\n  - name: \"Balance\"\n    type: \"load-balance\"\n    use:\n      - \"Airport\"\n    strategy: \"sticky-sessions\"\n    hash-key: \"src\"\n  - name: \"Round\"\n    type: \"load-balance\"\n    include-all-providers: true\n    strategy: \"round-robin\"\n  - name: \"Every\"\n    type: \"smart\"\n    include-all-proxies: true\n    tolerance: 10\n    policy-priority: \"HK:1.5\"\n  - name: \"Back\"\n    type: \"fallback\"\n    proxies:\n      - \"Every\"\nrules:\n  - \"DOMAIN-SUFFIX,example.org,Auto\"\n  - \"RULE-SET,ads,REJECT,no-resolve\"\n  - \"AND,((RULE-SET,nested),(NETWORK,udp)),Pick\"\n  - \"IP-CIDR,10.0.0.0/8,DIRECT,src,no-resolve\"\n  - \"DOMAIN-REGEX,^a{1,2}: \\\"x\\\"\\\\.example$,Pick\"\n  - \"SUB-RULE,(NETWORK,tcp),sub\"\n  - \"MATCH,Pick\"\nproxy-providers:\n  Airport:\n    type: \"file\"\n    path: \"{home}/profiles/5.yaml\"\n    health-check:\n      enable: true\n      url: \"https://www.gstatic.com/generate_204\"\n      interval: 300\n      timeout: 5000\n      lazy: false\n      expected-status: \"204\"\n    filter: \"HK|JP\"\n    exclude-filter: \"\"\n    override:\n      additional-prefix: \"[A] \"\n      udp: true\n      skip-cert-verify: false\n      ip-version: \"ipv4-prefer\"\n  sub.example.org:\n    type: \"file\"\n    path: \"{home}/profiles/3.yaml\"\n  \"4\":\n    type: \"file\"\n    path: \"{home}/profiles/4.yaml\"\n  \"%C3%84.a%C3%A4.example\":\n    type: \"file\"\n    path: \"{home}/profiles/7.yaml\"\nrule-providers:\n  ads:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1cef2579224e17ff79aa9be5ff4a57b\"\n  nested:\n    type: \"file\"\n    path: \"{home}/providers/rules/3971cc8b7fd9be405125b7f1157f5b1e\"\n  filtered:\n    type: \"file\"\n    path: \"{home}/providers/rules/2c2d4fa8de00c84ba84297fb347645e9\"\n  \"no\":\n    type: \"file\"\n    path: \"{home}/providers/rules/4bb523db2f018de05153990928fa2045\"\n  policy:\n    type: \"file\"\n    path: \"{home}/providers/rules/e39360705eb8ae3c2e179d7d34f473e3\"\n  more:\n    type: \"file\"\n    path: \"{home}/providers/rules/150fc4b597d4e8bea2fb033782535436\"\n  whole:name:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1a77c61a741f9eabec1c93276e3f3fb\"\n  sniffed:\n    type: \"file\"\n    path: \"{home}/providers/rules/c999267784820e7e1d99a96b06266eb6\"\n"
+  },
+  "android": {
+   "recipe": "{\"source\":{\"path\":\"{home}/profiles/sources/2.yaml\"},\"patch\":[{\"op\":\"replace\",\"path\":\"/interface-name\",\"value\":\"\"},{\"op\":\"replace\",\"path\":\"/ipv6\",\"value\":false},{\"op\":\"replace\",\"path\":\"/log-level\",\"value\":\"error\"},{\"op\":\"replace\",\"path\":\"/keep-alive-interval\",\"value\":30},{\"op\":\"replace\",\"path\":\"/keep-alive-idle\",\"value\":15},{\"op\":\"replace\",\"path\":\"/disable-keep-alive\",\"value\":false},{\"op\":\"replace\",\"path\":\"/routing-mark\",\"value\":0},{\"op\":\"replace\",\"path\":\"/mixed-port\",\"value\":7890},{\"op\":\"replace\",\"path\":\"/port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/socks-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/redir-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/tproxy-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/allow-lan\",\"value\":false},{\"op\":\"replace\",\"path\":\"/authentication\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/skip-auth-prefixes\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/find-process-mode\",\"value\":\"always\"},{\"op\":\"replace\",\"path\":\"/mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/geo-auto-update\",\"value\":true},{\"op\":\"replace\",\"path\":\"/geo-update-interval\",\"value\":24},{\"op\":\"replace\",\"path\":\"/tun/dns-hijack\",\"value\":[\"any:53\"]},{\"op\":\"replace\",\"path\":\"/tun/mtu\",\"value\":1280},{\"op\":\"replace\",\"path\":\"/tun/strict-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/udp-timeout\",\"value\":90},{\"op\":\"replace\",\"path\":\"/tun/enable\",\"value\":false},{\"op\":\"replace\",\"path\":\"/tun/device\",\"value\":\"FlClash\"},{\"op\":\"replace\",\"path\":\"/tun/auto-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/auto-detect-interface\",\"value\":true},{\"op\":\"append\",\"path\":\"/tun/route-exclude-address\",\"value\":[\"0.0.0.0/8\",\"10.0.0.0/8\",\"127.0.0.0/8\",\"169.254.0.0/16\",\"172.16.0.0/12\",\"192.168.0.0/16\",\"224.0.0.0/4\",\"255.255.255.255/32\",\"fc00::/7\",\"fe80::/10\",\"ff00::/8\"]},{\"op\":\"replace\",\"path\":\"/sniffer/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/sniffer/override-destination\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-dns-mapping\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/parse-pure-ip\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-domain\",\"value\":[\"rule-set:sniffed\",\"+.v2ex.com\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-domain\",\"value\":[\"Mijia Cloud\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-src-address\",\"value\":[\"192.168.0.3/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-dst-address\",\"value\":[\"192.168.0.4/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/HTTP\",\"value\":{\"ports\":[\"80\",\"8080\"],\"override-destination\":true}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/TLS\",\"value\":{\"ports\":[\"443\"]}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/QUIC\",\"value\":{\"ports\":[]}},{\"op\":\"replace\",\"path\":\"/mitm\",\"value\":{\"enable\":false,\"skip-server-cert-verify\":false,\"auto-quic-block\":true,\"h2\":false,\"hostname\":[],\"url-rewrite\":[],\"header-rewrite\":[],\"body-rewrite\":[],\"map-local\":[],\"request-body-mock\":[],\"client-source-address\":[],\"skip-server-cert-verify-hostname\":[],\"script\":[],\"decrypt-tls\":false,\"ca-fingerprint\":\"\"}},{\"op\":\"replace\",\"path\":\"/profile/store-selected\",\"value\":false},{\"op\":\"replace\",\"path\":\"/geox-url\",\"value\":{\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\",\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geosite\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\"}},{\"op\":\"replace\",\"path\":\"/global-ua\",\"value\":\"FlClash/v0.0.0 clash-verge\"},{\"op\":\"replace\",\"path\":\"/dns/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns\",\"value\":{\"enable\":true,\"enhanced-mode\":\"fake-ip\",\"fake-ip-range\":\"28.0.0.0/8\",\"fake-ip-filter\":[\"+.stun.*.*\",\"+.stun.*.*.*\",\"+.stun.*.*.*.*\",\"+.stun.*.*.*.*.*\",\"lens.l.google.com\",\"*.n.n.srv.nintendo.net\",\"+.stun.playstation.net\",\"xbox.*.*.microsoft.com\",\"*.*.xboxlive.com\",\"*.msftncsi.com\",\"*.msftconnecttest.com\",\"*.mcdn.bilivideo.cn\",\"WORKGROUP\"],\"nameserver\":[\"223.5.5.5\",\"119.29.29.29\",\"8.8.4.4\",\"1.0.0.1\",\"system://\"]},\"if\":{\"path\":\"/dns/enable\",\"is-not\":true}},{\"op\":\"replace\",\"path\":\"/dns/listen\",\"value\":\"0.0.0.0:1053\"},{\"op\":\"replace\",\"path\":\"/dns/listen-routing-mark\",\"value\":7},{\"op\":\"replace\",\"path\":\"/dns/use-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/use-system-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/ipv6\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/ipv6-timeout\",\"value\":250},{\"op\":\"replace\",\"path\":\"/dns/respect-rules\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/prefer-h3\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/cache-algorithm\",\"value\":\"arc\"},{\"op\":\"replace\",\"path\":\"/dns/cache-max-size\",\"value\":128},{\"op\":\"replace\",\"path\":\"/dns/enhanced-mode\",\"value\":\"fake-ip\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range\",\"value\":\"198.19.0.1/16\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range6\",\"value\":\"fc00::/18\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter\",\"value\":[\"RULE-SET,filtered,real-ip\",\"+.lan\",\"NOT,((RULE-SET,no)),x\"]},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter-mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-ttl\",\"value\":5},{\"op\":\"replace\",\"path\":\"/dns/default-nameserver\",\"value\":[\"9.9.9.9\"]},{\"op\":\"replace\",\"path\":\"/dns/nameserver-policy\",\"value\":{\"+.example.org\":[\"1.1.1.1\",\"8.8.8.8\",\"tls://9.9.9.9\"],\"Rule-Set:policy,more:x\":\"1.1.1.1\",\"rule-set:whole:name\":\" \"}},{\"op\":\"replace\",\"path\":\"/dns/nameserver\",\"value\":[\"1.1.1.1\",\"system://\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback\",\"value\":[\"8.8.4.4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-lazy-query\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver\",\"value\":[\"223.5.5.5\"]},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver-policy\",\"value\":{\"a.example\":[\"1.1.1.1\",\"1.0.0.1\"]}},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver\",\"value\":[\"119.29.29.29\"]},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver-follow-policy\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip-code\",\"value\":\"CN\"},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geosite\",\"value\":[\"gfw\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/ipcidr\",\"value\":[\"240.0.0.0/4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/domain\",\"value\":[\"+.google.com\"]},{\"op\":\"replace\",\"path\":\"/ntp/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/ntp/server\",\"value\":\"ntp.example\"},{\"op\":\"replace\",\"path\":\"/ntp/port\",\"value\":124},{\"op\":\"replace\",\"path\":\"/ntp/interval\",\"value\":60},{\"op\":\"replace\",\"path\":\"/ntp/dialer-proxy\",\"value\":\"Auto\"},{\"op\":\"replace\",\"path\":\"/ntp/write-to-system\",\"value\":true},{\"op\":\"delete\",\"path\":\"/mesh\"}]}",
+   "source": "proxies:\n  - name: \"HK\"\n    type: \"direct\"\n    dialer-proxy: \"DIRECT\"\n    udp: true\n  - name: \"JP\"\n    type: \"direct\"\n    udp: true\n  - name: \"Loop\"\n    type: \"direct\"\n  - name: \"Self\"\n    type: \"direct\"\n    tfo: false\n  - name: 42\n    type: \"direct\"\n    dialer-proxy: \"Missing\"\n  - name: \"Odd\"\n    type: \"direct\"\n    whole: 1.0\n    fraction: 0.1\n    long: 0.30000000000000004\n    small: 1e-6\n    smaller: 1.5e-7\n    large: 1.2345678901234568e+20\n    larger: 1e+21\n    negative: -2.5e+30\n    minus zero: -0.0\n    most: 9223372036854775807\n    least: -9223372036854775808\n    none: null\n    empty: \"\"\n    empty map: {}\n    empty list: []\n    nested:\n      - - 1\n        - - \"a\"\n      - b:\n          c: false\n        d: \"e\"\n      - []\n    text: |-\n      line\n\n        indented\n      last\n    kept break: |\n      line\n      last\n    two breaks: \"line\\n\\n\"\n    leading break: \"\\nline\"\n    leading space: \" line\\nlast\"\n    leading tab: \"\\tline\\nlast\"\n    carriage: \"line\\r\\nlast\"\n    quotes: \"\\\"a\\\" \\\\ 'b'\"\n    controls: \"\\0\\a\\b\\t\\v\\f\\r\\e\\x1f\\x7f\\N\\x9f\\L\\P\\ufeff\"\n    emoji: \"🇭🇰 香港 é�\"\n    \"\": \"\"\n    \"true\": \"true\"\n    \"No\": \"No\"\n    \"~\": \"~\"\n    \"=\": \"=\"\n    \"1st\": \"1st\"\n    \"-dash\": \"-dash\"\n    \".5\": \".5\"\n    \"+.inf\": \"+.inf\"\n    \".nan\": \".nan\"\n    \"a: b\": \"a: b\"\n    \"a #b\": \"a #b\"\n    a#b: \"a#b\"\n    \"a:\": \"a:\"\n    a:b: \"a:b\"\n    \"trail \": \"trail \"\n    \" lead\": \" lead\"\n    \"tab\\tkey\": \"tab\\tkey\"\n    ключ: \"ключ\"\n    键: \"键\"\n    \"a\\Nb\": \"a\\Nb\"\n    quote\"d: \"quote\\\"d\"\n    \"@at\": \"@at\"\nproxy-groups:\n  - name: \"Auto\"\n    type: \"url-test\"\n    proxies:\n      - \"HK\"\n      - \"JP\"\n      - \"Loop\"\n      - \"42\"\n    use:\n      - \"Airport\"\n      - \"sub.example.org\"\n      - \"4\"\n      - \"Missing\"\n      - \"ä.aä.example\"\n      - \"%C3%84.a%C3%A4.example\"\n    use-position:\n      Airport: 1\n      \"4\": 0\n    url: \"https://test.example/204\"\n    interval: 300\n    timeout: 5000\n    max-failed-times: 3\n    empty-fallback: \"DIRECT\"\n    lazy: true\n    disable-udp: false\n    filter: \"(?i)hk|\\\\bjp\\\\b\"\n    exclude-filter: \"x\"\n    exclude-type: \"direct\"\n    expected-status: \"200/302\"\n    hidden: true\n    icon: \"https://icons.example/a.png\"\n    tolerance: 50\n  - name: \"Pick\"\n    type: \"select\"\n    proxies:\n      - \"Auto\"\n      - \"DIRECT\"\n      - \"Self\"\n      - \"Odd\"\n    default-selected: \"Auto\"\n  - name: \"Balance\"\n    type: \"load-balance\"\n    use:\n      - \"Airport\"\n    strategy: \"sticky-sessions\"\n    hash-key: \"src\"\n  - name: \"Round\"\n    type: \"load-balance\"\n    include-all-providers: true\n    strategy: \"round-robin\"\n  - name: \"Every\"\n    type: \"smart\"\n    include-all-proxies: true\n    tolerance: 10\n    policy-priority: \"HK:1.5\"\n  - name: \"Back\"\n    type: \"fallback\"\n    proxies:\n      - \"Every\"\nrules:\n  - \"DOMAIN-SUFFIX,example.org,Auto\"\n  - \"RULE-SET,ads,REJECT,no-resolve\"\n  - \"AND,((RULE-SET,nested),(NETWORK,udp)),Pick\"\n  - \"IP-CIDR,10.0.0.0/8,DIRECT,src,no-resolve\"\n  - \"DOMAIN-REGEX,^a{1,2}: \\\"x\\\"\\\\.example$,Pick\"\n  - \"SUB-RULE,(NETWORK,tcp),sub\"\n  - \"MATCH,Pick\"\nproxy-providers:\n  Airport:\n    type: \"file\"\n    path: \"{home}/profiles/5.yaml\"\n    health-check:\n      enable: true\n      url: \"https://www.gstatic.com/generate_204\"\n      interval: 300\n      timeout: 5000\n      lazy: false\n      expected-status: \"204\"\n    filter: \"HK|JP\"\n    exclude-filter: \"\"\n    override:\n      additional-prefix: \"[A] \"\n      udp: true\n      skip-cert-verify: false\n      ip-version: \"ipv4-prefer\"\n  sub.example.org:\n    type: \"file\"\n    path: \"{home}/profiles/3.yaml\"\n  \"4\":\n    type: \"file\"\n    path: \"{home}/profiles/4.yaml\"\n  \"%C3%84.a%C3%A4.example\":\n    type: \"file\"\n    path: \"{home}/profiles/7.yaml\"\nrule-providers:\n  ads:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1cef2579224e17ff79aa9be5ff4a57b\"\n  nested:\n    type: \"file\"\n    path: \"{home}/providers/rules/3971cc8b7fd9be405125b7f1157f5b1e\"\n  filtered:\n    type: \"file\"\n    path: \"{home}/providers/rules/2c2d4fa8de00c84ba84297fb347645e9\"\n  \"no\":\n    type: \"file\"\n    path: \"{home}/providers/rules/4bb523db2f018de05153990928fa2045\"\n  policy:\n    type: \"file\"\n    path: \"{home}/providers/rules/e39360705eb8ae3c2e179d7d34f473e3\"\n  more:\n    type: \"file\"\n    path: \"{home}/providers/rules/150fc4b597d4e8bea2fb033782535436\"\n  whole:name:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1a77c61a741f9eabec1c93276e3f3fb\"\n  sniffed:\n    type: \"file\"\n    path: \"{home}/providers/rules/c999267784820e7e1d99a96b06266eb6\"\n"
+  },
+  "ios": {
+   "recipe": "{\"source\":{\"path\":\"{home}/profiles/sources/2.yaml\"},\"patch\":[{\"op\":\"replace\",\"path\":\"/interface-name\",\"value\":\"\"},{\"op\":\"replace\",\"path\":\"/ipv6\",\"value\":false},{\"op\":\"replace\",\"path\":\"/log-level\",\"value\":\"error\"},{\"op\":\"replace\",\"path\":\"/keep-alive-interval\",\"value\":30},{\"op\":\"replace\",\"path\":\"/keep-alive-idle\",\"value\":15},{\"op\":\"replace\",\"path\":\"/disable-keep-alive\",\"value\":false},{\"op\":\"replace\",\"path\":\"/routing-mark\",\"value\":0},{\"op\":\"replace\",\"path\":\"/mixed-port\",\"value\":7890},{\"op\":\"replace\",\"path\":\"/port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/socks-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/redir-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/tproxy-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/allow-lan\",\"value\":false},{\"op\":\"replace\",\"path\":\"/authentication\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/skip-auth-prefixes\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/find-process-mode\",\"value\":\"always\"},{\"op\":\"replace\",\"path\":\"/mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/geo-auto-update\",\"value\":true},{\"op\":\"replace\",\"path\":\"/geo-update-interval\",\"value\":24},{\"op\":\"replace\",\"path\":\"/tun/dns-hijack\",\"value\":[\"any:53\"]},{\"op\":\"replace\",\"path\":\"/tun/mtu\",\"value\":1280},{\"op\":\"replace\",\"path\":\"/tun/strict-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/udp-timeout\",\"value\":90},{\"op\":\"replace\",\"path\":\"/tun/enable\",\"value\":false},{\"op\":\"replace\",\"path\":\"/tun/device\",\"value\":\"FlClash\"},{\"op\":\"replace\",\"path\":\"/tun/auto-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/auto-detect-interface\",\"value\":true},{\"op\":\"append\",\"path\":\"/tun/route-exclude-address\",\"value\":[\"0.0.0.0/8\",\"10.0.0.0/8\",\"127.0.0.0/8\",\"169.254.0.0/16\",\"172.16.0.0/12\",\"192.168.0.0/16\",\"224.0.0.0/4\",\"255.255.255.255/32\",\"fc00::/7\",\"fe80::/10\",\"ff00::/8\"]},{\"op\":\"replace\",\"path\":\"/sniffer/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/sniffer/override-destination\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-dns-mapping\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/parse-pure-ip\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-domain\",\"value\":[\"rule-set:sniffed\",\"+.v2ex.com\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-domain\",\"value\":[\"Mijia Cloud\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-src-address\",\"value\":[\"192.168.0.3/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-dst-address\",\"value\":[\"192.168.0.4/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/HTTP\",\"value\":{\"ports\":[\"80\",\"8080\"],\"override-destination\":true}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/TLS\",\"value\":{\"ports\":[\"443\"]}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/QUIC\",\"value\":{\"ports\":[]}},{\"op\":\"replace\",\"path\":\"/mitm\",\"value\":{\"enable\":false,\"skip-server-cert-verify\":false,\"auto-quic-block\":true,\"h2\":false,\"hostname\":[],\"url-rewrite\":[],\"header-rewrite\":[],\"body-rewrite\":[],\"map-local\":[],\"request-body-mock\":[],\"client-source-address\":[],\"skip-server-cert-verify-hostname\":[],\"script\":[],\"decrypt-tls\":false,\"ca-fingerprint\":\"\"}},{\"op\":\"replace\",\"path\":\"/profile/store-selected\",\"value\":false},{\"op\":\"replace\",\"path\":\"/geox-url\",\"value\":{\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\",\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geosite\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\"}},{\"op\":\"replace\",\"path\":\"/global-ua\",\"value\":\"FlClash/v0.0.0 clash-verge\"},{\"op\":\"replace\",\"path\":\"/dns/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns\",\"value\":{\"enable\":true,\"enhanced-mode\":\"fake-ip\",\"fake-ip-range\":\"28.0.0.0/8\",\"fake-ip-filter\":[\"+.stun.*.*\",\"+.stun.*.*.*\",\"+.stun.*.*.*.*\",\"+.stun.*.*.*.*.*\",\"lens.l.google.com\",\"*.n.n.srv.nintendo.net\",\"+.stun.playstation.net\",\"xbox.*.*.microsoft.com\",\"*.*.xboxlive.com\",\"*.msftncsi.com\",\"*.msftconnecttest.com\",\"*.mcdn.bilivideo.cn\",\"WORKGROUP\"],\"nameserver\":[\"223.5.5.5\",\"119.29.29.29\",\"8.8.4.4\",\"1.0.0.1\",\"system://\"]},\"if\":{\"path\":\"/dns/enable\",\"is-not\":true}},{\"op\":\"replace\",\"path\":\"/dns/listen\",\"value\":\"0.0.0.0:1053\"},{\"op\":\"replace\",\"path\":\"/dns/listen-routing-mark\",\"value\":7},{\"op\":\"replace\",\"path\":\"/dns/use-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/use-system-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/ipv6\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/ipv6-timeout\",\"value\":250},{\"op\":\"replace\",\"path\":\"/dns/respect-rules\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/prefer-h3\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/cache-algorithm\",\"value\":\"arc\"},{\"op\":\"replace\",\"path\":\"/dns/cache-max-size\",\"value\":128},{\"op\":\"replace\",\"path\":\"/dns/enhanced-mode\",\"value\":\"fake-ip\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range\",\"value\":\"198.19.0.1/16\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range6\",\"value\":\"fc00::/18\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter\",\"value\":[\"RULE-SET,filtered,real-ip\",\"+.lan\",\"NOT,((RULE-SET,no)),x\"]},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter-mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-ttl\",\"value\":5},{\"op\":\"replace\",\"path\":\"/dns/default-nameserver\",\"value\":[\"9.9.9.9\"]},{\"op\":\"replace\",\"path\":\"/dns/nameserver-policy\",\"value\":{\"+.example.org\":[\"1.1.1.1\",\"8.8.8.8\",\"tls://9.9.9.9\"],\"Rule-Set:policy,more:x\":\"1.1.1.1\",\"rule-set:whole:name\":\" \"}},{\"op\":\"replace\",\"path\":\"/dns/nameserver\",\"value\":[\"1.1.1.1\",\"system://\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback\",\"value\":[\"8.8.4.4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-lazy-query\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver\",\"value\":[\"223.5.5.5\"]},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver-policy\",\"value\":{\"a.example\":[\"1.1.1.1\",\"1.0.0.1\"]}},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver\",\"value\":[\"119.29.29.29\"]},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver-follow-policy\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip-code\",\"value\":\"CN\"},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geosite\",\"value\":[\"gfw\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/ipcidr\",\"value\":[\"240.0.0.0/4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/domain\",\"value\":[\"+.google.com\"]},{\"op\":\"replace\",\"path\":\"/ntp/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/ntp/server\",\"value\":\"ntp.example\"},{\"op\":\"replace\",\"path\":\"/ntp/port\",\"value\":124},{\"op\":\"replace\",\"path\":\"/ntp/interval\",\"value\":60},{\"op\":\"replace\",\"path\":\"/ntp/dialer-proxy\",\"value\":\"Auto\"},{\"op\":\"replace\",\"path\":\"/ntp/write-to-system\",\"value\":true},{\"op\":\"delete\",\"path\":\"/mesh\"}]}",
+   "source": "proxies:\n  - name: \"HK\"\n    type: \"direct\"\n    dialer-proxy: \"DIRECT\"\n    udp: true\n  - name: \"JP\"\n    type: \"direct\"\n    udp: true\n  - name: \"Loop\"\n    type: \"direct\"\n  - name: \"Self\"\n    type: \"direct\"\n    tfo: false\n  - name: 42\n    type: \"direct\"\n    dialer-proxy: \"Missing\"\n  - name: \"Odd\"\n    type: \"direct\"\n    whole: 1.0\n    fraction: 0.1\n    long: 0.30000000000000004\n    small: 1e-6\n    smaller: 1.5e-7\n    large: 1.2345678901234568e+20\n    larger: 1e+21\n    negative: -2.5e+30\n    minus zero: -0.0\n    most: 9223372036854775807\n    least: -9223372036854775808\n    none: null\n    empty: \"\"\n    empty map: {}\n    empty list: []\n    nested:\n      - - 1\n        - - \"a\"\n      - b:\n          c: false\n        d: \"e\"\n      - []\n    text: |-\n      line\n\n        indented\n      last\n    kept break: |\n      line\n      last\n    two breaks: \"line\\n\\n\"\n    leading break: \"\\nline\"\n    leading space: \" line\\nlast\"\n    leading tab: \"\\tline\\nlast\"\n    carriage: \"line\\r\\nlast\"\n    quotes: \"\\\"a\\\" \\\\ 'b'\"\n    controls: \"\\0\\a\\b\\t\\v\\f\\r\\e\\x1f\\x7f\\N\\x9f\\L\\P\\ufeff\"\n    emoji: \"🇭🇰 香港 é�\"\n    \"\": \"\"\n    \"true\": \"true\"\n    \"No\": \"No\"\n    \"~\": \"~\"\n    \"=\": \"=\"\n    \"1st\": \"1st\"\n    \"-dash\": \"-dash\"\n    \".5\": \".5\"\n    \"+.inf\": \"+.inf\"\n    \".nan\": \".nan\"\n    \"a: b\": \"a: b\"\n    \"a #b\": \"a #b\"\n    a#b: \"a#b\"\n    \"a:\": \"a:\"\n    a:b: \"a:b\"\n    \"trail \": \"trail \"\n    \" lead\": \" lead\"\n    \"tab\\tkey\": \"tab\\tkey\"\n    ключ: \"ключ\"\n    键: \"键\"\n    \"a\\Nb\": \"a\\Nb\"\n    quote\"d: \"quote\\\"d\"\n    \"@at\": \"@at\"\nproxy-groups:\n  - name: \"Auto\"\n    type: \"url-test\"\n    proxies:\n      - \"HK\"\n      - \"JP\"\n      - \"Loop\"\n      - \"42\"\n    use:\n      - \"Airport\"\n      - \"sub.example.org\"\n      - \"4\"\n      - \"Missing\"\n      - \"ä.aä.example\"\n      - \"%C3%84.a%C3%A4.example\"\n    use-position:\n      Airport: 1\n      \"4\": 0\n    url: \"https://test.example/204\"\n    interval: 300\n    timeout: 5000\n    max-failed-times: 3\n    empty-fallback: \"DIRECT\"\n    lazy: true\n    disable-udp: false\n    filter: \"(?i)hk|\\\\bjp\\\\b\"\n    exclude-filter: \"x\"\n    exclude-type: \"direct\"\n    expected-status: \"200/302\"\n    hidden: true\n    icon: \"https://icons.example/a.png\"\n    tolerance: 50\n  - name: \"Pick\"\n    type: \"select\"\n    proxies:\n      - \"Auto\"\n      - \"DIRECT\"\n      - \"Self\"\n      - \"Odd\"\n    default-selected: \"Auto\"\n  - name: \"Balance\"\n    type: \"load-balance\"\n    use:\n      - \"Airport\"\n    strategy: \"sticky-sessions\"\n    hash-key: \"src\"\n  - name: \"Round\"\n    type: \"load-balance\"\n    include-all-providers: true\n    strategy: \"round-robin\"\n  - name: \"Every\"\n    type: \"smart\"\n    include-all-proxies: true\n    tolerance: 10\n    policy-priority: \"HK:1.5\"\n  - name: \"Back\"\n    type: \"fallback\"\n    proxies:\n      - \"Every\"\nrules:\n  - \"DOMAIN-SUFFIX,example.org,Auto\"\n  - \"RULE-SET,ads,REJECT,no-resolve\"\n  - \"AND,((RULE-SET,nested),(NETWORK,udp)),Pick\"\n  - \"IP-CIDR,10.0.0.0/8,DIRECT,src,no-resolve\"\n  - \"DOMAIN-REGEX,^a{1,2}: \\\"x\\\"\\\\.example$,Pick\"\n  - \"SUB-RULE,(NETWORK,tcp),sub\"\n  - \"MATCH,Pick\"\nproxy-providers:\n  Airport:\n    type: \"file\"\n    path: \"{home}/profiles/5.yaml\"\n    health-check:\n      enable: true\n      url: \"https://www.gstatic.com/generate_204\"\n      interval: 300\n      timeout: 5000\n      lazy: false\n      expected-status: \"204\"\n    filter: \"HK|JP\"\n    exclude-filter: \"\"\n    override:\n      additional-prefix: \"[A] \"\n      udp: true\n      skip-cert-verify: false\n      ip-version: \"ipv4-prefer\"\n  sub.example.org:\n    type: \"file\"\n    path: \"{home}/profiles/3.yaml\"\n  \"4\":\n    type: \"file\"\n    path: \"{home}/profiles/4.yaml\"\n  \"%C3%84.a%C3%A4.example\":\n    type: \"file\"\n    path: \"{home}/profiles/7.yaml\"\nrule-providers:\n  ads:\n    type: \"http\"\n    url: \"https://rules.example/ads.mrs\"\n    path: \"{home}/providers/rules/d1cef2579224e17ff79aa9be5ff4a57b\"\n    interval: 86400\n  nested:\n    type: \"file\"\n    path: \"{home}/providers/rules/3971cc8b7fd9be405125b7f1157f5b1e\"\n  filtered:\n    type: \"http\"\n    url: \"https://rules.example/filtered\"\n    path: \"{home}/providers/rules/2c2d4fa8de00c84ba84297fb347645e9\"\n    interval: 86400\n  \"no\":\n    type: \"file\"\n    path: \"{home}/providers/rules/4bb523db2f018de05153990928fa2045\"\n  policy:\n    type: \"http\"\n    url: \"https://rules.example/policy\"\n    path: \"{home}/providers/rules/e39360705eb8ae3c2e179d7d34f473e3\"\n    interval: 86400\n  more:\n    type: \"file\"\n    path: \"{home}/providers/rules/150fc4b597d4e8bea2fb033782535436\"\n  whole:name:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1a77c61a741f9eabec1c93276e3f3fb\"\n  sniffed:\n    type: \"file\"\n    path: \"{home}/providers/rules/c999267784820e7e1d99a96b06266eb6\"\n"
+  },
+  "ohos": {
+   "recipe": "{\"source\":{\"path\":\"{home}/profiles/sources/2.yaml\"},\"patch\":[{\"op\":\"replace\",\"path\":\"/interface-name\",\"value\":\"\"},{\"op\":\"replace\",\"path\":\"/ipv6\",\"value\":false},{\"op\":\"replace\",\"path\":\"/log-level\",\"value\":\"error\"},{\"op\":\"replace\",\"path\":\"/keep-alive-interval\",\"value\":30},{\"op\":\"replace\",\"path\":\"/keep-alive-idle\",\"value\":15},{\"op\":\"replace\",\"path\":\"/disable-keep-alive\",\"value\":false},{\"op\":\"replace\",\"path\":\"/routing-mark\",\"value\":0},{\"op\":\"replace\",\"path\":\"/mixed-port\",\"value\":7890},{\"op\":\"replace\",\"path\":\"/port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/socks-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/redir-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/tproxy-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/allow-lan\",\"value\":false},{\"op\":\"replace\",\"path\":\"/authentication\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/skip-auth-prefixes\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/find-process-mode\",\"value\":\"always\"},{\"op\":\"replace\",\"path\":\"/mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/geo-auto-update\",\"value\":true},{\"op\":\"replace\",\"path\":\"/geo-update-interval\",\"value\":24},{\"op\":\"replace\",\"path\":\"/tun/dns-hijack\",\"value\":[\"any:53\"]},{\"op\":\"replace\",\"path\":\"/tun/mtu\",\"value\":1280},{\"op\":\"replace\",\"path\":\"/tun/strict-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/udp-timeout\",\"value\":90},{\"op\":\"replace\",\"path\":\"/tun/enable\",\"value\":false},{\"op\":\"replace\",\"path\":\"/tun/device\",\"value\":\"FlClash\"},{\"op\":\"replace\",\"path\":\"/tun/auto-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/auto-detect-interface\",\"value\":true},{\"op\":\"append\",\"path\":\"/tun/route-exclude-address\",\"value\":[\"0.0.0.0/8\",\"10.0.0.0/8\",\"127.0.0.0/8\",\"169.254.0.0/16\",\"172.16.0.0/12\",\"192.168.0.0/16\",\"224.0.0.0/4\",\"255.255.255.255/32\",\"fc00::/7\",\"fe80::/10\",\"ff00::/8\"]},{\"op\":\"replace\",\"path\":\"/sniffer/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/sniffer/override-destination\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-dns-mapping\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/parse-pure-ip\",\"value\":false},{\"op\":\"replace\",\"path\":\"/sniffer/force-domain\",\"value\":[\"rule-set:sniffed\",\"+.v2ex.com\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-domain\",\"value\":[\"Mijia Cloud\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-src-address\",\"value\":[\"192.168.0.3/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/skip-dst-address\",\"value\":[\"192.168.0.4/32\"]},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/HTTP\",\"value\":{\"ports\":[\"80\",\"8080\"],\"override-destination\":true}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/TLS\",\"value\":{\"ports\":[\"443\"]}},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/QUIC\",\"value\":{\"ports\":[]}},{\"op\":\"replace\",\"path\":\"/mitm\",\"value\":{\"enable\":false,\"skip-server-cert-verify\":false,\"auto-quic-block\":true,\"h2\":false,\"hostname\":[],\"url-rewrite\":[],\"header-rewrite\":[],\"body-rewrite\":[],\"map-local\":[],\"request-body-mock\":[],\"client-source-address\":[],\"skip-server-cert-verify-hostname\":[],\"script\":[],\"decrypt-tls\":false,\"ca-fingerprint\":\"\"}},{\"op\":\"replace\",\"path\":\"/profile/store-selected\",\"value\":false},{\"op\":\"replace\",\"path\":\"/geox-url\",\"value\":{\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\",\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geosite\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\"}},{\"op\":\"replace\",\"path\":\"/global-ua\",\"value\":\"FlClash/v0.0.0 clash-verge\"},{\"op\":\"replace\",\"path\":\"/dns/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns\",\"value\":{\"enable\":true,\"enhanced-mode\":\"fake-ip\",\"fake-ip-range\":\"28.0.0.0/8\",\"fake-ip-filter\":[\"+.stun.*.*\",\"+.stun.*.*.*\",\"+.stun.*.*.*.*\",\"+.stun.*.*.*.*.*\",\"lens.l.google.com\",\"*.n.n.srv.nintendo.net\",\"+.stun.playstation.net\",\"xbox.*.*.microsoft.com\",\"*.*.xboxlive.com\",\"*.msftncsi.com\",\"*.msftconnecttest.com\",\"*.mcdn.bilivideo.cn\",\"WORKGROUP\"],\"nameserver\":[\"223.5.5.5\",\"119.29.29.29\",\"8.8.4.4\",\"1.0.0.1\",\"system://\"]},\"if\":{\"path\":\"/dns/enable\",\"is-not\":true}},{\"op\":\"replace\",\"path\":\"/dns/listen\",\"value\":\"0.0.0.0:1053\"},{\"op\":\"replace\",\"path\":\"/dns/listen-routing-mark\",\"value\":7},{\"op\":\"replace\",\"path\":\"/dns/use-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/use-system-hosts\",\"value\":false},{\"op\":\"replace\",\"path\":\"/dns/ipv6\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/ipv6-timeout\",\"value\":250},{\"op\":\"replace\",\"path\":\"/dns/respect-rules\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/prefer-h3\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/cache-algorithm\",\"value\":\"arc\"},{\"op\":\"replace\",\"path\":\"/dns/cache-max-size\",\"value\":128},{\"op\":\"replace\",\"path\":\"/dns/enhanced-mode\",\"value\":\"fake-ip\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range\",\"value\":\"198.19.0.1/16\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-range6\",\"value\":\"fc00::/18\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter\",\"value\":[\"RULE-SET,filtered,real-ip\",\"+.lan\",\"NOT,((RULE-SET,no)),x\"]},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-filter-mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/dns/fake-ip-ttl\",\"value\":5},{\"op\":\"replace\",\"path\":\"/dns/default-nameserver\",\"value\":[\"9.9.9.9\"]},{\"op\":\"replace\",\"path\":\"/dns/nameserver-policy\",\"value\":{\"+.example.org\":[\"1.1.1.1\",\"8.8.8.8\",\"tls://9.9.9.9\"],\"Rule-Set:policy,more:x\":\"1.1.1.1\",\"rule-set:whole:name\":\" \"}},{\"op\":\"replace\",\"path\":\"/dns/nameserver\",\"value\":[\"1.1.1.1\",\"system://\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback\",\"value\":[\"8.8.4.4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-lazy-query\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver\",\"value\":[\"223.5.5.5\"]},{\"op\":\"replace\",\"path\":\"/dns/proxy-server-nameserver-policy\",\"value\":{\"a.example\":[\"1.1.1.1\",\"1.0.0.1\"]}},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver\",\"value\":[\"119.29.29.29\"]},{\"op\":\"replace\",\"path\":\"/dns/direct-nameserver-follow-policy\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geoip-code\",\"value\":\"CN\"},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/geosite\",\"value\":[\"gfw\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/ipcidr\",\"value\":[\"240.0.0.0/4\"]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/domain\",\"value\":[\"+.google.com\"]},{\"op\":\"replace\",\"path\":\"/ntp/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/ntp/server\",\"value\":\"ntp.example\"},{\"op\":\"replace\",\"path\":\"/ntp/port\",\"value\":124},{\"op\":\"replace\",\"path\":\"/ntp/interval\",\"value\":60},{\"op\":\"replace\",\"path\":\"/ntp/dialer-proxy\",\"value\":\"Auto\"},{\"op\":\"replace\",\"path\":\"/ntp/write-to-system\",\"value\":true},{\"op\":\"delete\",\"path\":\"/mesh\"}]}",
+   "source": "proxies:\n  - name: \"HK\"\n    type: \"direct\"\n    dialer-proxy: \"DIRECT\"\n    udp: true\n  - name: \"JP\"\n    type: \"direct\"\n    udp: true\n  - name: \"Loop\"\n    type: \"direct\"\n  - name: \"Self\"\n    type: \"direct\"\n    tfo: false\n  - name: 42\n    type: \"direct\"\n    dialer-proxy: \"Missing\"\n  - name: \"Odd\"\n    type: \"direct\"\n    whole: 1.0\n    fraction: 0.1\n    long: 0.30000000000000004\n    small: 1e-6\n    smaller: 1.5e-7\n    large: 1.2345678901234568e+20\n    larger: 1e+21\n    negative: -2.5e+30\n    minus zero: -0.0\n    most: 9223372036854775807\n    least: -9223372036854775808\n    none: null\n    empty: \"\"\n    empty map: {}\n    empty list: []\n    nested:\n      - - 1\n        - - \"a\"\n      - b:\n          c: false\n        d: \"e\"\n      - []\n    text: |-\n      line\n\n        indented\n      last\n    kept break: |\n      line\n      last\n    two breaks: \"line\\n\\n\"\n    leading break: \"\\nline\"\n    leading space: \" line\\nlast\"\n    leading tab: \"\\tline\\nlast\"\n    carriage: \"line\\r\\nlast\"\n    quotes: \"\\\"a\\\" \\\\ 'b'\"\n    controls: \"\\0\\a\\b\\t\\v\\f\\r\\e\\x1f\\x7f\\N\\x9f\\L\\P\\ufeff\"\n    emoji: \"🇭🇰 香港 é�\"\n    \"\": \"\"\n    \"true\": \"true\"\n    \"No\": \"No\"\n    \"~\": \"~\"\n    \"=\": \"=\"\n    \"1st\": \"1st\"\n    \"-dash\": \"-dash\"\n    \".5\": \".5\"\n    \"+.inf\": \"+.inf\"\n    \".nan\": \".nan\"\n    \"a: b\": \"a: b\"\n    \"a #b\": \"a #b\"\n    a#b: \"a#b\"\n    \"a:\": \"a:\"\n    a:b: \"a:b\"\n    \"trail \": \"trail \"\n    \" lead\": \" lead\"\n    \"tab\\tkey\": \"tab\\tkey\"\n    ключ: \"ключ\"\n    键: \"键\"\n    \"a\\Nb\": \"a\\Nb\"\n    quote\"d: \"quote\\\"d\"\n    \"@at\": \"@at\"\nproxy-groups:\n  - name: \"Auto\"\n    type: \"url-test\"\n    proxies:\n      - \"HK\"\n      - \"JP\"\n      - \"Loop\"\n      - \"42\"\n    use:\n      - \"Airport\"\n      - \"sub.example.org\"\n      - \"4\"\n      - \"Missing\"\n      - \"ä.aä.example\"\n      - \"%C3%84.a%C3%A4.example\"\n    use-position:\n      Airport: 1\n      \"4\": 0\n    url: \"https://test.example/204\"\n    interval: 300\n    timeout: 5000\n    max-failed-times: 3\n    empty-fallback: \"DIRECT\"\n    lazy: true\n    disable-udp: false\n    filter: \"(?i)hk|\\\\bjp\\\\b\"\n    exclude-filter: \"x\"\n    exclude-type: \"direct\"\n    expected-status: \"200/302\"\n    hidden: true\n    icon: \"https://icons.example/a.png\"\n    tolerance: 50\n  - name: \"Pick\"\n    type: \"select\"\n    proxies:\n      - \"Auto\"\n      - \"DIRECT\"\n      - \"Self\"\n      - \"Odd\"\n    default-selected: \"Auto\"\n  - name: \"Balance\"\n    type: \"load-balance\"\n    use:\n      - \"Airport\"\n    strategy: \"sticky-sessions\"\n    hash-key: \"src\"\n  - name: \"Round\"\n    type: \"load-balance\"\n    include-all-providers: true\n    strategy: \"round-robin\"\n  - name: \"Every\"\n    type: \"smart\"\n    include-all-proxies: true\n    tolerance: 10\n    policy-priority: \"HK:1.5\"\n  - name: \"Back\"\n    type: \"fallback\"\n    proxies:\n      - \"Every\"\nrules:\n  - \"DOMAIN-SUFFIX,example.org,Auto\"\n  - \"RULE-SET,ads,REJECT,no-resolve\"\n  - \"AND,((RULE-SET,nested),(NETWORK,udp)),Pick\"\n  - \"IP-CIDR,10.0.0.0/8,DIRECT,src,no-resolve\"\n  - \"DOMAIN-REGEX,^a{1,2}: \\\"x\\\"\\\\.example$,Pick\"\n  - \"SUB-RULE,(NETWORK,tcp),sub\"\n  - \"MATCH,Pick\"\nproxy-providers:\n  Airport:\n    type: \"file\"\n    path: \"{home}/profiles/5.yaml\"\n    health-check:\n      enable: true\n      url: \"https://www.gstatic.com/generate_204\"\n      interval: 300\n      timeout: 5000\n      lazy: false\n      expected-status: \"204\"\n    filter: \"HK|JP\"\n    exclude-filter: \"\"\n    override:\n      additional-prefix: \"[A] \"\n      udp: true\n      skip-cert-verify: false\n      ip-version: \"ipv4-prefer\"\n  sub.example.org:\n    type: \"file\"\n    path: \"{home}/profiles/3.yaml\"\n  \"4\":\n    type: \"file\"\n    path: \"{home}/profiles/4.yaml\"\n  \"%C3%84.a%C3%A4.example\":\n    type: \"file\"\n    path: \"{home}/profiles/7.yaml\"\nrule-providers:\n  ads:\n    type: \"http\"\n    url: \"https://rules.example/ads.mrs\"\n    path: \"{home}/providers/rules/d1cef2579224e17ff79aa9be5ff4a57b\"\n    interval: 86400\n  nested:\n    type: \"file\"\n    path: \"{home}/providers/rules/3971cc8b7fd9be405125b7f1157f5b1e\"\n  filtered:\n    type: \"http\"\n    url: \"https://rules.example/filtered\"\n    path: \"{home}/providers/rules/2c2d4fa8de00c84ba84297fb347645e9\"\n    interval: 86400\n  \"no\":\n    type: \"file\"\n    path: \"{home}/providers/rules/4bb523db2f018de05153990928fa2045\"\n  policy:\n    type: \"http\"\n    url: \"https://rules.example/policy\"\n    path: \"{home}/providers/rules/e39360705eb8ae3c2e179d7d34f473e3\"\n    interval: 86400\n  more:\n    type: \"file\"\n    path: \"{home}/providers/rules/150fc4b597d4e8bea2fb033782535436\"\n  whole:name:\n    type: \"file\"\n    path: \"{home}/providers/rules/d1a77c61a741f9eabec1c93276e3f3fb\"\n  sniffed:\n    type: \"file\"\n    path: \"{home}/providers/rules/c999267784820e7e1d99a96b06266eb6\"\n"
+  }
+ }
+}

@@ -29,20 +29,22 @@ class FormPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      title: title,
-      iconActions: actions,
-      confirmationAction: IconButtonData(
-        glyph: AppGlyphs.check,
-        tooltip: saveLabel ?? context.appLocalizations.save,
-        isLoading: saving,
-        onPressed: saving ? null : onSave,
-      ),
-      body: SectionsView(
-        shrinkWrap: true,
-        bottom: 20,
-        banner: ErrorBanner(message: error),
-        children: children,
+    return KeptOpen(
+      child: Scaffold(
+        title: title,
+        iconActions: actions,
+        confirmationAction: IconButtonData(
+          glyph: AppGlyphs.check,
+          tooltip: saveLabel ?? context.appLocalizations.save,
+          isLoading: saving,
+          onPressed: saving ? null : onSave,
+        ),
+        body: SectionsView(
+          shrinkWrap: true,
+          bottom: 20,
+          banner: ErrorBanner(message: error),
+          children: children,
+        ),
       ),
     );
   }

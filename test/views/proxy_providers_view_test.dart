@@ -10,7 +10,6 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/proxies/providers.dart';
@@ -23,6 +22,7 @@ import 'package:path/path.dart' hide context;
 
 import '../helpers/context_menu.dart';
 import '../helpers/core_mocks.dart';
+import '../helpers/host.dart';
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
@@ -36,7 +36,10 @@ class _ProvidersSection extends ConsumerWidget {
     return HostScaffold(
       body: CustomScrollView(
         slivers: [
-          ExternalProvidersSliver(providers: ref.watch(providersProvider)),
+          ExternalProvidersSliver(
+            title: 'Group',
+            providers: ref.watch(providersProvider),
+          ),
         ],
       ),
     );
@@ -63,15 +66,15 @@ ExternalProvider _provider(
   );
 }
 
-ProviderInfo _info(String name, {String path = ''}) {
-  return ProviderInfo(
-    name: name,
-    type: ProviderKindDto.proxy,
-    vehicleType: 'HTTP',
-    count: 3,
-    path: path,
-    updatedAt: DateTime.utc(2026, 1, 1).millisecondsSinceEpoch,
-  );
+ExternalProvider _info(String name, {String path = ''}) {
+  return providerOf({
+    'name': name,
+    'type': 'proxy',
+    'vehicleType': 'HTTP',
+    'count': 3,
+    'path': path,
+    'updatedAt': DateTime.utc(2026, 1, 1).millisecondsSinceEpoch,
+  });
 }
 
 void main() {
@@ -107,7 +110,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final container = ProviderContainer(
-      overrides: [coreHandlerProvider.overrideWithValue(mocks.controller)],
+      overrides: runningCore(mocks.controller),
     );
     addTearDown(container.dispose);
     globalState.container = container;
@@ -231,10 +234,7 @@ void main() {
     await pump(tester, container);
 
     expect(find.byType(ListHeader), findsOne);
-    expect(
-      find.widgetWithText(ListHeader, currentAppLocalizations.providers),
-      findsOne,
-    );
+    expect(find.widgetWithText(ListHeader, 'Group'), findsOne);
     expect(find.text('proxy-a'), findsOne);
     expect(find.text('rule-a'), findsOne);
     expect(tester.takeException(), null);
@@ -550,17 +550,15 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('the header action refreshes every provider', (tester) async {
+  hostWidgets('the header action refreshes every provider', (tester) async {
     final container = containerFor(tester, [
       _provider('proxy-a'),
       _provider('rule-a', type: 'Rule'),
     ]);
     final completer = Completer<void>();
-    when(
-      () => mocks.api.updateProvider('proxy-a'),
-    ).thenAnswer((_) => completer.future);
-    when(() => mocks.api.updateProvider('rule-a')).thenAnswer((_) async {});
-    when(() => mocks.api.provider(any())).thenAnswer(
+    widgetStore.run.answers['resources.update_provider'] = (params) =>
+        params['name'] == 'proxy-a' ? completer.future : null;
+    when(() => mocks.api.provider(any(), any())).thenAnswer(
       (invocation) async =>
           _info(invocation.positionalArguments.first as String),
     );
@@ -589,20 +587,18 @@ void main() {
 
     expect(find.byType(ActivityIndicator), findsNothing);
     expect(find.byGlyph(AppGlyphs.sync), findsOne);
-    verify(() => mocks.api.updateProvider('proxy-a')).called(1);
-    verify(() => mocks.api.updateProvider('rule-a')).called(1);
+    expect(widgetStore.given('resources.update_provider'), [
+      {'name': 'proxy-a', 'type': 'proxy'},
+      {'name': 'rule-a', 'type': 'rule'},
+    ]);
   });
 
-  testWidgets('the header action classifies Core request failures', (
+  hostWidgets('the header action classifies Core request failures', (
     tester,
   ) async {
     final container = containerFor(tester, [_provider('proxy-a')]);
-    when(() => mocks.api.updateProvider('proxy-a')).thenThrow(
-      const CoreMethodException(
-        code: 'request_bad_response',
-        message: '503 Service Unavailable',
-      ),
-    );
+    widgetStore.run.answers['resources.update_provider'] = (_) =>
+        throw refusedWith(503);
     await pump(tester, container);
 
     await tester.tap(find.byGlyph(AppGlyphs.sync));
@@ -613,7 +609,7 @@ void main() {
       find.text(l10n.failedItem('proxy-a', l10n.networkServerError(503))),
       findsOneWidget,
     );
-    expect(find.textContaining('503 Service Unavailable'), findsNothing);
+    expect(find.textContaining('Refused'), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -654,7 +650,7 @@ void main() {
   for (final initial in [Brightness.light, Brightness.dark, null]) {
     final back = initial == null;
     final cover = back ? 'Cover' : 'the more menu (${initial.name})';
-    testWidgets('a provider save under $cover closes only its editor', (
+    hostWidgets('a provider save under $cover closes only its editor', (
       tester,
     ) async {
       const updated = 'payload:\n  - new\n';
@@ -665,15 +661,12 @@ void main() {
       }
       final file = providerFile('delayed', 'payload:\n');
       final pending = Completer<void>();
-      var calls = 0;
-      when(() => mocks.api.sideLoadProvider('delayed', updated)).thenAnswer((
-        _,
-      ) {
-        calls++;
-        return pending.future;
-      });
+      final sent = [
+        {'name': 'delayed', 'type': 'proxy', 'data': updated},
+      ];
+      widgetStore.run.answers['resources.side_load'] = (_) => pending.future;
       when(
-        () => mocks.api.provider('delayed'),
+        () => mocks.api.provider('delayed', ProviderKind.proxy),
       ).thenAnswer((_) async => _info('delayed', path: file.path));
       final container = containerFor(tester, [
         _provider('delayed', path: file.path),
@@ -694,7 +687,7 @@ void main() {
         await tester.tap(find.byTooltip(l.save));
       }
       await pumpTransitions(tester);
-      expect(calls, 1);
+      expect(widgetStore.given('resources.side_load'), sent);
       expect(route.isCurrent, isTrue);
       late BuildContext anchor;
       if (back) {
@@ -720,7 +713,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await pumpTransitions(tester);
-      expect(file.readAsStringSync(), updated);
       expect((top.isCurrent, route.isActive), (true, false));
       expect(above, findsOneWidget);
       if (back) {
@@ -755,20 +747,17 @@ void main() {
       }
       await pumpTransitions(tester);
       expect(find.byType(EditorPage), findsNothing);
-      expect(calls, 1);
+      expect(widgetStore.given('resources.side_load'), sent);
     });
   }
 
-  testWidgets('the edit item opens the provider file and side-loads it', (
+  hostWidgets('the edit item opens the provider file and side-loads it', (
     tester,
   ) async {
     final file = providerFile('editable', 'payload:\n  - old\n');
     final provider = _provider('editable', path: file.path);
     when(
-      () => mocks.api.sideLoadProvider('editable', any()),
-    ).thenAnswer((_) async {});
-    when(
-      () => mocks.api.provider('editable'),
+      () => mocks.api.provider('editable', ProviderKind.proxy),
     ).thenAnswer((_) async => _info('editable', path: file.path));
 
     final container = containerFor(tester, [provider]);
@@ -780,10 +769,9 @@ void main() {
     await tester.tap(find.byTooltip(currentAppLocalizations.save));
     await pumpUntil(tester, find.byType(EditorPage), found: false);
 
-    expect(file.readAsStringSync(), 'payload:\n  - new\n');
-    verify(
-      () => mocks.api.sideLoadProvider('editable', 'payload:\n  - new\n'),
-    ).called(1);
+    expect(widgetStore.given('resources.side_load'), [
+      {'name': 'editable', 'type': 'proxy', 'data': 'payload:\n  - new\n'},
+    ]);
     expect(find.byType(EditorPage), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 700));
@@ -821,15 +809,14 @@ void main() {
     );
   });
 
-  testWidgets('a rejected side-load keeps the editor open', (tester) async {
+  hostWidgets('a rejected side-load keeps the editor open', (tester) async {
     final file = providerFile('rejected', 'payload:\n');
     final provider = _provider('rejected', path: file.path);
-    when(() => mocks.api.sideLoadProvider('rejected', any())).thenAnswer(
-      (_) async => throw const CoreMethodException(
-        code: 'core_error',
-        message: 'invalid payload',
-      ),
-    );
+    widgetStore.run.answers['resources.side_load'] = (_) =>
+        throw const CoreMethodException(
+          code: 'core_error',
+          message: 'invalid payload',
+        );
 
     final container = containerFor(tester, [provider]);
     await pump(tester, container);
@@ -843,21 +830,20 @@ void main() {
     await tester.tap(find.text(currentAppLocalizations.confirm));
     await pumpTransitions(tester);
     expect(find.byType(EditorPage), findsOneWidget);
-    verifyNever(() => mocks.api.provider('rejected'));
+    verifyNever(() => mocks.api.provider('rejected', ProviderKind.proxy));
     expect(file.readAsStringSync(), 'payload:\n');
+    widgetStore.run.answers.remove('resources.side_load');
     when(
-      () => mocks.api.sideLoadProvider('rejected', any()),
-    ).thenAnswer((_) async {});
-    when(
-      () => mocks.api.provider('rejected'),
+      () => mocks.api.provider('rejected', ProviderKind.proxy),
     ).thenAnswer((_) async => _info('rejected', path: file.path));
     await changeText(tester, 'payload: fixed\n');
     await tester.tap(find.byTooltip(currentAppLocalizations.save));
     await pumpUntil(tester, find.byType(EditorPage), found: false);
-    expect(file.readAsStringSync(), 'payload: fixed\n');
+    final sent = widgetStore.given('resources.side_load').last;
+    expect(sent, containsPair('data', 'payload: fixed\n'));
   });
 
-  testWidgets('leaving an edited provider offers to save the changes', (
+  hostWidgets('leaving an edited provider offers to save the changes', (
     tester,
   ) async {
     final file = providerFile('leaving', 'payload:\n');
@@ -882,7 +868,7 @@ void main() {
 
     expect(find.byType(EditorPage), findsNothing);
     expect(file.readAsStringSync(), 'payload:\n');
-    verifyNever(() => mocks.api.sideLoadProvider(any(), any()));
+    expect(widgetStore.given('resources.side_load'), isEmpty);
   });
 
   testWidgets('a file that only the full read rejects closes the editor', (
@@ -907,16 +893,15 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('the menu sync item shows a spinner during the update', (
+  hostWidgets('the menu sync item shows a spinner during the update', (
     tester,
   ) async {
     final provider = _provider('http-one');
     final completer = Completer<void>();
+    widgetStore.run.answers['resources.update_provider'] = (_) =>
+        completer.future;
     when(
-      () => mocks.api.updateProvider('http-one'),
-    ).thenAnswer((_) => completer.future);
-    when(
-      () => mocks.api.provider('http-one'),
+      () => mocks.api.provider('http-one', ProviderKind.proxy),
     ).thenAnswer((_) async => _info('http-one'));
 
     final container = containerFor(tester, [provider]);

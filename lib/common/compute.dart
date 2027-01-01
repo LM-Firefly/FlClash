@@ -3,6 +3,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:freezed_annotation/freezed_annotation.dart'
     show EqualUnmodifiableListView;
 
+import 'constant.dart';
 import 'proxy_index.dart';
 import 'string.dart';
 
@@ -78,29 +79,27 @@ List<Group> computeHideTimeout({
   required Map<String, String> selectedMap,
   required String defaultTestUrl,
 }) {
-  if (delayMap.isEmpty) {
-    return groups;
-  }
   List<Group>? updated;
   for (var g = 0; g < groups.length; g++) {
     final group = groups[g];
     final delays = delayMap[group.testUrl.takeFirstValid([defaultTestUrl])];
-    if (delays == null || delays.isEmpty) {
-      updated?.add(group);
-      continue;
-    }
     final proxies = group.all;
     String? selectedName;
     List<Proxy>? visible;
     for (var i = 0; i < proxies.length; i++) {
       final proxy = proxies[i];
-      final delay = delays[proxy.name];
-      if (delay == null || delay > 0) {
+      final delay = delays?[proxy.name];
+      if (proxy.unavailable == null && (delay == null || delay > 0)) {
         visible?.add(proxy);
         continue;
       }
-      selectedName ??= (allGroups.getGroup(group.name) ?? group)
-          .getCurrentSelectedName(selectedMap[group.name] ?? '');
+      if (selectedName == null) {
+        // Without a Core a computed group has only its pin.
+        final pinned = selectedMap[group.name] ?? '';
+        selectedName = (allGroups.getGroup(group.name) ?? group)
+            .getCurrentSelectedName(pinned)
+            .takeFirstValid([pinned]);
+      }
       // A group's delay is its pick's, and hiding it would take away the only
       // way to choose the group where the mode does not show it on its own.
       if (proxy.name == selectedName ||
@@ -155,6 +154,11 @@ SelectedProxyState computeRealSelectedProxyState(
   );
 }
 
+extension SelectedProxyStateExt on SelectedProxyState {
+  /// The URL its delays are tested with and kept under.
+  String testUrlOr(String fallback) => testUrl.takeFirstValid([fallback]);
+}
+
 String delayTestKey(String testUrl, String proxyName) {
   return '$testUrl\u0000$proxyName';
 }
@@ -165,14 +169,15 @@ DelayState computeProxyDelayState({
   required List<Group> groups,
   required Map<String, String> selectedMap,
   required DelayMap delayMap,
+  Set<String> unavailable = const {},
 }) {
   final state = computeRealSelectedProxyState(
     proxyName,
     groups: groups,
     selectedMap: selectedMap,
   );
-  final currentDelayMap =
-      delayMap[state.testUrl.takeFirstValid([testUrl])] ?? {};
-  final delay = currentDelayMap[state.proxyName];
+  final delay = unavailable.contains(state.proxyName)
+      ? delayTimedOutValue
+      : delayMap[state.testUrlOr(testUrl)]?[state.proxyName];
   return DelayState(delay: delay ?? 0, group: state.group);
 }

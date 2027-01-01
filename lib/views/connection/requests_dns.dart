@@ -9,51 +9,40 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'requests_detail_pane.dart';
 import 'requests_memory.dart';
 
 class DnsSegmentController {
   final WidgetRef _ref;
   final bool Function() _isMounted;
-  final bool Function() _isShowing;
-  final void Function(VoidCallback) _updateWhenRouteSettled;
 
   final feed = DnsQueryFeed();
   final filters = dnsFilters();
   final selected = ValueNotifier<DnsQuery?>(null);
-  late final _refreshTag = (FunctionTag.dnsQueries, this);
-  ProviderSubscription<int>? _queriesSubscription;
+  late final LiveContent live;
+  ProviderSubscription<Object>? _queriesSubscription;
 
   List<DnsQuery>? _offered;
-  var _behind = false;
 
   DnsSegmentController({
     required WidgetRef ref,
     required RequestsEntry? entry,
     required bool Function() isMounted,
     required bool Function() isShowing,
-    required void Function(VoidCallback) updateWhenRouteSettled,
+    required void Function(VoidCallback, {Object key}) updateWhenRouteSettled,
   }) : _ref = ref,
-       _isMounted = isMounted,
-       _isShowing = isShowing,
-       _updateWhenRouteSettled = updateWhenRouteSettled {
+       _isMounted = isMounted {
+    live = LiveContent(
+      hold: updateWhenRouteSettled,
+      rests: () => !isShowing() && feed.following,
+      show: () => feed.offer(_ref.read(dnsQueriesProvider).list),
+    );
     rememberFilters(ref, RequestsSegment.dns, filters, entry: entry);
     feed.addListener(_offer);
-    _setQueries(_ref.read(dnsQueriesProvider).list);
+    live.showWhenStill();
     _queriesSubscription = _ref.listenManual(
-      dnsQueriesProvider.select((state) => state.revision),
-      (_, _) {
-        throttler.call(_refreshTag, () {
-          if (!_isMounted()) {
-            return;
-          }
-          _updateWhenRouteSettled(() {
-            if (!_isMounted()) {
-              return;
-            }
-            _setQueries(_ref.read(dnsQueriesProvider).list);
-          });
-        }, duration: renderThrottleDuration);
-      },
+      dnsQueriesProvider,
+      (_, _) => live.changed(),
     );
   }
 
@@ -61,27 +50,13 @@ class DnsSegmentController {
 
   void follow() {
     feed.following = true;
-    _setQueries(_ref.read(dnsQueriesProvider).list);
-  }
-
-  void catchUpIfBehind() {
-    if (!_behind) {
-      return;
-    }
-    _behind = false;
-    _setQueries(_ref.read(dnsQueriesProvider).list);
+    live.showWhenStill();
   }
 
   void search(String query) => feed.search(query);
 
-  bool select(DnsQuery dnsQuery, {required bool split}) {
-    if (split && identical(selected.value, dnsQuery)) {
-      selected.value = null;
-      return false;
-    }
-    selected.value = dnsQuery;
-    return true;
-  }
+  bool select(DnsQuery dnsQuery, {required bool split}) =>
+      chooseRow(selected, dnsQuery, split: split);
 
   void clearSelection() => selected.value = null;
 
@@ -108,7 +83,7 @@ class DnsSegmentController {
   }
 
   void dispose() {
-    throttler.cancel(_refreshTag);
+    live.dispose();
     _queriesSubscription?.close();
     _queriesSubscription = null;
     feed
@@ -116,14 +91,6 @@ class DnsSegmentController {
       ..dispose();
     filters.dispose();
     selected.dispose();
-  }
-
-  void _setQueries(List<DnsQuery> dnsQueries) {
-    if (!_isShowing() && feed.following) {
-      _behind = true;
-      return;
-    }
-    feed.offer(dnsQueries);
   }
 
   void _offer() {

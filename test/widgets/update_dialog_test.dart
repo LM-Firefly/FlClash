@@ -1,12 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
-import 'package:crypto/crypto.dart';
-import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/release_asset.dart';
-import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/core/api/dto.dart';
+import 'package:fl_clash/core/api/errors.dart';
+import 'package:fl_clash/host/app_update.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -15,34 +12,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:system/system.dart' show PermissionsApi;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:prism_ui/common_button.dart';
 
-import '../helpers/app_paths.dart';
-import '../helpers/test_app.dart';
+import '../helpers/host.dart';
 import '../helpers/host_scaffold.dart';
-
-class _ReleaseAdapter implements HttpClientAdapter {
-  _ReleaseAdapter({required this.sums, required this.asset});
-
-  final String sums;
-  final ResponseBody Function() asset;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    if (options.uri.path.endsWith('/${updateChecksumsName('v0.8.96')}')) {
-      return ResponseBody.fromString(sums, 200);
-    }
-    return asset();
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
+import '../helpers/test_app.dart';
 
 const _runningVersion = '0.8.95';
 
@@ -62,78 +38,39 @@ const _bulletsOnly =
 String _bodyWith(String payload) =>
     '$_bulletsOnly\n<!-- flclash:changelog:json\n$payload\n-->\n';
 
-class _FeedAdapter implements HttpClientAdapter {
-  _FeedAdapter(this.release, {this.gate});
+/// Has the host find a release with these [notes], once [gate] is through.
+void _find(String notes, {Future<void>? gate}) =>
+    widgetStore.run.answers['app_update.check'] = (_) async {
+      await gate;
+      return {'found': 'release', 'tag': 'v0.8.96', 'notes': notes};
+    };
 
-  final Map<String, dynamic> release;
-  final Future<void>? gate;
-  var requests = 0;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    requests++;
-    await gate;
-    return ResponseBody.fromString(
-      jsonEncode(release),
-      200,
-      headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
-
-class _FailingAdapter implements HttpClientAdapter {
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async => throw DioException.connectionError(
-    requestOptions: options,
-    reason: 'offline',
-  );
-
-  @override
-  void close({bool force = false}) {}
-}
-
-/// Answers the release check with a release of this [body]; [tag] defaults to
-/// one newer than the running build.
-_FeedAdapter _serveRelease(
-  String? body, {
-  String? tag = 'v0.8.96',
-  Future<void>? gate,
-}) {
-  final previous = request.dio.httpClientAdapter;
-  final adapter = _FeedAdapter({'tag_name': ?tag, 'body': body}, gate: gate);
-  request.dio.httpClientAdapter = adapter;
-  addTearDown(() => request.dio.httpClientAdapter = previous);
-  return adapter;
-}
+List<Object?> _asked(String method) => [
+  for (final (asked, params) in widgetStore.calls)
+    if (asked == method) params,
+];
 
 Future<UpdateCheckOutcome> checkUpdate(
   ProviderContainer container, {
   bool user = false,
 }) => container.read(updateActionProvider.notifier).checkUpdate(user: user);
 
+class _AndroidUpdateAction extends UpdateAction {
+  @override
+  PermissionsApi get permissions => PermissionsApi();
+}
+
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   Locale? locale,
   bool remote = false,
 }) async {
-  final container = ProviderContainer();
+  final container = ProviderContainer(
+    overrides: [updateActionProvider.overrideWith(_AndroidUpdateAction.new)],
+  );
   addTearDown(container.dispose);
   globalState.container = container;
-  // appSettingProvider is autoDispose; in the app `configProvider` keeps it
-  // alive, so the test has to hold a listener or edits are dropped.
+  // Auto-disposed without a listener, which would drop the edits.
   container.listen(appSettingProvider, (_, _) {}, fireImmediately: true);
   container
       .read(viewSizeProvider.notifier)
@@ -181,12 +118,25 @@ void main() {
     );
   });
 
-  testWidgets('renders the grouped notes carried by the release', (
+  late Future<bool> Function(Uri) launch;
+  late List<Uri> launched;
+
+  setUp(() {
+    launch = launchReleasePage;
+    launched = [];
+    launchReleasePage = (uri) async {
+      launched.add(uri);
+      return true;
+    };
+  });
+
+  tearDown(() => launchReleasePage = launch);
+
+  hostWidgets('renders the grouped notes carried by the release', (
     tester,
   ) async {
     final container = await pumpApp(tester);
-
-    _serveRelease(_bodyWith(_payload));
+    _find(_bodyWith(_payload));
     final shown = checkUpdate(container);
     await tester.pumpAndSettle();
 
@@ -199,10 +149,9 @@ void main() {
     await shown;
   });
 
-  testWidgets('localizes the group titles but not the entries', (tester) async {
+  hostWidgets('localizes the group titles but not the entries', (tester) async {
     final container = await pumpApp(tester, locale: const Locale('zh', 'CN'));
-
-    _serveRelease(_bodyWith(_payload));
+    _find(_bodyWith(_payload));
     final shown = checkUpdate(container);
     await tester.pumpAndSettle();
 
@@ -215,12 +164,11 @@ void main() {
     await shown;
   });
 
-  testWidgets('falls back to the bullets of a release without a payload', (
+  hostWidgets('falls back to the bullets of a release without a payload', (
     tester,
   ) async {
     final container = await pumpApp(tester);
-
-    _serveRelease(_bulletsOnly);
+    _find(_bulletsOnly);
     final shown = checkUpdate(container);
     await tester.pumpAndSettle();
 
@@ -230,12 +178,11 @@ void main() {
     await shown;
   });
 
-  testWidgets('stops reminding when an automatic check is dismissed', (
+  hostWidgets('stops reminding when an automatic check is dismissed', (
     tester,
   ) async {
     final container = await pumpApp(tester);
-
-    _serveRelease(_bodyWith(_payload));
+    _find(_bodyWith(_payload));
     final shown = checkUpdate(container);
     await tester.pumpAndSettle();
     await tapCancel(tester);
@@ -244,20 +191,17 @@ void main() {
     expect(container.read(appSettingProvider).autoCheckUpdate, isFalse);
   });
 
-  testWidgets('on a remote, the automatic prompt opens on its confirm action', (
+  hostWidgets('on a remote, the automatic prompt opens on its confirm action', (
     tester,
   ) async {
-    final resolve = resolveSelfUpdateAsset;
-    resolveSelfUpdateAsset = () => null;
-    addTearDown(() => resolveSelfUpdateAsset = resolve);
     // English labels stack in the test font, which puts confirm first anyway.
     final container = await pumpApp(
       tester,
       locale: const Locale('zh', 'CN'),
       remote: true,
     );
-
-    _serveRelease(_bulletsOnly);
+    widgetStore.run.showUpdate({'installable': false});
+    _find(_bulletsOnly);
     final shown = checkUpdate(container);
     await tester.pumpAndSettle();
 
@@ -271,647 +215,86 @@ void main() {
     const title = 'New version found';
     const noLongerRemind = "Don't remind me again";
 
-    UpdateState stateOf(ProviderContainer container) =>
-        container.read(appUpdateStateProvider);
-
-    testWidgets('moves from checking to prompted and back to idle', (
+    hostWidgets('serves checks that overlap with one request and one prompt', (
       tester,
     ) async {
       final container = await pumpApp(tester);
       final gate = Completer<void>();
-      final feed = _serveRelease(_bulletsOnly, gate: gate.future);
+      _find(_bulletsOnly, gate: gate.future);
 
-      final shown = checkUpdate(container);
-
-      expect(stateOf(container), isA<UpdateChecking>());
-
+      final automatic = checkUpdate(container);
+      final manual = checkUpdate(container, user: true);
       gate.complete();
       await tester.pumpAndSettle();
 
-      expect(stateOf(container), isA<UpdatePrompted>());
-      expect(find.text(title), findsOneWidget);
+      expect(await manual, UpdateCheckOutcome.settled);
       expect(
         await checkUpdate(container, user: true),
         UpdateCheckOutcome.settled,
       );
-      expect(feed.requests, 1);
-
-      await tapCancel(tester);
-      await shown;
-
-      expect(stateOf(container), isA<UpdateIdle>());
-    });
-
-    testWidgets('serves checks that overlap with one request and one prompt', (
-      tester,
-    ) async {
-      final container = await pumpApp(tester);
-      final gate = Completer<void>();
-      final feed = _serveRelease(_bulletsOnly, gate: gate.future);
-
-      final automatic = checkUpdate(container);
-      final manual = checkUpdate(container, user: true);
-      final again = checkUpdate(container, user: true);
-      gate.complete();
-      await tester.pumpAndSettle();
-
-      expect(feed.requests, 1);
-      expect(find.text(title), findsOneWidget);
-      var answered = false;
-      unawaited(again.then((_) => answered = true));
-      await tester.pump();
-      expect(answered, isTrue, reason: 'a second ask has nothing to wait for');
-
-      await tapCancel(tester);
-      expect(await automatic, UpdateCheckOutcome.settled);
-      expect(await manual, UpdateCheckOutcome.settled);
-    });
-
-    testWidgets('prompts as the person asked when they join an automatic one', (
-      tester,
-    ) async {
-      final container = await pumpApp(tester);
-      final gate = Completer<void>();
-      _serveRelease(_bulletsOnly, gate: gate.future);
-
-      final shown = checkUpdate(container);
-      unawaited(checkUpdate(container, user: true));
-      gate.complete();
-      await tester.pumpAndSettle();
-
+      expect(_asked('app_update.check'), [
+        {'installed': 'v$_runningVersion'},
+      ]);
       expect(find.text(title), findsOneWidget);
       expect(find.text(noLongerRemind), findsNothing);
 
       await tapCancel(tester);
-      await shown;
+      expect(await automatic, UpdateCheckOutcome.settled);
       expect(container.read(appSettingProvider).autoCheckUpdate, isTrue);
     });
 
-    testWidgets('prompts again for a check made after the prompt closed', (
+    hostWidgets('prompts again for a check made after the prompt closed', (
       tester,
     ) async {
       final container = await pumpApp(tester);
-      _serveRelease(_bulletsOnly);
+      _find(_bulletsOnly);
 
-      final first = checkUpdate(container, user: true);
-      await tester.pumpAndSettle();
-      await tapCancel(tester);
-      await first;
-      final second = checkUpdate(container, user: true);
-      await tester.pumpAndSettle();
-
-      expect(find.text(title), findsOneWidget);
-
-      await tapCancel(tester);
-      await second;
+      for (var round = 0; round < 2; round++) {
+        final shown = checkUpdate(container, user: true);
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
+        await tapCancel(tester);
+        await shown;
+      }
     });
 
-    testWidgets('leaves the network alone when automatic checks are off', (
-      tester,
-    ) async {
+    hostWidgets('asks nothing when automatic checks are off', (tester) async {
       final container = await pumpApp(tester);
       container
           .read(appSettingProvider.notifier)
           .update((state) => state.copyWith(autoCheckUpdate: false));
-      final feed = _serveRelease(_bulletsOnly);
+      _find(_bulletsOnly);
 
       expect(await checkUpdate(container), UpdateCheckOutcome.settled);
       await tester.pumpAndSettle();
 
-      expect(feed.requests, 0);
+      expect(_asked('app_update.check'), isEmpty);
       expect(find.text(title), findsNothing);
-      expect(stateOf(container), isA<UpdateIdle>());
     });
 
-    for (final download in <UpdateDownload>[
-      const UpdateDownloading('v0.8.96'),
-      const UpdateReady('v0.8.96', '/tmp/update'),
+    for (final download in <JsonMap>[
+      {'state': 'downloading', 'tag': 'v0.8.96', 'received': 0, 'total': null},
+      {'state': 'ready', 'tag': 'v0.8.96'},
     ]) {
-      testWidgets('shows a person the ${download.runtimeType} instead', (
+      hostWidgets('shows a person the one that is ${download['state']}', (
         tester,
       ) async {
         final container = await pumpApp(tester);
-        container.read(appUpdateStateProvider.notifier).value = download;
-        final feed = _serveRelease(_bulletsOnly);
+        widgetStore.run.showUpdate(download);
+        await tester.pump();
 
         expect(
           await checkUpdate(container, user: true),
           UpdateCheckOutcome.downloading,
         );
         expect(await checkUpdate(container), UpdateCheckOutcome.settled);
-        await tester.pumpAndSettle();
-
-        expect(feed.requests, 0);
-        expect(find.text(title), findsNothing);
-        expect(stateOf(container), same(download));
+        expect(_asked('app_update.check'), isEmpty);
       });
     }
-  });
 
-  group('a build that updates itself', () {
-    const asset = 'FlClash-0.8.96-android-arm64.apk';
-    final package = utf8.encode('package');
-    final digest = sha256.convert(package).toString();
-    late Directory home;
-    late SelfUpdateAsset? Function() resolveAsset;
-    late HttpClientAdapter adapter;
-    late Future<bool> Function(Uri) launch;
-    late List<Uri> launched;
-
-    setUp(() async {
-      home = await Directory.systemTemp.createTemp('self_update');
-      await useAppPaths(home);
-      resolveAsset = resolveSelfUpdateAsset;
-      adapter = request.releaseDio.httpClientAdapter;
-      launch = launchReleasePage;
-      launched = [];
-      launchReleasePage = (uri) async {
-        launched.add(uri);
-        return true;
-      };
-      resolveSelfUpdateAsset = () => (
-        os: ReleaseOs.android,
-        arch: ReleaseArch.arm64,
-        form: null,
-        extension: 'apk',
-      );
-    });
-
-    tearDown(() async {
-      resolveSelfUpdateAsset = resolveAsset;
-      request.releaseDio.httpClientAdapter = adapter;
-      launchReleasePage = launch;
-      await home.delete(recursive: true);
-    });
-
-    /// Downloading touches the disk and an isolate, which only make progress
-    /// outside the fake-async zone.
-    Future<void> settleUntil(WidgetTester tester, bool Function() done) async {
-      for (var i = 0; i < 50 && !done(); i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-    }
-
-    bool shows(String text) => find.text(text).evaluate().isNotEmpty;
-
-    Future<ProviderContainer> startUpdate(WidgetTester tester) async {
+    hostWidgets('tells a person that the build is current', (tester) async {
       final container = await pumpApp(tester);
-      _serveRelease(_bulletsOnly);
-      final shown = checkUpdate(container, user: true);
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Update'));
-      await tester.pump();
-      await shown;
-      return container;
-    }
-
-    testWidgets('reports a file that fails its check', (tester) async {
-      request.releaseDio.httpClientAdapter = _ReleaseAdapter(
-        sums: '$digest  $asset\n',
-        asset: () => ResponseBody.fromBytes(utf8.encode('tampered'), 200),
-      );
-
-      final container = await startUpdate(tester);
-      expect(container.read(appUpdateStateProvider), isA<UpdateDownloading>());
-      await settleUntil(tester, () => shows('Update failed'));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('The downloaded update could not be verified.'),
-        findsOneWidget,
-      );
-      expect(container.read(appUpdateStateProvider), isA<UpdateIdle>());
-      expect(File('${home.path}/update/$asset').existsSync(), isFalse);
-
-      await tapCancel(tester);
-    });
-
-    testWidgets('opens the release page for a file the release lacks', (
-      tester,
-    ) async {
-      request.releaseDio.httpClientAdapter = _ReleaseAdapter(
-        sums: '$digest  FlClash-0.8.96-android-armv7.apk\n',
-        asset: () => ResponseBody.fromBytes(package, 200),
-      );
-
-      final printed = <String>[];
-      final previousPrint = debugPrint;
-      debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
-      addTearDown(() => debugPrint = previousPrint);
-
-      final container = await startUpdate(tester);
-      await settleUntil(tester, () => launched.isNotEmpty);
-      await tester.pump();
-
-      expect(container.read(appUpdateStateProvider), isA<UpdateIdle>());
-      expect(launched, [
-        Uri.parse('https://github.com/$repository/releases/tag/v0.8.96'),
-      ]);
-      expect(
-        printed,
-        contains(
-          '[APP] banner: The update file is not in the release. '
-          'Download it from the release page.',
-        ),
-      );
-      expect(shows('Update failed'), isFalse);
-      await tester.pump(const Duration(seconds: 10));
-    });
-
-    testWidgets('downloads without blocking and waits to install', (
-      tester,
-    ) async {
-      request.releaseDio.httpClientAdapter = _ReleaseAdapter(
-        sums: '$digest  $asset\n',
-        asset: () => ResponseBody.fromBytes(package, 200),
-      );
-
-      final container = await startUpdate(tester);
-      expect(find.byType(ModalRoute), findsNothing);
-      await settleUntil(
-        tester,
-        () => container.read(appUpdateStateProvider) is UpdateReady,
-      );
-
-      final ready = container.read(appUpdateStateProvider) as UpdateReady;
-      expect(ready.tag, 'v0.8.96');
-      expect(File(ready.path).readAsBytesSync(), package);
-      expect(shows('Update failed'), isFalse);
-
-      await tester.runAsync(
-        container.read(updateActionProvider.notifier).discard,
-      );
-      expect(container.read(appUpdateStateProvider), isA<UpdateIdle>());
-      expect(File(ready.path).existsSync(), isFalse);
-      await tester.pump(const Duration(seconds: 10));
-    });
-
-    group('installing the APK', () {
-      const channel = MethodChannel('$packageName/app');
-      const title = 'Permission needed';
-      late App? Function() resolveInstaller;
-      late List<String> calls;
-      late bool allowed;
-      late bool settingsOpen;
-      late int status;
-      Completer<int>? session;
-      String? throwing;
-
-      setUp(() {
-        calls = [];
-        session = null;
-        throwing = null;
-        allowed = true;
-        settingsOpen = true;
-        status = 0;
-        resolveInstaller = resolveApkInstaller;
-        resolveApkInstaller = App.new;
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, (call) async {
-              calls.add(call.method);
-              if (call.method == throwing) {
-                throw PlatformException(code: 'PLATFORM_ERROR');
-              }
-              return switch (call.method) {
-                'canRequestPackageInstalls' => allowed,
-                'openInstallPermissionSettings' => settingsOpen,
-                'installPackage' => await session?.future ?? status,
-                _ => null,
-              };
-            });
-      });
-
-      tearDown(() {
-        resolveApkInstaller = resolveInstaller;
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null);
-      });
-
-      Future<(ProviderContainer, UpdateReady)> downloaded(
-        WidgetTester tester, {
-        Locale? locale,
-        bool remote = false,
-      }) async {
-        final container = await pumpApp(tester, locale: locale, remote: remote);
-        final file = File('${home.path}/update/$asset')
-          ..createSync(recursive: true)
-          ..writeAsBytesSync(package);
-        final ready = UpdateReady('v0.8.96', file.path);
-        container.read(appUpdateStateProvider.notifier).value = ready;
-        return (container, ready);
-      }
-
-      Future<void> install(
-        WidgetTester tester,
-        ProviderContainer container,
-        bool Function() until,
-      ) async {
-        unawaited(container.read(updateActionProvider.notifier).install());
-        await settleUntil(tester, until);
-        await tester.pumpAndSettle();
-      }
-
-      testWidgets('asks for the permission before opening a session', (
-        tester,
-      ) async {
-        allowed = false;
-        final (container, ready) = await downloaded(tester);
-        await install(tester, container, () => shows(title));
-
-        expect(find.text(title), findsOneWidget);
-        expect(calls, isNot(contains('installPackage')));
-        expect(calls, isNot(contains('openInstallPermissionSettings')));
-
-        await tester.tap(find.widgetWithText(TextButton, 'Open settings'));
-        await tester.pumpAndSettle();
-
-        expect(calls, contains('openInstallPermissionSettings'));
-        expect(calls, isNot(contains('installPackage')));
-        expect(container.read(appUpdateStateProvider), same(ready));
-        expect(File(ready.path).existsSync(), isTrue);
-      });
-
-      testWidgets('a declined prompt changes nothing', (tester) async {
-        allowed = false;
-        final (container, ready) = await downloaded(tester);
-        await install(tester, container, () => shows(title));
-
-        await tapCancel(tester);
-
-        expect(calls, isNot(contains('openInstallPermissionSettings')));
-        expect(calls, isNot(contains('installPackage')));
-        expect(container.read(appUpdateStateProvider), same(ready));
-        expect(File(ready.path).existsSync(), isTrue);
-      });
-
-      testWidgets('settings that do not open offer the release page', (
-        tester,
-      ) async {
-        allowed = false;
-        settingsOpen = false;
-        final (container, ready) = await downloaded(tester);
-        await install(tester, container, () => shows(title));
-
-        await tester.tap(find.widgetWithText(TextButton, 'Open settings'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Update failed'), findsOneWidget);
-        expect(container.read(appUpdateStateProvider), same(ready));
-        expect(File(ready.path).existsSync(), isTrue);
-        await tapCancel(tester);
-      });
-
-      testWidgets('on a remote, both prompts open on their confirm action', (
-        tester,
-      ) async {
-        allowed = false;
-        settingsOpen = false;
-        final (container, _) = await downloaded(
-          tester,
-          locale: const Locale('zh', 'CN'),
-          remote: true,
-        );
-        final l = currentAppLocalizations;
-        await install(
-          tester,
-          container,
-          () => shows(l.updateInstallPermissionRequired),
-        );
-
-        expect(focusedButtonLabel(), l.openSettings);
-
-        await tester.sendKeyEvent(LogicalKeyboardKey.select);
-        await tester.pumpAndSettle();
-
-        expect(calls, contains('openInstallPermissionSettings'));
-        expect(find.text(l.updateFailed), findsOneWidget);
-        expect(focusedButtonLabel(), l.goDownload);
-        await tapCancel(tester);
-      });
-
-      testWidgets('an aborted session keeps the package ready to install', (
-        tester,
-      ) async {
-        status = 3;
-        final (container, ready) = await downloaded(tester);
-        await install(tester, container, () => false);
-
-        expect(calls, contains('installPackage'));
-        expect(container.read(appUpdateStateProvider), same(ready));
-        expect(File(ready.path).existsSync(), isTrue);
-        expect(shows('Update failed'), isFalse);
-      });
-
-      testWidgets('a failed session drops the package and says so', (
-        tester,
-      ) async {
-        status = 1;
-        final (container, ready) = await downloaded(tester);
-        await install(tester, container, () => shows('Update failed'));
-
-        expect(find.text('Update failed'), findsOneWidget);
-        expect(container.read(appUpdateStateProvider), isA<UpdateIdle>());
-        expect(File(ready.path).existsSync(), isFalse);
-        await tapCancel(tester);
-      });
-
-      Future<(ProviderContainer, UpdateReady)> installing(
-        WidgetTester tester,
-      ) async {
-        session = Completer<int>();
-        final (container, ready) = await downloaded(tester);
-        unawaited(container.read(updateActionProvider.notifier).install());
-        await settleUntil(tester, () => calls.contains('installPackage'));
-        expect(calls, contains('installPackage'));
-        return (container, ready);
-      }
-
-      Future<void> abort(WidgetTester tester) async {
-        session!.complete(3);
-        await settleUntil(tester, () => false);
-      }
-
-      for (final user in [true, false]) {
-        final kind = user ? 'a manual' : 'an automatic';
-        testWidgets('$kind check during the session cannot take the package', (
-          tester,
-        ) async {
-          final (container, ready) = await installing(tester);
-          final gate = Completer<void>();
-          final feed = _serveRelease(
-            _bulletsOnly,
-            tag: 'v$_runningVersion',
-            gate: gate.future,
-          );
-
-          final check = checkUpdate(container, user: user);
-          await tester.pump();
-          await abort(tester);
-          gate.complete();
-          await tester.pumpAndSettle();
-          await check;
-
-          expect(feed.requests, 0);
-          expect(container.read(appUpdateStateProvider), same(ready));
-          expect(File(ready.path).existsSync(), isTrue);
-        });
-      }
-
-      testWidgets('a download test during the session does not start', (
-        tester,
-      ) async {
-        final (container, ready) = await installing(tester);
-        final feed = _serveRelease(_bulletsOnly, tag: null);
-
-        unawaited(container.read(updateActionProvider.notifier).testDownload());
-        await tester.pumpAndSettle();
-
-        expect(feed.requests, 0);
-        await abort(tester);
-        expect(container.read(appUpdateStateProvider), same(ready));
-      });
-
-      testWidgets('a discard during the session leaves the package', (
-        tester,
-      ) async {
-        final (container, ready) = await installing(tester);
-
-        await tester.runAsync(
-          container.read(updateActionProvider.notifier).discard,
-        );
-
-        expect(File(ready.path).existsSync(), isTrue);
-        await abort(tester);
-        expect(container.read(appUpdateStateProvider), same(ready));
-      });
-
-      testWidgets('a second install during the session opens nothing', (
-        tester,
-      ) async {
-        final (container, ready) = await installing(tester);
-
-        unawaited(container.read(updateActionProvider.notifier).install());
-        await settleUntil(tester, () => false);
-
-        expect(calls.where((call) => call == 'installPackage'), hasLength(1));
-        await abort(tester);
-        expect(container.read(appUpdateStateProvider), same(ready));
-      });
-
-      testWidgets('a discard during the permission prompt leaves the package', (
-        tester,
-      ) async {
-        allowed = false;
-        final (container, ready) = await downloaded(tester);
-        await install(tester, container, () => shows(title));
-
-        await tester.runAsync(
-          container.read(updateActionProvider.notifier).discard,
-        );
-
-        expect(File(ready.path).existsSync(), isTrue);
-        await tapCancel(tester);
-        expect(container.read(appUpdateStateProvider), same(ready));
-      });
-
-      testWidgets('a second install during the permission prompt asks once', (
-        tester,
-      ) async {
-        allowed = false;
-        final (container, ready) = await downloaded(tester);
-        await install(tester, container, () => shows(title));
-
-        unawaited(container.read(updateActionProvider.notifier).install());
-        await tester.pumpAndSettle();
-
-        expect(
-          calls.where((call) => call == 'canRequestPackageInstalls'),
-          hasLength(1),
-        );
-        expect(find.text(title), findsOneWidget);
-        await tapCancel(tester);
-        expect(container.read(appUpdateStateProvider), same(ready));
-      });
-
-      for (final (name, code) in [('finished', 0), ('failed', 1)]) {
-        testWidgets('a $name session drops the package before it lets go', (
-          tester,
-        ) async {
-          status = code;
-          final (container, ready) = await downloaded(tester);
-          bool? presentAtIdle;
-          container.listen(appUpdateStateProvider, (_, next) {
-            if (next is UpdateIdle) {
-              presentAtIdle ??= File(ready.path).existsSync();
-            }
-          });
-
-          await install(tester, container, () => presentAtIdle != null);
-
-          expect(presentAtIdle, isFalse);
-          if (code != 0) await tapCancel(tester);
-        });
-      }
-
-      testWidgets('a session that throws drops the package and says so', (
-        tester,
-      ) async {
-        throwing = 'installPackage';
-        final (container, ready) = await downloaded(tester);
-        await install(tester, container, () => shows('Update failed'));
-
-        expect(find.text('Update failed'), findsOneWidget);
-        expect(container.read(appUpdateStateProvider), isA<UpdateIdle>());
-        expect(File(ready.path).existsSync(), isFalse);
-        await tapCancel(tester);
-      });
-
-      testWidgets('a permission query that throws keeps the package', (
-        tester,
-      ) async {
-        throwing = 'canRequestPackageInstalls';
-        final (container, ready) = await downloaded(tester);
-        await install(tester, container, () => shows('Update failed'));
-
-        expect(find.text('Update failed'), findsOneWidget);
-        expect(calls, isNot(contains('installPackage')));
-        expect(container.read(appUpdateStateProvider), same(ready));
-        expect(File(ready.path).existsSync(), isTrue);
-        await tapCancel(tester);
-      });
-    });
-
-    testWidgets('cancelling the download reports nothing', (tester) async {
-      final partial = '${home.path}/update/$asset';
-      final body = StreamController<Uint8List>();
-      addTearDown(body.close);
-      request.releaseDio.httpClientAdapter = _ReleaseAdapter(
-        sums: '$digest  $asset\n',
-        asset: () => ResponseBody(body.stream, 200),
-      );
-
-      final container = await startUpdate(tester);
-      await settleUntil(tester, () => File(partial).existsSync());
-      container.read(updateActionProvider.notifier).cancelDownload();
-      await settleUntil(
-        tester,
-        () => container.read(appUpdateStateProvider) is UpdateIdle,
-      );
-      await tester.pumpAndSettle();
-
-      expect(container.read(appUpdateStateProvider), isA<UpdateIdle>());
-      expect(shows('Update failed'), isFalse);
-    });
-  });
-
-  testWidgets(
-    'a manual check of a current build says so and keeps the setting',
-    (tester) async {
-      final container = await pumpApp(tester);
-      _serveRelease(_bulletsOnly, tag: 'v$_runningVersion');
+      widgetStore.run.answers['app_update.check'] = (_) => {'found': 'nothing'};
 
       final shown = checkUpdate(container, user: true);
       await tester.pumpAndSettle();
@@ -922,53 +305,258 @@ void main() {
       await tapCancel(tester);
       await shown;
       expect(container.read(appSettingProvider).autoCheckUpdate, isTrue);
-      expect(container.read(appUpdateStateProvider), isA<UpdateIdle>());
-    },
-  );
+    });
 
-  testWidgets('a download test of a release without a tag settles', (
-    tester,
-  ) async {
-    final container = await pumpApp(tester);
-    final resolve = resolveSelfUpdateAsset;
-    resolveSelfUpdateAsset = () => (
-      os: ReleaseOs.android,
-      arch: ReleaseArch.arm64,
-      form: null,
-      extension: 'apk',
-    );
-    addTearDown(() => resolveSelfUpdateAsset = resolve);
-    _serveRelease(_bulletsOnly, tag: null);
+    hostWidgets('tells of a failure only a person who asked', (tester) async {
+      final container = await pumpApp(tester);
+      var gate = Completer<void>();
+      widgetStore.run.answers['app_update.check'] = (_) async {
+        await gate.future;
+        throw const CoreMethodException(
+          code: 'request_timeout',
+          message: 'offline',
+        );
+      };
 
-    final test = container.read(updateActionProvider.notifier).testDownload();
-    await tester.pumpAndSettle();
-    await tapCancel(tester);
-    await test;
+      final automatic = checkUpdate(container);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(await automatic, UpdateCheckOutcome.settled);
+      expect(find.text('Check for updates'), findsNothing);
 
-    expect(container.read(appUpdateStateProvider), isA<UpdateIdle>());
-    final feed = _serveRelease(_bulletsOnly);
-    final shown = checkUpdate(container, user: true);
-    await tester.pumpAndSettle();
-    expect(feed.requests, 1);
-    await tapCancel(tester);
-    await shown;
+      gate = Completer<void>();
+      final joined = checkUpdate(container);
+      unawaited(checkUpdate(container, user: true));
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Check for updates'), findsOneWidget);
+      await tapCancel(tester);
+      await joined;
+    });
   });
 
-  testWidgets('a failed manual check reports the failure and settles', (
-    tester,
-  ) async {
-    final container = await pumpApp(tester);
-    final previous = request.dio.httpClientAdapter;
-    request.dio.httpClientAdapter = _FailingAdapter();
-    addTearDown(() => request.dio.httpClientAdapter = previous);
+  group('a build that updates itself', () {
+    const failed = 'Update failed';
+    const ready = {'state': 'ready', 'tag': 'v0.8.96'};
+    final page = Uri.https('github.com', '/$repository/releases/tag/v0.8.96');
 
-    final shown = checkUpdate(container, user: true);
-    await tester.pumpAndSettle();
+    JsonMap failure(String reason) => {
+      'failure': {
+        'tag': 'v0.8.96',
+        'error': {
+          'code': -32000,
+          'message': reason,
+          'data': {'kind': 'rejected', 'reason': reason},
+        },
+      },
+    };
 
-    expect(find.text('Check for updates'), findsOneWidget);
+    Future<ProviderContainer> follow(
+      WidgetTester tester, {
+      Locale? locale,
+      bool remote = false,
+    }) async {
+      final container = await pumpApp(tester, locale: locale, remote: remote);
+      widgetStore.run.answers['app_update.dismiss'] = (_) {
+        widgetStore.run.showUpdate({});
+        return null;
+      };
+      container.read(updateActionProvider.notifier).follow();
+      return container;
+    }
 
-    await tapCancel(tester);
-    await shown;
-    expect(container.read(appUpdateStateProvider), isA<UpdateIdle>());
+    hostWidgets('downloads the release it found', (tester) async {
+      final container = await follow(tester);
+      widgetStore.run
+        ..showUpdate({})
+        ..answers['app_update.download'] = (_) => null;
+      _find(_bulletsOnly);
+      final shown = checkUpdate(container, user: true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Update'));
+      await tester.pump();
+      await shown;
+
+      expect(_asked('app_update.download'), [
+        {'tag': 'v0.8.96'},
+      ]);
+      expect(launched, isEmpty);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    hostWidgets('a download the host refuses offers the release page', (
+      tester,
+    ) async {
+      final container = await follow(tester);
+      widgetStore.run.answers['app_update.download'] = (_) =>
+          throw const CoreMethodException(code: 'internal', message: 'gone');
+      _find(_bulletsOnly);
+      unawaited(container.read(updateActionProvider.notifier).testDownload());
+      await tester.pumpAndSettle();
+
+      expect(find.text(failed), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Download'));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      expect(launched, [page]);
+    });
+
+    hostWidgets('tells once why an update failed', (tester) async {
+      await follow(tester);
+      widgetStore.run.showUpdate(failure('update_not_verified'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(failed), findsOneWidget);
+      expect(
+        find.text(currentAppLocalizations.updateNotVerified),
+        findsOneWidget,
+      );
+      expect(_asked('app_update.dismiss'), isEmpty);
+      await tapCancel(tester);
+      expect(_asked('app_update.dismiss'), hasLength(1));
+      expect(find.text(failed), findsNothing);
+      expect(launched, isEmpty);
+    });
+
+    hostWidgets('opens the release page for a file the release lacks', (
+      tester,
+    ) async {
+      await follow(tester);
+      widgetStore.run.showUpdate(failure('update_file_missing'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(launched, [page]);
+      expect(find.text(failed), findsNothing);
+      expect(
+        find.text(currentAppLocalizations.updateFileMissing),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    group('installing', () {
+      const permission = 'Permission needed';
+      const channel =
+          'dev.flutter.pigeon.system.PermissionsApi.openInstallSettings';
+      late bool settingsOpen;
+      late int opened;
+
+      setUp(() {
+        settingsOpen = true;
+        opened = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMessageHandler(channel, (_) async {
+              opened++;
+              return PermissionsApi.pigeonChannelCodec.encodeMessage([
+                settingsOpen,
+              ]);
+            });
+      });
+
+      tearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMessageHandler(channel, null),
+      );
+
+      Future<ProviderContainer> install(
+        WidgetTester tester,
+        FutureOr<Object?> Function(JsonMap params) answer, {
+        Locale? locale,
+        bool remote = false,
+      }) async {
+        final container = await follow(tester, locale: locale, remote: remote);
+        widgetStore.run
+          ..showUpdate(ready)
+          ..answers['app_update.install'] = answer;
+        await tester.pumpAndSettle(const Duration(seconds: 5));
+        unawaited(container.read(updateActionProvider.notifier).install());
+        await tester.pumpAndSettle();
+        return container;
+      }
+
+      hostWidgets('asks for the permission and opens the settings', (
+        tester,
+      ) async {
+        final container = await install(tester, (_) => 'needs_permission');
+        unawaited(container.read(updateActionProvider.notifier).install());
+        await tester.pumpAndSettle();
+        expect(find.text(permission), findsOneWidget);
+        expect(opened, 0);
+
+        await tester.tap(find.widgetWithText(TextButton, 'Open settings'));
+        await tester.pumpAndSettle();
+        expect(opened, 1);
+        expect(find.text(failed), findsNothing);
+        expect(
+          container.read(appUpdateStateProvider),
+          isA<AppUpdateStateReady>(),
+        );
+      });
+
+      hostWidgets('a declined permission changes nothing', (tester) async {
+        final container = await install(tester, (_) => 'needs_permission');
+        await tapCancel(tester);
+        expect(opened, 0);
+        expect(find.text(failed), findsNothing);
+        expect(
+          container.read(appUpdateStateProvider),
+          isA<AppUpdateStateReady>(),
+        );
+      });
+
+      hostWidgets('on a remote, both prompts open on their confirm action', (
+        tester,
+      ) async {
+        settingsOpen = false;
+        await install(
+          tester,
+          (_) => 'needs_permission',
+          locale: const Locale('zh', 'CN'),
+          remote: true,
+        );
+        final l = currentAppLocalizations;
+        expect(focusedButtonLabel(), l.openSettings);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pumpAndSettle();
+
+        expect(opened, 1);
+        expect(find.text(l.updateFailed), findsOneWidget);
+        expect(focusedButtonLabel(), l.goDownload);
+        await tapCancel(tester);
+      });
+
+      hostWidgets('says so where it was not started, however late', (
+        tester,
+      ) async {
+        final answer = Completer<Object?>();
+        await install(tester, (_) => answer.future);
+        await tester.pump(const Duration(minutes: 30));
+        expect(find.text(failed), findsNothing);
+
+        answer.complete('not_started');
+        await tester.pumpAndSettle();
+        expect(find.text(failed), findsOneWidget);
+        await tapCancel(tester);
+      });
+
+      for (final (name, answer) in <(String, Object? Function(JsonMap))>[
+        ('one the user stopped', (_) => 'stopped'),
+        ('one the topic tells of', (_) => 'settled'),
+        (
+          'a second one',
+          (_) => throw const CoreMethodException(
+            code: 'conflict',
+            message: 'the update is being installed',
+          ),
+        ),
+      ]) {
+        hostWidgets('says nothing of $name', (tester) async {
+          await install(tester, answer);
+          expect(_asked('app_update.install'), hasLength(1));
+          expect(find.text(failed), findsNothing);
+        });
+      }
+    });
   });
 }

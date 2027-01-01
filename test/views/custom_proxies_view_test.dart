@@ -55,9 +55,7 @@ Future<RecordingCustomProxies> _pumpView(
       profilesActionProvider.overrideWith(
         () => _TestProfilesAction(users: users),
       ),
-      clashProvidersActionProvider.overrideWith(
-        RecordingClashProvidersAction.new,
-      ),
+      setupActionProvider.overrideWith(RecordingSetupAction.new),
     ],
   );
   addTearDown(container.dispose);
@@ -148,6 +146,41 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('a search leaves the list where it was scrolled to', (
+      tester,
+    ) async {
+      await _pumpView(
+        tester,
+        initial: [
+          for (var id = 1; id <= 60; id++)
+            CustomProxy(id: id, definition: {'name': 'Node $id', 'type': 'ss'}),
+        ],
+      );
+      double offset() => tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!
+          .offset;
+      await tester.drag(find.text('Node 5'), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      final scrolled = offset();
+      final rowHeight = tester
+          .getSize(find.byType(DecorationListItem).first)
+          .height;
+      expect(scrolled, greaterThan(4 * rowHeight));
+
+      await tester.tap(find.byGlyph(AppGlyphs.search));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'node');
+      await tester.pumpAndSettle();
+      expect(find.byType(SliverPrismReorderableList), findsNothing);
+      expect(offset(), moreOrLessEquals(scrolled, epsilon: rowHeight));
+
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      expect(find.byType(SliverPrismReorderableList), findsOneWidget);
+      expect(offset(), moreOrLessEquals(scrolled, epsilon: rowHeight));
+    });
+
     testWidgets(
       'selection supports select-all and delete with in-use warning',
       (tester) async {
@@ -169,7 +202,7 @@ void main() {
         await tester.tap(find.byTooltip(l10n.delete));
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('Work Profile'), findsOneWidget);
+        expect(find.text(l10n.providerInUse), findsOneWidget);
         await tester.tap(find.widgetWithText(TextButton, l10n.delete));
         await tester.pumpAndSettle();
 
@@ -250,7 +283,7 @@ void main() {
       };
       addTearDown(() => debugOnRebuildDirtyWidget = prev);
 
-      proxies.put(
+      await proxies.put(
         many[0].copyWith(
           definition: {...many[0].definition, 'name': 'Node-00-Renamed'},
         ),
@@ -522,7 +555,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'http/1.1');
-      await tester.tap(find.widgetWithText(TextButton, l10n.confirm));
+      await tester.tap(find.widgetWithText(TextButton, l10n.submit));
       await tester.pumpAndSettle();
 
       expect(find.text('http/1.1'), findsOneWidget);

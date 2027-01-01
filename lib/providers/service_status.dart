@@ -1,51 +1,34 @@
 import 'package:fl_clash/common/mixin.dart';
 import 'package:fl_clash/core/service_probe.dart';
+import 'package:fl_clash/host/probes.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'config.dart';
-import 'core.dart';
-import 'route_state.dart';
-import 'routed_probe.dart';
+import 'probes.dart';
 
 part 'generated/service_status.g.dart';
 
 @Riverpod(keepAlive: true)
 class ServiceStatus extends _$ServiceStatus
-    with RoutedProbe<ServiceTarget, ServiceCheck> {
+    with RoutedProbe<ServiceTarget, ServiceEntry> {
   @override
-  RoutedProbeState<ServiceTarget, ServiceCheck> build() => buildProbe();
+  Map<String, ServiceEntry> build() => follow();
 
   @override
-  bool get recheckFailures => true;
+  ProbeKind get kind => ProbeKind.services;
 
   @override
-  bool isFailure(ServiceCheck value) =>
-      value.status == ServiceProbeStatus.timeout ||
-      value.status == ServiceProbeStatus.failed;
+  String idOf(ServiceTarget target) => target.id;
 
   @override
-  Future<Map<ServiceTarget, ProbeAnswer<ServiceCheck>>> probe(
-    ServiceTarget target,
-    RouteState route,
-  ) async {
-    final checks = await checkServices(
-      ref.read(coreHandlerProvider),
-      proxyName: route.proxied ? '' : directOutbound,
-      targets: [target],
-    );
-    final check = checks[target];
-    return {
-      if (check != null)
-        target: ProbeAnswer(
-          value: check,
-          coreEpoch: check.coreEpoch,
-          routeVersion: check.routeVersion,
-          timedOut: check.status == ServiceProbeStatus.timeout,
-        ),
-    };
-  }
+  Map<String, ServiceEntry> stateOf(Probes probes) => probes.services;
+}
+
+extension CheckedServices on Map<String, ServiceEntry> {
+  bool isChecking(ServiceTarget target) =>
+      this[target.id]?.state == ProbeState.asking;
 }
 
 /// How many of [enabledServiceTargets] the dashboard card has room for, which

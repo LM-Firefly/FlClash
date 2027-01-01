@@ -5,14 +5,15 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
+import 'package:fl_clash/views/proxies/common.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/shapes/shapes.dart';
 
 import 'card.dart';
 import 'connections_table.dart';
+import 'empty.dart';
 
 const _stackedIcons = 4;
 
@@ -137,81 +138,53 @@ class _TimeoutChip extends ConsumerWidget {
   }
 }
 
-(String, String?) _emptyTextsOf(
-  BuildContext context, {
-  required bool connected,
-}) {
+typedef _EmptyTexts = ({String title, String? reason, bool failed});
+
+_EmptyTexts _emptyTextsOf(BuildContext context, WidgetRef ref) {
   final appLocalizations = context.appLocalizations;
-  return connected
-      ? (appLocalizations.nullTip(appLocalizations.proxyGroup), null)
-      : (
-          appLocalizations.memoryCoreNotRunning,
-          appLocalizations.proxyGroupsAfterStart,
-        );
+  final failure = ref.watch(groupsFailureProvider);
+  if (failure != null) {
+    final (title, reason) = groupsFailureTexts(failure, appLocalizations);
+    return (title: title, reason: reason, failed: true);
+  }
+  final isDirect = ref.watch(
+    patchClashConfigProvider.select((state) => state.mode == Mode.direct),
+  );
+  return (
+    title: appLocalizations.nullTip(appLocalizations.proxyGroup),
+    reason: _hasNoProfile(ref)
+        ? appLocalizations.proxyGroupsAfterProfile
+        : isDirect
+        ? appLocalizations.proxyGroupsNotInDirect
+        : null,
+    failed: false,
+  );
 }
 
 class _GroupsEmpty extends ConsumerWidget {
-  const _GroupsEmpty({this.fit = false});
-
-  /// Scales down into whatever height the card has left.
-  final bool fit;
-
-  static const _maxWidth = 260.0;
+  const _GroupsEmpty();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = context.colorScheme;
-    final (title, subtitle) = _emptyTextsOf(
-      context,
-      connected: ref.watch(coreStatusProvider) == CoreStatus.connected,
-    );
-    final content = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: _maxWidth),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 6,
-        children: [
-          ShapeBadge(
-            shape: MaterialShapes.cookie9Sided,
-            color: DashboardColors.of(context).tone,
-            size: 64,
-            child: GlyphIcon(
-              AppGlyphs.nodeGroup,
-              size: 26,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: AppTextStyle.subheadline.of(context, emphasized: true),
-          ),
-          if (subtitle != null)
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: AppTextStyle.footnote
-                  .of(context)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
-            ),
-        ],
-      ),
-    );
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: fit ? FittedBox(fit: BoxFit.scaleDown, child: content) : content,
-      ),
+    final (:title, :reason, failed: _) = _emptyTextsOf(context, ref);
+    return DashboardEmptyPanel(
+      glyph: AppGlyphs.nodeGroup,
+      title: title,
+      reason: reason,
     );
   }
 }
 
-/// Null until init ends: the groups are not known yet, which is not the same as
-/// there being none.
-List<Group>? _knownGroups(WidgetRef ref) => ref.watch(initProvider)
-    ? ref.watch(visibleGroupsStateProvider).value
-    : null;
+bool _hasNoProfile(WidgetRef ref) =>
+    ref.watch(currentProfileProvider.select((profile) => profile == null));
+
+/// Null until they are known, which is not the same as there being none.
+List<Group>? _knownGroups(WidgetRef ref) {
+  if (_hasNoProfile(ref)) return const [];
+  return ref.watch(groupsKnownProvider)
+      ? ref.watch(visibleGroupsStateProvider).value
+      : null;
+}
 
 class ProxyGroupsCard extends ConsumerWidget {
   const ProxyGroupsCard({super.key});
@@ -225,6 +198,7 @@ class ProxyGroupsCard extends ConsumerWidget {
     final compact = density.isCompact;
     final scale = DashboardDensityScope.scaleOf(context);
     final known = _knownGroups(ref);
+    final isEmpty = known != null && known.isEmpty;
     final padding = dashboardCardPadding(density);
     final tileHeight = (compact ? 52 : 60) * scale;
     final tileGap = compact ? 6.0 : 8.0;
@@ -249,17 +223,15 @@ class ProxyGroupsCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _GroupsHeader(groups: known ?? const [], count: true),
-              if (known != null && known.isEmpty)
-                const Expanded(child: _GroupsEmpty(fit: true))
-              else ...[
-                SizedBox(
-                  height:
-                      connectionsTableTop(density, scale) -
-                      padding.top -
-                      DashboardCardHeader.height * scale,
-                ),
-                Expanded(child: tiles),
-              ],
+              SizedBox(
+                height:
+                    (isEmpty
+                        ? connectionsTableBodyTop(density, scale)
+                        : connectionsTableTop(density, scale)) -
+                    padding.top -
+                    DashboardCardHeader.height * scale,
+              ),
+              Expanded(child: isEmpty ? const _GroupsEmpty() : tiles),
             ],
           );
         },
@@ -338,78 +310,99 @@ class _GroupsFigure extends StatelessWidget {
     );
     return DashboardCappedRow(
       start: count,
-      end: _IconStack(
-        groups: groups,
-        size: metrics.icon,
-        ring: DashboardColors.of(context).card,
-      ),
+      end: _IconStack(groups: groups, size: metrics.icon),
     );
   }
 }
 
 class _IconStack extends StatelessWidget {
-  const _IconStack({
-    required this.groups,
-    required this.size,
-    required this.ring,
-  });
+  const _IconStack({required this.groups, required this.size});
 
   final List<Group> groups;
   final double size;
-  final Color ring;
-
-  static const _overlap = 8.0;
 
   @override
   Widget build(BuildContext context) {
     final shown = groups.take(_stackedIcons).toList();
     final rest = groups.length - shown.length;
-    final count = shown.length + (rest > 0 ? 1 : 0);
+    return _Stacked(
+      size: size,
+      children: [
+        for (final group in shown)
+          _GroupIcon(
+            group: group,
+            size: size,
+            radius: DashboardCorner.badge,
+            ring: DashboardColors.of(context).card,
+          ),
+        if (rest > 0)
+          _BlankIcon(
+            size: size,
+            child: Center(
+              child: Text(
+                '+$rest',
+                style: AppTextStyle.caption1
+                    .of(context, emphasized: true)
+                    .toTabular
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Stacked extends StatelessWidget {
+  const _Stacked({required this.size, required this.children});
+
+  static const _overlap = 8.0;
+
+  final double size;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
     return SizedBox(
-      width: count * size - (count - 1) * _overlap,
+      width: children.length * size - (children.length - 1) * _overlap,
       height: size,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (final (index, group) in shown.indexed)
+          for (final (index, child) in children.indexed)
             PositionedDirectional(
               start: index * (size - _overlap),
-              child: _GroupIcon(
-                group: group,
-                size: size,
-                radius: DashboardCorner.badge,
-                ring: ring,
-              ),
-            ),
-          if (rest > 0)
-            PositionedDirectional(
-              start: shown.length * (size - _overlap),
-              child: Container(
-                width: size,
-                height: size,
-                decoration: ShapeDecoration(
-                  color: DashboardColors.of(context).tone,
-                  shape: AppShape.all(DashboardCorner.badge).copyWith(
-                    side: BorderSide(
-                      color: ring,
-                      width: 3,
-                      strokeAlign: BorderSide.strokeAlignOutside,
-                    ),
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    '+$rest',
-                    style: AppTextStyle.caption1
-                        .of(context, emphasized: true)
-                        .toTabular
-                        .copyWith(color: context.colorScheme.onSurfaceVariant),
-                  ),
-                ),
-              ),
+              child: child,
             ),
         ],
       ),
+    );
+  }
+}
+
+class _BlankIcon extends StatelessWidget {
+  const _BlankIcon({required this.size, this.child});
+
+  final double size;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DashboardColors.of(context);
+    return Container(
+      width: size,
+      height: size,
+      decoration: ShapeDecoration(
+        color: colors.tone,
+        shape: AppShape.all(DashboardCorner.badge).copyWith(
+          side: BorderSide(
+            color: colors.card,
+            width: 3,
+            strokeAlign: BorderSide.strokeAlignOutside,
+          ),
+        ),
+      ),
+      child: child,
     );
   }
 }
@@ -533,7 +526,11 @@ class _GroupTileSkeleton extends StatelessWidget {
       child: Row(
         spacing: 12,
         children: [
-          SkeletonPill(width: iconSize, height: iconSize),
+          SkeletonPill(
+            width: iconSize,
+            height: iconSize,
+            corner: DashboardCorner.block - _blockInset,
+          ),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -566,7 +563,11 @@ class _GroupsFigureSkeleton extends StatelessWidget {
           style: DashboardText.figure(context, metrics.style),
         ),
       ),
-      end: SkeletonPill(width: metrics.icon * 2, height: metrics.icon),
+      end: SkeletonPill(
+        width: metrics.icon * 2,
+        height: metrics.icon,
+        corner: DashboardCorner.badge,
+      ),
     );
   }
 }
@@ -580,12 +581,13 @@ class ProxyGroupsSummaryCard extends ConsumerWidget {
     final appLocalizations = context.appLocalizations;
     final known = _knownGroups(ref);
     final groups = known ?? const <Group>[];
-    final isEmpty = known != null && known.isEmpty;
     final density = DashboardDensityScope.of(context);
     final metrics = _figureMetricsOf(density);
-    final figure = known == null
-        ? _GroupsFigureSkeleton(metrics: metrics)
-        : _GroupsFigure(groups: known, metrics: metrics);
+    final figure = switch (known) {
+      null => _GroupsFigureSkeleton(metrics: metrics),
+      [] => _GroupsEmptySummary(metrics: metrics),
+      _ => _GroupsFigure(groups: known, metrics: metrics),
+    };
     if (density.isDesktop) {
       return DashboardCard(
         semanticLabel: appLocalizations.proxyGroup,
@@ -594,7 +596,7 @@ class ProxyGroupsSummaryCard extends ConsumerWidget {
           children: [
             _GroupsHeader(groups: groups),
             const Spacer(),
-            if (isEmpty) const _GroupsEmptySummary() else figure,
+            figure,
             const Spacer(),
           ],
         ),
@@ -609,47 +611,57 @@ class ProxyGroupsSummaryCard extends ConsumerWidget {
         children: [
           _GroupsHeader(groups: groups),
           const SizedBox(height: 12),
-          if (isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: _GroupsEmpty(),
-            )
-          else
-            figure,
+          figure,
         ],
       ),
     );
   }
 }
 
-/// The empty state of the desktop summary, whose fixed height leaves no room
-/// for the illustration.
+/// As tall as the figure it stands in for.
 class _GroupsEmptySummary extends ConsumerWidget {
-  const _GroupsEmptySummary();
+  const _GroupsEmptySummary({required this.metrics});
+
+  final _FigureMetrics metrics;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (title, subtitle) = _emptyTextsOf(
-      context,
-      connected: ref.watch(coreStatusProvider) == CoreStatus.connected,
-    );
-    return Column(
+    final (:title, :reason, :failed) = _emptyTextsOf(context, ref);
+    final texts = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: DashboardText.rowTitle(context),
+          style: AppTextStyle.headline.of(context, emphasized: true),
         ),
-        if (subtitle != null)
+        if (reason != null)
           Text(
-            subtitle,
+            reason,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: DashboardText.label(context),
           ),
       ],
+    );
+    return SizedBox(
+      height: metrics.style.leading * DashboardDensityScope.scaleOf(context),
+      child: failed
+          ? texts
+          : DashboardCappedRow(
+              start: texts,
+              end: Center(
+                child: _Stacked(
+                  size: metrics.icon,
+                  children: List.filled(
+                    _stackedIcons,
+                    _BlankIcon(size: metrics.icon),
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }

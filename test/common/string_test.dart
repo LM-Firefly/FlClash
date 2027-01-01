@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/string.dart';
 import 'package:test/test.dart';
 
@@ -44,10 +48,59 @@ void main() {
     });
   });
 
+  test('StringExtension.isLocalNetworkUrl', () {
+    for (final host in [
+      '10.0.0.1',
+      '100.64.0.1',
+      '100.127.255.255',
+      '169.254.3.4',
+      '172.16.0.1',
+      '172.31.255.255',
+      'user:pass@192.168.1.2:8080',
+      '[fd00::1]:8080',
+      '[fe80::1]',
+      '[fe80::1%25wlan0]',
+      'NAS.local',
+    ]) {
+      expect('http://$host/sub'.isLocalNetworkUrl, isTrue, reason: host);
+    }
+    for (final host in [
+      '1.1.1.1',
+      '100.128.0.1',
+      '172.32.0.1',
+      '192.169.0.1',
+      '127.0.0.1',
+      '[::1]',
+      '[2001:db8::1]',
+      'localhost',
+      'local',
+      '10.example.com',
+      'example.com',
+    ]) {
+      expect('http://$host/sub'.isLocalNetworkUrl, isFalse, reason: host);
+    }
+    expect('trojan://pass@192.168.1.2:443'.isLocalNetworkUrl, isFalse);
+  });
+
   group('StringExtension.isShareLink', () {
     test('a link whose scheme mihomo converts', () {
       expect('vmess://eyJhZGQiOiIxLjIuMy40In0='.isShareLink, isTrue);
       expect('Hy2://pass@example.com:443#HK'.isShareLink, isTrue);
+    });
+
+    test('each kind the Core reads', () {
+      final links =
+          (jsonDecode(
+                    File(
+                      'services/host/tests/share_links.json',
+                    ).readAsStringSync(),
+                  )
+                  as List)
+              .cast<String>();
+      expect({
+        for (final link in links) link.split('://').first,
+      }, shareLinkSchemes);
+      expect(links.where((link) => !link.isShareLink), isEmpty);
     });
 
     test('a subscription url', () {

@@ -1,0 +1,327 @@
+{
+ "overrides": {
+  "proxy-providers": {
+   "One": {
+    "source": "One",
+    "health-check": {
+     "url": "https://a.example/204",
+     "interval": 300
+    },
+    "exclude-filter": "(?i)expire",
+    "override": {
+     "additional-prefix": "[One] "
+    }
+   },
+   "Two": {
+    "source": "Two",
+    "health-check": {
+     "url": "https://a.example/204",
+     "interval": 300
+    },
+    "exclude-filter": "(?i)expire",
+    "override": {
+     "additional-prefix": "[Two] "
+    }
+   },
+   "Three": {
+    "source": "Three",
+    "health-check": {
+     "url": "https://a.example/204",
+     "interval": 300
+    },
+    "exclude-filter": "(?i)expire",
+    "override": {
+     "additional-prefix": "[Three] "
+    }
+   },
+   "Four": {
+    "source": "Four",
+    "health-check": {
+     "url": "https://a.example/204",
+     "interval": 300
+    },
+    "exclude-filter": "(?i)expire",
+    "override": {
+     "additional-prefix": "[Four] "
+    }
+   }
+  },
+  "profile-proxies": [
+   200,
+   201
+  ],
+  "dns": {
+   "enable": true,
+   "listen": "127.0.0.1:1053",
+   "listen-routing-mark": 0,
+   "prefer-h3": false,
+   "use-hosts": true,
+   "use-system-hosts": true,
+   "respect-rules": true,
+   "ipv6": false,
+   "ipv6-timeout": 100,
+   "cache-algorithm": "lru",
+   "cache-max-size": 4096,
+   "default-nameserver": [
+    "223.5.5.5"
+   ],
+   "enhanced-mode": "fake-ip",
+   "fake-ip-range": "198.18.0.1/16",
+   "fake-ip-range6": "",
+   "fake-ip-filter": [
+    "+.lan",
+    "geosite:private"
+   ],
+   "fake-ip-filter-mode": "blacklist",
+   "fake-ip-ttl": 1,
+   "nameserver-policy": {
+    "+.example.org": "8.8.8.8#Two%20Auto, 8.8.4.4",
+    "+.example.net": "9.9.9.9#Two%20Auto"
+   },
+   "nameserver": [
+    "https://dns.example/dns-query#One Auto",
+    "1.1.1.1#Pick&h3=true"
+   ],
+   "fallback": [],
+   "fallback-lazy-query": false,
+   "proxy-server-nameserver": [
+    "223.5.5.5"
+   ],
+   "proxy-server-nameserver-policy": {},
+   "direct-nameserver": [],
+   "direct-nameserver-follow-policy": false,
+   "fallback-filter": {
+    "geoip": true,
+    "geoip-code": "CN",
+    "geosite": [],
+    "ipcidr": [
+     "240.0.0.0/4"
+    ],
+    "domain": []
+   }
+  },
+  "dns-override-keys": [
+   "enable",
+   "listen",
+   "ipv6",
+   "enhanced-mode",
+   "fake-ip-range",
+   "fake-ip-filter",
+   "default-nameserver",
+   "respect-rules",
+   "nameserver",
+   "proxy-server-nameserver",
+   "nameserver-policy",
+   "fallback-filter.geoip",
+   "fallback-filter.geoip-code",
+   "fallback-filter.ipcidr"
+  ],
+  "sniffer": {
+   "enable": true,
+   "override-destination": true,
+   "force-dns-mapping": true,
+   "parse-pure-ip": false,
+   "force-domain": [],
+   "skip-domain": [
+    "+.push.apple.com"
+   ],
+   "skip-src-address": [],
+   "skip-dst-address": [],
+   "sniff": {
+    "HTTP": {
+     "ports": [
+      "80",
+      "8080-8880"
+     ],
+     "override-destination": true
+    },
+    "TLS": {
+     "ports": [
+      "443",
+      "8443"
+     ]
+    },
+    "QUIC": {
+     "ports": []
+    }
+   }
+  },
+  "sniffer-override-keys": [
+   "enable",
+   "parse-pure-ip",
+   "skip-domain",
+   "sniff.TLS",
+   "sniff.HTTP"
+  ],
+  "ntp": {
+   "enable": true,
+   "server": "ntp.example.com",
+   "port": 1123,
+   "interval": 60,
+   "dialer-proxy": "",
+   "write-to-system": false
+  },
+  "ntp-override-keys": [
+   "enable",
+   "server",
+   "port",
+   "interval"
+  ]
+ },
+ "outbound_names": {
+  "Pick": "Pick",
+  "One Auto": "One Auto",
+  "Two Auto": "Two Auto"
+ },
+ "rule_set_names": {},
+ "groups": [
+  {
+   "name": "Pick",
+   "type": "select",
+   "proxies": [
+    "One Auto",
+    "Two Auto",
+    "Three Auto",
+    "Four Auto"
+   ],
+   "definition": {}
+  },
+  {
+   "name": "One Auto",
+   "type": "url-test",
+   "definition": {
+    "filter": "^\\[One\\]",
+    "include-all-proxies": true,
+    "include-all-providers": true
+   }
+  },
+  {
+   "name": "Two Auto",
+   "type": "url-test",
+   "definition": {
+    "filter": "^\\[Two\\]",
+    "include-all-proxies": true,
+    "include-all-providers": true
+   }
+  },
+  {
+   "name": "Three Auto",
+   "type": "url-test",
+   "definition": {
+    "filter": "^\\[Three\\]",
+    "include-all-proxies": true,
+    "include-all-providers": true
+   }
+  },
+  {
+   "name": "Four Auto",
+   "type": "url-test",
+   "definition": {
+    "filter": "^\\[Four\\]",
+    "include-all-proxies": true,
+    "include-all-providers": true
+   }
+  },
+  {
+   "name": "Every",
+   "type": "select",
+   "proxies": [
+    "DIRECT"
+   ],
+   "definition": {
+    "use-position": {
+     "One": 0
+    },
+    "include-all-providers": true
+   }
+  },
+  {
+   "name": "Own",
+   "type": "select",
+   "definition": {
+    "filter": "Spare",
+    "include-all-proxies": true
+   }
+  }
+ ],
+ "rules": [
+  {
+   "rule_action": "MATCH",
+   "rule_target": "Pick",
+   "no_resolve": false,
+   "src": false,
+   "custom_exit": false
+  }
+ ],
+ "subscriptions": [
+  {
+   "type": "url",
+   "label": "One",
+   "url": "https://a.example/one",
+   "auto_update_duration_millis": 86400000,
+   "auto_update": true,
+   "trust_inbounds": false,
+   "selected_map": {},
+   "unfold_set": [],
+   "exit_targets": {}
+  },
+  {
+   "type": "url",
+   "label": "Two",
+   "url": "https://a.example/two",
+   "auto_update_duration_millis": 86400000,
+   "auto_update": true,
+   "trust_inbounds": false,
+   "selected_map": {},
+   "unfold_set": [],
+   "exit_targets": {}
+  },
+  {
+   "type": "url",
+   "label": "Three",
+   "url": "https://a.example/three",
+   "auto_update_duration_millis": 86400000,
+   "auto_update": true,
+   "trust_inbounds": false,
+   "selected_map": {},
+   "unfold_set": [],
+   "exit_targets": {}
+  },
+  {
+   "type": "url",
+   "label": "Four",
+   "url": "https://a.example/four",
+   "auto_update_duration_millis": 86400000,
+   "auto_update": true,
+   "trust_inbounds": false,
+   "selected_map": {},
+   "unfold_set": [],
+   "exit_targets": {}
+  }
+ ],
+ "rule_sets": [],
+ "proxies": [
+  {
+   "definition": {
+    "name": "[One] Local",
+    "type": "ss",
+    "server": "a.example",
+    "port": 8388,
+    "cipher": "aes-128-gcm",
+    "password": "p"
+   },
+   "empty_options": []
+  },
+  {
+   "definition": {
+    "name": "Spare",
+    "type": "ss",
+    "server": "b.example",
+    "port": 8388,
+    "cipher": "aes-128-gcm",
+    "password": "p"
+   },
+   "empty_options": []
+  }
+ ]
+}

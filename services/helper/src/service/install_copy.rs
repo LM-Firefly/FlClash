@@ -81,8 +81,7 @@ mod tests {
 
     const HELPER: &str = "Helper.exe";
     const CORE: &str = "Core.exe";
-    const LIBRARY: &str = "lib.dll";
-    const FILES: [&str; 3] = [HELPER, CORE, LIBRARY];
+    const FILES: [&str; 2] = [HELPER, CORE];
 
     struct Dirs(PathBuf);
 
@@ -95,7 +94,6 @@ mod tests {
             let dirs = Dirs(root);
             fs::write(dirs.package().join(HELPER), b"helper v1").unwrap();
             fs::write(dirs.package().join(CORE), b"core v1").unwrap();
-            fs::write(dirs.package().join(LIBRARY), b"library v1").unwrap();
             dirs
         }
 
@@ -147,14 +145,10 @@ mod tests {
     }
 
     #[test]
-    fn copies_the_helper_the_core_and_the_library() {
+    fn copies_the_helper_and_the_core() {
         let dirs = Dirs::new("copies");
         sync(&dirs).unwrap();
-        for (name, bytes) in [
-            (HELPER, "helper v1"),
-            (CORE, "core v1"),
-            (LIBRARY, "library v1"),
-        ] {
+        for (name, bytes) in [(HELPER, "helper v1"), (CORE, "core v1")] {
             assert_eq!(
                 fs::read_to_string(dirs.installed().join(name)).unwrap(),
                 bytes
@@ -166,10 +160,10 @@ mod tests {
     fn leaves_an_up_to_date_copy_alone_and_replaces_a_changed_file() {
         let dirs = Dirs::new("up-to-date");
         sync(&dirs).unwrap();
-        let past = backdate(&dirs, LIBRARY);
+        let past = backdate(&dirs, CORE);
         fs::write(dirs.package().join(HELPER), b"helper v2").unwrap();
         sync(&dirs).unwrap();
-        assert_eq!(modified(&dirs, LIBRARY), past);
+        assert_eq!(modified(&dirs, CORE), past);
         assert_eq!(
             fs::read_to_string(dirs.installed().join(HELPER)).unwrap(),
             "helper v2"
@@ -198,7 +192,7 @@ mod tests {
         fs::write(dirs.installed().join("old.dll"), b"old").unwrap();
         sync(&dirs).unwrap();
         assert!(!dirs.installed().join("old.dll").exists());
-        assert!(dirs.installed().join(LIBRARY).exists());
+        assert!(dirs.installed().join(CORE).exists());
     }
 
     #[test]

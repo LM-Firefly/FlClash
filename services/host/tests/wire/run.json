@@ -1,0 +1,87 @@
+{
+  "run": {
+    "core": "connected",
+    "session": 2,
+    "stopped_by": { "code": "timeout", "message": "no answer", "policy_error": 577 },
+    "running": true,
+    "pending_run": null,
+    "ready": true,
+    "stale": true,
+    "started_at": 7000,
+    "suspended": true,
+    "network": { "kind": "wifi", "ssid": "Home" },
+    "resumed": false,
+    "can_resume": true,
+    "applying": true,
+    "applied": {
+      "state": "profile",
+      "id": 1,
+      "summary": {
+        "groups": 3,
+        "proxies": 4,
+        "rules": 5,
+        "mitm": true
+      }
+    },
+    "applies": 6,
+    "config_edits": 7,
+    "ignored_inbounds": 1,
+    "skipped_rules": [
+      { "rule": "RULE-SET,ads,REJECT", "lacking": "rule_set", "name": "ads" }
+    ],
+    "warnings": [
+      { "level": "warning", "path": "/rules/0", "message": "unused" }
+    ],
+    "unloaded_rule_sets": ["ads"],
+    "faults": [
+      {
+        "service": "mixed",
+        "address": "127.0.0.1:7890",
+        "reason": "address_in_use",
+        "message": "in use"
+      }
+    ],
+    "tun": { "state": "failed", "why": { "code": "not_authorized" } },
+    "proxy": { "state": "on" },
+    "proxy_is_ours": true,
+    "tailnet_applied": false,
+    "unapplied": true
+  },
+  "on_demand": null,
+  "notices": [
+    {
+      "id": 1,
+      "kind": "core_lost",
+      "text": "what went wrong",
+      "detail": { "code": "timeout", "message": "no answer", "policy_error": 577 }
+    },
+    {
+      "id": 2,
+      "kind": "apply_failed",
+      "text": "what went wrong",
+      "detail": {
+        "code": -32011,
+        "message": "no such proxy",
+        "data": { "kind": "rejected", "issues": [{ "message": "no such proxy" }] }
+      }
+    },
+    {
+      "id": 3,
+      "kind": "port_refused",
+      "text": "what went wrong",
+      "detail": 7890
+    },
+    {
+      "id": 4,
+      "kind": "tun_failed",
+      "text": "what went wrong",
+      "detail": { "code": "not_authorized" }
+    },
+    {
+      "id": 5,
+      "kind": "tun_failed",
+      "text": "what went wrong",
+      "detail": { "code": "damaged_install" }
+    }
+  ]
+}

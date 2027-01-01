@@ -30,6 +30,7 @@
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		F51BB7CB2EF0267400E05D67 /* FlClashCore in Copy Core */ = {isa = PBXBuildFile; fileRef = F51BB7CA2EF0267400E05D67 /* FlClashCore */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		F51BB7D22EF026B000E05D67 /* flc in Copy CLI */ = {isa = PBXBuildFile; fileRef = F51BB7D12EF026B000E05D67 /* flc */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -71,6 +72,17 @@
 			name = "Copy Core";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F51BB7D02EF026B000E05D67 /* Copy CLI */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				F51BB7D22EF026B000E05D67 /* flc in Copy CLI */,
+			);
+			name = "Copy CLI";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -95,6 +107,7 @@
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		F51BB7CA2EF0267400E05D67 /* FlClashCore */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = FlClashCore; sourceTree = BUILT_PRODUCTS_DIR; };
+		F51BB7D12EF026B000E05D67 /* flc */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = flc; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -139,6 +152,7 @@
 			isa = PBXGroup;
 			children = (
 				F51BB7CA2EF0267400E05D67 /* FlClashCore */,
+				F51BB7D12EF026B000E05D67 /* flc */,
 				33FAB671232836740065AC1E /* Runner */,
 				33CEB47122A05771004F2AC0 /* Flutter */,
 				331C80D6294CF71000263BE5 /* RunnerTests */,
@@ -224,6 +238,8 @@
 				3399D490228B24CF009A79C7 /* ShellScript */,
 				F51BB7CC2EF0268000E05D67 /* Stage Core */,
 				F51BB7C92EF0265000E05D67 /* Copy Core */,
+				F51BB7D02EF026B000E05D67 /* Copy CLI */,
+				F51BB7CF2EF026A000E05D67 /* Embed Host */,
 			);
 			buildRules = (
 			);
@@ -366,10 +382,34 @@
 			);
 			outputPaths = (
 				"$(BUILT_PRODUCTS_DIR)/FlClashCore",
+				"$(BUILT_PRODUCTS_DIR)/flc",
+				"$(BUILT_PRODUCTS_DIR)/FlClashHost",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "artifacts=\"$SRCROOT/../libclash/macos\"\ncore_set=\"$(head -n 1 \"$artifacts/current\" 2>/dev/null)\"\nset_dir=\"$artifacts/$core_set\"\nmanifest=\"$set_dir/manifest.json\"\nif [ -z \"$core_set\" ] || [ ! -f \"$manifest\" ]; then\n  echo \"error: no Core artifacts in $artifacts; the setup build hook did not publish them\"\n  exit 1\nfi\ncount=\"$(plutil -extract files raw -expect array -o - \"$manifest\")\" || exit 1\ncase \"$count\" in\n  \"\" | *[!0-9]* | 0) echo \"error: $manifest lists no files\"; exit 1 ;;\nesac\nset --\nwhile [ \"$#\" -lt \"$count\" ]; do\n  name=\"$(plutil -extract \"files.$#\" raw -expect string -o - \"$manifest\")\" || exit 1\n  set -- \"$@\" \"$name\"\ndone\nfor name in \"$@\"; do\n  file=\"$set_dir/$name\"\n  if [ ! -f \"$file\" ]; then\n    echo \"error: $set_dir lacks $name, which its manifest lists\"\n    exit 1\n  fi\n  slices=\"$(lipo -archs \"$file\")\" || exit 1\n  for arch in $ARCHS; do\n    case \" $slices \" in\n      *\" $arch \"*) ;;\n      *) echo \"error: $file has no $arch slice (has: $slices)\"; exit 1 ;;\n    esac\n  done\n  if ! cmp -s \"$file\" \"$BUILT_PRODUCTS_DIR/$name\"; then\n    cp -f \"$file\" \"$BUILT_PRODUCTS_DIR/$name\" || exit 1\n  fi\ndone\n";
+		};
+		F51BB7CF2EF026A000E05D67 /* Embed Host */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/FlClashHost",
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Embed Host";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LoginItems/FlClashHost.app",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/embed_host.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

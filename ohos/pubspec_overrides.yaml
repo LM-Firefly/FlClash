@@ -1,0 +1,99 @@
+# Copied to the root of the HarmonyOS build tree by tool/ohos.dart, never to the checkout's: these
+# forks add a HarmonyOS side to the plugins and must not reach the other platforms.
+dependency_overrides:
+  cupertino_ui:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/cupertino_ui
+      ref: 6f1abf6945c5bfb67adba61162607e46e43f084b
+  file_picker:
+    git:
+      url: https://github.com/tljk/flutter_file_picker.git
+      ref: fda3db008b35d12fe0d2e3a528f835b9f44bb79b
+  # By version alone the fork gets pub.dev's packages, which do not build together or lack a HarmonyOS Dart side.
+  android_file_picker:
+    git:
+      url: https://github.com/tljk/flutter_file_picker.git
+      path: packages/file_picker_android
+      ref: fda3db008b35d12fe0d2e3a528f835b9f44bb79b
+  file_picker_darwin:
+    git:
+      url: https://github.com/tljk/flutter_file_picker.git
+      path: packages/file_picker_darwin
+      ref: fda3db008b35d12fe0d2e3a528f835b9f44bb79b
+  file_picker_linux:
+    git:
+      url: https://github.com/tljk/flutter_file_picker.git
+      path: packages/file_picker_linux
+      ref: fda3db008b35d12fe0d2e3a528f835b9f44bb79b
+  file_picker_ohos:
+    git:
+      url: https://github.com/tljk/flutter_file_picker.git
+      path: packages/file_picker_ohos
+      ref: fda3db008b35d12fe0d2e3a528f835b9f44bb79b
+  file_picker_platform_interface:
+    git:
+      url: https://github.com/tljk/flutter_file_picker.git
+      path: packages/file_picker_platform_interface
+      ref: fda3db008b35d12fe0d2e3a528f835b9f44bb79b
+  file_picker_web:
+    git:
+      url: https://github.com/tljk/flutter_file_picker.git
+      path: packages/file_picker_web
+      ref: fda3db008b35d12fe0d2e3a528f835b9f44bb79b
+  windows_file_picker:
+    git:
+      url: https://github.com/tljk/flutter_file_picker.git
+      path: packages/file_picker_windows
+      ref: fda3db008b35d12fe0d2e3a528f835b9f44bb79b
+  image_picker:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/image_picker/image_picker
+      ref: 1af98579e1a95d4fca19e422d26f5b6856ac38ba
+  image_picker_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/image_picker/image_picker_ohos
+      ref: 1af98579e1a95d4fca19e422d26f5b6856ac38ba
+  material_ui:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/material_ui
+      ref: 6f1abf6945c5bfb67adba61162607e46e43f084b
+  mobile_scanner:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_mobile_scanner.git
+      ref: 4f3190d55a434a80e2d356aba214b5ccb94aebdb
+  path_provider:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/path_provider/path_provider
+      ref: d4e49daa0acbd0bc419d58b1da27d64d44fab54b
+  path_provider_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/path_provider/path_provider_ohos
+      ref: d4e49daa0acbd0bc419d58b1da27d64d44fab54b
+  shared_preferences:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/shared_preferences/shared_preferences
+      ref: 143d83e7669a359a1ab1ee6558c4a2e4f7f4c53f
+  shared_preferences_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/shared_preferences/shared_preferences_ohos
+      ref: 143d83e7669a359a1ab1ee6558c4a2e4f7f4c53f
+  url_launcher:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/url_launcher/url_launcher
+      ref: ae4494a78db5a9e0fe760b0eba9231605ae45716
+  url_launcher_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/url_launcher/url_launcher_ohos
+      ref: ae4494a78db5a9e0fe760b0eba9231605ae45716
+  # The file_picker fork needs 6; this platform compiles none of it.
+  win32: 6.4.0

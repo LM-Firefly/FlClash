@@ -1,0 +1,54 @@
+{
+  "watch": {
+    "shown": true,
+    "services": ["claude"],
+    "outbounds": ["", "n"],
+    "qualities": ["1.1.1.1", "2.2.2.2"]
+  },
+  "topic": {
+    "services": {
+      "claude": {
+        "state": "found",
+        "found": {
+          "name": "claude",
+          "status": "available",
+          "region": "US",
+          "ip": "3.3.3.3",
+          "delay": 120,
+          "chains": ["n", "Proxy"],
+          "checkedAt": 7,
+          "epoch": 1,
+          "version": 1
+        }
+      }
+    },
+    "outbounds": {
+      "": {"state": "found", "found": {"ip": "1.1.1.1", "countryCode": "US"}},
+      "n": {"state": "failed", "found": null}
+    },
+    "qualities": {
+      "1.1.1.1": {
+        "state": "found",
+        "quality": {
+          "ip": "1.1.1.1",
+          "type": "hosting",
+          "reports": [{"source": "ipQuery", "vpn": true, "proxy": false, "tor": null, "abuser": null}],
+          "organization": "Example",
+          "asn": 64500
+        }
+      },
+      "2.2.2.2": {
+        "state": "failed",
+        "quality": null,
+        "failures": [
+          {"source": "identMe", "status": "noType"},
+          {"source": "ipApiCom", "status": "timeout"},
+          {"source": "ipQuery", "status": "rateLimited"},
+          {"source": "ipLocate", "status": "failed"},
+          {"source": "proxyCheck", "status": "ipMismatch"},
+          {"source": "ipApiIs", "status": "failed"}
+        ]
+      }
+    }
+  }
+}

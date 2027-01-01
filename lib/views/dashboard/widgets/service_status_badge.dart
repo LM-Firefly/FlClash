@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/service_probe.dart';
-import 'package:fl_clash/providers/routed_probe.dart';
+import 'package:fl_clash/host/probes.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -40,64 +40,54 @@ Color _statusColor(BuildContext context, ServiceProbeStatus status) {
   };
 }
 
-(String, Color) _statusOf(
-  BuildContext context,
-  ServiceCheck? check,
-  ProbePhase phase,
-) {
-  final localizations = context.appLocalizations;
-  final idle = context.colorScheme.onSurfaceVariant;
-  if (phase == ProbePhase.probing) {
-    return (localizations.loading, idle);
-  }
-  if (check != null) {
-    return (
-      _statusLabel(context, check.status),
-      _statusColor(context, check.status),
-    );
-  }
-  if (phase == ProbePhase.failed) {
-    return (
-      _statusLabel(context, ServiceProbeStatus.failed),
-      context.colorScheme.error,
-    );
-  }
-  return (localizations.servicePending, idle);
-}
-
 class ServiceStatusEntry {
-  ServiceStatusEntry(this.target, ProbeEntry<ServiceCheck> entry)
-    : phase = entry.phase,
-      check = entry.value;
+  ServiceStatusEntry(this.target, ServiceEntry? entry)
+    : state = entry?.state,
+      check = entry?.found;
 
   final ServiceTarget target;
-  final ProbePhase phase;
-  final ServiceCheck? check;
 
-  bool get loading => phase == ProbePhase.probing && check == null;
+  /// Null until it is asked for.
+  final ProbeState? state;
+  final ServiceItem? check;
+
+  bool get loading => state == ProbeState.asking && check == null;
 
   bool get abnormal => switch (check) {
-    final check? => check.status != ServiceProbeStatus.available,
-    null => phase == ProbePhase.failed,
+    final check? => check.verdict != ServiceProbeStatus.available,
+    null => state == ProbeState.failed,
   };
 
   (String, Color) statusOf(BuildContext context) => switch (check) {
-    ServiceCheck(status: ServiceProbeStatus.available, :final delay) => (
+    ServiceItem(verdict: ServiceProbeStatus.available, :final delay) => (
       delay != null
           ? '$delay ms'
           : _statusLabel(context, ServiceProbeStatus.available),
       context.colorScheme.onSurfaceVariant,
     ),
-    final ServiceCheck check => (
-      _statusLabel(context, check.status),
-      _statusColor(context, check.status),
+    final check? => (
+      _statusLabel(context, check.verdict),
+      _statusColor(context, check.verdict),
     ),
-    null => _statusOf(context, null, phase),
+    null => switch (state) {
+      ProbeState.asking => (
+        context.appLocalizations.loading,
+        context.colorScheme.onSurfaceVariant,
+      ),
+      ProbeState.failed => (
+        _statusLabel(context, ServiceProbeStatus.failed),
+        _statusColor(context, ServiceProbeStatus.failed),
+      ),
+      _ => (
+        context.appLocalizations.servicePending,
+        context.colorScheme.onSurfaceVariant,
+      ),
+    },
   };
 
   Color? dotOf(BuildContext context) => switch (check) {
-    final check? => _statusColor(context, check.status),
-    null when phase == ProbePhase.failed => context.colorScheme.error,
+    final check? => _statusColor(context, check.verdict),
+    null when state == ProbeState.failed => context.colorScheme.error,
     null => null,
   };
 }

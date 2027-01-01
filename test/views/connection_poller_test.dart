@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:fl_clash/core/api/connection_book.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/connection/connection_poller.dart';

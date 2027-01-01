@@ -7,10 +7,10 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 
+import 'custom_import_sections.dart';
 import 'custom_profile_issues.dart';
 import 'custom_proxy_names.dart';
 
-/// An empty [url] is a local provider, saved with [content].
 typedef ImportedProvider = ({
   String label,
   String url,
@@ -32,7 +32,15 @@ typedef CustomImportApp = ({
   Set<String> groupNames,
 });
 
-enum CustomImportIssue { unreadable, ruleType, entry, proxy, provider }
+enum CustomImportIssue {
+  unreadable,
+  ruleType,
+  ruleOption,
+  ruleSet,
+  entry,
+  proxy,
+  provider,
+}
 
 final class CustomImportException implements Exception {
   final CustomImportIssue issue;
@@ -46,7 +54,7 @@ final class CustomImportException implements Exception {
 }
 
 /// What a config brings to a custom profile, its names moved off the app's:
-/// a provider whose source the app has is used under the app's label, a proxy
+/// a provider whose source the app has takes that profile's nodes, a proxy
 /// the app holds unchanged under the app's name, one keeping an app proxy's
 /// name, server and credentials as that proxy, and any other name the app
 /// already uses takes a free one, with every reference to it following.
@@ -54,32 +62,66 @@ final class CustomImportException implements Exception {
 ///
 /// Groups and rules carry id 0, since snowflake ids made on another isolate
 /// can repeat the UI isolate's.
+/// The overrides still name things as the file does, for the host to follow.
 typedef CustomProfileImport = ({
   List<ImportedProvider> proxyProviders,
   List<ImportedProvider> ruleProviders,
   List<Map<String, dynamic>> proxies,
+  Set<String> profileProxies,
   List<ProxyGroup> proxyGroups,
   List<Rule> rules,
   ProfileOverrides overrides,
-  int skipped,
+  Map<String, String> outboundNames,
+  Map<String, String> ruleSetNames,
+  List<String> skipped,
 });
+
+extension CustomProfileImportExt on CustomProfileImport {
+  bool get bringsRouting =>
+      proxyGroups.isNotEmpty ||
+      rules.isNotEmpty ||
+      profileProxies.isNotEmpty ||
+      overrides.proxyProviders.isNotEmpty ||
+      ruleProviders.isNotEmpty;
+
+  bool get bringsSettings =>
+      overrides.dnsOverrideKeys.isNotEmpty ||
+      overrides.snifferOverrideKeys.isNotEmpty ||
+      overrides.ntpOverrideKeys.isNotEmpty;
+}
+
+const _sections = {
+  'dns',
+  'sniffer',
+  'ntp',
+  'proxies',
+  'proxy-providers',
+  'proxy-groups',
+  'rule-providers',
+  'rules',
+};
 
 bool _editableProxy(Map<String, dynamic> node, CoreCapabilities core) {
   final proxy = CustomProxy(id: 0, definition: node);
   final type = proxy.type;
   if (!customProxyTypes.contains(type) ||
       !core.supportsProxyType(type) ||
-      type == 'zerotier' ||
       (type == 'rematch' && proxy.valueOf(.targetSubRule) != null)) {
     return false;
   }
   for (final field in [
-    type == 'masque' ? ProxyField.masqueNetwork : ProxyField.network,
+    if (type == 'masque') ...[
+      ProxyField.masqueMode,
+      ProxyField.masqueNetwork,
+    ] else
+      ProxyField.network,
     if (type == 'mieru') ProxyField.transport,
     if (type == 'hysteria') ProxyField.protocol,
     if (type == 'ss') ProxyField.plugin,
   ]) {
     final value = proxy.valueOf(field);
+    if (field == ProxyField.protocol && value == 'faketcp') continue;
+    if (type == 'masque' && value == '') continue;
     if (value != null &&
         !core.supportedChoices(field, proxy.choicesOf(field)).contains(value)) {
       return false;
@@ -101,59 +143,61 @@ CustomProfileImport readCustomProfileImport(
     throw const CustomImportException(.unreadable);
   }
   final app = input.app;
-  var skipped = 0;
+  final skipped = <String>[];
+  final overrides = importSections(document, onSkipped: skipped.add);
+  skipped.addAll(document.keys.whereNot(_sections.contains));
   final missing = <String>{};
-  List<Map<String, dynamic>> nodes(List items) {
-    final kept = <Map<String, dynamic>>[];
-    for (final item in items) {
-      if (item is Map<String, dynamic> &&
-          _editableProxy(item, app.capabilities)) {
-        if (item.containsKey('dialer-proxy')) skipped++;
-        kept.add(_withoutDialer(item));
-      } else {
-        if (item is Map<String, dynamic>) {
-          final name = _nameOf(item);
-          missing.addAll([name, name.trim()]);
-        }
-        skipped++;
-      }
-    }
-    return kept;
-  }
+  List<Map<String, dynamic>> nodes(List items) => _usableNodes(
+    items,
+    app.capabilities,
+    missing: missing,
+    onSkipped: skipped.add,
+  );
 
-  final options = <String, ProxyProviderOptions>{};
-  final declared = _mapOf(document.remove('proxy-providers'));
+  final declared = _mapOf(document['proxy-providers']);
   final proxyProviders = _importProviders(
     declared,
     labels: app.profileLabels,
     sources: app.profileSources,
     nodes: nodes,
-    options: options,
+    onUnusable: skipped.add,
   );
   final ruleProviders = _importProviders(
-    document.remove('rule-providers'),
+    document['rule-providers'],
     labels: app.ruleProviderLabels,
     sources: app.ruleProviderSources,
+    onUnusable: skipped.add,
   );
   final groups = [
-    for (final (i, group) in _listOf(document.remove('proxy-groups')).indexed)
+    for (final (i, group) in _listOf(document['proxy-groups']).indexed)
       if (group is Map<String, Object?>) (i + 1, group),
   ];
-  final unmapped = {...app.providerNames, ...proxyProviders.names.values}
-    ..removeAll(proxyProviders.names.keys);
-  for (final item in groups.expand((g) => _listOf(g.$2['use']))) {
-    if (declared?.containsKey('$item') == true && unmapped.contains('$item')) {
-      throw CustomImportException(.provider, item: '$item');
-    }
+  final used = {
+    for (final (_, group) in groups)
+      if (!_takesAllProviders(group))
+        for (final item in _listOf(group['use'])) '$item',
+  };
+  if (used.firstWhereOrNull(proxyProviders.unusable.contains)
+      case final name?) {
+    throw CustomImportException(.provider, item: name);
   }
   final proxies = _importProxies(
-    nodes(_listOf(document.remove('proxies'))),
+    nodes(_listOf(document['proxies'])),
     skipped: missing,
     groups: [for (final (_, group) in groups) group],
     existing: app.proxies,
     groupNames: app.groupNames,
   );
   final resolve = proxies.lookup;
+  final entries = _providerEntries(
+    declared ?? const {},
+    proxyProviders.names,
+    reserved: {
+      'default',
+      ...proxies.importedGroupNames,
+      ...used.whereNot(proxyProviders.names.containsKey),
+    },
+  );
 
   final imported = [
     for (final (i, (position, group)) in groups.indexed)
@@ -162,29 +206,21 @@ CustomProfileImport readCustomProfileImport(
         position,
         proxies.importedGroupNames[i],
         resolve,
-        proxyProviders.names,
+        entries.names,
       ),
   ];
   final data = CustomProfileData(
     proxyGroups: imported,
     proxies: {...app.proxies.map(_nameOf), ...proxies.added.map(_nameOf)},
     ruleTargets: {...app.ruleBaseTargets, ...proxies.importedGroupNames},
+    profileProxies: proxies.names,
   );
-  for (final (i, group) in imported.indexed) {
-    final target = group.emptyFallback ?? '';
-    if ((data.proxies.contains(target) || data.ruleTargets.contains(target)) &&
-        invalidEmptyFallback(target, data)) {
-      throw CustomImportException(
-        .proxy,
-        item: '#${groups[i].$1} ${group.name} → $target',
-      );
-    }
-  }
+  _checkEmptyFallbacks(imported, [for (final (i, _) in groups) i], data);
   final rules = <Rule>[];
-  for (final (i, item) in _listOf(document.remove('rules')).indexed) {
-    final rule = _importRule(item.toString(), resolve, ruleProviders.names);
+  for (final (i, item) in _listOf(document['rules']).indexed) {
+    final rule = _importRule(item.toString(), resolve, ruleProviders);
     if (rule.ruleAction == RuleAction.SUB_RULE) {
-      skipped++;
+      skipped.add('$item');
       continue;
     }
     final target = rule.realTarget;
@@ -193,17 +229,45 @@ CustomProfileImport readCustomProfileImport(
     }
     rules.add(rule);
   }
-  final used = {for (final group in imported) ...?group.use};
-  options.removeWhere((name, _) => !used.contains(name));
   return (
     proxyProviders: proxyProviders.added,
     ruleProviders: ruleProviders.added,
     proxies: proxies.added,
+    profileProxies: proxies.names,
     proxyGroups: imported,
     rules: rules,
-    skipped: skipped + document.length,
-    overrides: ProfileOverrides(proxyProviders: options),
+    outboundNames: _outboundNames(app, proxies.outbounds),
+    ruleSetNames: ruleProviders.names,
+    skipped: skipped,
+    overrides: overrides.copyWith(proxyProviders: entries.options),
   );
+}
+
+Map<String, String> _outboundNames(
+  CustomImportApp app,
+  Map<String, String> imported,
+) => {
+  for (final name in [...RuleTarget.builtinTargets, ...app.ruleBaseTargets])
+    name: name,
+  ...imported,
+  dnsByRules: dnsByRules,
+};
+
+void _checkEmptyFallbacks(
+  List<ProxyGroup> groups,
+  List<int> positions,
+  CustomProfileData data,
+) {
+  for (final (i, group) in groups.indexed) {
+    final target = group.emptyFallback ?? '';
+    if ((data.proxies.contains(target) || data.ruleTargets.contains(target)) &&
+        invalidEmptyFallback(target, data)) {
+      throw CustomImportException(
+        .proxy,
+        item: '#${positions[i]} ${group.name} → $target',
+      );
+    }
+  }
 }
 
 List<Object?> _listOf(Object? value) => value is List ? value : const [];
@@ -213,12 +277,42 @@ Map<String, Object?>? _mapOf(Object? value) =>
 
 String _nameOf(Map<String, Object?> item) => item['name']?.toString() ?? '';
 
-({Map<String, String> names, List<ImportedProvider> added}) _importProviders(
+/// [missing] takes the names of those left out, as written and trimmed.
+List<Map<String, dynamic>> _usableNodes(
+  List items,
+  CoreCapabilities capabilities, {
+  required Set<String> missing,
+  required void Function(String name) onSkipped,
+}) {
+  final kept = <Map<String, dynamic>>[];
+  for (final item in items) {
+    if (item is Map<String, dynamic> && _editableProxy(item, capabilities)) {
+      if (item.containsKey('dialer-proxy')) {
+        onSkipped('${_nameOf(item)}: dialer-proxy');
+      }
+      kept.add(_withoutDialer(item));
+    } else {
+      final name = item is Map<String, dynamic> ? _nameOf(item) : '';
+      if (item is Map) missing.addAll([name, name.trim()]);
+      onSkipped(name.trim().isEmpty ? 'proxies' : name);
+    }
+  }
+  return kept;
+}
+
+/// [unusable] holds the declared names nothing was taken for.
+typedef _ImportedProviders = ({
+  Map<String, String> names,
+  List<ImportedProvider> added,
+  Set<String> unusable,
+});
+
+_ImportedProviders _importProviders(
   Object? section, {
   required Set<String> labels,
   required Map<ProviderSource, String> sources,
   List<Map<String, dynamic>> Function(List)? nodes,
-  Map<String, ProxyProviderOptions>? options,
+  required void Function(String name) onUnusable,
 }) {
   final taken = {...labels};
   final bySource = {...sources};
@@ -228,23 +322,26 @@ String _nameOf(Map<String, Object?> item) => item['name']?.toString() ?? '';
   }
   final names = <String, String>{};
   final added = <ImportedProvider>[];
-  for (final (i, MapEntry(:key, :value))
-      in (_mapOf(section) ?? const {}).entries.indexed) {
+  final declared = _mapOf(section) ?? const {};
+  for (final MapEntry(:key, :value) in declared.entries) {
     final provider = _mapOf(value);
     if (provider == null || key.trim().isEmpty) {
       continue;
     }
     final type = provider['type'];
-    if (type != null && !const {'http', 'file', 'inline'}.contains(type)) {
+    final url = type == 'http' ? provider['url']?.toString().trim() ?? '' : '';
+    // A `file` provider reads a path on the machine the config came from.
+    if (type != 'inline' && url.isEmpty) {
+      onUnusable(key);
       continue;
     }
     var content = '';
-    if (provider['payload'] case final List payload when type == 'inline') {
+    if (type == 'inline') {
+      final payload = _listOf(provider['payload']);
       final values = nodes?.call(payload) ?? payload;
       if (payload.isNotEmpty && values.isEmpty) continue;
-      content = yaml.encode({nodes == null ? 'payload' : 'proxies': values});
+      content = writeYaml({nodes == null ? 'payload' : 'proxies': values});
     }
-    final url = type == 'http' ? provider['url']?.toString().trim() ?? '' : '';
     final ProviderSource source = (
       url: url,
       ageSecretKey: nodes != null && url.isNotEmpty
@@ -271,15 +368,38 @@ String _nameOf(Map<String, Object?> item) => item['name']?.toString() ?? '';
       ));
     }
     names[key] = label;
-    if (options != null) {
-      final option = _decodeEntry(
-        '#${i + 1} $key',
-        () => _proxyProviderOptions(provider),
-      );
-      if (option != const ProxyProviderOptions()) options[label] = option;
-    }
   }
-  return (names: names, added: added);
+  final unusable = {...declared.keys}..removeAll(names.keys);
+  return (names: names, added: added, unusable: unusable);
+}
+
+/// Used by a group or not, since `include-all` takes every declared provider.
+({Map<String, String> names, Map<String, ProxyProviderOptions> options})
+_providerEntries(
+  Map<String, Object?> declared,
+  Map<String, String> labels, {
+  required Set<String> reserved,
+}) {
+  final taken = {...reserved};
+  final names = <String, String>{};
+  final options = <String, ProxyProviderOptions>{};
+  for (final (i, MapEntry(:key, :value)) in declared.entries.indexed) {
+    final source = labels[key];
+    if (source == null) continue;
+    final name = uniqueLabelFor(
+      key,
+      fallback: key,
+      taken: (name) =>
+          taken.contains(name) || (name != key && declared.containsKey(name)),
+    );
+    taken.add(name);
+    names[key] = name;
+    options[name] = _decodeEntry(
+      '#${i + 1} $key',
+      () => _proxyProviderOptions(_mapOf(value)!),
+    ).copyWith(source: source);
+  }
+  return (names: names, options: options);
 }
 
 Map<String, Object?> _stringified(
@@ -365,6 +485,8 @@ List<Object?>? _identityOf(Map<String, dynamic> definition) {
   String? Function(String) lookup,
   List<String> importedGroupNames,
   List<Map<String, dynamic>> added,
+  Set<String> names,
+  Map<String, String> outbounds,
 })
 _importProxies(
   List<Map<String, dynamic>> proxies, {
@@ -414,6 +536,7 @@ _importProxies(
       kept.contains(name) && used.add(name) ? name : freeProxyName(name, taken);
   final names = <String, String>{};
   final added = <Map<String, dynamic>>[];
+  final brought = <String>{};
   final repeats = HashMap<List<Object?>, String>(
     equals: equality.equals,
     hashCode: equality.hash,
@@ -438,6 +561,7 @@ _importProxies(
       added.add({...definition, 'name': imported});
     }
     names.putIfAbsent(_nameOf(proxy), () => imported);
+    brought.add(imported);
   }
   final importedGroupNames = <String>[];
   for (final group in groups) {
@@ -451,7 +575,13 @@ _importProxies(
           ? throw CustomImportException(.proxy, item: key)
           : null);
 
-  return (lookup: lookup, importedGroupNames: importedGroupNames, added: added);
+  return (
+    lookup: lookup,
+    importedGroupNames: importedGroupNames,
+    added: added,
+    names: brought,
+    outbounds: names,
+  );
 }
 
 /// The app proxy [definition] would be imported as: one that already holds it
@@ -473,6 +603,10 @@ _importProxies(
   );
 }
 
+/// The Core gives such a group every declared provider and ignores its `use`.
+bool _takesAllProviders(Map<String, Object?> group) =>
+    group['include-all'] == true || group['include-all-providers'] == true;
+
 ProxyGroup _importGroup(
   Map<String, Object?> group,
   int position,
@@ -480,18 +614,13 @@ ProxyGroup _importGroup(
   String? Function(String) resolve,
   Map<String, String> use,
 ) {
-  final type = group['type'];
+  bool reads(String key) =>
+      groupReads(key, '${group['type']}', '${group['strategy']}');
   final json = _stringified({
-    ...group,
+    for (final MapEntry(:key, :value) in group.entries)
+      if (reads(key)) key: value,
     'profileId': null,
-    'order': null,
     'memberLayout': null,
-    if (type != 'smart') 'policy-priority': null,
-    if (type != 'smart' && type != 'url-test') 'tolerance': null,
-    if (type != 'load-balance') 'strategy': null,
-    if (type != 'load-balance' || group['strategy'] == 'round-robin')
-      'hash-key': null,
-    if (type != 'select') 'default-selected': null,
     'id': 0,
     'name': name,
     if (group.containsKey('proxies'))
@@ -500,15 +629,20 @@ ProxyGroup _importGroup(
           resolve('$item') ?? '$item',
       }.toList(),
     if (group.containsKey('use'))
-      'use': {
-        for (final item in _listOf(group['use'])) use['$item'] ?? '$item',
-      }.toList(),
+      'use': _takesAllProviders(group)
+          ? null
+          : {
+              for (final item in _listOf(group['use'])) use['$item'] ?? '$item',
+            }.toList(),
     if (group.containsKey('use-position'))
-      'use-position': usePositionOf(group['use-position'], use),
-    for (final key in [
-      'empty-fallback',
-      if (group['type'] == 'select') 'default-selected',
-    ])
+      'use-position': usePositionOf(switch (group['use-position']) {
+        final Map positions when _takesAllProviders(group) => {
+          for (final MapEntry(:key, :value) in positions.entries)
+            if (use.containsKey('$key')) key: value,
+        },
+        final positions => positions,
+      }, use),
+    for (final key in ['empty-fallback', 'default-selected'].where(reads))
       if (group[key]?.toString() case final value? when value.isNotEmpty)
         key: resolve(value) ?? value,
   }, proxyGroupTextKeys);
@@ -524,19 +658,25 @@ ProxyGroup _importGroup(
 Rule _importRule(
   String value,
   String? Function(String) resolve,
-  Map<String, String> ruleSets,
+  _ImportedProviders sets,
 ) {
-  final type = value.split(',').first.trim().toUpperCase();
-  if (!RuleAction.values.any((action) => action.value == type)) {
+  final action = RuleAction.of(value);
+  if (action == null) {
     throw CustomImportException(CustomImportIssue.ruleType, item: value);
   }
-  if (type == RuleAction.SUB_RULE.value) return Rule.parse(value, id: 0);
+  if (unkeptRuleOption(value) case final option?) {
+    throw CustomImportException(.ruleOption, item: value, detail: option);
+  }
+  if (action == RuleAction.SUB_RULE) return Rule.parse(value, id: 0);
   final rule = Rule.parse(value, id: 0, resolve: resolve);
-  final renamed = rule.renamedRuleSets(ruleSets);
+  if (rule.ruleSets.firstWhereOrNull(sets.unusable.contains) case final name?) {
+    throw CustomImportException(.ruleSet, item: name);
+  }
+  final renamed = rule.renamedRuleSets(sets.names);
   final read = Rule.parse(renamed.rawValue, id: 0);
   if (read.realTarget != renamed.realTarget ||
       !const IterableEquality<String>().equals(
-        rule.ruleSets.map((key) => ruleSets[key] ?? key),
+        rule.ruleSets.map((key) => sets.names[key] ?? key),
         read.ruleSets,
       )) {
     throw CustomImportException(.ruleType, item: value);

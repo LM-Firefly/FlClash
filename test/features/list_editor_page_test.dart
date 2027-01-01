@@ -193,13 +193,13 @@ void main() {
     addTearDown(items.dispose);
     await tester.pumpWidget(_EditorHarness(items: items, searchable: true));
     await tester.pump();
-    expect(find.byType(PrismReorderableListView), findsOneWidget);
+    expect(find.byType(SliverPrismReorderableList), findsOneWidget);
 
     await _search(tester, 'MA');
     expect(find.text('gamma'), findsOneWidget);
     expect(find.text('alpha'), findsNothing);
     expect(find.text('beta'), findsNothing);
-    expect(find.byType(PrismReorderableListView), findsNothing);
+    expect(find.byType(SliverPrismReorderableList), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'zeta');
     await tester.pump();
@@ -208,7 +208,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '');
     await tester.pump();
     expect(find.text('alpha'), findsOneWidget);
-    expect(find.byType(PrismReorderableListView), findsOneWidget);
+    expect(find.byType(SliverPrismReorderableList), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -425,7 +425,6 @@ void main() {
             builds[index] = (builds[index] ?? 0) + 1;
             return TestRow(title: Text(item));
           },
-      itemExtent: 50,
       onReorder: (oldIndex, newIndex) {},
       onAdd: () {},
       emptyLabel: 'Empty',

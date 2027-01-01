@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/models/app.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
@@ -49,7 +50,7 @@ final _rowCases = <_RowCase>[
   ),
   _RowCase(
     'VPN',
-    const VpnCard(),
+    const DashboardSwitchCard(DashboardSwitchKind.vpn),
     'VPN',
     (container) => container.read(vpnSettingProvider).enable,
     initial: true,
@@ -129,12 +130,10 @@ void main() {
     });
   }
 
-  testWidgets('the saved TUN stays on and cycling it retries', (tester) async {
+  testWidgets('the saved TUN is what the switch shows', (tester) async {
     container
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith.tun(enable: true));
-    container.read(tunAuthorizationStateProvider.notifier).value =
-        const TunDisabled();
     await pumpCard(tester, const NetworkTakeoverCard());
     final tun = switchOf(_rowCases[1]);
 
@@ -147,7 +146,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<DashboardSwitch>(tun).value, isTrue);
-    expect(container.read(tunAuthorizationStateProvider), isA<TunUnasked>());
     expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
   });
 
@@ -192,7 +190,7 @@ void main() {
       'short', (tester) async {
     Future<void> pumpTile(
       double width, [
-      TakeoverSwitch kind = TakeoverSwitch.systemProxy,
+      DashboardSwitchKind kind = DashboardSwitchKind.systemProxy,
     ]) async {
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -207,7 +205,10 @@ void main() {
                   child: DashboardDensityScope(
                     density: DashboardDensity.compact,
                     scale: 1,
-                    child: NetworkTakeoverTile(kind),
+                    child: DashboardSwitchTile(
+                      kind,
+                      siblings: defaultDashboardSwitches,
+                    ),
                   ),
                 ),
               ),
@@ -230,7 +231,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    await pumpTile(200, TakeoverSwitch.tun);
+    await pumpTile(200, DashboardSwitchKind.tun);
     expect(find.byType(ShapeBadge), findsNothing);
   });
 }

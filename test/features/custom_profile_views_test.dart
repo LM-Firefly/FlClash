@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/app_localizations.dart';
-import 'package:fl_clash/common/indexing.dart';
+import 'package:fl_clash/host/host_client.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart' hide FileInfo;
@@ -28,6 +28,8 @@ import 'package:mocktail/mocktail.dart';
 import '../helpers/core_mocks.dart';
 import '../helpers/custom_profile_fakes.dart';
 import '../helpers/glyph_finders.dart';
+import '../helpers/remote_icons.dart';
+import '../helpers/selection_sheet.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -48,8 +50,11 @@ class _TestProfileRules extends ProfileRules {
   void order(int oldIndex, int newIndex) {}
 
   @override
-  void optimistic(List<Rule> next, FutureOr<void> Function() action) {
-    value = next;
+  void optimistic(
+    List<Rule> Function(List<Rule> rules) apply,
+    HostCall<Object?> call,
+  ) {
+    value = apply(value);
   }
 }
 
@@ -72,8 +77,11 @@ class _TestProxyGroups extends ProxyGroups {
   }
 
   @override
-  void optimistic(List<ProxyGroup> next, FutureOr<void> Function() action) {
-    value = next;
+  void optimistic(
+    List<ProxyGroup> Function(List<ProxyGroup> groups) apply,
+    HostCall<Object?> call,
+  ) {
+    value = apply(value);
   }
 }
 
@@ -147,20 +155,9 @@ void _setViewport(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-class _GroupsInUse extends ProfilesAction {
-  final Set<String> names;
-
-  _GroupsInUse(this.names);
-
-  @override
-  Future<Set<String>> groupsInUse(int profileId, Set<int> groupIds) async =>
-      names;
-}
-
 Future<_TestProxyGroups> _pumpProxyGroups(
   WidgetTester tester, {
   bool pushed = false,
-  Set<String> inUse = const {},
 }) async {
   _setViewport(tester);
   final profile = Profile.custom();
@@ -180,7 +177,6 @@ Future<_TestProxyGroups> _pumpProxyGroups(
       profilesProvider.overrideWith(() => TestProfiles([profile])),
       currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
       proxyGroupsProvider.overrideWith2((_) => notifier),
-      profilesActionProvider.overrideWith(() => _GroupsInUse(inUse)),
       customProfileDataProvider(profile.id).overrideWithValue(
         CustomProfileData(
           proxyGroups: proxyGroups,
@@ -224,13 +220,9 @@ Future<_TestProxyGroups> _pumpProxyGroups(
 Future<_TestProfileRules> _pumpRules(WidgetTester tester) async {
   _setViewport(tester);
   final profile = Profile.custom();
-  final orders = indexing.generateNKeys(3);
   final notifier = _TestProfileRules([
     for (final (index, domain) in ['a.com', 'b.com', 'c.com'].indexed)
-      Rule.parse(
-        'DOMAIN,$domain,DIRECT',
-        id: index + 1,
-      ).copyWith(order: orders[index]),
+      Rule.parse('DOMAIN,$domain,DIRECT', id: index + 1),
   ]);
   final container = ProviderContainer(
     overrides: [
@@ -259,6 +251,8 @@ Future<_TestProfileRules> _pumpRules(WidgetTester tester) async {
 }
 
 void main() {
+  withoutRemoteIcons();
+
   group('rules list menu', () {
     final menu = find.byType(PopupMenu);
     Finder menuItem(String label) =>
@@ -465,7 +459,7 @@ void main() {
       await tester.tap(menuItem(currentAppLocalizations.delete));
       await tester.pumpAndSettle();
       expect(
-        find.text(currentAppLocalizations.confirmDeleteProxyGroup),
+        find.text(currentAppLocalizations.confirmDeleteProxyGroup(1)),
         findsOneWidget,
       );
       await tester.tap(find.text(currentAppLocalizations.delete));
@@ -476,10 +470,8 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('delete says when the profile still names the group', (
-      tester,
-    ) async {
-      final notifier = await _pumpProxyGroups(tester, inUse: {'Group 1'});
+    testWidgets('cancelling a delete keeps the group', (tester) async {
+      final notifier = await _pumpProxyGroups(tester);
 
       await tester.tap(
         find.text('Group 1'),
@@ -489,10 +481,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(menuItem(currentAppLocalizations.delete));
       await tester.pumpAndSettle();
-      expect(
-        find.text(currentAppLocalizations.proxyGroupInUse('Group 1')),
-        findsOneWidget,
+      final l10n = currentAppLocalizations;
+      expect(find.text(l10n.confirmDeleteProxyGroup(1)), findsOneWidget);
+      await tester.tap(find.text(l10n.cancel));
+      await tester.pumpAndSettle();
+      expect(notifier.deleted, isEmpty);
+
+      await tester.tap(
+        find.text('Group 1'),
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
       );
+      await tester.pumpAndSettle();
+      await tester.tap(menuItem(l10n.delete));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(currentAppLocalizations.delete));
       await tester.pumpAndSettle();
 
@@ -501,10 +503,10 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('the edit page warns when the profile still names the group', (
+    testWidgets('the edit page asks before it deletes the group', (
       tester,
     ) async {
-      final notifier = await _pumpProxyGroups(tester, inUse: {'Group 1'});
+      final notifier = await _pumpProxyGroups(tester);
 
       await tester.tap(find.text('Group 1'));
       await tester.pumpAndSettle();
@@ -516,10 +518,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(delete);
       await tester.pumpAndSettle();
-      expect(
-        find.text(currentAppLocalizations.proxyGroupInUse('Group 1')),
-        findsOneWidget,
-      );
+      final l10n = currentAppLocalizations;
+      expect(find.text(l10n.confirmDeleteProxyGroup(1)), findsOneWidget);
       await tester.tap(
         find.descendant(
           of: find.byType(AlertDialog),
@@ -976,10 +976,7 @@ void main() {
   });
 
   testWidgets('group editor keeps long values inside its rows', (tester) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setTestView(tester, const Size(360, 800));
     final profile = Profile.custom();
     final proxyGroups = [
       ProxyGroup(
@@ -1095,12 +1092,7 @@ void main() {
     _setViewport(tester);
     final profile = Profile.custom();
     final rules = [
-      const Rule(
-        id: 1,
-        content: 'example.com',
-        ruleTarget: 'missing',
-        order: '1',
-      ),
+      const Rule(id: 1, content: 'example.com', ruleTarget: 'missing'),
     ];
     final container = ProviderContainer(
       overrides: [
@@ -1145,10 +1137,10 @@ void main() {
       _setViewport(tester);
       final profile = Profile.custom();
       final rules = [
-        Rule.parse('NETWORK,tcp,DIRECT', id: 1).copyWith(order: '1'),
-        Rule.parse('NETWORK,icmp,DIRECT', id: 2).copyWith(order: '2'),
-        Rule.parse('RULE-SET,known,DIRECT', id: 3).copyWith(order: '3'),
-        Rule.parse('RULE-SET,gone,DIRECT', id: 4).copyWith(order: '4'),
+        Rule.parse('NETWORK,tcp,DIRECT', id: 1),
+        Rule.parse('NETWORK,icmp,DIRECT', id: 2),
+        Rule.parse('RULE-SET,known,DIRECT', id: 3),
+        Rule.parse('RULE-SET,gone,DIRECT', id: 4),
       ];
       final container = ProviderContainer(
         overrides: [
@@ -1192,9 +1184,7 @@ void main() {
         ),
         customProxiesProvider.overrideWith(() => RecordingCustomProxies(nodes)),
         customProxyCoreErrorsProvider.overrideWith((_) async => const {}),
-        clashProvidersActionProvider.overrideWith(
-          RecordingClashProvidersAction.new,
-        ),
+        setupActionProvider.overrideWith(RecordingSetupAction.new),
       ],
     );
     addTearDown(container.dispose);
@@ -1277,9 +1267,7 @@ void main() {
           (_) => Stream.value(const <String>{}),
         ),
         customProxiesProvider.overrideWith(() => proxies),
-        clashProvidersActionProvider.overrideWith(
-          RecordingClashProvidersAction.new,
-        ),
+        setupActionProvider.overrideWith(RecordingSetupAction.new),
       ],
     );
     addTearDown(container.dispose);
@@ -1333,9 +1321,7 @@ void main() {
           (_) => Stream.value(const <String>{}),
         ),
         customProxiesProvider.overrideWith(() => proxies),
-        clashProvidersActionProvider.overrideWith(
-          RecordingClashProvidersAction.new,
-        ),
+        setupActionProvider.overrideWith(RecordingSetupAction.new),
       ],
     );
     addTearDown(container.dispose);
@@ -1382,9 +1368,7 @@ void main() {
           (_) => Stream.value(const <String>{}),
         ),
         customProxiesProvider.overrideWith(RecordingCustomProxies.new),
-        clashProvidersActionProvider.overrideWith(
-          RecordingClashProvidersAction.new,
-        ),
+        setupActionProvider.overrideWith(RecordingSetupAction.new),
       ],
     );
     addTearDown(container.dispose);
@@ -1439,9 +1423,7 @@ void main() {
           (_) => Stream.value(const <String>{}),
         ),
         customProxiesProvider.overrideWith(() => proxies),
-        clashProvidersActionProvider.overrideWith(
-          RecordingClashProvidersAction.new,
-        ),
+        setupActionProvider.overrideWith(RecordingSetupAction.new),
       ],
     );
     addTearDown(container.dispose);
@@ -1498,9 +1480,7 @@ void main() {
           (_) => Stream.value(const <String>{}),
         ),
         customProxiesProvider.overrideWith(() => proxies),
-        clashProvidersActionProvider.overrideWith(
-          RecordingClashProvidersAction.new,
-        ),
+        setupActionProvider.overrideWith(RecordingSetupAction.new),
       ],
     );
     addTearDown(container.dispose);
@@ -1549,12 +1529,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
-        of: find.byType(EntryDialog<String>),
+        of: find.byType(InputDialog),
         matching: find.byType(TextFormField),
       ),
       'tcp://peer.example.com:11010',
     );
-    await tester.tap(find.text(l10n.confirm));
+    await tester.tap(find.text(l10n.submit));
     await tester.pumpAndSettle();
     expect(find.text('tcp://peer.example.com:11010'), findsOneWidget);
     await tester.pageBack();
@@ -1602,16 +1582,12 @@ void main() {
           (_) => Stream.value(const <String>{}),
         ),
         customProxiesProvider.overrideWith(() => proxies),
-        clashProvidersActionProvider.overrideWith(
-          RecordingClashProvidersAction.new,
-        ),
+        setupActionProvider.overrideWith(RecordingSetupAction.new),
       ],
     );
     addTearDown(container.dispose);
     globalState.container = container;
-    container
-        .read(viewSizeProvider.notifier)
-        .update((_) => const Size(500, 1000));
+    container.read(viewSizeProvider.notifier).value = const Size(500, 1000);
     container
         .read(coreCapabilitiesStateProvider.notifier)
         .value = const CoreCapabilities(
@@ -1620,6 +1596,8 @@ void main() {
       proxyTypes: {'ss', 'vmess'},
       transports: {'ws'},
       ruleTypes: {'MATCH'},
+      ssPlugins: {},
+      congestionControllers: {},
     );
 
     await tester.pumpWidget(
@@ -1671,9 +1649,7 @@ void main() {
           (_) => Stream.value(const <String>{}),
         ),
         customProxiesProvider.overrideWith(() => proxies),
-        clashProvidersActionProvider.overrideWith(
-          RecordingClashProvidersAction.new,
-        ),
+        setupActionProvider.overrideWith(RecordingSetupAction.new),
       ],
     );
     addTearDown(container.dispose);
@@ -1788,9 +1764,7 @@ void main() {
           (_) => Stream.value(const <String>{}),
         ),
         customProxiesProvider.overrideWith(() => proxies),
-        clashProvidersActionProvider.overrideWith(
-          RecordingClashProvidersAction.new,
-        ),
+        setupActionProvider.overrideWith(RecordingSetupAction.new),
       ],
     );
     addTearDown(container.dispose);
@@ -1848,7 +1822,7 @@ void main() {
       'leaving', (tester) async {
     _setViewport(tester);
     final proxies = RecordingCustomProxies();
-    final action = RecordingClashProvidersAction();
+    final action = RecordingSetupAction();
     final mocks = coreMocks();
     registerFallbackValue(<Map<String, dynamic>>[]);
     when(
@@ -1861,7 +1835,7 @@ void main() {
           (_) => Stream.value(const <String>{}),
         ),
         customProxiesProvider.overrideWith(() => proxies),
-        clashProvidersActionProvider.overrideWith(() => action),
+        setupActionProvider.overrideWith(() => action),
       ],
     );
     addTearDown(container.dispose);
@@ -1886,19 +1860,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(proxies.saved.map((proxy) => proxy.name), ['Home']);
-    expect(action.applied, isEmpty);
+    expect(action.applies, 0);
 
     await tester.pumpWidget(const SizedBox.shrink());
 
-    expect(action.applied, [
-      {'Home'},
-    ]);
+    expect(action.applies, 1);
   });
 
   testWidgets('app-level proxies left as they were, or changed only in the '
       'options they list empty, do not reapply', (tester) async {
     _setViewport(tester);
-    final action = RecordingClashProvidersAction();
+    final action = RecordingSetupAction();
     final mocks = coreMocks();
     registerFallbackValue(<Map<String, dynamic>>[]);
     when(
@@ -1915,7 +1887,7 @@ void main() {
             CustomProxy(id: 1, definition: {'name': 'Home', 'type': 'ss'}),
           ]),
         ),
-        clashProvidersActionProvider.overrideWith(() => action),
+        setupActionProvider.overrideWith(() => action),
       ],
     );
     addTearDown(container.dispose);
@@ -1941,7 +1913,7 @@ void main() {
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
 
-    expect(action.applied, isEmpty);
+    expect(action.applies, 0);
   });
 
   testWidgets('dialers list the declared proxies and offer what does not '
@@ -2010,14 +1982,11 @@ void main() {
     expect(find.text('Spare'), findsNothing);
     expect(find.byGlyph(AppGlyphs.info), findsOneWidget);
 
-    Finder offered(String name) => find.descendant(
-      of: find.byType(SelectionSheet<String>),
-      matching: find.text(name),
-    );
-
+    const offered = inSelectionSheet;
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
-    expect(offered(currentAppLocalizations.localProxies), findsOneWidget);
+    await openSection(tester, currentAppLocalizations.localProxies);
+    await openSection(tester, currentAppLocalizations.proxyGroup);
     expect(offered('Work'), findsOneWidget);
     expect(offered('Home'), findsNothing);
     expect(offered('Relay'), findsOneWidget);
@@ -2027,6 +1996,8 @@ void main() {
 
     await tester.tap(find.text('Work'));
     await tester.pumpAndSettle();
+    expect(offered(currentAppLocalizations.localProxies), findsNothing);
+    await openSection(tester, currentAppLocalizations.proxyGroup);
     expect(offered('Home'), findsNothing);
     expect(offered('Work'), findsNothing);
     expect(offered('Landing'), findsNothing);

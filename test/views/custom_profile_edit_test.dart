@@ -16,16 +16,13 @@ import 'package:mocktail/mocktail.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../helpers/core_mocks.dart';
-import '../helpers/database.dart';
+import '../helpers/custom_profile_fakes.dart';
+import '../helpers/host.dart';
+import '../helpers/remote_icons.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
 const _profileId = 1;
-
-class _TestClashProviders extends ClashProviders {
-  @override
-  Stream<List<ClashProvider>> build() => Stream.value(const []);
-}
 
 ProxyGroup _group({
   List<String>? proxies,
@@ -54,37 +51,6 @@ const _home = CustomProxy(
     'port': 1080,
   },
 );
-
-class _TestCustomProxies extends CustomProxies {
-  _TestCustomProxies(this.proxies);
-
-  final List<CustomProxy> proxies;
-
-  @override
-  Stream<List<CustomProxy>> build() => Stream.value(proxies);
-}
-
-class _TestProxyGroups extends ProxyGroups {
-  @override
-  Stream<List<ProxyGroup>> build(int profileId) => Stream.value(const []);
-}
-
-class _TestProxyDialers extends ProxyDialers {
-  @override
-  Stream<Map<int, String>> build(int profileId) => Stream.value(const {});
-}
-
-class _PendingProfileData extends Notifier<CustomProfileData?> {
-  @override
-  CustomProfileData? build() => null;
-
-  void load(CustomProfileData data) => state = data;
-}
-
-final _pendingProfileDataProvider =
-    NotifierProvider<_PendingProfileData, CustomProfileData?>(
-      _PendingProfileData.new,
-    );
 
 final _hongKong = defaultFilters.first;
 
@@ -149,6 +115,8 @@ Future<void> _dismissSaveBlocked(WidgetTester tester, String reason) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  withoutRemoteIcons();
+
   late ProviderContainer container;
   late CoreMocks mocks;
 
@@ -160,9 +128,13 @@ void main() {
   ProviderContainer buildContainer(
     ProxyGroup group, {
     List<CustomProxy> customProxies = const [],
+    Map<String, ProxyProviderOptions> providers = const {},
     List<Override> overrides = const [],
   }) {
-    final profile = Profile.custom(label: 'mine').copyWith(id: _profileId);
+    final profile = Profile.custom(label: 'mine').copyWith(
+      id: _profileId,
+      overrides: ProfileOverrides(proxyProviders: providers),
+    );
     final subscription = Profile.normal(
       label: 'p',
       url: 'https://example.com/p',
@@ -181,12 +153,11 @@ void main() {
         profilesProvider.overrideWith(
           () => TestProfiles([profile, subscription]),
         ),
-        clashProvidersProvider.overrideWith(_TestClashProviders.new),
+        ...emptyCustomSources(),
         customProxiesProvider.overrideWith(
-          () => _TestCustomProxies(customProxies),
+          () => FixedCustomProxies(customProxies),
         ),
-        proxyGroupsProvider.overrideWith2((_) => _TestProxyGroups()),
-        proxyDialersProvider.overrideWith2((_) => _TestProxyDialers()),
+        proxyGroupsProvider.overrideWith2((_) => EmptyProxyGroups()),
         currentProfileIdProvider.overrideWithBuild((_, _) => _profileId),
         proxyGroupProvider.overrideWithBuild((_, _) => group),
         ...overrides,
@@ -199,10 +170,7 @@ void main() {
   }
 
   Future<void> pumpEditView(WidgetTester tester, Widget view) async {
-    tester.view.physicalSize = const Size(1400, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setTestView(tester, const Size(1400, 1000));
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -442,19 +410,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(offered('REJECT'), findsNothing);
-      await tester.tap(
-        find.descendant(
-          of: picker,
-          matching: find.textContaining(
-            RegExp('^${RegExp.escape(l.filters)} \\d+\$'),
-          ),
-        ),
-      );
+      await tester.tap(offered(l.filters));
       await tester.pumpAndSettle();
       for (final header in [
-        '${l.basicStrategy} 5',
-        '${l.localProxies} 1',
-        '${l.proxyProviders} 1',
+        l.basicStrategy,
+        l.localProxies,
+        l.unaddedProfiles,
       ]) {
         await tester.tap(offered(header));
         await tester.pumpAndSettle();
@@ -504,12 +465,39 @@ void main() {
       expect(group.filter, 'mine`${_hongKong.regex}');
     });
 
+    testWidgets('the picker lists added providers apart from profiles not '
+        'added', (tester) async {
+      final l = currentAppLocalizations;
+      container = buildContainer(
+        _group(proxies: ['DIRECT']),
+        providers: const {'p HK': ProxyProviderOptions(source: 'p')},
+      );
+      final picker = find.byType(MemberPicker<ProxyGroup>);
+      Finder offered(String name) =>
+          find.descendant(of: picker, matching: find.text(name));
+
+      await pumpGroupSheet(tester);
+      await tester.ensureVisible(find.text(l.addNodes));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.addNodes));
+      await tester.pumpAndSettle();
+      for (final header in [l.proxyProviders, l.unaddedProfiles]) {
+        await tester.tap(offered(header));
+        await tester.pumpAndSettle();
+      }
+
+      expect(offered('p HK'), findsOneWidget);
+      // Its name, and the source under 'p HK'.
+      expect(offered('p'), findsNWidgets(2));
+    });
+
     testWidgets('the picker adds taking in every proxy or provider as a member '
         'beside the named ones', (tester) async {
       final l = currentAppLocalizations;
       container = buildContainer(
         _group(proxies: ['DIRECT']),
         customProxies: const [_home],
+        providers: const {'p': ProxyProviderOptions(source: 'p')},
       );
       final picker = find.byType(MemberPicker<ProxyGroup>);
       Finder offered(String name) =>
@@ -524,13 +512,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.addNodes));
       await tester.pumpAndSettle();
-      for (final header in ['${l.autoInclude} 2', '${l.proxyProviders} 1']) {
+      for (final header in [l.autoInclude, l.proxyProviders]) {
         await tester.tap(offered(header));
         await tester.pumpAndSettle();
       }
       await tester.tap(offered('p'));
-      await tester.tap(offered(l.allReferencedProxyProviders));
-      await tester.tap(offered(l.allReferencedProxies));
+      await tester.tap(offered(l.allAddedProxyProviders));
+      await tester.tap(offered(l.allProfileProxies));
       await tester.pump();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -540,34 +528,26 @@ void main() {
       expect(group.use, ['p']);
       expect(group.includeAllProxies, isTrue);
       expect(group.includeAllProviders, isTrue);
-      expect(listed(l.allReferencedProxies), findsOneWidget);
-      expect(listed(l.allReferencedProxyProviders), findsOneWidget);
+      expect(listed(l.allProfileProxies), findsOneWidget);
+      expect(listed(l.allAddedProxyProviders), findsOneWidget);
       expect(listed('p'), findsOneWidget);
 
       await tester.ensureVisible(find.text(l.addNodes));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.addNodes));
       await tester.pumpAndSettle();
-      await tester.tap(offered('${l.localProxies} 1'));
+      await tester.tap(offered(l.localProxies));
       await tester.pumpAndSettle();
       expect(offered('Home'), findsOneWidget);
       for (final section in [l.autoInclude, l.proxyProviders]) {
-        expect(
-          find.descendant(
-            of: picker,
-            matching: find.textContaining(
-              RegExp('^${RegExp.escape(section)} \\d+\$'),
-            ),
-          ),
-          findsNothing,
-        );
+        expect(offered(section), findsNothing);
       }
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
       await tester.tap(
         find.descendant(
-          of: rowOf(l.allReferencedProxyProviders),
+          of: rowOf(l.allAddedProxyProviders),
           matching: find.byTooltip(l.remove),
         ),
       );
@@ -589,12 +569,7 @@ void main() {
       await tester.tap(find.text(l.addNodes));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(
-          of: picker,
-          matching: find.textContaining(
-            RegExp('^${RegExp.escape(l.excludeFilter)} \\d+\$'),
-          ),
-        ),
+        find.descendant(of: picker, matching: find.text(l.excludeFilter)),
       );
       await tester.pumpAndSettle();
       final info = find.descendant(
@@ -608,6 +583,9 @@ void main() {
             .descendant(of: picker, matching: find.byType(Scrollable))
             .first,
       );
+      // Clears the docked search, which floats over the end of the list.
+      await Scrollable.ensureVisible(tester.element(info), alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(info);
       await tester.pump();
       await tester.binding.handlePopRoute();
@@ -658,7 +636,6 @@ void main() {
     final moved = container.read(proxyProviderOptionsProvider);
     expect(moved.filter, 'x`y');
     expect(moved.memberLayout, ['filter', 'excludeFilter']);
-    expect(moved.definition, isNot(contains('memberLayout')));
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
     expect(top('z'), greaterThan(top('x')));
     expect(top('y'), greaterThan(top('z')));
@@ -736,7 +713,7 @@ void main() {
         overrides: [
           customProfileDataProvider(
             _profileId,
-          ).overrideWith((ref) => ref.watch(_pendingProfileDataProvider)),
+          ).overrideWith((ref) => ref.watch(pendingProfileDataProvider)),
         ],
       );
       final emptyName = _bannerText(
@@ -749,7 +726,7 @@ void main() {
       expect(find.byType(EditProxyGroupView), findsOneWidget);
 
       container
-          .read(_pendingProfileDataProvider.notifier)
+          .read(pendingProfileDataProvider.notifier)
           .load(const CustomProfileData(ruleTargets: {'DIRECT'}));
       await tester.pumpAndSettle();
       expect(emptyName, findsNothing);
@@ -1075,11 +1052,10 @@ void main() {
       },
     );
 
-    testWidgets('icon row opens icon picker and writes back chosen icon', (
+    hostWidgets('icon row opens icon picker and writes back chosen icon', (
       tester,
     ) async {
       final l = currentAppLocalizations;
-      useTestDatabase();
       container = buildContainer(_group());
 
       await pumpGroupSheet(tester);

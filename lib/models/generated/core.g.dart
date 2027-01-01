@@ -6,22 +6,6 @@ part of '../core.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_CoreOptions _$CoreOptionsFromJson(Map<String, dynamic> json) => _CoreOptions(
-  testUrl: json['testUrl'] as String,
-  skipCertVerify: json['skipCertVerify'] as bool? ?? false,
-  delayTestTimeout:
-      (json['delayTestTimeout'] as num?)?.toInt() ?? defaultDelayTestTimeout,
-  mitmCapture: json['mitmCapture'] as bool? ?? false,
-);
-
-Map<String, dynamic> _$CoreOptionsToJson(_CoreOptions instance) =>
-    <String, dynamic>{
-      'testUrl': instance.testUrl,
-      'skipCertVerify': instance.skipCertVerify,
-      'delayTestTimeout': instance.delayTestTimeout,
-      'mitmCapture': instance.mitmCapture,
-    };
-
 _MitmCertificate _$MitmCertificateFromJson(Map<String, dynamic> json) =>
     _MitmCertificate(
       pem: json['pem'] as String,
@@ -487,13 +471,64 @@ Map<String, dynamic> _$MitmBodyToJson(_MitmBody instance) => <String, dynamic>{
   'encoding': instance.encoding,
 };
 
+TunnelNetwork _$TunnelNetworkFromJson(Map<String, dynamic> json) =>
+    TunnelNetwork(
+      addresses: (json['addresses'] as List<dynamic>)
+          .map((e) => e as String)
+          .toList(),
+      dns: (json['dns'] as List<dynamic>).map((e) => e as String).toList(),
+      routes: (json['routes'] as List<dynamic>)
+          .map((e) => e as String)
+          .toList(),
+      mtu: (json['mtu'] as num).toInt(),
+      hijackedDns: (json['hijackedDns'] as List<dynamic>)
+          .map((e) => e as String)
+          .toList(),
+      congestionController: json['congestionController'] as String,
+      refuseIpv6: json['refuseIpv6'] as bool?,
+      $type: json['refused'] as String?,
+    );
+
+Map<String, dynamic> _$TunnelNetworkToJson(TunnelNetwork instance) =>
+    <String, dynamic>{
+      'addresses': instance.addresses,
+      'dns': instance.dns,
+      'routes': instance.routes,
+      'mtu': instance.mtu,
+      'hijackedDns': instance.hijackedDns,
+      'congestionController': instance.congestionController,
+      'refuseIpv6': ?instance.refuseIpv6,
+      'refused': instance.$type,
+    };
+
+TunnelAddressRefused _$TunnelAddressRefusedFromJson(
+  Map<String, dynamic> json,
+) => TunnelAddressRefused(
+  address: json['address'] as String,
+  $type: json['refused'] as String?,
+);
+
+Map<String, dynamic> _$TunnelAddressRefusedToJson(
+  TunnelAddressRefused instance,
+) => <String, dynamic>{'address': instance.address, 'refused': instance.$type};
+
+TunnelRoutesRefused _$TunnelRoutesRefusedFromJson(Map<String, dynamic> json) =>
+    TunnelRoutesRefused(
+      limit: (json['limit'] as num).toInt(),
+      count: (json['count'] as num).toInt(),
+      $type: json['refused'] as String?,
+    );
+
+Map<String, dynamic> _$TunnelRoutesRefusedToJson(
+  TunnelRoutesRefused instance,
+) => <String, dynamic>{
+  'limit': instance.limit,
+  'count': instance.count,
+  'refused': instance.$type,
+};
+
 _VpnOptions _$VpnOptionsFromJson(Map<String, dynamic> json) => _VpnOptions(
   enable: json['enable'] as bool,
-  port: (json['port'] as num).toInt(),
-  ipv6: json['ipv6'] as bool,
-  dnsHijacking: json['dnsHijacking'] as bool,
-  inet4Address: json['inet4Address'] as String? ?? '',
-  inet6Address: json['inet6Address'] as String? ?? '',
   accessControlProps: AccessControlProps.fromJson(
     json['accessControlProps'] as Map<String, dynamic>,
   ),
@@ -502,156 +537,15 @@ _VpnOptions _$VpnOptionsFromJson(Map<String, dynamic> json) => _VpnOptions(
   bypassDomain: (json['bypassDomain'] as List<dynamic>)
       .map((e) => e as String)
       .toList(),
-  routeAddress:
-      (json['routes'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      const [],
-  mtu: (json['mtu'] as num?)?.toInt() ?? 0,
-  congestionController: json['congestionController'] as String? ?? '',
+  tunnel: VpnTunnel.fromJson(json['tunnel'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$VpnOptionsToJson(_VpnOptions instance) =>
     <String, dynamic>{
       'enable': instance.enable,
-      'port': instance.port,
-      'ipv6': instance.ipv6,
-      'dnsHijacking': instance.dnsHijacking,
-      'inet4Address': instance.inet4Address,
-      'inet6Address': instance.inet6Address,
       'accessControlProps': instance.accessControlProps,
       'allowBypass': instance.allowBypass,
       'systemProxy': instance.systemProxy,
       'bypassDomain': instance.bypassDomain,
-      'routes': instance.routeAddress,
-      'mtu': instance.mtu,
-      'congestionController': instance.congestionController,
-    };
-
-_Delay _$DelayFromJson(Map<String, dynamic> json) => _Delay(
-  name: json['name'] as String,
-  url: json['url'] as String,
-  value: (json['value'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$DelayToJson(_Delay instance) => <String, dynamic>{
-  'name': instance.name,
-  'url': instance.url,
-  'value': instance.value,
-};
-
-_OutboundIpParams _$OutboundIpParamsFromJson(Map<String, dynamic> json) =>
-    _OutboundIpParams(
-      reuse: json['reuse'] as String?,
-      proxyName: json['proxy-name'] as String? ?? '',
-      urls:
-          (json['urls'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-          const [],
-      timeout: (json['timeout'] as num).toInt(),
-    );
-
-Map<String, dynamic> _$OutboundIpParamsToJson(_OutboundIpParams instance) =>
-    <String, dynamic>{
-      'reuse': instance.reuse,
-      'proxy-name': instance.proxyName,
-      'urls': instance.urls,
-      'timeout': instance.timeout,
-    };
-
-_OutboundIpResult _$OutboundIpResultFromJson(Map<String, dynamic> json) =>
-    _OutboundIpResult(
-      url: json['url'] as String? ?? '',
-      body: json['body'] as String? ?? '',
-      delay: (json['delay'] as num?)?.toInt() ?? 0,
-      chains:
-          (json['chains'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          const [],
-      error: json['error'] as String?,
-      route: json['route'] as String?,
-      reused: json['reused'] as bool? ?? false,
-      coreEpoch: (json['core-epoch'] as num?)?.toInt() ?? 0,
-      routeVersion: (json['route-version'] as num?)?.toInt() ?? 0,
-    );
-
-Map<String, dynamic> _$OutboundIpResultToJson(_OutboundIpResult instance) =>
-    <String, dynamic>{
-      'url': instance.url,
-      'body': instance.body,
-      'delay': instance.delay,
-      'chains': instance.chains,
-      'error': instance.error,
-      'route': instance.route,
-      'reused': instance.reused,
-      'core-epoch': instance.coreEpoch,
-      'route-version': instance.routeVersion,
-    };
-
-_ServiceCheckParams _$ServiceCheckParamsFromJson(Map<String, dynamic> json) =>
-    _ServiceCheckParams(
-      proxyName: json['proxy-name'] as String? ?? '',
-      names:
-          (json['names'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-          const [],
-      timeout: (json['timeout'] as num).toInt(),
-    );
-
-Map<String, dynamic> _$ServiceCheckParamsToJson(_ServiceCheckParams instance) =>
-    <String, dynamic>{
-      'proxy-name': instance.proxyName,
-      'names': instance.names,
-      'timeout': instance.timeout,
-    };
-
-_ServiceCheckItem _$ServiceCheckItemFromJson(Map<String, dynamic> json) =>
-    _ServiceCheckItem(
-      name: json['name'] as String? ?? '',
-      status: json['status'] as String? ?? '',
-      region: json['region'] as String? ?? '',
-      ip: json['ip'] as String? ?? '',
-      delay: (json['delay'] as num?)?.toInt() ?? 0,
-      chains:
-          (json['chains'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          const [],
-      checkedAt: (json['checked-at'] as num?)?.toInt() ?? 0,
-      coreEpoch: (json['core-epoch'] as num?)?.toInt() ?? 0,
-      routeVersion: (json['route-version'] as num?)?.toInt() ?? 0,
-    );
-
-Map<String, dynamic> _$ServiceCheckItemToJson(_ServiceCheckItem instance) =>
-    <String, dynamic>{
-      'name': instance.name,
-      'status': instance.status,
-      'region': instance.region,
-      'ip': instance.ip,
-      'delay': instance.delay,
-      'chains': instance.chains,
-      'checked-at': instance.checkedAt,
-      'core-epoch': instance.coreEpoch,
-      'route-version': instance.routeVersion,
-    };
-
-_ExternalProvider _$ExternalProviderFromJson(Map<String, dynamic> json) =>
-    _ExternalProvider(
-      name: json['name'] as String,
-      type: json['type'] as String,
-      path: json['path'] as String?,
-      count: (json['count'] as num).toInt(),
-      subscriptionInfo: subscriptionInfoFormCore(
-        json['subscription-info'] as Map<String, Object?>?,
-      ),
-      vehicleType: json['vehicle-type'] as String,
-      updateAt: DateTime.parse(json['update-at'] as String),
-    );
-
-Map<String, dynamic> _$ExternalProviderToJson(_ExternalProvider instance) =>
-    <String, dynamic>{
-      'name': instance.name,
-      'type': instance.type,
-      'path': instance.path,
-      'count': instance.count,
-      'subscription-info': instance.subscriptionInfo,
-      'vehicle-type': instance.vehicleType,
-      'update-at': instance.updateAt.toIso8601String(),
+      'tunnel': instance.tunnel,
     };

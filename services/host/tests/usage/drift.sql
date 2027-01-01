@@ -1,0 +1,13 @@
+PRAGMA user_version = 1;
+CREATE TABLE "usage_hours" ("day" INTEGER NOT NULL, "hour" INTEGER NOT NULL, "direct" INTEGER NOT NULL CHECK ("direct" IN (0, 1)), "up" INTEGER NOT NULL, "down" INTEGER NOT NULL, PRIMARY KEY ("day", "hour", "direct"));
+CREATE TABLE "usage_records" ("day" INTEGER NOT NULL, "app" TEXT NOT NULL, "domain" TEXT NOT NULL, "host" TEXT NOT NULL, "node" TEXT NOT NULL, "direct" INTEGER NOT NULL CHECK ("direct" IN (0, 1)), "up" INTEGER NOT NULL, "down" INTEGER NOT NULL, PRIMARY KEY ("day", "app", "domain", "host", "node", "direct"));
+CREATE TABLE "usage_marks" ("name" TEXT NOT NULL, "value" INTEGER NOT NULL, PRIMARY KEY ("name"));
+INSERT INTO usage_hours VALUES (20260301, 23, 0, 10, 20);
+INSERT INTO usage_hours VALUES (20260301, 23, 1, 1, 2);
+INSERT INTO usage_hours VALUES (20260302, 0, 0, 8, 10);
+INSERT INTO usage_records VALUES (20260301, 'browser', 'example.com', 'a.example.com', 'HK', 0, 10, 20);
+INSERT INTO usage_records VALUES (20260301, 'concord', 'dns.example', 'dns.example', 'DIRECT', 1, 1, 2);
+INSERT INTO usage_records VALUES (20260302, 'mail', 'example.org', 'mail.example.org', 'JP', 0, 3, 4);
+INSERT INTO usage_records VALUES (20260302, '', '', '', 'HK', 0, 5, 6);
+INSERT INTO usage_marks VALUES ('batch', 7);
+INSERT INTO usage_marks VALUES ('openDay', 20260302);

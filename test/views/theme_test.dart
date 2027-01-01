@@ -11,7 +11,7 @@ import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/font_family.dart';
 import 'package:fl_clash/views/theme.dart';
-import 'package:fl_clash/views/theme_preview.dart';
+import 'package:fl_clash/views/theme_choice.dart';
 import 'package:fl_clash/views/theme_text_scale.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/rendering.dart';
@@ -89,7 +89,7 @@ void main() {
     ) async {
       container
           .read(themeSettingProvider.notifier)
-          .update((_) => defaultThemeProps);
+          .update((_) => const ThemeProps(primaryColor: defaultPrimaryColor));
       await pumpThemeView(tester);
 
       expect(readTheme().primaryColor, defaultPrimaryColor);
@@ -448,7 +448,7 @@ void main() {
       expect(readTheme().fontFamily, isNull);
     });
 
-    testWidgets('opens the sheet immediately and reveals the font list with '
+    testWidgets('opens the sheet with the font list and gives the names '
         'their own fonts once it has stopped', (tester) async {
       var reads = 0;
       systemFontFamiliesReader = () async {
@@ -465,12 +465,10 @@ void main() {
         isRouteMoving(tester.element(find.byType(FontFamilyView))),
         isTrue,
       );
-      expect(fontsIllustration, findsOneWidget);
-      expect(inPage('Arrival Sans'), findsNothing);
-
-      await pumpSettled(tester);
       expect(fontsIllustration, findsNothing);
       expect(inPage('Arrival Sans'), findsOneWidget);
+      expect(previewFamilyOf(tester, 'Arrival Sans'), isNot('Arrival Sans'));
+      await pumpSettled(tester);
       expect(previewFamilyOf(tester, 'Arrival Sans'), 'Arrival Sans');
     });
 
@@ -526,7 +524,8 @@ void main() {
 
       await tester.tap(onCard('Aa'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      expect(fontsIllustration, findsNothing);
+      await tester.pump(arrivalHoldLimit);
       expect(fontsIllustration, findsOneWidget);
       expect(inPage('Default'), findsNothing);
 

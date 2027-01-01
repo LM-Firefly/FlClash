@@ -1,0 +1,11 @@
+{
+  "name": "system",
+  "version": "1.0.0",
+  "description": "What FlClash asks of HarmonyOS while the app is open",
+  "main": "index.ets",
+  "author": "",
+  "license": "GPL-3.0",
+  "dependencies": {
+    "@ohos/flutter_ohos": "file:./har/flutter.har"
+  }
+}

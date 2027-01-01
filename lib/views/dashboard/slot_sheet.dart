@@ -12,9 +12,12 @@ import 'layout.dart';
 import 'style.dart';
 import 'widget_registry.dart';
 import 'widgets/card.dart';
+import 'widgets/widgets.dart';
 
 const _sheetInset = 16.0;
 const _pairColumnMin = 240.0;
+
+typedef _Candidate = ({String label, Widget card, VoidCallback onChosen});
 
 /// Offers the cards no cell of the four column grid shows, drawn as the grid
 /// would draw them, to take the place of the card in [slot].
@@ -23,41 +26,104 @@ Future<void> showDashboardSlotSheet(
   required int slot,
 }) => showDashboardEditorSheet(context, DashboardSlotSheet(slot: slot));
 
+/// The same for the switches of the control row.
+Future<void> showDashboardSwitchSheet(
+  BuildContext context, {
+  required int slot,
+}) => showDashboardEditorSheet(context, DashboardSwitchSheet(slot: slot));
+
 class DashboardSlotSheet extends ConsumerWidget {
   const DashboardSlotSheet({super.key, required this.slot});
 
   final int slot;
-
-  void _replace(BuildContext context, WidgetRef ref, DashboardWidget card) {
-    ref
-        .read(appSettingProvider.notifier)
-        .update(
-          (state) => state.copyWith(
-            dashboardSlots: [...state.dashboardSlots]..[slot] = card,
-          ),
-        );
-    Navigator.of(context).pop();
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final slots = ref.watch(
       appSettingProvider.select((state) => state.dashboardSlots),
     );
-    final candidates = [
-      for (final card in dashboardSlotWidgets)
-        if (!slots.contains(card)) card,
-    ];
-    final height = DashboardRowHeights.of(context).middle;
     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
+    return _ReplaceSheet(
+      replaced: slots[slot].label(context),
+      height: DashboardRowHeights.of(context).middle,
+      gap: gap,
+      candidates: [
+        for (final card in dashboardSlotWidgets)
+          if (!slots.contains(card))
+            (
+              label: card.label(context),
+              card: card.gridCard(gap: gap),
+              onChosen: () => ref
+                  .read(appSettingProvider.notifier)
+                  .update(
+                    (state) => state.copyWith(
+                      dashboardSlots: [...state.dashboardSlots]..[slot] = card,
+                    ),
+                  ),
+            ),
+      ],
+    );
+  }
+}
+
+class DashboardSwitchSheet extends ConsumerWidget {
+  const DashboardSwitchSheet({super.key, required this.slot});
+
+  final int slot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final switches = ref.watch(
+      appSettingProvider.select((state) => state.dashboardSwitches),
+    );
+    final others = [
+      for (final kind in DashboardSwitchKind.cells)
+        if (!switches.contains(kind)) kind,
+    ];
+    return _ReplaceSheet(
+      replaced: switches[slot].label(context),
+      height: DashboardRowHeights.of(context).control,
+      gap: cardSpacingOf(context, ref.watch(viewModeProvider)),
+      candidates: [
+        for (final kind in others)
+          (
+            label: kind.label(context),
+            card: DashboardSwitchTile(kind, siblings: others),
+            onChosen: () => ref
+                .read(appSettingProvider.notifier)
+                .update(
+                  (state) => state.copyWith(
+                    dashboardSwitches: [...state.dashboardSwitches]
+                      ..[slot] = kind,
+                  ),
+                ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ReplaceSheet extends StatelessWidget {
+  const _ReplaceSheet({
+    required this.replaced,
+    required this.height,
+    required this.gap,
+    required this.candidates,
+  });
+
+  final String replaced;
+  final double height;
+  final double gap;
+  final List<_Candidate> candidates;
+
+  @override
+  Widget build(BuildContext context) {
     final shape = AppShape.all(
       dashboardCardRadius(DashboardDensityScope.of(context)),
     );
     return Scaffold(
       backgroundColor: DashboardColors.of(context).page,
-      title: context.appLocalizations.dashboardReplaceCard(
-        slots[slot].label(context),
-      ),
+      title: context.appLocalizations.dashboardReplaceCard(replaced),
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           _sheetInset,
@@ -73,7 +139,7 @@ class DashboardSlotSheet extends ConsumerWidget {
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (final card in candidates)
+                for (final (:label, :card, :onChosen) in candidates)
                   SizedBox(
                     width: cell,
                     height: height,
@@ -81,19 +147,20 @@ class DashboardSlotSheet extends ConsumerWidget {
                       fit: StackFit.expand,
                       children: [
                         ExcludeSemantics(
-                          child: AbsorbPointer(
-                            child: RepaintBoundary(
-                              child: card.gridCard(gap: gap),
-                            ),
+                          child: ExcludeFocus(
+                            child: RepaintBoundary(child: card),
                           ),
                         ),
                         PressSurface(
                           fill: Colors.transparent,
                           shape: shape,
-                          onPressed: () => _replace(context, ref, card),
+                          onPressed: () {
+                            onChosen();
+                            Navigator.of(context).pop();
+                          },
                           childFills: true,
                           child: Semantics(
-                            label: card.label(context),
+                            label: label,
                             child: const SizedBox.expand(),
                           ),
                         ),

@@ -1,21 +1,18 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/ip_quality.dart';
-import 'package:fl_clash/core/service_probe.dart'
-    show directOutbound, routedOutbound;
-import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/core/service_probe.dart' show routedOutbound;
 import 'package:fl_clash/features/features.dart';
-import 'package:fl_clash/features/ip_quality/labels.dart';
+import 'package:fl_clash/host/ip_quality.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/providers/routed_probe.dart';
+import 'package:fl_clash/features/ip_quality/labels.dart';
+import 'package:fl_clash/host/probes.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
-import 'package:fl_clash/views/dashboard/widgets/exit_flag_globe.dart';
+import 'package:fl_clash/views/dashboard/widgets/exit_flag_petals.dart';
 import 'package:fl_clash/views/dashboard/widgets/status_card.dart';
 import 'package:fl_clash/views/dashboard/widgets/su_access_glow.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -27,46 +24,51 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
-import 'package:vector_graphics/vector_graphics_compat.dart'
-    show RenderingStrategy;
 
-import '../../helpers/core_mocks.dart';
+import '../../helpers/answered_probes.dart';
 import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
 import 'package:prism_ui/prism_ui.dart';
 import '../../helpers/host_scaffold.dart';
+import '../../helpers/shown_quality.dart';
+import '../../helpers/shown_run.dart';
 
 const _ip = '203.0.113.9';
+const _nextIp = '203.0.113.10';
 
 const _profile = Profile(id: 1, autoUpdateDuration: Duration.zero);
 
-const _clean = IpSourceReport(
-  source: IpQualitySource.ipLocate,
-  vpn: false,
-  proxy: false,
-  tor: false,
-  abuser: false,
-);
+IpSourceReport _report({bool proxy = false, bool tor = false}) =>
+    IpSourceReport(
+      source: IpQualitySource.ipLocate,
+      vpn: false,
+      proxy: proxy,
+      tor: tor,
+      abuser: false,
+    );
 
-const _residential = IpQuality(
+IpQuality _quality({
+  IpType type = IpType.residential,
+  List<IpSourceReport>? reports,
+  String? organization = 'Example Broadband',
+}) => IpQuality(
   ip: _ip,
-  type: IpType.residential,
-  reports: [_clean],
-  organization: 'Example Broadband',
+  type: type,
+  reports: reports ?? [_report()],
+  organization: organization,
   asn: 64500,
 );
+
+final _residential = _quality();
 
 class _RecordingSetupAction extends SetupAction {
   final requests = <bool>[];
 
   @override
-  Future<bool> setRunning(bool running, {bool initialize = false}) {
+  Future<void> setRunning(bool running) async {
     requests.add(running);
-    ref.read(runTimeProvider.notifier).value = running ? 1 : null;
-    return Future.value(true);
+    ref.container.showRunTime(running ? 1 : null);
   }
 }
 
@@ -98,18 +100,12 @@ class _SphereFlags extends CachingAssetBundle {
 }
 
 class _Ips extends OutboundIpProbe {
-  _Ips([
-    this._entry = const ProbeEntry(
-      phase: ProbePhase.fresh,
-      value: IpInfo(ip: _ip, countryCode: 'GB'),
-    ),
-  ]);
+  _Ips([ExitEntry? entry]) : _entry = entry ?? foundExit(_ip, 'GB');
 
-  final ProbeEntry<IpInfo> _entry;
+  final ExitEntry _entry;
 
   @override
-  RoutedProbeState<String, IpInfo> build() =>
-      RoutedProbeState({routedOutbound: _entry});
+  Map<String, ExitEntry> build() => {routedOutbound: _entry};
 
   @override
   void watch(String target) {}
@@ -117,59 +113,24 @@ class _Ips extends OutboundIpProbe {
   @override
   void unwatch(String target) {}
 
-  void search() => state = const RoutedProbeState({
-    routedOutbound: ProbeEntry(phase: ProbePhase.probing),
-  });
+  var asked = 0;
 
-  void recheck() => state = const RoutedProbeState({
-    routedOutbound: ProbeEntry(
-      phase: ProbePhase.probing,
-      value: IpInfo(ip: _ip, countryCode: 'GB'),
-    ),
-  });
+  @override
+  void refresh(Iterable<String> targets) => asked++;
 
-  void moveTo(String countryCode) => state = RoutedProbeState({
-    routedOutbound: ProbeEntry(
-      phase: ProbePhase.fresh,
-      value: IpInfo(ip: _ip, countryCode: countryCode),
+  void search() =>
+      state = const {routedOutbound: ExitEntry(state: ProbeState.asking)};
+
+  void recheck() => state = const {
+    routedOutbound: ExitEntry(
+      state: ProbeState.asking,
+      found: IpInfo(ip: _ip, countryCode: 'GB'),
     ),
-  });
+  };
+
+  void moveTo(String countryCode, {String ip = _ip}) =>
+      state = {routedOutbound: foundExit(ip, countryCode)};
 }
-
-OutboundIp _address({int coreEpoch = 1}) => OutboundIp(
-  url: 'https://www.cloudflare.com/cdn-cgi/trace',
-  body: 'ip=$_ip\nloc=GB\n',
-  delay: 0,
-  chains: const [],
-  stamp: RouteStampDto(epoch: coreEpoch, version: 1),
-);
-
-const _timedOut = OutboundIp(
-  url: '',
-  body: '',
-  delay: 0,
-  chains: [],
-  error: 'timeout',
-  stamp: RouteStampDto(epoch: 1, version: 1),
-);
-
-When<Future<OutboundIp>> _whenProbed(MockCoreApi api) => when(
-  () => api.outboundIp(
-    any(),
-    any(),
-    timeout: any(named: 'timeout'),
-    guard: any(named: 'guard'),
-  ),
-);
-
-void _verifyProbed(MockCoreApi api, {required int times}) => verify(
-  () => api.outboundIp(
-    any(),
-    any(),
-    timeout: any(named: 'timeout'),
-    guard: any(named: 'guard'),
-  ),
-).called(times);
 
 Widget _card({
   DashboardDensity density = DashboardDensity.standard,
@@ -190,7 +151,7 @@ Widget _card({
 );
 
 Widget _app(
-  Future<IpQuality> Function(Ref ref, String ip) quality, {
+  ShownQuality Function() quality, {
   DashboardDensity density = DashboardDensity.standard,
   bool root = false,
   String countryCode = 'GB',
@@ -204,43 +165,35 @@ Widget _app(
       suspendProvider.overrideWithValue(false),
       rootAccessProvider.overrideWith((_) async => root),
       outboundIpProbeProvider.overrideWithBuild(
-        (_, _) => RoutedProbeState({
-          routedOutbound: ProbeEntry(
-            phase: ProbePhase.fresh,
-            value: IpInfo(ip: _ip, countryCode: countryCode),
-          ),
-        }),
+        (_, _) => {routedOutbound: foundExit(_ip, countryCode)},
       ),
-      ipQualityProvider.overrideWith(quality),
+      ipQualityProvider.overrideWith2((_) => quality()),
     ],
     child: _card(density: density, width: width),
   );
 }
 
-Widget _probingApp(
-  CoreController core, {
-  Future<IpQuality> Function(Ref ref, String ip)? quality,
-}) {
-  return TestApp(
-    locale: const Locale('en'),
-    overrides: [
-      profilesProvider.overrideWithValue(const [_profile]),
-      routeTrackerProvider.overrideWithBuild(
-        (ref, _) => RouteState(
-          coreEpoch: 1,
-          routeVersion: 1,
-          hostEpoch: 1,
-          proxied: ref.watch(isStartProvider),
-          synced: true,
-          live: true,
-        ),
-      ),
-      coreHandlerProvider.overrideWithValue(core),
-      ipQualityProvider.overrideWith(quality ?? (_, _) async => _residential),
-    ],
-    child: _card(),
-  );
-}
+ShownQuality Function() _shown(IpQuality quality) =>
+    () => ShownQuality(foundQuality(quality));
+
+ShownQuality Function() _failed([
+  void Function()? onRefresh,
+  List<IpQualityFailure> failures = const [],
+]) =>
+    () => ShownQuality(
+      IpQualityCheck(state: IpQualityCheckStateFailed(failures: failures)),
+      onRefresh: onRefresh,
+    );
+
+Widget _exitApp(_Ips ips, ShownQuality Function() quality) => TestApp(
+  locale: const Locale('en'),
+  overrides: [
+    profilesProvider.overrideWithValue(const [_profile]),
+    outboundIpProbeProvider.overrideWith(() => ips),
+    ipQualityProvider.overrideWith2((_) => quality()),
+  ],
+  child: _card(),
+);
 
 void _useTallView(WidgetTester tester) {
   tester.view.physicalSize = const Size(1000, 1600);
@@ -254,46 +207,55 @@ Finder _badge() => find.descendant(
   matching: find.byWidgetPredicate((widget) => widget is PressRegion),
 );
 
-Finder _flag(String code) => find.byWidgetPredicate(
-  (widget) => widget is SvgPicture && widget.semanticsLabel == code,
+Finder _flag(String code) => find.descendant(
+  of: _badge(),
+  matching: find.byWidgetPredicate(
+    (widget) => widget is Semantics && widget.properties.label == code,
+  ),
 );
 
-Finder _flags() =>
-    find.descendant(of: _badge(), matching: find.byType(SvgPicture));
-
-double _flagOpacity(WidgetTester tester, String code) => tester
-    .widget<FadeTransition>(
-      find
-          .ancestor(of: _flag(code), matching: find.byType(FadeTransition))
-          .first,
-    )
-    .opacity
-    .value;
-
-Finder _globe() => find.byWidgetPredicate(
-  (widget) => widget is CustomPaint && widget.painter is FlagGlobePainter,
+Finder _disc() => find.byWidgetPredicate(
+  (widget) => widget is CustomPaint && widget.painter is FlagPetalsPainter,
 );
 
-double _turned(WidgetTester tester) =>
-    (tester.widget<CustomPaint>(_globe()).painter! as FlagGlobePainter)
-        .progress
-        .value;
+FlagPetalsPainter _painter(WidgetTester tester) =>
+    tester.widget<CustomPaint>(_disc()).painter! as FlagPetalsPainter;
+
+/// The flag it turns from and the one it turns to, the same while it is still.
+(String, String) _faces(WidgetTester tester) {
+  final painter = _painter(tester);
+  return (painter.from.code, painter.to.code);
+}
+
+/// Pumps between the engine's replies until [done], or only a few times when
+/// nothing is to come.
+Future<void> _load(WidgetTester tester, [bool Function()? done]) async {
+  await tester.pump();
+  for (
+    var i = 0;
+    i < (done == null ? 10 : 500) && !(done?.call() ?? false);
+    i++
+  ) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 2)),
+    );
+    await tester.pump();
+  }
+  expect(done?.call() ?? true, isTrue);
+}
+
+Future<void> _loadFlag(WidgetTester tester, String code) => _load(
+  tester,
+  () => _disc().evaluate().isNotEmpty && _faces(tester) == (code, code),
+);
+
+double _turned(WidgetTester tester) => _painter(tester).progress.value;
 
 Finder _checkingRing() =>
     find.descendant(of: _badge(), matching: find.byType(ActivityIndicator));
 
 Finder _badgeSkeleton() =>
     find.descendant(of: _badge(), matching: find.byType(SkeletonPill));
-
-Finder _markShadow() => find.descendant(
-  of: _badge(),
-  matching: find.byWidgetPredicate(
-    (widget) => switch (widget) {
-      DecoratedBox(decoration: ShapeDecoration(shadows: _?)) => true,
-      _ => false,
-    },
-  ),
-);
 
 double _rootGlow(WidgetTester tester) {
   final paint = tester.widget<CustomPaint>(
@@ -322,8 +284,6 @@ DashboardChip _chip(WidgetTester tester, String label) =>
     );
 
 void main() {
-  setUpAll(() => registerFallbackValue(const OutboundIpParams(timeout: 0)));
-
   group('su access glow', () {
     Widget glow({required bool granted}) => TestApp(
       locale: const Locale('en'),
@@ -369,7 +329,7 @@ void main() {
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(_app((_, _) async => _residential, root: true));
+      await tester.pumpWidget(_app(_shown(_residential), root: true));
       await tester.pump(commonDuration);
 
       expect(suAccessGlowShown, isFalse);
@@ -383,14 +343,11 @@ void main() {
     testWidgets('shows with its country, type, quality and organization', (
       tester,
     ) async {
-      await tester.pumpWidget(_app((_, _) async => _residential));
+      await tester.pumpWidget(_app(_shown(_residential)));
       await tester.pump();
 
       expect(find.text(_ip), findsOneWidget);
-      expect(
-        tester.widget<SvgPicture>(_flag('GB')).renderingStrategy,
-        RenderingStrategy.raster,
-      );
+      expect(_flag('GB'), findsOneWidget);
       expect(_chip(tester, 'Home').tone, DashboardChipTone.idle);
       expect(find.bySemanticsLabel(RegExp('Residential')), findsOneWidget);
       expect(_chip(tester, 'Good').tone, DashboardChipTone.ok);
@@ -405,7 +362,7 @@ void main() {
     });
 
     testWidgets('a little wider than its card shrinks to fit', (tester) async {
-      await tester.pumpWidget(_app((_, _) async => _residential));
+      await tester.pumpWidget(_app(_shown(_residential)));
       await tester.pump();
 
       expect(tester.widget<Text>(find.text(_ip)).overflow, isNull);
@@ -418,15 +375,12 @@ void main() {
     for (final (quality, label, tone) in [
       (_residential, 'Good', DashboardChipTone.ok),
       (
-        _residential.copyWith(
-          type: IpType.hosting,
-          reports: [_clean.copyWith(proxy: true)],
-        ),
+        _quality(type: IpType.hosting, reports: [_report(proxy: true)]),
         'Normal',
         DashboardChipTone.warn,
       ),
       (
-        _residential.copyWith(reports: [_clean.copyWith(tor: true)]),
+        _quality(reports: [_report(tor: true)]),
         'Risky',
         DashboardChipTone.error,
       ),
@@ -434,7 +388,7 @@ void main() {
       testWidgets('fills its chip for $label as the details do', (
         tester,
       ) async {
-        await tester.pumpWidget(_app((_, _) async => quality));
+        await tester.pumpWidget(_app(_shown(quality)));
         await tester.pump();
 
         expect(_chip(tester, label).tone, tone);
@@ -457,8 +411,10 @@ void main() {
     ) async {
       await tester.pumpWidget(
         _app(
-          (_, _) async => _residential.copyWith(
-            reports: const [IpSourceReport(source: IpQualitySource.ipLocate)],
+          _shown(
+            _quality(
+              reports: const [IpSourceReport(source: IpQualitySource.ipLocate)],
+            ),
           ),
         ),
       );
@@ -475,9 +431,7 @@ void main() {
         tester,
       ) async {
         await tester.pumpWidget(
-          _app(
-            (_, _) async => _residential.copyWith(organization: organization),
-          ),
+          _app(_shown(_quality(organization: organization))),
         );
         await tester.pump();
 
@@ -489,9 +443,7 @@ void main() {
       testWidgets('keeps both chips on one line in a $width dp card', (
         tester,
       ) async {
-        await tester.pumpWidget(
-          _app((_, _) async => _residential, width: width),
-        );
+        await tester.pumpWidget(_app(_shown(_residential), width: width));
         await tester.pump();
 
         Finder chip(String label) => find.ancestor(
@@ -519,14 +471,11 @@ void main() {
       _useTallView(tester);
       await tester.pumpWidget(
         _app(
-          (_, _) async => _residential.copyWith(
-            type: IpType.mobile,
-            reports: [_clean.copyWith(tor: true)],
-          ),
+          _shown(_quality(type: IpType.mobile, reports: [_report(tor: true)])),
           locale: const Locale('ru'),
         ),
       );
-      await tester.pump();
+      await _loadFlag(tester, 'gb');
 
       expect(_chip(tester, 'Моб.').tone, DashboardChipTone.idle);
       expect(_chip(tester, 'Риск').tone, DashboardChipTone.error);
@@ -548,7 +497,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         _app(
-          (_, _) async => _residential.copyWith(type: IpType.hosting),
+          _shown(_quality(type: IpType.hosting)),
           locale: const Locale('fr'),
         ),
       );
@@ -565,9 +514,7 @@ void main() {
     testWidgets('says its type is unknown when no type was found', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        _app((_, _) async => throw const IpQualityLookupException([])),
-      );
+      await tester.pumpWidget(_app(_failed()));
       await tester.pump();
 
       expect(_flag('GB'), findsOneWidget);
@@ -581,7 +528,7 @@ void main() {
     testWidgets('holds the place of its quality while it loads', (
       tester,
     ) async {
-      final quality = Completer<IpQuality>();
+      late ShownQuality quality;
       await tester.pumpWidget(
         TestApp(
           locale: const Locale('en'),
@@ -589,12 +536,14 @@ void main() {
             profilesProvider.overrideWithValue(const [_profile]),
             suspendProvider.overrideWithValue(false),
             outboundIpProbeProvider.overrideWith(_Ips.new),
-            ipQualityProvider.overrideWith((_, _) => quality.future),
+            ipQualityProvider.overrideWith2(
+              (_) => quality = ShownQuality(loadingQuality),
+            ),
           ],
           child: _card(),
         ),
       );
-      await tester.pump();
+      await _loadFlag(tester, 'gb');
 
       expect(find.byType(SkeletonPill), findsNWidgets(3));
       expect(
@@ -611,7 +560,7 @@ void main() {
         greaterThan(flagSize.width),
       );
 
-      quality.complete(_residential);
+      quality.show(foundQuality(_residential));
       await tester.pumpAndSettle();
 
       expect(find.byType(SkeletonPill), findsNothing);
@@ -625,49 +574,36 @@ void main() {
     });
 
     testWidgets('checks a failed quality again from its flag', (tester) async {
-      final mocks = coreMocks();
-      _whenProbed(mocks.api).thenAnswer((_) async => _address());
+      final ips = _Ips();
       var calls = 0;
-      await tester.pumpWidget(
-        _probingApp(
-          mocks.controller,
-          quality: (_, _) async {
-            calls++;
-            throw const IpQualityLookupException([]);
-          },
-        ),
-      );
-      await tester.pump();
+      await tester.pumpWidget(_exitApp(ips, _failed(() => calls++)));
+      await _loadFlag(tester, 'gb');
       await tester.pump(commonDuration);
       expect(find.text('Unknown type'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Retry'));
       await tester.pumpAndSettle();
 
-      expect(calls, 2);
-      _verifyProbed(mocks.api, times: 2);
+      expect(calls, 1);
+      expect(ips.asked, 1);
     });
 
     testWidgets('keeps the skeleton until its flag is drawn', (tester) async {
       final flags = _HeldFlags();
       await tester.pumpWidget(
-        DefaultAssetBundle(
-          bundle: flags,
-          child: _app((_, _) async => _residential),
-        ),
+        DefaultAssetBundle(bundle: flags, child: _app(_shown(_residential))),
       );
       await tester.pump();
 
       expect(_badgeSkeleton(), findsOneWidget);
       final held = tester.getSize(_badgeSkeleton());
-      expect(_markShadow(), findsNothing);
+      expect(_disc(), findsNothing);
 
       flags.release.complete();
-      await tester.runAsync(() => Future<void>.delayed(commonDuration));
-      await tester.pump();
+      await _loadFlag(tester, 'gb');
 
       expect(_badgeSkeleton(), findsNothing);
-      expect(tester.getSize(_markShadow()), held);
+      expect(tester.getSize(_disc()), held);
     });
 
     testWidgets('has a flag asset for the country, or a globe', (tester) async {
@@ -679,23 +615,28 @@ void main() {
         }
       });
 
-      await tester.pumpWidget(
-        _app((_, _) async => _residential, countryCode: 'T1'),
+      await tester.pumpWidget(_app(_shown(_residential), countryCode: 'T1'));
+      await _load(
+        tester,
+        () => find.byGlyph(AppGlyphs.proxies).evaluate().isNotEmpty,
       );
-      await tester.runAsync(() => Future<void>.delayed(commonDuration));
-      await tester.pump();
 
       expect(find.byGlyph(AppGlyphs.proxies), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    Widget movableApp([_Ips Function() ips = _Ips.new]) => TestApp(
+    Widget movableApp([
+      _Ips Function() ips = _Ips.new,
+      IpQuality Function(String ip)? quality,
+    ]) => TestApp(
       locale: const Locale('en'),
       overrides: [
         profilesProvider.overrideWithValue(const [_profile]),
         suspendProvider.overrideWithValue(false),
         outboundIpProbeProvider.overrideWith(ips),
-        ipQualityProvider.overrideWith((_, _) async => _residential),
+        ipQualityProvider.overrideWith2(
+          (ip) => _shown(quality?.call(ip) ?? _residential)(),
+        ),
       ],
       child: _card(),
     );
@@ -706,33 +647,73 @@ void main() {
             ).read(outboundIpProbeProvider.notifier)
             as _Ips;
 
-    Future<void> load(WidgetTester tester) async {
+    testWidgets('keeps the focus on its address as that changes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(movableApp());
+      await _loadFlag(tester, 'gb');
+      final focus = Focus.of(tester.element(find.text(_ip)))..requestFocus();
+      ipsOf(tester).moveTo('GB', ip: _nextIp);
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(find.text(_nextIp))), focus);
+      expect(focus.hasPrimaryFocus, isTrue);
+      ipsOf(tester).search();
       await tester.pump();
-      await tester.runAsync(() => Future<void>.delayed(commonDuration));
+      await tester.pump(commonDuration);
+      expect(focus.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('tells a screen reader only the current exit midway', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final hosting = _quality(
+        type: IpType.hosting,
+        reports: [_report(tor: true)],
+        organization: 'Next Hosting',
+      );
+      await tester.pumpWidget(
+        movableApp(_Ips.new, (ip) => ip == _nextIp ? hosting : _residential),
+      );
+      await _loadFlag(tester, 'gb');
+      void expectTold(List<String> texts, Matcher matcher) {
+        for (final text in texts) {
+          expect(find.bySemanticsLabel(RegExp(text)), matcher);
+        }
+      }
+
+      const before = [_ip, 'Residential', 'Quality Good', 'Example Broadband'];
+      const after = [_nextIp, 'Data center', 'Quality Risky', 'Next Hosting'];
+      expectTold(before, findsOneWidget);
+      ipsOf(tester).moveTo('GB', ip: _nextIp);
       await tester.pump();
-    }
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(_ip), findsOneWidget);
+      expectTold(before, findsNothing);
+      expectTold(after, findsOneWidget);
+      semantics.dispose();
+    });
 
     testWidgets('fades the ring of a check in and out around a still flag', (
       tester,
     ) async {
       await tester.pumpWidget(movableApp());
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
       expect(_checkingRing(), findsNothing);
 
       var flagPaints = 0;
       debugProfilePaintsEnabled = true;
       debugOnProfilePaint = (object) {
-        if ('${object.runtimeType}' == 'RenderVectorGraphic') {
+        if (object is RenderCustomPaint &&
+            object.painter is FlagPetalsPainter) {
           flagPaints++;
         }
       };
       try {
         ipsOf(tester).recheck();
         await tester.pump();
-        expect(flagPaints, isPositive);
         await tester.pump(const Duration(milliseconds: 50));
-        flagPaints = 0;
         await tester.pump(const Duration(milliseconds: 100));
         expect(_ringOpacity(tester), inExclusiveRange(0, 1));
         expect(flagPaints, 0);
@@ -754,7 +735,7 @@ void main() {
 
     testWidgets('takes a ring back from where it got to', (tester) async {
       await tester.pumpWidget(movableApp());
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       ipsOf(tester).recheck();
@@ -777,7 +758,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        movableApp(() => _Ips(const ProbeEntry(phase: ProbePhase.probing))),
+        movableApp(() => _Ips(const ExitEntry(state: ProbeState.asking))),
       );
       await tester.pump();
 
@@ -785,181 +766,108 @@ void main() {
         find.descendant(of: _badge(), matching: find.byType(SkeletonPill)),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: _badge(), matching: find.byType(SvgPicture)),
-        findsNothing,
-      );
+      expect(_disc(), findsNothing);
     });
 
     testWidgets('keeps its flag while the next exit is looked up', (
       tester,
     ) async {
       await tester.pumpWidget(movableApp());
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       ipsOf(tester).search();
       await tester.pump();
       await tester.pump(commonDuration);
 
-      expect(_flagOpacity(tester, 'GB'), 1);
+      expect(_faces(tester), ('gb', 'gb'));
       expect(_badgeSkeleton(), findsNothing);
       expect(_checkingRing(), findsOneWidget);
     });
 
     testWidgets('keeps its flag still for the same country', (tester) async {
       await tester.pumpWidget(movableApp());
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
-      ipsOf(tester).moveTo('GB');
-      await load(tester);
-      await tester.pump(commonDuration ~/ 6);
-
-      expect(_flags(), findsOneWidget);
-      expect(_flagOpacity(tester, 'GB'), 1);
-    });
-
-    testWidgets('keeps its flag still for its country in another case', (
-      tester,
-    ) async {
-      await tester.pumpWidget(movableApp());
-      await load(tester);
-      await tester.pumpAndSettle();
-
-      ipsOf(tester).moveTo('gb');
-      await load(tester);
-
-      expect(_flags(), findsOneWidget);
-      expect(_flagOpacity(tester, 'GB'), 1);
-    });
-
-    Future<void> awaitGlobe(WidgetTester tester) async {
-      for (var i = 0; i < 100 && _globe().evaluate().isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump();
+      for (final code in ['GB', 'gb']) {
+        ipsOf(tester).moveTo(code, ip: _nextIp);
+        await _load(tester);
+        expect(_faces(tester), ('gb', 'gb'));
       }
-      expect(_globe(), findsOneWidget);
-    }
+    });
 
-    const midway = Duration(milliseconds: 400);
+    Future<void> awaitOpening(WidgetTester tester) => _load(tester, () {
+      final (from, to) = _faces(tester);
+      return from != to;
+    });
 
-    testWidgets('turns to a drawn flag of another country on a sphere', (
+    const midway = Duration(milliseconds: 200);
+
+    testWidgets('opens a drawn flag of another country in petals', (
       tester,
     ) async {
       final flags = _HeldFlags()..release.complete();
       await tester.pumpWidget(
         DefaultAssetBundle(bundle: flags, child: movableApp()),
       );
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       final next = flags.release = Completer<void>();
       ipsOf(tester).moveTo('KR');
-      await load(tester);
+      await _load(tester);
       await tester.pump(commonDuration);
-      expect(_globe(), findsNothing);
-      expect(_flagOpacity(tester, 'GB'), 1);
-      expect(_flagOpacity(tester, 'KR'), lessThan(0.01));
+      expect(_faces(tester), ('gb', 'gb'));
 
       next.complete();
-      await awaitGlobe(tester);
-      expect(_flagOpacity(tester, 'GB'), 0);
-      expect(_flagOpacity(tester, 'KR'), 0);
-
-      await tester.pump();
-      await tester.pump(midway);
-      expect(_turned(tester), inExclusiveRange(0, 1));
+      await awaitOpening(tester);
+      expect(_faces(tester), ('gb', 'kr'));
 
       await tester.pumpAndSettle();
-      expect(_globe(), findsNothing);
-      expect(_flags(), findsOneWidget);
-      expect(_flagOpacity(tester, 'KR'), 1);
+      expect(_faces(tester), ('kr', 'kr'));
     });
 
-    testWidgets('draws its sphere still for a frame before it turns', (
+    testWidgets('opens one flag fully before it starts the next', (
       tester,
     ) async {
       await tester.pumpWidget(movableApp());
-      await load(tester);
-      await tester.pumpAndSettle();
-
-      ipsOf(tester).moveTo('NL');
-      await awaitGlobe(tester);
-      expect(_turned(tester), 0);
-      await tester.pump(midway);
-      expect(_turned(tester), 0);
-      await tester.pump(midway);
-      expect(_turned(tester), inExclusiveRange(0, 1));
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('paints nothing but its sphere while it turns', (tester) async {
-      await tester.pumpWidget(movableApp());
-      await load(tester);
-      await tester.pumpAndSettle();
-
-      ipsOf(tester).moveTo('ES');
-      await awaitGlobe(tester);
-      await tester.pump();
-      await tester.pump(midway);
-      await tester.pump(const Duration(milliseconds: 100));
-
-      final painted = <String>[];
-      debugProfilePaintsEnabled = true;
-      debugOnProfilePaint = (object) => painted.add('${object.runtimeType}');
-      try {
-        await tester.pump(const Duration(milliseconds: 16));
-      } finally {
-        debugProfilePaintsEnabled = false;
-        debugOnProfilePaint = null;
-      }
-      expect(painted, ['RenderCustomPaint']);
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('finishes a turn before it starts the next', (tester) async {
-      await tester.pumpWidget(movableApp());
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       ipsOf(tester).moveTo('DE');
-      await awaitGlobe(tester);
+      await awaitOpening(tester);
       await tester.pump();
       await tester.pump(midway);
       final reached = _turned(tester);
       expect(reached, inExclusiveRange(0, 1));
 
       ipsOf(tester).moveTo('FR');
-      await tester.pump();
+      await _load(tester);
       expect(_turned(tester), reached);
-      expect(_flag('FR'), findsNothing);
+      expect(_faces(tester), ('gb', 'de'));
 
-      await tester.pump(GlobeMotion.duration);
-      await awaitGlobe(tester);
-      expect(_turned(tester), 0);
-      expect(_flag('DE'), findsOneWidget);
-      expect(_flag('FR'), findsOneWidget);
+      await tester.pump(flagRevealDuration);
+      await awaitOpening(tester);
+      expect(_faces(tester), ('de', 'fr'));
 
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(_globe(), findsNothing);
-      expect(_flags(), findsOneWidget);
-      expect(_flagOpacity(tester, 'FR'), 1);
+      expect(_faces(tester), ('fr', 'fr'));
     });
 
-    testWidgets('lands a turn once animations are turned off', (tester) async {
+    testWidgets('lands its flag once animations are turned off', (
+      tester,
+    ) async {
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       await tester.pumpWidget(movableApp());
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       ipsOf(tester).moveTo('IT');
-      await awaitGlobe(tester);
+      await awaitOpening(tester);
       await tester.pump();
       await tester.pump(midway);
 
@@ -967,96 +875,95 @@ void main() {
           const FakeAccessibilityFeatures(disableAnimations: true);
       await tester.pump();
 
-      expect(_globe(), findsNothing);
-      expect(_flags(), findsOneWidget);
-      expect(_flagOpacity(tester, 'IT'), 1);
+      expect(_faces(tester), ('it', 'it'));
     });
 
-    testWidgets('cuts to another country when its sphere cannot load', (
-      tester,
-    ) async {
+    testWidgets('shows a globe for a flag that cannot load', (tester) async {
       final flags = _SphereFlags()..missing = 'pt';
       await tester.pumpWidget(
         DefaultAssetBundle(bundle: flags, child: movableApp()),
       );
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       ipsOf(tester).moveTo('PT');
-      for (var i = 0; i < 10 && _flag('GB').evaluate().isNotEmpty; i++) {
-        await load(tester);
-      }
+      await _load(tester, () => _disc().evaluate().isEmpty);
 
       expect(flags.loads, 2);
-      expect(_globe(), findsNothing);
-      expect(_flags(), findsOneWidget);
-      expect(_flagOpacity(tester, 'PT'), 1);
+      expect(find.byGlyph(AppGlyphs.proxies), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a sphere that cannot load releases the flag it had', (
-      tester,
-    ) async {
+    testWidgets('a flag holds just the texture it uploaded', (tester) async {
       final created = <ui.Image>[];
       final onCreate = ui.Image.onCreate;
       ui.Image.onCreate = created.add;
+      final FlagFace face;
       try {
-        final globe = await tester.runAsync(
-          () => FlagGlobe.load(
-            bundle: _SphereFlags()..missing = 'pt',
-            from: 'gb',
-            to: 'pt',
-            pixels: 8,
-          ),
-        );
-        expect(globe, isNull);
+        face = (await tester.runAsync(
+          () => FlagFace.load(bundle: _SphereFlags(), code: 'gb', pixels: 8),
+        ))!;
       } finally {
         ui.Image.onCreate = onCreate;
       }
-      expect(created, isNotEmpty);
-      expect(created.where((image) => !image.debugDisposed), isEmpty);
+      final held = created.where((image) => !image.debugDisposed);
+      expect(held.map((image) => (image.width, image.height)), [(16, 16)]);
+
+      face.dispose();
+      expect(held, isEmpty);
     });
 
-    testWidgets('a sphere holds just the two flags it uploaded', (
-      tester,
-    ) async {
-      final created = <ui.Image>[];
-      final onCreate = ui.Image.onCreate;
-      ui.Image.onCreate = created.add;
-      final FlagGlobe? globe;
-      try {
-        globe = await tester.runAsync<FlagGlobe?>(
-          () => FlagGlobe.load(
-            bundle: _SphereFlags(),
-            from: 'gb',
-            to: 'pt',
-            pixels: 8,
-          ),
+    testWidgets('leaves the rim of a still flag to its shader', (tester) async {
+      await tester.pumpWidget(movableApp());
+      await _loadFlag(tester, 'gb');
+
+      final size = tester.getSize(_disc());
+      expect(
+        tester.renderObject(_disc()),
+        paints..rect(rect: (Offset.zero & size).inflate(1)),
+      );
+    });
+
+    testWidgets('draws a round flag without its shader', (tester) async {
+      final pixels = await tester.runAsync(() async {
+        const side = 48;
+        final square = ui.PictureRecorder();
+        Canvas(square).drawPaint(Paint()..color = const Color(0xFFFF0000));
+        final face = FlagFace(
+          code: 'xx',
+          pixels: side,
+          image: await square.endRecording().toImage(side * 2, side * 2),
         );
-      } finally {
-        ui.Image.onCreate = onCreate;
-      }
-      final held = created.where((image) => !image.debugDisposed).toList();
-      expect(held.map((image) => (image.width, image.height)), [
-        (8, 8),
-        (8, 8),
-      ]);
-      expect(created.length, greaterThan(held.length));
+        final recorder = ui.PictureRecorder();
+        FlagPetalsPainter(
+          from: face,
+          to: face,
+          progress: kAlwaysDismissedAnimation,
+          color: const Color(0xFF0000FF),
+          shadows: const [],
+          devicePixelRatio: 1,
+        ).paint(Canvas(recorder), const Size.square(48));
+        final image = await recorder.endRecording().toImage(side, side);
+        final bytes = await image.toByteData();
+        image.dispose();
+        face.dispose();
+        return [
+          for (final (x, y) in [(24, 24), (1, 24), (2, 2)])
+            bytes!.getUint32((y * side + x) * 4),
+        ];
+      });
 
-      globe!.dispose();
-      expect(held.where((image) => !image.debugDisposed), isEmpty);
+      expect(pixels, [0xFF0000FF, 0xFF0000FF, 0]);
     });
 
-    testWidgets('uploads globe textures at twice the badge pixel size', (
-      tester,
-    ) async {
+    testWidgets('uploads a flag at twice the badge pixel size', (tester) async {
       tester.view.physicalSize = const Size(1600, 1200);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(movableApp());
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       final badgePx = (tester.getSize(_badge()).shortestSide * 2).ceil();
@@ -1066,22 +973,17 @@ void main() {
       ui.Image.onCreate = created.add;
       try {
         ipsOf(tester).moveTo('KR');
-        await awaitGlobe(tester);
+        await awaitOpening(tester);
       } finally {
         ui.Image.onCreate = onCreate;
       }
 
-      final globeTextures = created
-          .where(
-            (image) =>
-                !image.debugDisposed &&
-                (image.width != badgePx || image.height != badgePx),
-          )
-          .toList();
-      expect(globeTextures.map((image) => (image.width, image.height)), [
-        (expectedSide, expectedSide),
-        (expectedSide, expectedSide),
-      ]);
+      expect(
+        created
+            .where((image) => !image.debugDisposed)
+            .map((image) => (image.width, image.height)),
+        [(expectedSide, expectedSide)],
+      );
       await tester.pumpAndSettle();
     });
 
@@ -1092,28 +994,28 @@ void main() {
       await tester.pumpWidget(
         DefaultAssetBundle(bundle: flags, child: movableApp()),
       );
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       final held = flags.release = Completer<void>();
       ipsOf(tester).moveTo('KR');
-      await load(tester);
-      expect(flags.loads, 1);
+      await _load(tester);
+      expect(flags.loads, 2);
 
       ipsOf(tester).moveTo('');
       await tester.pump();
+      flags.release = Completer<void>()..complete();
       ipsOf(tester).moveTo('FR');
-      await load(tester);
-      await tester.pump();
+      await _loadFlag(tester, 'fr');
+      flags.release = held;
       ipsOf(tester).moveTo('KR');
-      await load(tester);
+      await _load(tester);
 
       held.complete();
-      await awaitGlobe(tester);
+      await awaitOpening(tester);
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(_flags(), findsOneWidget);
-      expect(_flagOpacity(tester, 'KR'), 1);
+      expect(_faces(tester), ('kr', 'kr'));
     });
 
     testWidgets('drops a turn still loading once the exit is looked up again', (
@@ -1123,24 +1025,30 @@ void main() {
       await tester.pumpWidget(
         DefaultAssetBundle(bundle: flags, child: movableApp()),
       );
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       final held = flags.release = Completer<void>();
       ipsOf(tester).moveTo('KR');
-      await load(tester);
-      expect(flags.loads, 1);
+      await _load(tester);
+      expect(flags.loads, 2);
 
       ipsOf(tester).search();
       await tester.pump();
-      held.complete();
-      for (var i = 0; i < 5; i++) {
-        await load(tester);
+      final created = <ui.Image>[];
+      final onCreate = ui.Image.onCreate;
+      ui.Image.onCreate = created.add;
+      try {
+        held.complete();
+        await _load(tester);
+      } finally {
+        ui.Image.onCreate = onCreate;
       }
 
-      expect(_globe(), findsNothing);
-      expect(_flags(), findsOneWidget);
-      expect(_flagOpacity(tester, 'GB'), 1);
+      expect(created, isNotEmpty);
+      expect(created.where((image) => !image.debugDisposed), isEmpty);
+
+      expect(_faces(tester), ('gb', 'gb'));
     });
 
     testWidgets('cuts to another country without animations', (tester) async {
@@ -1153,17 +1061,15 @@ void main() {
       await tester.pumpWidget(
         DefaultAssetBundle(bundle: flags, child: movableApp()),
       );
-      await load(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pump();
 
       ipsOf(tester).moveTo('SE');
-      await load(tester);
+      await _loadFlag(tester, 'se');
       await tester.pump();
       await tester.pump();
 
-      expect(flags.loads, 0);
-      expect(_flags(), findsOneWidget);
-      expect(_flagOpacity(tester, 'SE'), 1);
+      expect(_faces(tester), ('se', 'se'));
     });
 
     testWidgets('shows a globe without a country code', (tester) async {
@@ -1174,17 +1080,15 @@ void main() {
       await tester.pump();
 
       expect(find.byGlyph(AppGlyphs.proxies), findsOneWidget);
-      expect(
-        find.descendant(of: _badge(), matching: find.byType(SvgPicture)),
-        findsNothing,
-      );
+      expect(_disc(), findsNothing);
     });
 
     testWidgets('checks an address without a country around its globe', (
       tester,
     ) async {
-      final quality = Completer<IpQuality>();
-      await tester.pumpWidget(_app((_, _) => quality.future, countryCode: ''));
+      await tester.pumpWidget(
+        _app(() => ShownQuality(loadingQuality), countryCode: ''),
+      );
       await tester.pump();
 
       expect(_badgeSkeleton(), findsNothing);
@@ -1197,22 +1101,19 @@ void main() {
       // A flag no other test mounts, so none has left it loading in the cache.
       await tester.pump();
       ipsOf(tester).moveTo('JP');
-      await load(tester);
-      expect(
-        find.descendant(of: _flag('JP'), matching: find.byType(FittedBox)),
-        findsOneWidget,
-      );
+      await _loadFlag(tester, 'jp');
+      expect(_faces(tester), ('jp', 'jp'));
       await tester.pumpAndSettle();
 
       ipsOf(tester).moveTo('T1');
-      await load(tester);
+      await _load(tester, () => _disc().evaluate().isEmpty);
 
       expect(find.byGlyph(AppGlyphs.proxies), findsOneWidget);
     });
 
     testWidgets('fits a phone', (tester) async {
       await tester.pumpWidget(
-        _app((_, _) async => _residential, density: DashboardDensity.mobile),
+        _app(_shown(_residential), density: DashboardDensity.mobile),
       );
       await tester.pump();
 
@@ -1225,8 +1126,8 @@ void main() {
       tester,
     ) async {
       _useTallView(tester);
-      await tester.pumpWidget(_app((_, _) async => _residential));
-      await tester.pump();
+      await tester.pumpWidget(_app(_shown(_residential)));
+      await _loadFlag(tester, 'gb');
 
       await tester.tap(find.text('Example Broadband'));
       await tester.pumpAndSettle();
@@ -1257,21 +1158,20 @@ void main() {
       _useTallView(tester);
       var calls = 0;
       await tester.pumpWidget(
-        _app((_, _) async {
-          calls++;
-          throw const IpQualityLookupException([
-            (
+        _app(
+          _failed(() => calls++, const [
+            IpQualityFailure(
               source: IpQualitySource.identMe,
               status: IpQualitySourceStatus.ipMismatch,
             ),
-            (
+            IpQualityFailure(
               source: IpQualitySource.ipLocate,
               status: IpQualitySourceStatus.rateLimited,
             ),
-          ]);
-        }),
+          ]),
+        ),
       );
-      await tester.pump();
+      await _loadFlag(tester, 'gb');
 
       await tester.tap(find.byTooltip('Outbound IP details'));
       await tester.pumpAndSettle();
@@ -1283,13 +1183,13 @@ void main() {
       await tester.tap(find.byTooltip('Check again'));
       await tester.pumpAndSettle();
 
-      expect(calls, 2);
+      expect(calls, 1);
     });
 
     testWidgets('is masked everywhere once hidden', (tester) async {
       _useTallView(tester);
-      await tester.pumpWidget(_app((_, _) async => _residential));
-      await tester.pump();
+      await tester.pumpWidget(_app(_shown(_residential)));
+      await _loadFlag(tester, 'gb');
 
       await tester.tap(find.byTooltip('Outbound IP details'));
       await tester.pumpAndSettle();
@@ -1310,104 +1210,18 @@ void main() {
       expect(container.read(appSettingProvider).hideIp, isTrue);
     });
 
-    ProviderContainer containerOf(WidgetTester tester) =>
-        ProviderScope.containerOf(tester.element(find.byType(StatusCard)));
-
-    void start(WidgetTester tester) {
-      containerOf(tester).read(runTimeProvider.notifier).value = 1;
-    }
-
-    ProbePhase phaseOf(WidgetTester tester) => containerOf(
-      tester,
-    ).read(outboundIpProbeProvider).entryOf(routedOutbound).phase;
-
-    Future<void> startProxy(WidgetTester tester) async {
-      start(tester);
-      await tester.pump();
-      await tester.pump(probeMoveSettleDuration);
-      await tester.pump();
-    }
-
-    testWidgets('that fails once keeps checking for a second answer', (
+    testWidgets('that failed is told, and can be looked up again', (
       tester,
     ) async {
-      final mocks = coreMocks();
-      var failing = true;
-      _whenProbed(mocks.api).thenAnswer((invocation) async {
-        final proxyName = invocation.positionalArguments.first as String;
-        if (proxyName != directOutbound && failing) {
-          throw TimeoutException('no answer');
-        }
-        return _address();
-      });
-      await tester.pumpWidget(_probingApp(mocks.controller));
-      await tester.pump();
-      await tester.pump(commonDuration);
-      expect(find.text(_ip), findsOneWidget);
-
-      await startProxy(tester);
-      expect(phaseOf(tester), ProbePhase.probing);
-      expect(find.text('Check failed'), findsNothing);
-      expect(find.byType(SkeletonText), findsNWidgets(2));
-
-      failing = false;
-      await tester.pump(probeConfirmDelay);
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 700));
-      expect(find.text(_ip), findsOneWidget);
-      expect(find.byType(SkeletonText), findsNothing);
-    });
-
-    testWidgets('that fails twice is shown, then asked again behind it', (
-      tester,
-    ) async {
-      final mocks = coreMocks();
-      final asked = <String>[];
-      const failing = true;
-      _whenProbed(mocks.api).thenAnswer((invocation) async {
-        final proxyName = invocation.positionalArguments.first as String;
-        asked.add(proxyName);
-        if (proxyName != directOutbound && failing) {
-          throw TimeoutException('no answer');
-        }
-        return _address();
-      });
-      await tester.pumpWidget(_probingApp(mocks.controller));
-      await tester.pump();
-      await tester.pump(commonDuration);
-
-      await startProxy(tester);
-      await tester.pump(probeConfirmDelay);
+      final ips = _Ips(const ExitEntry(state: ProbeState.failed));
+      await tester.pumpWidget(_exitApp(ips, _shown(_residential)));
       await tester.pumpAndSettle();
       expect(find.text('Check failed'), findsOneWidget);
       expect(find.text('Tap the icon to retry'), findsOneWidget);
-      expect(asked, [directOutbound, routedOutbound, routedOutbound]);
 
       await tester.tap(find.byTooltip('Retry'));
       await tester.pump();
-      expect(asked, hasLength(4));
-      await tester.pumpAndSettle();
-      expect(find.text('Check failed'), findsOneWidget);
-
-      await tester.pump(const Duration(minutes: 1));
-      expect(asked, hasLength(4));
-    });
-
-    testWidgets('that timed out is shown without a second attempt', (
-      tester,
-    ) async {
-      final mocks = coreMocks();
-      _whenProbed(mocks.api).thenAnswer((invocation) async {
-        final proxyName = invocation.positionalArguments.first as String;
-        return proxyName == directOutbound ? _address() : _timedOut;
-      });
-      await tester.pumpWidget(_probingApp(mocks.controller));
-      await tester.pump();
-      await tester.pump(commonDuration);
-
-      await startProxy(tester);
-      await tester.pump(commonDuration);
-      expect(find.text('Check failed'), findsOneWidget);
+      expect(ips.asked, 1);
     });
   });
 
@@ -1422,7 +1236,7 @@ void main() {
         initProvider.overrideWithBuild((_, _) => true),
         profilesProvider.overrideWithValue(profiles),
         outboundIpProbeProvider.overrideWith(_Ips.new),
-        ipQualityProvider.overrideWith((_, _) async => _residential),
+        ipQualityProvider.overrideWith2((_) => _shown(_residential)()),
         setupActionProvider.overrideWith(_RecordingSetupAction.new),
         suspendProvider.overrideWithValue(suspended),
       ],
@@ -1460,8 +1274,7 @@ void main() {
       tester,
     ) async {
       container = containerWith();
-      container.read(runTimeProvider.notifier).value = 1;
-      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      container.showRunTime(1, core: CoreStatus.connected);
       await pumpCard(tester);
       final action =
           container.read(setupActionProvider.notifier) as _RecordingSetupAction;
@@ -1469,6 +1282,7 @@ void main() {
       await tester.tap(startButton());
       expect(action.requests, [false]);
       expect(container.read(isStartProvider), isFalse);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
       expect(find.byTooltip('Start'), findsOneWidget);
 
@@ -1479,11 +1293,11 @@ void main() {
       expect(find.byTooltip('Stop'), findsOneWidget);
     });
 
-    testWidgets('a suspended tunnel swaps in the Wi-Fi off glyph and says so', (
+    testWidgets('a paused run swaps in its own glyph and says so', (
       tester,
     ) async {
       container = containerWith(suspended: true);
-      container.read(runTimeProvider.notifier).value = 1;
+      container.showRunTime(1);
       await pumpCard(tester);
       await tester.pumpAndSettle();
 
@@ -1493,16 +1307,16 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(context.appLocalizations.suspended), findsOneWidget);
-      expect(find.byGlyph(AppGlyphs.wifiOff), findsOneWidget);
+      expect(find.byGlyph(AppGlyphs.onDemandPaused), findsOneWidget);
     });
 
     testWidgets('on glass stays a solid fill that adds no pane to capture', (
       tester,
     ) async {
       container = containerWith();
-      container.read(runTimeProvider.notifier).value = 1;
-      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      container.showRunTime(1, core: CoreStatus.connected);
       await pumpCard(tester, glass: true);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
       expect(find.byType(LiquidGlass), findsNothing);
 
@@ -1526,8 +1340,9 @@ void main() {
 
     testWidgets('swells under a press', (tester) async {
       container = containerWith();
-      container.read(runTimeProvider.notifier).value = 1;
+      container.showRunTime(1);
       await pumpCard(tester);
+      await _loadFlag(tester, 'gb');
       await tester.pumpAndSettle();
 
       final press = find.descendant(

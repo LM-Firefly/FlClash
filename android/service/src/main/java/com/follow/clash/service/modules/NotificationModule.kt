@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -41,15 +42,19 @@ private data class ExtendedNotificationParams(
     val speedText: String,
     val chipText: String,
     val liveUpdate: Boolean,
+    val isPaused: Boolean,
+    val resumeText: String?,
 )
 
 private fun NotificationParams.extended(traffic: Traffic, liveUpdate: Boolean) = ExtendedNotificationParams(
-    title,
-    stopText,
-    showStopAction,
-    traffic.speedText,
-    traffic.chipSpeedText,
-    liveUpdate,
+    title = pause?.title ?: title,
+    stopText = stopText,
+    showStopAction = showStopAction,
+    speedText = pause?.text ?: traffic.speedText,
+    chipText = traffic.chipSpeedText,
+    liveUpdate = liveUpdate,
+    isPaused = pause != null,
+    resumeText = pause?.resumeText,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,9 +81,9 @@ internal class NotificationModule(
             }.collectLatest { screenOn ->
                 if (!screenOn) return@collectLatest
                 val params = ServiceConfig.notificationParams
-                val speed = params.map { it.onlyStatisticsProxy }
+                val speed = params.map { current -> current.onlyStatisticsProxy.takeIf { current.pause == null } }
                     .distinctUntilChanged()
-                    .flatMapLatest(::speedTexts)
+                    .flatMapLatest { of -> of?.let(::speedTexts) ?: flowOf(idleTraffic) }
                 combine(speed, params, ServiceConfig.notificationLiveUpdate) { traffic, current, liveUpdate -> current.extended(traffic, liveUpdate) }
                 .distinctUntilChanged()
                 .collect(::update)
@@ -96,7 +101,6 @@ internal class NotificationModule(
             service,
             GlobalState.NOTIFICATION_CHANNEL,
         ).apply {
-            setSmallIcon(R.drawable.ic_service)
             setContentTitle("FlClash")
             setContentIntent(intent.toPendingIntent)
             setPriority(NotificationCompat.PRIORITY_LOW)
@@ -110,11 +114,13 @@ internal class NotificationModule(
         }
     }
 
+    private val resumeIntent by lazy { QuickAction.RESUME.quickIntent.toPendingIntent }
     private val stopIntent by lazy { QuickAction.STOP.quickIntent.toPendingIntent }
 
     private fun update(params: ExtendedNotificationParams) {
         service.startForeground(
             with(notificationBuilder) {
+                setSmallIcon(if (params.isPaused) R.drawable.ic_paused else R.drawable.ic_service)
                 setContentTitle(params.title)
                 setContentText(params.speedText)
                 setStyle(NotificationCompat.BigTextStyle().bigText(params.speedText))
@@ -123,6 +129,7 @@ internal class NotificationModule(
                     setShortCriticalText(params.chipText)
                 }
                 clearActions()
+                params.resumeText?.let { addAction(0, it, resumeIntent) }
                 if (params.showStopAction) {
                     addAction(0, params.stopText, stopIntent)
                 }
@@ -131,12 +138,7 @@ internal class NotificationModule(
         )
     }
 
-    @Suppress("DEPRECATION")
     override fun stop() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            service.stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            service.stopForeground(true)
-        }
+        service.stopForeground(STOP_FOREGROUND_REMOVE)
     }
 }

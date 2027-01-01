@@ -1,0 +1,33 @@
+{
+ "calls": [
+  {
+   "method": "dialers.set",
+   "params": {
+    "profile": 2,
+    "proxy": 51
+   }
+  },
+  {
+   "method": "dialers.set",
+   "params": {
+    "profile": 2,
+    "proxy": 52,
+    "target": "Media"
+   }
+  }
+ ],
+ "after": {
+  "proxy_dialers": [
+   {
+    "profile_id": 2,
+    "proxy_id": 52,
+    "target": "Media"
+   },
+   {
+    "profile_id": 3,
+    "proxy_id": 51,
+    "target": "Auto"
+   }
+  ]
+ }
+}

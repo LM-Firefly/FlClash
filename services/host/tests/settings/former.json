@@ -1,0 +1,1595 @@
+[
+ {
+  "name": "nothing",
+  "given": {},
+  "found": {}
+ },
+ {
+  "name": "null everywhere",
+  "given": {
+   "currentProfileId": null,
+   "hotKeyActions": null,
+   "appSettingProps": null,
+   "davProps": null,
+   "networkProps": null,
+   "vpnProps": null,
+   "themeProps": null,
+   "proxiesStyleProps": null,
+   "windowGeometry": null,
+   "patchClashConfig": null,
+   "excludeSSIDs": null,
+   "tailscale": null
+  },
+  "found": {}
+ },
+ {
+  "name": "words everywhere",
+  "given": {
+   "currentProfileId": "x",
+   "hotKeyActions": "x",
+   "appSettingProps": "x",
+   "davProps": "x",
+   "networkProps": "x",
+   "vpnProps": "x",
+   "themeProps": "x",
+   "proxiesStyleProps": "x",
+   "windowGeometry": "x",
+   "patchClashConfig": "x",
+   "excludeSSIDs": "x",
+   "tailscale": "x"
+  },
+  "found": {}
+ },
+ {
+  "name": "numbers with fractions",
+  "given": {
+   "currentProfileId": 7.9,
+   "windowGeometry": {
+    "width": 1000,
+    "height": 700.5,
+    "top": 1,
+    "scale": 2
+   },
+   "patchClashConfig": {
+    "keep-alive-idle": 16.7
+   }
+  },
+  "found": {
+   "/currentProfileId": 7,
+   "/windowGeometry/width": 1000.0,
+   "/windowGeometry/height": 700.5,
+   "/windowGeometry/top": 1.0,
+   "/windowGeometry/scale": 2.0,
+   "/patchClashConfig/keep-alive-idle": 16,
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "the id of a profile as text",
+  "given": {
+   "currentProfileId": "7"
+  },
+  "found": {}
+ },
+ {
+  "name": "slides between tabs",
+  "given": {
+   "appSettingProps": {
+    "isAnimateToPage": true
+   }
+  },
+  "found": {
+   "/appSettingProps/tabAnimation": "slide"
+  }
+ },
+ {
+  "name": "fades between tabs",
+  "given": {
+   "appSettingProps": {
+    "isAnimateToPage": false
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "the newer name of the tab animation wins",
+  "given": {
+   "appSettingProps": {
+    "isAnimateToPage": false,
+    "tabAnimation": "slide"
+   }
+  },
+  "found": {
+   "/appSettingProps/tabAnimation": "slide"
+  }
+ },
+ {
+  "name": "a tab animation of null still hides the older name",
+  "given": {
+   "appSettingProps": {
+    "isAnimateToPage": true,
+    "tabAnimation": null
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "a sidebar without labels",
+  "given": {
+   "appSettingProps": {
+    "showLabel": false
+   }
+  },
+  "found": {
+   "/appSettingProps/sidebarExpanded": false
+  }
+ },
+ {
+  "name": "the newer name of the sidebar wins",
+  "given": {
+   "appSettingProps": {
+    "showLabel": false,
+    "sidebarExpanded": true
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "an agent of the user's own",
+  "given": {
+   "appSettingProps": {
+    "customUserAgent": " own/1 "
+   }
+  },
+  "found": {
+   "/appSettingProps/userAgents": [
+    "clash-verge/v2.4.2",
+    "ClashforWindows/0.19.23",
+    "own/1"
+   ]
+  }
+ },
+ {
+  "name": "an agent that is listed anyway",
+  "given": {
+   "appSettingProps": {
+    "customUserAgent": "clash-verge/v2.4.2"
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "an empty agent",
+  "given": {
+   "appSettingProps": {
+    "customUserAgent": "  "
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "an agent that is no text",
+  "given": {
+   "appSettingProps": {
+    "customUserAgent": 7
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "the newer list of agents wins",
+  "given": {
+   "appSettingProps": {
+    "customUserAgent": "own/1",
+    "userAgents": []
+   }
+  },
+  "found": {
+   "/appSettingProps/userAgents": []
+  }
+ },
+ {
+  "name": "the first dashboard",
+  "given": {
+   "appSettingProps": {
+    "dashboardWidgets": [
+     "networkSpeed",
+     "systemProxyButton",
+     "tunButton",
+     "outboundModeV2",
+     "networkDetection",
+     "trafficUsage",
+     "intranetIp"
+    ]
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "a dashboard from before the outbound card",
+  "given": {
+   "appSettingProps": {
+    "dashboardWidgets": [
+     "requests",
+     "runTime",
+     "memoryInfo",
+     "connections"
+    ]
+   }
+  },
+  "found": {
+   "/appSettingProps/dashboardWidgets": [
+    "currentOutbound",
+    "connectionStats",
+    "memoryInfo"
+   ]
+  }
+ },
+ {
+  "name": "a dashboard with the outbound card and older names",
+  "given": {
+   "appSettingProps": {
+    "dashboardWidgets": [
+     "dnsQueries",
+     "currentOutbound",
+     "x",
+     7,
+     "trafficUsage",
+     "networkSpeed"
+    ]
+   }
+  },
+  "found": {
+   "/appSettingProps/dashboardWidgets": [
+    "connectionStats",
+    "currentOutbound",
+    "networkSpeed"
+   ]
+  }
+ },
+ {
+  "name": "a dashboard of cards that are gone",
+  "given": {
+   "appSettingProps": {
+    "dashboardWidgets": [
+     "runTime",
+     "overrideDnsButton"
+    ]
+   }
+  },
+  "found": {
+   "/appSettingProps/dashboardWidgets": [
+    "currentOutbound"
+   ]
+  }
+ },
+ {
+  "name": "a dashboard of unknown cards",
+  "given": {
+   "appSettingProps": {
+    "dashboardWidgets": [
+     "x",
+     7
+    ]
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "an empty dashboard",
+  "given": {
+   "appSettingProps": {
+    "dashboardWidgets": []
+   }
+  },
+  "found": {
+   "/appSettingProps/dashboardWidgets": [
+    "currentOutbound"
+   ]
+  }
+ },
+ {
+  "name": "dashboard slots",
+  "given": {
+   "appSettingProps": {
+    "dashboardSlots": [
+     "usageToday",
+     "x",
+     "usageToday",
+     "networkSpeed",
+     7
+    ]
+   }
+  },
+  "found": {
+   "/appSettingProps/dashboardSlots": [
+    "usageToday",
+    "intranetIp",
+    "profiles",
+    "serviceStatus"
+   ]
+  }
+ },
+ {
+  "name": "full dashboard slots",
+  "given": {
+   "appSettingProps": {
+    "dashboardSlots": [
+     "usageToday",
+     "memoryInfo",
+     "serviceStatus",
+     "profiles",
+     "intranetIp"
+    ]
+   }
+  },
+  "found": {
+   "/appSettingProps/dashboardSlots": [
+    "usageToday",
+    "memoryInfo",
+    "serviceStatus",
+    "profiles"
+   ]
+  }
+ },
+ {
+  "name": "damaged items of the app's lists",
+  "given": {
+   "appSettingProps": {
+    "locale": 7,
+    "filters": [
+     {
+      "label": "kept",
+      "regex": "x"
+     },
+     {
+      "label": "no pattern"
+     },
+     "x"
+    ],
+    "tableColumnWidths": {
+     "kept": {
+      "host": 120,
+      "rule": 80.5
+     },
+     "cut": {
+      "host": 120,
+      "rule": "x"
+     },
+     "gone": "x"
+    },
+    "serviceOrder": [
+     "a",
+     7,
+     "b"
+    ],
+    "requestsView": {
+     "segment": "dns",
+     "filters": {
+      "http": {
+       "status": "failed",
+       "order": "x",
+       "conditions": [
+        {
+         "field": "host",
+         "value": "example.com",
+         "excludes": true
+        },
+        {
+         "field": "host"
+        },
+        {
+         "field": "host",
+         "value": "x",
+         "match": "equals"
+        }
+       ],
+       "facets": [
+        {
+         "kind": "rule",
+         "value": "MATCH"
+        },
+        {
+         "kind": "x",
+         "value": "MATCH"
+        }
+       ]
+      },
+      "x": {}
+     }
+    }
+   }
+  },
+  "found": {
+   "/appSettingProps/filters": [
+    {
+     "label": "kept",
+     "regex": "x"
+    }
+   ],
+   "/appSettingProps/serviceOrder": [
+    "a",
+    "b"
+   ],
+   "/appSettingProps/tableColumnWidths": {
+    "kept": {
+     "host": 120.0,
+     "rule": 80.5
+    },
+    "cut": {
+     "host": 120.0
+    }
+   },
+   "/appSettingProps/requestsView/segment": "dns",
+   "/appSettingProps/requestsView/filters": {
+    "http": {
+     "status": "failed",
+     "order": "time",
+     "conditions": [
+      {
+       "field": "host",
+       "value": "example.com",
+       "excludes": true,
+       "match": "contains"
+      },
+      {
+       "field": "host",
+       "value": "x",
+       "excludes": false,
+       "match": "equals"
+      }
+     ],
+     "facets": [
+      {
+       "kind": "rule",
+       "value": "MATCH"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "hot keys",
+  "given": {
+   "hotKeyActions": [
+    {
+     "action": "view",
+     "key": 458778,
+     "modifiers": [
+      "control",
+      "alt",
+      "x"
+     ]
+    },
+    {
+     "action": "x"
+    },
+    {
+     "action": "mode"
+    },
+    {
+     "action": "start",
+     "modifiers": [
+      "shift",
+      "alt",
+      "shift"
+     ]
+    }
+   ]
+  },
+  "found": {
+   "/hotKeyActions": [
+    {
+     "action": "view",
+     "key": 458778,
+     "modifiers": [
+      "control",
+      "alt"
+     ]
+    },
+    {
+     "action": "mode",
+     "key": null,
+     "modifiers": []
+    },
+    {
+     "action": "start",
+     "key": null,
+     "modifiers": [
+      "shift",
+      "alt"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "every hot key",
+  "given": {
+   "hotKeyActions": [
+    {
+     "action": "start",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "view",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "mode",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "proxy",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "tun",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "ruleMode",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "globalMode",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "directMode",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "delayTest",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "updateProfiles",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "copyEnv",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "exit",
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    }
+   ]
+  },
+  "found": {
+   "/hotKeyActions": [
+    {
+     "action": "start",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "view",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "mode",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "proxy",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "tun",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "ruleMode",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "globalMode",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "directMode",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "delayTest",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "updateProfiles",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "copyEnv",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    },
+    {
+     "action": "exit",
+     "key": null,
+     "modifiers": [
+      "alt",
+      "capsLock",
+      "control",
+      "fn",
+      "meta",
+      "shift"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "one color",
+  "given": {
+   "themeProps": {
+    "schemeVariant": "monochrome"
+   }
+  },
+  "found": {
+   "/themeProps/primaryColor": null,
+   "/themeProps/colorStyle": "monochrome"
+  }
+ },
+ {
+  "name": "soft colors",
+  "given": {
+   "themeProps": {
+    "schemeVariant": "neutral"
+   }
+  },
+  "found": {
+   "/themeProps/primaryColor": null,
+   "/themeProps/colorStyle": "soft"
+  }
+ },
+ {
+  "name": "colors by default",
+  "given": {
+   "themeProps": {
+    "schemeVariant": "rainbow"
+   }
+  },
+  "found": {
+   "/themeProps/primaryColor": null
+  }
+ },
+ {
+  "name": "the newer name of the color style wins",
+  "given": {
+   "themeProps": {
+    "schemeVariant": "monochrome",
+    "colorStyle": "vivid"
+   }
+  },
+  "found": {
+   "/themeProps/primaryColor": null
+  }
+ },
+ {
+  "name": "glass on",
+  "given": {
+   "themeProps": {
+    "liquidGlass": true
+   }
+  },
+  "found": {
+   "/themeProps/primaryColor": null,
+   "/themeProps/liquidGlass": "standard"
+  }
+ },
+ {
+  "name": "glass off",
+  "given": {
+   "themeProps": {
+    "liquidGlass": false
+   }
+  },
+  "found": {
+   "/themeProps/primaryColor": null
+  }
+ },
+ {
+  "name": "an unknown glass and a font from the removed list",
+  "given": {
+   "themeProps": {
+    "liquidGlass": "x",
+    "fontFamily": "miSans"
+   }
+  },
+  "found": {
+   "/themeProps/primaryColor": null
+  }
+ },
+ {
+  "name": "damaged colors",
+  "given": {
+   "themeProps": {
+    "primaryColor": "x",
+    "primaryColors": [
+     4278190335,
+     "x",
+     4278255360
+    ],
+    "textScale": {
+     "enable": true,
+     "scale": "x"
+    }
+   }
+  },
+  "found": {
+   "/themeProps/primaryColor": null,
+   "/themeProps/primaryColors": [
+    4278190335,
+    4278255360
+   ],
+   "/themeProps/textScale/enable": true
+  }
+ },
+ {
+  "name": "proxy cards of the first names",
+  "given": {
+   "proxiesStyleProps": {
+    "iconStyle": "icon",
+    "cardType": "min"
+   }
+  },
+  "found": {
+   "/proxiesStyleProps/iconStyle": "plain",
+   "/proxiesStyleProps/cardType": "compact"
+  }
+ },
+ {
+  "name": "proxy cards of the second names",
+  "given": {
+   "proxiesStyleProps": {
+    "iconStyle": "none",
+    "cardType": "expand"
+   }
+  },
+  "found": {
+   "/proxiesStyleProps/iconStyle": "hidden",
+   "/proxiesStyleProps/cardType": "loose"
+  }
+ },
+ {
+  "name": "proxy cards of the third names",
+  "given": {
+   "proxiesStyleProps": {
+    "iconStyle": "standard",
+    "cardType": "shrink"
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "proxy cards of unknown names",
+  "given": {
+   "proxiesStyleProps": {
+    "iconStyle": 7,
+    "cardType": "x",
+    "layout": "x"
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "DNS overridden as a whole",
+  "given": {
+   "overrideDns": true,
+   "patchClashConfig": {
+    "dns": {
+     "enable": true,
+     "fake-ip-ttl": 5
+    }
+   }
+  },
+  "found": {
+   "/patchClashConfig/dns/enable": true,
+   "/patchClashConfig/dns/fake-ip-ttl": 5,
+   "/patchClashConfig/dns-override-keys": [
+    "listen",
+    "use-hosts",
+    "use-system-hosts",
+    "ipv6",
+    "respect-rules",
+    "prefer-h3",
+    "enhanced-mode",
+    "fake-ip-filter",
+    "default-nameserver",
+    "nameserver",
+    "fallback",
+    "proxy-server-nameserver"
+   ],
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "DNS kept from the profile",
+  "given": {
+   "overrideDns": false,
+   "patchClashConfig": {
+    "dns": {
+     "enable": true
+    }
+   }
+  },
+  "found": {
+   "/patchClashConfig/dns/enable": true,
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "DNS overridden before there was a switch",
+  "given": {
+   "patchClashConfig": {
+    "dns": {
+     "enable": true
+    }
+   }
+  },
+  "found": {
+   "/patchClashConfig/dns/enable": true,
+   "/patchClashConfig/dns-override-keys": [
+    "enable",
+    "listen",
+    "use-hosts",
+    "use-system-hosts",
+    "ipv6",
+    "respect-rules",
+    "prefer-h3",
+    "enhanced-mode",
+    "fake-ip-range",
+    "fake-ip-filter",
+    "default-nameserver",
+    "nameserver-policy",
+    "nameserver",
+    "fallback",
+    "proxy-server-nameserver",
+    "fallback-filter.geoip",
+    "fallback-filter.geoip-code",
+    "fallback-filter.geosite",
+    "fallback-filter.ipcidr",
+    "fallback-filter.domain"
+   ],
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "DNS without a section",
+  "given": {
+   "overrideDns": true
+  },
+  "found": {}
+ },
+ {
+  "name": "DNS keys are named already",
+  "given": {
+   "overrideDns": true,
+   "patchClashConfig": {
+    "dns": {},
+    "dns-override-keys": [
+     "ipv6",
+     "enable",
+     "x",
+     "listen"
+    ]
+   }
+  },
+  "found": {
+   "/patchClashConfig/dns-override-keys": [
+    "ipv6",
+    "listen"
+   ],
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "a TUN that held its own overrides",
+  "given": {
+   "patchClashConfig": {
+    "tun": {
+     "enable": true,
+     "mtu": 1400,
+     "congestion-controller": "bbr",
+     "strict-route": true,
+     "route-address": [
+      "10.0.0.0/8"
+     ],
+     "route-exclude-address": [
+      "192.0.2.0/24"
+     ]
+    }
+   }
+  },
+  "found": {
+   "/patchClashConfig/tun/enable": true,
+   "/patchClashConfig/tun/route-address": [
+    "10.0.0.0/8"
+   ],
+   "/patchClashConfig/tun/mtu": 1400,
+   "/patchClashConfig/tun/congestion-controller": "bbr",
+   "/patchClashConfig/tun/route-exclude-address": [
+    "192.0.2.0/24"
+   ],
+   "/patchClashConfig/tun-override/mtu": 1400,
+   "/patchClashConfig/tun-override/congestion-controller": "bbr",
+   "/patchClashConfig/tun-override/strict-route": true,
+   "/patchClashConfig/tun-override/route-address": [
+    "10.0.0.0/8"
+   ],
+   "/patchClashConfig/tun-override/route-exclude-address": [
+    "192.0.2.0/24"
+   ],
+   "/patchClashConfig/tun-override-keys": [
+    "mtu",
+    "congestion-controller",
+    "strict-route",
+    "route-address",
+    "route-exclude-address"
+   ],
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "a TUN of defaults",
+  "given": {
+   "patchClashConfig": {
+    "tun": {
+     "enable": true,
+     "mtu": 0,
+     "congestion-controller": "x"
+    }
+   }
+  },
+  "found": {
+   "/patchClashConfig/tun/enable": true,
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "a damaged TUN",
+  "given": {
+   "patchClashConfig": {
+    "tun": {
+     "enable": "x",
+     "mtu": 99999999,
+     "route-address": [
+      "10.0.0.0/8",
+      7
+     ],
+     "strict-route": "x"
+    }
+   }
+  },
+  "found": {
+   "/patchClashConfig/tun/route-address": [
+    "10.0.0.0/8"
+   ],
+   "/patchClashConfig/tun/mtu": 65535,
+   "/patchClashConfig/tun-override/mtu": 65535,
+   "/patchClashConfig/tun-override/route-address": [
+    "10.0.0.0/8"
+   ],
+   "/patchClashConfig/tun-override-keys": [
+    "mtu",
+    "route-address"
+   ],
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "TUN overrides are named already",
+  "given": {
+   "patchClashConfig": {
+    "tun": {
+     "mtu": 1400
+    },
+    "tun-override-keys": [
+     "strict-route"
+    ]
+   }
+  },
+  "found": {
+   "/patchClashConfig/tun/mtu": 1400,
+   "/patchClashConfig/tun-override-keys": [
+    "strict-route"
+   ],
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "a test address among the app's",
+  "given": {
+   "appSettingProps": {
+    "testUrl": "https://test.example"
+   }
+  },
+  "found": {
+   "/patchClashConfig/test-url": "https://test.example",
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6",
+    "test-url"
+   ]
+  }
+ },
+ {
+  "name": "the usual test address among the app's",
+  "given": {
+   "appSettingProps": {
+    "testUrl": "https://www.gstatic.com/generate_204"
+   }
+  },
+  "found": {
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "a test address in both places",
+  "given": {
+   "appSettingProps": {
+    "testUrl": "https://test.example"
+   },
+   "patchClashConfig": {
+    "test-url": "https://newer.example"
+   }
+  },
+  "found": {
+   "/patchClashConfig/test-url": "https://newer.example",
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6",
+    "test-url"
+   ]
+  }
+ },
+ {
+  "name": "general overrides are named already",
+  "given": {
+   "patchClashConfig": {
+    "test-url": "https://test.example",
+    "general-override-keys": [
+     "ipv6"
+    ]
+   }
+  },
+  "found": {
+   "/patchClashConfig/test-url": "https://test.example",
+   "/patchClashConfig/general-override-keys": [
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "private routes bypassed by the route mode",
+  "given": {
+   "networkProps": {
+    "routeMode": "bypassPrivate"
+   },
+   "patchClashConfig": {
+    "tun": {
+     "route-address": [
+      "1.0.0.0/8"
+     ]
+    }
+   }
+  },
+  "found": {
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "the route mode of a config",
+  "given": {
+   "networkProps": {
+    "routeMode": "config"
+   },
+   "patchClashConfig": {
+    "tun": {
+     "route-address": [
+      "1.0.0.0/8"
+     ]
+    }
+   }
+  },
+  "found": {
+   "/networkProps/bypassPrivateRoute": false,
+   "/patchClashConfig/tun/route-address": [
+    "1.0.0.0/8"
+   ],
+   "/patchClashConfig/tun-override/route-address": [
+    "1.0.0.0/8"
+   ],
+   "/patchClashConfig/tun-override-keys": [
+    "route-address"
+   ],
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "the newer name of the route mode wins",
+  "given": {
+   "networkProps": {
+    "routeMode": "config",
+    "bypassPrivateRoute": true
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "geo files by their former names",
+  "given": {
+   "patchClashConfig": {
+    "geox-url": {
+     "mmdb": "https://geo.example/mmdb",
+     "geoip": "https://geo.example/geoip",
+     "geo-site": "https://geo.example/site"
+    },
+    "external-controller": "127.0.0.1:9090",
+    "secret": "sample",
+    "find-process-mode": "off",
+    "interface-name-mode": "x"
+   }
+  },
+  "found": {
+   "/patchClashConfig/geox-url/mmdb": "https://geo.example/mmdb",
+   "/patchClashConfig/geox-url/geosite": "https://geo.example/site",
+   "/patchClashConfig/external-controller": "127.0.0.1:9090",
+   "/patchClashConfig/secret": "sample",
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "port 0",
+  "given": {
+   "patchClashConfig": {
+    "mixed-port": 0
+   }
+  },
+  "found": {
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "a port out of range",
+  "given": {
+   "patchClashConfig": {
+    "mixed-port": 70000
+   }
+  },
+  "found": {
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "a port as text",
+  "given": {
+   "patchClashConfig": {
+    "mixed-port": "7891"
+   }
+  },
+  "found": {
+   "/patchClashConfig/general-override-keys": [
+    "unified-delay",
+    "tcp-concurrent",
+    "ipv6"
+   ]
+  }
+ },
+ {
+  "name": "WebDAV with a plain password",
+  "given": {
+   "davProps": {
+    "uri": "https://dav.example",
+    "user": "someone",
+    "password": "sample"
+   }
+  },
+  "found": {
+   "/davProps": {
+    "uri": "https://dav.example",
+    "user": "someone",
+    "password": "sample",
+    "fileName": "backup.zip"
+   }
+  }
+ },
+ {
+  "name": "WebDAV with a hidden password",
+  "given": {
+   "davProps": {
+    "uri": "https://dav.example",
+    "user": "someone",
+    "password": "v1.AAECAwQFBgcICQoLDA0ODw==.7iKIaADU",
+    "fileName": "own.zip"
+   }
+  },
+  "found": {
+   "/davProps": {
+    "uri": "https://dav.example",
+    "user": "someone",
+    "password": "sample",
+    "fileName": "own.zip"
+   }
+  }
+ },
+ {
+  "name": "WebDAV with a damaged password",
+  "given": {
+   "davProps": {
+    "uri": "https://dav.example",
+    "user": "someone",
+    "password": "v1.AAAA.AAAA"
+   }
+  },
+  "found": {
+   "/davProps": {
+    "uri": "https://dav.example",
+    "user": "someone",
+    "password": "",
+    "fileName": "backup.zip"
+   }
+  }
+ },
+ {
+  "name": "WebDAV with a password that only looks hidden",
+  "given": {
+   "davProps": {
+    "uri": "https://dav.example",
+    "user": "someone",
+    "password": "v2.a.b"
+   }
+  },
+  "found": {
+   "/davProps": {
+    "uri": "https://dav.example",
+    "user": "someone",
+    "password": "v2.a.b",
+    "fileName": "backup.zip"
+   }
+  }
+ },
+ {
+  "name": "WebDAV without an address",
+  "given": {
+   "davProps": {
+    "user": "someone",
+    "password": "sample"
+   }
+  },
+  "found": {}
+ },
+ {
+  "name": "apps of the VPN",
+  "given": {
+   "vpnProps": {
+    "enable": "x",
+    "ipv6": true,
+    "accessControlProps": {
+     "enable": true,
+     "mode": "acceptSelected",
+     "acceptList": [
+      "com.example.one",
+      7,
+      "com.example.two"
+     ],
+     "sort": "x"
+    }
+   }
+  },
+  "found": {
+   "/vpnProps/ipv6": true,
+   "/vpnProps/accessControlProps/enable": true,
+   "/vpnProps/accessControlProps/mode": "acceptSelected",
+   "/vpnProps/accessControlProps/acceptList": [
+    "com.example.one",
+    "com.example.two"
+   ]
+  }
+ },
+ {
+  "name": "networks left alone",
+  "given": {
+   "excludeSSIDs": [
+    "Home",
+    7,
+    "Work"
+   ]
+  },
+  "found": {
+   "/onDemand/enable": true,
+   "/onDemand/networks": [
+    {
+     "ssid": "Home",
+     "action": "pause"
+    },
+    {
+     "ssid": "Work",
+     "action": "pause"
+    }
+   ]
+  }
+ },
+ {
+  "name": "no network left alone",
+  "given": {
+   "excludeSSIDs": []
+  },
+  "found": {}
+ },
+ {
+  "name": "networks beside the ones left alone",
+  "given": {
+   "excludeSSIDs": [
+    "Home"
+   ],
+   "onDemand": {
+    "cellular": "pause"
+   }
+  },
+  "found": {
+   "/onDemand/cellular": "pause"
+  }
+ },
+ {
+  "name": "Tailscale",
+  "given": {
+   "tailscale": {
+    "enable": true,
+    "hostname": "phone",
+    "authKey": 7,
+    "inbound": {
+     "tcp": [
+      80,
+      "x",
+      443.0
+     ],
+     "udp": "x"
+    }
+   }
+  },
+  "found": {
+   "/tailscale/enable": true,
+   "/tailscale/hostname": "phone",
+   "/tailscale/inbound/tcp": [
+    80,
+    443
+   ]
+  }
+ }
+]

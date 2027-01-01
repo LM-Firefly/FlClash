@@ -3,14 +3,14 @@
 `make` is the entry point on macOS and Linux: `make help` lists every target with its variables, generated from the
 `##` comments in the `Makefile`, and `test/tool/makefile_test.dart` keeps the two in step. Each target only calls the
 command this file documents, so the logic stays in `tool/` and `xtask`; `make doctor` names a missing toolchain,
-`make check` is CI's `dart` job, `make core-gate` the Concord gate (without the `check-go`, `test-h2`, `test-vendor`,
-`check-vendor-advisories`, `cargo doc` and `check-commits` steps of Concord's full gate), and `make run` starts the safe
-mode build, the only kind a shared host may run.
+`make check` is CI's `dart` job, `make core-gate` its `rust-core` job and the Concord gate (without the
+`test-h2`, `test-vendor`, `check-vendor-advisories`, `cargo doc` and `check-commits` steps of Concord's full gate), and
+`make run DEVICE=macos` (or `linux`) starts the Developer build, which leaves the host's network settings alone.
 
 ## Building
 
-Update submodules first. The Core is Concord in the `concord/` submodule, which needs `cargo` and
-the toolchain pinned in `concord/rust-toolchain.toml`.
+Update submodules first. The Core is Concord in the `concord/` submodule, which needs `cargo`, the
+toolchain pinned in `concord/rust-toolchain.toml` and the C tools under Build Dependencies in `project.md`.
 
 ```bash
 git submodule update --init --recursive
@@ -24,22 +24,24 @@ every build hook for the host:
 dart tool/package.dart                     # this host: dmg, exe + zip, or deb + AppImage + rpm
 dart tool/package.dart android             # every ABI; --arch arm64 for one
 dart tool/package.dart macos --arch amd64  # the Intel package, on an Apple Silicon Mac too
+dart tool/package.dart ios                 # the ipa, on a Mac after `make ca-bundle`; see iOS below
+dart tool/package.dart ohos                # the hap, not signed; see HarmonyOS below
 dart tool/package.dart linux --dry-run --arch arm64   # names and steps only, any platform
 ```
 
 Artifacts land in `dist/` as `FlClash-<version>-<os>-<arch>[-<form>].<ext>`, with `manifest.json` and
 `FlClash-<version>-SHA256SUMS`; see Packaging in `architecture.md`.
 
-The desktop Concord core and the Rust helper build automatically: Flutter runs
+The desktop Concord core, the Rust helper, the host's own program and `flc` build automatically: Flutter runs
 `plugins/setup/hook/build.dart` on every `flutter build` and `flutter test`,
 and the hook drives `CoreBuilder` from the `setup_hooks` package in
-`plugins/setup/setup_hooks/`, which runs Concord's `cargo run -p xtask -- dist` for the Core and the Tailscale
-library and `cargo build` for the Helper. Each build publishes one set of artifacts into `libclash/<target>/`: `macos`,
+`plugins/setup/setup_hooks/`, which runs Concord's `cargo run -p xtask -- dist` for the Core and `cargo build`
+for the Helper, `FlClashHost` and `flc`. Each build publishes one set of artifacts into `libclash/<target>/`: `macos`,
 or Flutter's target platform such as `linux-x64` or `windows-arm64`; `libclash/<target>/current` names the set the
 platform build copies. Android's Core is `libconcord.so` with the JNI glue `libcore_jni.so`,
 which the `:core` Gradle module builds with its `cargoCore` task (dist per ABI, then the glue) before anything compiles
-against it; that needs `cargo` and `go` on `PATH` and the NDK from AGP. Flutter reruns the hook only when a file or
-directory the last dist read, the Helper, `setup_hooks` or the published set changes, and Cargo then decides what to
+against it; that needs `cargo` and CMake on `PATH` and the NDK from AGP. Flutter reruns the hook only when a file or
+directory the last dist read, the Helper, the host, `flc`, `setup_hooks` or the published set changes, and Cargo then decides what to
 rebuild. A build never removes a set, so every Core you build stays under `libclash/<target>/`, 45 to 60 MB a set;
 `flutter clean` leaves `libclash/` alone. Delete `libclash/<target>/` while no build runs to free the
 space or to clear a set the hook reports as changed; the next build publishes again.
@@ -48,7 +50,7 @@ Flutter hides the hook's output on success, so to see why the Core was or was
 not rebuilt read `.dart_tool/setup_build_cache/hook.log`; each invocation starts
 with a `===` line carrying its timestamp and target.
 
-Both Rust builds, the Helper and `native`, pass `--remap-path-prefix` so no
+The Rust builds, of the Helper, `FlClashHost`, `flc` and `bridge`, pass `--remap-path-prefix` so no
 local path lands in a binary. With neither `RUSTFLAGS` nor
 `CARGO_ENCODED_RUSTFLAGS` set, the flags go into `CARGO_TARGET_<TRIPLE>_RUSTFLAGS`,
 which Cargo joins with `target.<triple>.rustflags` from a Cargo config but which
@@ -59,31 +61,78 @@ the flags through `CARGO_ENCODED_RUSTFLAGS` instead, and Cargo then reads no
 rustflags from its config.
 
 The hook runs for `flutter test` and for `dart run` of any root-package script
-too, so a pure Dart test run needs `cargo` and `rustc` — the fingerprints shell out to
-both even on a cache hit. The hook protocol carries no build mode and no caller, so the only
-switch is the user-define in the root `pubspec.yaml`:
+too, so a pure Dart test run needs `cargo` and `rustc`: Cargo decides what is stale on
+every run. The hook protocol carries no build mode and no caller, so two environment
+variables turn the hooks off for one command:
 
-```yaml
-hooks:
-  user_defines:
-    setup:
-      build_assets: true   # false turns the Core and Helper hook into a no-op
-    native:
-      build_assets: true   # false does the same for the Rust library
+| Variable | Set to `1` |
+|---|---|
+| `CARGO_FLCLASH_SKIP_CORE` | `plugins/setup` builds no Core, Helper, host or `flc` |
+| `CARGO_FLCLASH_SKIP_BRIDGE` | `plugins/bridge` builds no Rust library |
+
+```bash
+CARGO_FLCLASH_SKIP_CORE=1 dart run tool/test.dart test/tool
 ```
 
-CI flips `setup` to `false` with `yq` in its throwaway checkout before
-`dart run tool/changelog.dart` and `dart run tool/test.dart`; no test loads the Core. `native`
-stays on there because the editor tests in `test/plugins/code_forge/` and the socket
-test in `test/core/desktop/ipc_native_test.dart` load the Rust library the hook
-builds; the release-notes job, which runs no tests, flips both.
-Never commit `false`: a build with it set stages whatever `libclash/` already
-holds and bundles no Rust library, which is why `tool/package.dart` refuses to package
-while it is set. Locally, `false` is worth setting for a Dart-only test loop,
-but the hook cache keys on the user-define, so the first build afterwards runs
-the hooks again. The editor and IPC socket tests still need the Rust library: keep `native`
-on, or point `FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR` at a directory that
-holds a `native` library built from the same sources.
+Any other value builds. No Dart test loads the Core, but the editor tests in
+`test/plugins/code_forge/` and every test that opens a host
+(`test/helpers/host.dart`) load the Rust library: skip `bridge` only for a
+command that runs neither, or point `FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR`
+at a directory that holds a `bridge` library built from the same sources. CI
+sets the first variable on its test steps and both on the release job's `dart run` steps.
+
+Set them on the command, never in a shell profile: a skipped desktop build
+stages whatever `libclash/` already holds, or bundles no Rust library. A hook
+that runs for another system fails while its variable is `1`, though an incremental
+build that finds everything up to date runs no hook. `tool/package.dart` refuses to
+package while one is set to anything. A change of either makes hooks_runner run
+every hook again, and Cargo rebuilds only what is stale.
+
+### HarmonyOS
+
+`make ohos` (`dart tool/ohos.dart`) compiles the Dart code, the Core and `bridge` for arm64 in a copy of the
+tracked files under `build/ohos/tree`, and fails on a library linked against desktop Linux. `FLUTTER_OHOS` names the
+`flutter` of the HarmonyOS port, else the one on `PATH` is taken; `HOS_SDK_HOME` must name the HarmonyOS SDK. It also
+needs the Rust target of both pinned toolchains
+(`rustup target add aarch64-unknown-linux-ohos`, run in `concord/`, `plugins/bridge/rust/` and `services/tunnel/`).
+The plugin forks in
+`ohos/pubspec_overrides.yaml` apply only in that copy: never put a `pubspec_overrides.yaml` in the repository root.
+Any Flutter command runs in the tree instead when given, for example `make ohos ARGS='pub deps'`.
+`dart tool/ohos.dart --help` says how to build under your own bundle name.
+
+To package a HAP, run `dart tool/package.dart ohos`: it is unsigned, has the version in it and needs no signing
+configuration. Releases carry one, built with the SDK and the port that `.github/workflows/build.yaml` pins;
+`FLUTTER_OHOS_VERSION` there is the tag that `FLUTTER_OHOS_COMMIT` comes after, as the port reads its version from it.
+For a signed one on a phone, use `make ohos-install` below. Both also need `java`, which hvigor takes from `PATH`, and
+DevEco's `ohpm`, `hvigorw` and `node` where the port's `flutter doctor` finds them. Like `ios`, the packager checks the
+machine first and lists what is missing.
+
+`make ohos-install` builds the HAP, signs it and installs it over the app on one phone; `dart tool/ohos.dart sign` stops
+after signing. `dart tool/ohos.dart --help` lists what both need.
+
+`make ohos-test` tests the extension's logic without a device or the SDK: the `.ts` files under
+`ohos/entry/src/main/ets` and `plugins/system/ohos/src/main/ets` with node 24 or later, the socket and exclusion code under `ohos/entry/src/main/cpp` with the
+host's C++ compiler. The `.ets` files hold only system calls.
+
+### iOS
+
+`flutter build ios --simulator` and `flutter build ios --release --no-codesign` need no account. A build for a phone
+stops until `make ca-bundle` has filled `concord/assets/ca-certificates.crt`, which the repository keeps empty: iOS
+lets no app read its roots, so the Core there trusts only those. Never commit it filled. The project's
+`Build Core` phase compiles the Core and `services/tunnel` with the toolchain both pin, to which you add the targets
+once:
+`rustup target add aarch64-apple-ios aarch64-apple-ios-sim`, run in `concord/`.
+
+`dart tool/package.dart ios` makes the ipa a release carries, signed with no identity; whoever installs it signs it
+again with their own profiles (Packaging in `architecture.md`).
+
+The extension's run is tested with `services/tunnel`'s own `cargo test`; what is left of its system side is tested in
+a simulator:
+
+```bash
+cd ios && xcodebuild test -project Runner.xcodeproj -scheme RunnerTests CODE_SIGNING_ALLOWED=NO \
+  -destination 'platform=iOS Simulator,name=<simulator>'
+```
 
 ## Flutter Development
 
@@ -105,7 +154,7 @@ installed app. A Developer build keeps all of the host changes off and never ope
 controller, so it does not compete with the installed app for the mixed, DNS, RESTful API and other loopback ports:
 
 ```bash
-flutter run --dart-define-from-file=env.json --dart-define=DEVELOPER=true
+flutter run -d macos --dart-define-from-file=env.json --dart-define=DEVELOPER=true
 ```
 
 `.run/main_developer.run.xml` is the same launch for IntelliJ, and `Flutter App (Developer)` in `.zed/debug.json` (debugger) or `flutter run (Developer)` in `.zed/tasks.json`
@@ -113,7 +162,7 @@ flutter run --dart-define-from-file=env.json --dart-define=DEVELOPER=true
 `status_4` bug icon with a menu of only show and exit and no traffic title, and the settings keep their values, so
 nothing has to be flipped back before a normal run. See the Developer Build section of `architecture.md` for the owners that consult the flag.
 
-On an Android emulator, name it with `-d`; without it `flutter run` may pick this computer or a connected phone.
+Always name the device with `-d`; without it `flutter run` may pick this computer or a connected phone.
 `flutter devices` lists the emulator as `emulator-<port>`. A debug build installs as `com.follow.clash.dev`, apart from
 an installed FlClash:
 
@@ -131,25 +180,45 @@ dart run build_runner build --delete-conflicting-outputs
 dart run build_runner watch
 ```
 
+`build_runner --build-filter` deletes the generated files under `lib/*/generated/` that the filter leaves out, and does
+not rebuild them, whenever other sources have ungenerated changes or you changed a model extension.
+`tool/check_changed.sh` fails on the deleted files; restore them with `git ls-files --deleted -z -- 'lib/*/generated/*'
+| xargs -0 git restore --`, and put every generated file you touch in one filter (for example both `database.g.dart` and
+`state.g.dart`).
+
 Code generation covers:
 
 - Riverpod providers through `riverpod_generator`.
 - Models through `freezed` and `json_serializable`.
-- Database tables through `drift_dev`.
+- The earlier build's tables in `test/drift/`, through `drift_dev`.
 
-The Dart-Rust bindings in `plugins/native` are generated by `flutter_rust_bridge_codegen` from
-`plugins/native/flutter_rust_bridge.yaml`; rerun it from that directory after changing anything under
+The Dart-Rust bindings in `plugins/bridge` are generated by `flutter_rust_bridge_codegen` from
+`plugins/bridge/flutter_rust_bridge.yaml`; rerun it from that directory after changing anything under
 `rust/src/api/`:
 
 ```bash
-cd plugins/native && flutter_rust_bridge_codegen generate
+cd plugins/bridge && flutter_rust_bridge_codegen generate
+```
+
+The platform channels of `plugins/system` are generated by Pigeon from `plugins/system/pigeons/`. Run `make system-api`
+after changing a definition; a test of the package fails while the output is stale. Pigeon writes no ArkTS, so the
+HarmonyOS side in `plugins/system/ohos/` is changed by hand, and another test compares its channel names.
+
+The commands of the host, their answers and its topics are written for Dart from the Rust types by a test of
+`services/host`, which fails while `lib/host/generated/host_api.dart` is stale. Of the
+commands on rows it holds only what they are given: `lib/host/state_queries.dart` reads their answers by hand. What it
+leaves out, such as the settings and `records.watch`, is written by hand too. After changing one of those types, write
+the file again and run `flutter analyze`:
+
+```bash
+cd services/host && UPDATE_STATE_SAMPLES=1 cargo test --lib the_app_knows_the_interface
 ```
 
 Generated output paths, configured in each package's `build.yaml`:
 
 - `lib/models/generated/*.g.dart`, `*.freezed.dart`.
 - `lib/providers/generated/*.g.dart`.
-- `lib/database/generated/*.g.dart`.
+- `test/drift/generated/*.g.dart`.
 
 Localizations in `lib/l10n/` come from the ARB files in `arb/` through Flutter's `gen-l10n`, configured in `l10n.yaml`.
 `flutter pub get` regenerates them, since `pubspec.yaml` sets `generate: true`; after editing an ARB file alone:
@@ -182,6 +251,7 @@ file gives the same outputs.
 | Android adaptive layers | `ic_launcher_plate` full bleed as a vector drawable of the `#plate-fill` gradients, `ic_launcher_art` inset to center a 45.69 dp tall glyph inside the 66 dp safe circle on a 108 dp canvas |
 | Android `ic_launcher_art` | a layer list: `ic_launcher_halo`, `#halo` faded out inside the safe circle as a 160 px bitmap, under `ic_launcher_glyph`, `#body` as a vector drawable with the inner light drawn as a clipped stroke |
 | Android splash icon `ic_splash` | `ic_splash_glyph`, `ic_launcher_glyph` without the inner light or halo, inset to the same share of the 288 dp splash canvas, inside its 192 dp circle |
+| HarmonyOS `start_icon.png` | `#body` on a clear 512 px canvas, as tall as the Android splash glyph at 3.25 px to the dp, since HarmonyOS draws it pixel for pixel |
 | Android monochrome layer | the glyph paths at the same 45.69 dp height |
 | Android TV foreground and TV launcher rasters | full bleed, glyph 70.12 of 108 dp |
 | Play Store image | full bleed, glyph 336 of 512 px |
@@ -208,11 +278,11 @@ apart only by color, so they carry no rings or shadow. macOS draws its menu bar 
 where color is lost: `status_1` renders the bare logo from `assets_source/images/icon/glyph.svg` and `status_4`
 reuses `status_4.svg`, both recolored to black into `assets/images/tray/macos/`, without the `lights` group, whose
 layers would thicken a black edge; the sources keep their colors.
-With the tray menu's monochrome icon turned off, macOS loads the color PNGs from `assets/images/tray/unix/`.
+With the tray menu's monochrome icon turned off, macOS shows the color PNGs from `assets/images/tray/unix/`.
 `glyph.svg` is also the geometry of the Android notification drawables
-`android/service/src/main/res/drawable/ic.xml` and `ic_service.xml`; change them together. `pubspec.yaml` declares the three tray directories with `platforms:` so each
-build only bundles the formats its tray loads; a new status icon needs a source SVG and an entry in the
-script's `statusIconNames`, nothing in `pubspec.yaml`.
+`android/service/src/main/res/drawable/ic.xml` and `ic_service.xml`; change them together.
+`services/host/src/desktop/tray/icons.rs` compiles in the files its platform shows, so none is a Flutter asset; a new
+status icon needs a source SVG, an entry in the script's `statusIconNames` and one in `icons.rs`.
 
 ## Testing
 
@@ -221,7 +291,6 @@ Tests use `package:test/test.dart` for pure Dart logic and `flutter_test` for pr
 ```bash
 flutter test test/models/
 flutter test test/core/
-flutter test test/core/desktop/
 flutter test test/providers/
 flutter test test/common/
 flutter test test/database/
@@ -236,28 +305,14 @@ dart run tool/test.dart test/widgets test/views          # some paths
 dart run tool/test.dart -- --reporter expanded --coverage
 ```
 
-Plain `flutter test` compiles each file into its own program and starts an engine for it, one file after another, and
-that dominates a full run. `tool/test.dart` imports the files into 32 generated entrypoints under
-`.dart_tool/test_bundles/` and runs those with one worker per core, about half the time of a plain run, and less than
-a third with `--coverage`. Files in one entrypoint share an
-isolate, so a test can see state a file before it left behind; the script runs every file that failed there again on
-its own, lets that run decide, and names the files that only failed together. See the Shared Test Isolate section of
-`rules.md` before fixing one.
+`tool/test.dart` bundles the files into shared entrypoints, about twice as fast as a plain run; see Reading a
+`tool/test.dart` Run in the `test-scope` skill and Shared Test Isolate in `rules.md`.
 
 Tests tagged `slow` in `dart_test.yaml` are skipped by every run above: the usage chart's dense switch sweeps, about
-five minutes. A change under `lib/views/usage/` goes to review once it builds and its quick tests pass; run these
-alongside and add the result to the review entry:
+five minutes. Run them after a change under `lib/views/usage/`:
 
 ```bash
 flutter test --run-skipped --tags slow test/views/usage_bars_test.dart
-```
-
-A test of what a recipe makes reads the profile from the Core's own `concord -t --document` and is skipped unless
-`CONCORD_BIN` names a built `concord`. CI does not set it yet, so run those after changing a recipe or its patch:
-
-```bash
-(cd concord && cargo build -p concord-desktop)
-CONCORD_BIN=concord/target/debug/concord flutter test test/common test/providers/setup_action_test.dart
 ```
 
 `plugins/setup/setup_hooks/` is a pure Dart package, checked with `dart analyze` and `dart test` from its own
@@ -268,21 +323,44 @@ directory, which is also what CI runs; `tool/check_plugins.sh` does not descend 
 `.github/ISSUE_TEMPLATE/`; no workflow runs it, so run it after changing the script or a form.
 
 Native plugin code under `plugins/*/{linux,macos,windows}` is compiled by the CI `desktop` job, which runs
-`flutter build <platform> --debug` on every branch push to the public repository, and by the release matrix on a tag;
+`flutter build <platform> --debug` on every branch push, and by the release matrix on a tag;
 `tool/check_plugins.sh` only analyzes and tests the Dart side.
 
 Root `flutter test` only discovers the root package's `test/` directory by default. Include bundled plugin Dart tests by passing paths explicitly, or run `flutter test` from that plugin package directory, or run `bash tool/check_plugins.sh` to analyze and test every plugin package the way CI does. Native plugin tests under platform folders are not run by `flutter test`.
 
 ## Native Component Verification
 
-`plugins/native/rust` is checked the same way as the Helper below; `make rust-check` runs the format checks and
+`plugins/bridge/rust` is checked the same way as the Helper below; `make rust-check` runs the format checks and
 tests of both and of the Android JNI glue in `android/core/jni`, as CI does. Tests under `cfg(target_os = "linux")`
 compile and run only on Linux:
 
 ```bash
-cargo fmt --manifest-path plugins/native/rust/Cargo.toml -- --check
-cargo test --manifest-path plugins/native/rust/Cargo.toml
+cargo fmt --manifest-path plugins/bridge/rust/Cargo.toml -- --check
+cargo test --manifest-path plugins/bridge/rust/Cargo.toml
 ```
+
+The host crate runs everywhere; its expected results come from the earlier Dart code (Database in
+[architecture.md](architecture.md)):
+
+```bash
+cargo fmt --manifest-path services/host/Cargo.toml -- --check
+(cd services/host && cargo test)
+```
+
+`services/door`, the way into the host's own process, and `services/cli`, the command line `flc`, are checked in the
+same way.
+
+`services/tunnel`, the on-demand rules, the steps of Android's VPN and the run of a tunnel extension, is tested on the
+host, the run against a fake Core and platform:
+
+```bash
+cargo fmt --manifest-path services/tunnel/Cargo.toml -- --check
+(cd services/tunnel && cargo clippy --all-targets -- -D warnings && cargo test)
+```
+
+Two of the host's tests are ignored because they need the directory of a built app in `HOST_TEST_APP`, never one in use:
+`a_real_core_starts_restarts_and_ends` runs its Core, also through the Helper where that is ready, and on Windows
+`the_packaged_helper_is_installed` installs its Helper. Run them one at a time with `cargo test -- --ignored <name>`.
 
 The Windows Helper's loopback/session protocol tests are host-independent by default. Windows CI additionally enables its
 service implementation:
@@ -337,7 +415,7 @@ Work inside it from `concord/`:
 cargo build --release -p concord-desktop          # target/release/concord
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
-CONCORD_REQUIRE_APP_TREE=1 cargo test --workspace
+cargo test --workspace
 cargo run -p xtask -- check-layers
 cargo run -p xtask -- schema                      # rewrite concord/schema/, then commit it
 cargo run -p xtask -- schema --check
@@ -346,20 +424,17 @@ cargo run -p xtask -- check-size target/release/concord <bytes>   # CORE_MAX_BYT
 ```
 
 `make core-sent-config` (`dart tool/check_sent_config.dart` from the repository root, part of `make core-gate` and CI's
-Core job) loads each `test/fixtures/sent_config/` golden with `concord -t`; see Config Keys Sent To The Core in the
+Core job) loads each config in `services/host/tests/sent_config/`, as the host makes it, with `concord -t`; see Config Keys Sent To The Core in the
 `core-platform` skill.
 
-`CONCORD_REQUIRE_APP_TREE=1` turns the contract tests that read `lib/` from a skip into a failure when the FlClash tree
-is missing. Tests marked `#[ignore]` need an external peer; `concord/.agents/commands.md` lists the environment variables.
+Tests marked `#[ignore]` need an external peer; `concord/.agents/commands.md` lists the environment variables.
 
 Disk: the workspace has one target directory, `concord/target`, and it grows past 10 GB with debug, release and the
-Android and Windows targets. Never point cargo at another target directory, never keep one per crate or per agent, and
-do not `cargo clean` a tree someone else is building. Release uses fat LTO, so build it only when its size or speed is
-the question. Run `cargo` with `CARGO_INCREMENTAL=0` and without a stale `all_proxy`.
+Android and Windows targets. Never point cargo at another target directory or keep one per crate. Release uses fat LTO,
+so build it only when its size or speed is the question. Run `cargo` with `CARGO_INCREMENTAL=0`.
 
 CI runs the `rust-core` job in `build.yaml`, and `concord/.github/workflows/ci.yaml` runs Concord's own gate inside the
-Concord repository, with its own `CORE_MAX_BYTES`. The first checks the public `concord-net/concord` submodule out into
-`concord/` without a token, and `upload` waits for it before publishing a release.
+Concord repository, with its own `CORE_MAX_BYTES`. `upload` waits for the first before publishing a release.
 
 ## Changelog And Release
 
@@ -368,25 +443,17 @@ Releasing, the changelog and its trailers, release file names and the website fo
 
 ## Verify
 
-In a public repository every branch push runs the `dart` job; in a private copy
-every check job runs only when started by hand (`workflow_dispatch`).
-`make check` runs what the `dart` job runs, in its order (`dart run tool/changelog.dart verify` runs on `main` and
-tags only).
+Every branch push runs the check jobs; in a private fork they run only when started by hand (`workflow_dispatch`). CI's
+`dart`, `plugins`, `rust` and `rust-core` jobs run `make` targets, so a check is added or changed in the `Makefile` and
+not in the workflow. `make check` is the `dart` job (`make changelog-verify` runs on `main` and tags only).
 
 `tool/hooks/` holds the scripts the git hooks run, and `tool/hooks/test.sh` runs every `*_test.sh` beside them, so a
 new hook script needs only its test file next to it, not a workflow step.
 
-Run `flutter analyze --no-fatal-infos` before committing; CI runs the same command and fails on a warning or error.
+Run `flutter analyze` before committing; CI runs the same command and fails on any issue, infos included.
 
-`bash tool/check_changed.sh` (`make precommit`) runs the host checks a change needs, chosen from the changed paths as
-the `test-scope` skill sizes them: format, comment density, analyze, the tests of the changed files, the plugin
-package, hook, changelog and `.github/scripts/` checks, and a check that no file under `lib/*/generated/` is missing
-from the working tree. Without arguments it takes the staged, unstaged and untracked changes against HEAD;
-`bash tool/check_changed.sh -- <path>...` takes the given paths. It exits non-zero when a check it ran fails, and lists
-instead of running: `needs cargo:` for a check that compiles Rust, and `not run:` for one that needs another platform,
-a device or CI, or for the tests when the tree has no Concord or `native` build for the build hooks to reuse. Run it
-before committing or reporting a change done (the `verify` skill); before a review, still run the test directories
-the change touches.
+`bash tool/check_changed.sh` (`make precommit`) runs the quick host checks the changed files need before a commit and
+lists their tests; the `verify` skill says how to read its output, and the `test-scope` skill what else a change runs.
 
 Release builds run only for `v*` tag pushes; pull requests trigger nothing.
 A push to `main` in the public repository, or a manual dispatch of `build.yaml` on it, also runs them: the `version`
@@ -395,27 +462,24 @@ the built commit through the API, and `upload` publishes that tag's prerelease. 
 `GITHUB_TOKEN`, which starts no workflow, so the run it belongs to is the one that cut it. `submodule-update.yaml`
 runs this weekly: every Monday at 00:00 UTC it moves the `concord` and `prism_ui` submodules to their upstream branch
 tips, commits and pushes to `main`, and dispatches `build.yaml`, since that push starts no workflow either.
-Root analysis excludes `plugins/**`, and root tests do not discover nested
-plugin packages, so parallel jobs validate the rest from their own package
-directories: `plugins` (local Flutter packages and the setup build tool), `android` (JVM unit tests
-for `:common`, `:service`, `:app` and `:core`, with the Flutter compile tasks
-excluded and the Core built for one ABI), `rust` (the Helper, `native` and the
-JNI glue), `rust-core` (the Concord workspace), and a
-Windows runner for the helper's `windows-service` feature. On branch pushes a
-`desktop` job also compiles a debug build per desktop platform; a tag skips it,
-since its release matrix compiles the same native code. Release builds run only
-in the public repository and start alongside the checks; `upload` publishes
-only once every build and every check job passes. Both macOS packages are built
-on the Apple Silicon runner, the Intel one cross-compiled, because an Intel
-runner takes about four times as long.
+Root analysis excludes `plugins/**`, and
+root tests do not discover nested plugin packages, so parallel jobs validate the rest from their own package
+directories: `plugins` (local Flutter packages and the setup build tool), `android` (JVM unit tests for `:common`,
+`:service`, `:app` and `:core`, with the Flutter compile tasks excluded and the Core built for one ABI), `rust` (the
+Helper, `bridge` and the JNI glue), `rust-core` (the Concord workspace), and a Windows runner for the helper's
+`windows-service` feature. On branch pushes a `desktop` job also compiles a debug build per desktop platform; a tag
+skips it, since its release matrix compiles the same native code. Release builds start alongside the checks; `upload`
+publishes only once every build and every check job passes. Both macOS packages are built on the Apple Silicon runner,
+the Intel one cross-compiled, because an Intel runner takes about four times as long.
 
 A tag runs the checks again for a commit whose branch push already ran them, and
 builds from scratch: the push makes only debug desktop bundles, while a release
-package carries the tag's version, `RELEASE_TAG` and the signing keys. The
-release does not wait on that other run, which would add a way to fail and would
+package carries the tag's version, `RELEASE_TAG` and, except for the ipa and
+the hap, the platform's signature where it has one. The release does not wait
+on that other run, which would add a way to fail and would
 not publish any sooner, since the checks finish before the slowest build.
 
-`bash tool/check_plugins.sh` is that plugin gate, and CI runs the same script.
+`bash tool/check_plugins.sh` (`make plugins-check`) is that plugin gate.
 It discovers every `plugins/*/pubspec.yaml`, analyzes each package, and runs
 `flutter test` wherever a `*_test.dart` sits anywhere under its `test/`. Adding a
 plugin package needs no workflow edit.
@@ -434,10 +498,8 @@ Core's fat LTO link runs again whatever is cached.
 
 - `Swatinem/rust-cache` keys each entry on its `workspaces` and `key`, and the branch jobs save only when
   `BRANCH_CACHE` is on; `desktop` adds a per-platform `key` to get an entry of its own.
-- setup-gradle writes only on the default branch unless told otherwise, so `android` lets `pre` write as well. Its
-  entries are keyed by job, which is one more reason the release build gains nothing from caching.
-- setup-go caches the Go build and module caches by default; its shared step passes `cache: BRANCH_CACHE`. Nothing
-  builds with Go since Tailscale moved inside the Core, so the step and its cache are inertia.
+- setup-gradle writes only on `main`. Its entries are keyed by job, which is one more reason the release build gains
+  nothing from caching.
 
 ## Worktree Tooling
 

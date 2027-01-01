@@ -7,6 +7,7 @@ import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -286,8 +287,7 @@ void main() {
     await tester.tap(find.text(currentAppLocalizations.delete));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Home is still used'), findsOneWidget);
-    expect(find.textContaining('used by Work'), findsOneWidget);
+    expect(find.text(currentAppLocalizations.providerInUse), findsOneWidget);
     await tester.tap(find.text(currentAppLocalizations.delete));
     await tester.pumpAndSettle();
 
@@ -390,10 +390,15 @@ void main() {
     );
     RefreshScrollView grid() =>
         tester.widget<RefreshScrollView>(find.byKey(profilesStoreKey));
-    int columns() =>
-        ((grid().sliver as SliverGrid).gridDelegate
-                as SliverGridDelegateWithFixedCrossAxisCount)
-            .crossAxisCount;
+    int columns() {
+      final cards = find.byType(ProfileItem);
+      final tops = [
+        for (var i = 0; i < cards.evaluate().length; i++)
+          tester.getTopLeft(cards.at(i)).dy,
+      ];
+      return tops.where((top) => top == tops.first).length;
+    }
+
     final position = grid().controller.position;
     final initialExtent = position.maxScrollExtent;
     final initialColumns = columns();
@@ -407,10 +412,38 @@ void main() {
     container.read(viewSizeProvider.notifier).value = wide;
     await tester.pumpAndSettle();
     expect(columns(), greaterThan(initialColumns));
-    expect(grid().controller.position, same(position));
-    expect(position.maxScrollExtent, lessThan(initialExtent));
-    expect(position.pixels, 400);
+    final resized = grid().controller.position;
+    expect(resized.maxScrollExtent, lessThan(initialExtent));
+    expect(resized.pixels, 400);
     expect(grid().semanticChildCount, profiles.length);
+  });
+
+  testWidgets('a screen reader counts and places each profile, two to a row', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final profiles = List.generate(5, (i) => urlProfile('profile $i'));
+    await pumpProfiles(tester, profiles: profiles, size: const Size(700, 800));
+    await tester.pumpAndSettle();
+
+    double topOf(int i) => tester.getTopLeft(find.byType(ProfileItem).at(i)).dy;
+    expect(topOf(1), topOf(0));
+    expect(topOf(2), greaterThan(topOf(1)));
+    int? count;
+    final indexes = <int>[];
+    void visit(SemanticsNode node) {
+      count ??= node.getSemanticsData().scrollChildCount;
+      if (node.indexInParent case final index?) indexes.add(index);
+      node.visitChildren((child) {
+        visit(child);
+        return true;
+      });
+    }
+
+    visit(tester.getSemantics(find.byKey(profilesStoreKey)));
+    expect(count, profiles.length);
+    expect(indexes, [0, 1, 2, 3, 4]);
+    semantics.dispose();
   });
 
   group('the selected profile is revealed', () {

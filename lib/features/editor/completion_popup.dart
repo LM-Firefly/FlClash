@@ -193,6 +193,7 @@ class _EditorCompletionPopupState extends State<EditorCompletionPopup> {
               ),
               child: ListView.builder(
                 controller: _scrollController,
+                physics: const ScrollBehavior().getScrollPhysics(context),
                 shrinkWrap: true,
                 padding: const EdgeInsets.symmetric(
                   horizontal: _suggestionInset,

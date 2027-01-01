@@ -19,7 +19,6 @@ const _excludedPatterns = [
 // one to make a run pass.
 const _groupFloors = <String, double>{
   'core': 76.0,
-  'database': 81.0,
   'ui': 97.0,
   'widgets': 82.0,
   'features': 81.0,
@@ -27,10 +26,10 @@ const _groupFloors = <String, double>{
   'providers': 73.0,
   'common': 74.0,
   'manager': 68.0,
+  'host': 85.0,
   'views': 66.0,
   'enum': 86.0,
   'pages': 71.0,
-  'plugins': 67.0,
   'lib': 20.0,
 };
 

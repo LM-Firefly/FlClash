@@ -11,20 +11,12 @@ import org.junit.Test
 
 class BroadcastLeaseTest {
     @Test
-    fun `starts held`() {
-        val lease = BroadcastLease { }
-
-        assertFalse(lease.isReleased)
-    }
-
-    @Test
     fun `the first release runs the release action and reports the win`() {
         var releases = 0
         val lease = BroadcastLease { releases++ }
 
         assertTrue(lease.release())
         assertEquals(1, releases)
-        assertTrue(lease.isReleased)
     }
 
     @Test
@@ -70,7 +62,6 @@ class BroadcastLeaseTest {
         }
 
         assertEquals(1, releases)
-        assertTrue(lease.isReleased)
     }
 
     @Test

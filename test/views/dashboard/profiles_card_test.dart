@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/run.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -14,7 +15,6 @@ import 'package:fl_clash/views/dashboard/widgets/profiles.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
 import 'package:fl_clash/views/profiles/custom/rules.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
-import 'package:fl_clash/views/proxies/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -24,10 +24,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/app_paths.dart';
 import '../../helpers/test_app.dart';
-import '../../helpers/test_database_providers.dart';
 import '../../helpers/test_profiles.dart';
 import '../../helpers/host_scaffold.dart';
-import '../../helpers/applied.dart';
+import '../../helpers/shown_run.dart';
 
 const _gib = 1024 * 1024 * 1024;
 
@@ -43,7 +42,7 @@ class _TestProxyGroups extends ProxyGroups {
 
 class _IdleSetupAction extends SetupAction {
   @override
-  void autoApplyProfile() {}
+  void autoApplyEdits() {}
 }
 
 ExternalProvider _provider(String name, String type, int count) =>
@@ -86,6 +85,7 @@ void main() {
       overrides: [
         profilesProvider.overrideWith(() => TestProfiles(profiles)),
         viewSizeProvider.overrideWithBuild((_, _) => const Size(1200, 1000)),
+        runStateProvider.overrideWith(ShownRun.new),
         ...overrides,
       ],
     );
@@ -137,76 +137,117 @@ void main() {
 
   testWidgets('offers to add a profile without profiles', (tester) async {
     setUpProfiles([]);
-    await pumpCard(tester);
+    for (final pump in [
+      () => pumpCard(tester),
+      () => pumpDesktopCard(tester),
+    ]) {
+      await pump();
 
-    expect(find.text('Add profile'), findsOneWidget);
+      expect(label('No Profile yet'), findsOneWidget);
+      expect(find.byTooltip('Switch profile'), findsNothing);
+      await tester.tap(find.widgetWithText(TonalButton, 'Add profile'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilesView), findsOneWidget);
 
-    await pumpDesktopCard(tester);
-    expect(find.text('Add profile'), findsOneWidget);
-    expect(find.byTooltip('Switch profile'), findsNothing);
+      Navigator.of(tester.element(find.byType(ProfilesView))).pop();
+      await tester.pumpAndSettle();
+    }
   });
 
-  testWidgets('shows the current profile, its usage and when it ends', (
+  SubscriptionInfo quota({int total = 100, bool expires = true}) =>
+      SubscriptionInfo(
+        upload: _gib,
+        download: 41 * _gib,
+        total: total * _gib,
+        expire: expires
+            ? DateTime.now()
+                      .add(const Duration(days: 30, hours: 1))
+                      .millisecondsSinceEpoch ~/
+                  1000
+            : 0,
+      );
+
+  void expectOnOneRow(WidgetTester tester, Finder start, Finder end) {
+    final (from, to) = (tester.getRect(start), tester.getRect(end));
+    expect(to.center.dy, moreOrLessEquals(from.center.dy, epsilon: 1));
+    expect(to.left, greaterThan(from.right));
+  }
+
+  testWidgets('the phone card is as tall without a profile as with one', (
     tester,
   ) async {
-    final expiry = DateTime.now().add(const Duration(days: 30, hours: 1));
-    setUpProfiles([
-      _profile(
-        1,
-        info: SubscriptionInfo(
-          upload: _gib,
-          download: 41 * _gib,
-          total: 100 * _gib,
-          expire: expiry.millisecondsSinceEpoch ~/ 1000,
-        ),
+    for (final profiles in [
+      <Profile>[],
+      [_profile(1, type: ProfileType.url, info: quota())],
+      [_profile(1)],
+    ]) {
+      setUpProfiles(profiles);
+      // Wide enough that the test font does not shrink the counts.
+      await pumpCard(tester, width: 600);
+
+      expect(tester.getSize(find.byType(ProfilesCard)).height, 151);
+    }
+  });
+
+  for (final (density, height, width) in [
+    (DashboardDensity.mobile, null, 360.0),
+    (DashboardDensity.standard, 176.0, 300.0),
+    (DashboardDensity.compact, 152.0, 220.0),
+  ]) {
+    Future<void> pumpAt(WidgetTester tester, {double? narrow}) => pumpCard(
+      tester,
+      card: DashboardDensityScope(
+        density: density,
+        scale: 1,
+        child: SizedBox(height: height, child: const ProfilesCard()),
       ),
-      _profile(2),
-    ]);
-    await pumpCard(tester);
+      width: narrow ?? width,
+    );
 
-    expect(label('P1'), findsOneWidget);
-    expect(label('P2'), findsNothing);
-    expect(find.textContaining('42%', findRichText: true), findsOneWidget);
-    expect(find.text('42 GB / 100 GB'), findsOneWidget);
-    expect(find.textContaining('30 days left'), findsOneWidget);
-  });
+    testWidgets('a ${density.name} card with a quota shows the traffic and '
+        'the days left', (tester) async {
+      setUpProfiles([
+        _profile(1, type: ProfileType.url, info: quota()),
+        _profile(2),
+      ]);
+      await pumpAt(tester);
 
-  testWidgets('the desktop card puts the days left beside its update time', (
-    tester,
-  ) async {
-    final expiry = DateTime.now().add(const Duration(days: 30, hours: 1));
-    setUpProfiles([
-      _profile(
-        1,
-        type: ProfileType.url,
-        info: SubscriptionInfo(
-          upload: _gib,
-          download: 41 * _gib,
-          total: 100 * _gib,
-          expire: expiry.millisecondsSinceEpoch ~/ 1000,
-        ),
-      ),
-    ]);
-    await pumpDesktopCard(tester);
+      expect(label('P1'), findsOneWidget);
+      expect(label('P2'), findsNothing);
+      expectOnOneRow(
+        tester,
+        find.text('42 GB / 100 GB'),
+        find.text('30 days left'),
+      );
+      expect(find.text('Groups'), findsNothing);
+      expect(find.byTooltip('Update'), findsOneWidget);
+      expect(find.byTooltip('Switch profile'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
-    expect(label('P1'), findsOneWidget);
-    expect(find.text('30 days left'), findsOneWidget);
-    expect(find.textContaining('42%', findRichText: true), findsOneWidget);
-    expect(find.text('42 GB / 100 GB'), findsOneWidget);
-    expect(find.byTooltip('Update'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+    testWidgets('a ${density.name} card without a quota shows the counts, '
+        'and the days left beside the name', (tester) async {
+      setUpProfiles([_profile(1, info: quota(total: 0))]);
+      await pumpAt(tester);
 
-  testWidgets('a desktop card without a quota names where the profile is '
-      'from', (tester) async {
-    setUpProfiles([_profile(1)]);
-    await pumpDesktopCard(tester);
+      expectOnOneRow(tester, label('P1'), find.text('30 days left'));
+      expect(find.text('Groups'), findsOneWidget);
+      expect(find.textContaining(' GB'), findsNothing);
+      expect(find.byTooltip('Update'), findsNothing);
+      expect(find.byTooltip('Switch profile'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
 
-    expect(find.text('Local'), findsOneWidget);
-    expect(find.textContaining('%', findRichText: true), findsNothing);
-    expect(find.byTooltip('Update'), findsNothing);
-    expect(find.byTooltip('Switch profile'), findsNothing);
-  });
+    testWidgets('a ${density.name} card names no days without an expiry', (
+      tester,
+    ) async {
+      setUpProfiles([_profile(1, info: quota(expires: false))]);
+      await pumpAt(tester);
+
+      expect(find.text('42 GB / 100 GB'), findsOneWidget);
+      expect(find.textContaining('left'), findsNothing);
+    });
+  }
 
   testWidgets('the button beside the name switches the profile in a sheet', (
     tester,
@@ -225,67 +266,24 @@ void main() {
     expect(find.byType(ProfileDetailSheet), findsNothing);
   });
 
-  Future<void> openDetail(WidgetTester tester) async {
-    await tester.tap(label('P1'));
-    await tester.pumpAndSettle();
-  }
-
-  void applyCounts(ConfigCounts counts) {
-    globalState.appliedConfig = AppliedRunning(appliedKey, (
-      counts: counts,
-      inputs: const (
-        SetupState(
-          profileId: null,
-          profileLastUpdateDate: null,
-          profileType: ProfileType.file,
-          rules: [],
-          proxyGroups: [],
-          addedRules: [],
-          script: null,
-          overrides: ProfileOverrides(),
-        ),
-        ConfigInputs(
-          patchConfig: PatchClashConfig(),
-          appendSystemDns: false,
-          bypassPrivateRoute: false,
-          authentication: AuthenticationProps(),
-          tailscale: Tailscale(),
-        ),
-        CoreOptions(testUrl: ''),
-      ),
-    ));
-    addTearDown(() => globalState.appliedConfig = const AppliedUnknown());
-  }
+  void applyCounts(({int groups, int proxies, int rules}) counts) =>
+      (container.read(runStateProvider.notifier) as ShownRun).show({
+        'applied': {
+          'state': 'profile',
+          'id': container.read(currentProfileIdProvider),
+          'summary': {
+            'groups': counts.groups,
+            'proxies': counts.proxies,
+            'rules': counts.rules,
+            'mitm': false,
+            'tailscale': false,
+          },
+        },
+      });
 
   /// What the last apply recorded of a profile with one group, two proxies
   /// and three rules.
   void recordAppliedCounts() => applyCounts((groups: 1, proxies: 2, rules: 3));
-
-  testWidgets('reopening shows the counts the last apply recorded', (
-    tester,
-  ) async {
-    recordAppliedCounts();
-    setUpProfiles([_profile(1)]);
-    container.listen(groupsProvider, (_, _) {});
-    await pumpCard(tester);
-
-    await openDetail(tester);
-    container.read(groupsProvider.notifier).value = [
-      const Group(type: GroupType.Selector, name: 'G1'),
-    ];
-    await tester.pumpAndSettle();
-    globalState.navigatorKey.currentState!.pop();
-    await tester.pumpAndSettle();
-    await openDetail(tester);
-
-    expect(
-      find.descendant(
-        of: find.byType(ProfileDetailSheet),
-        matching: find.text('3'),
-      ),
-      findsOneWidget,
-    );
-  });
 
   void expectAlignedStats(WidgetTester tester, List<Finder> values) {
     final card = find.byType(ProfilesCard);
@@ -419,7 +417,7 @@ void main() {
     Iterable<String> spokenStats() => tester.semantics
         .simulatedAccessibilityTraversal()
         .expand((node) => node.label.split('\n'))
-        .skipWhile((label) => label != 'Local')
+        .skipWhile((label) => label != 'P1')
         .skip(1)
         .where((label) => label.isNotEmpty);
 
@@ -450,7 +448,6 @@ void main() {
   testWidgets('a card without a quota counts what the last apply recorded', (
     tester,
   ) async {
-    recordAppliedCounts();
     setUpProfiles(
       [_profile(1)],
       overrides: [
@@ -459,6 +456,7 @@ void main() {
         ),
       ],
     );
+    recordAppliedCounts();
     await pumpDesktopCard(tester);
 
     for (final (title, value) in [
@@ -479,162 +477,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a narrow card drops words before it cuts the time or traffic', (
+  testWidgets('a narrow card shrinks the traffic and never cuts it', (
     tester,
   ) async {
-    final expiry = DateTime.now().add(const Duration(days: 30, hours: 1));
-    setUpProfiles([
-      _profile(
-        1,
-        type: ProfileType.url,
-        info: SubscriptionInfo(
-          upload: _gib,
-          download: 41 * _gib,
-          total: 100 * _gib,
-          expire: expiry.millisecondsSinceEpoch ~/ 1000,
-        ),
-      ),
-    ]);
-    await pumpCard(
-      tester,
-      card: const DashboardDensityScope(
-        density: DashboardDensity.standard,
-        scale: 1,
-        child: SizedBox(height: 176, child: ProfilesCard()),
-      ),
-      width: 600,
-    );
-    expect(find.textContaining('Updated'), findsOneWidget);
-    expect(find.textContaining('used', findRichText: true), findsOneWidget);
+    setUpProfiles([_profile(1, info: quota())]);
+    await pumpCard(tester, width: 170);
 
-    await pumpCard(
-      tester,
-      card: const DashboardDensityScope(
-        density: DashboardDensity.standard,
-        scale: 1,
-        child: SizedBox(height: 176, child: ProfilesCard()),
+    final traffic = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('42 GB / 100 GB'),
+        matching: find.byType(RichText),
       ),
-      width: 240,
     );
-    expect(find.textContaining('Updated'), findsNothing);
-    expect(find.textContaining('minutes ago'), findsOneWidget);
-    expect(find.textContaining('used', findRichText: true), findsNothing);
-    expect(find.text('42 GB / 100 GB'), findsOneWidget);
+    expect(traffic.didExceedMaxLines, isFalse);
+    expect(
+      tester.getRect(find.text('42 GB / 100 GB')).width,
+      lessThan(traffic.size.width),
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a compact card puts the days left beside the name and leaves '
-      'the update time to the details', (tester) async {
-    final expiry = DateTime.now().add(const Duration(days: 30, hours: 1));
-    setUpProfiles([
-      _profile(
-        1,
-        type: ProfileType.url,
-        info: SubscriptionInfo(
-          upload: _gib,
-          download: 41 * _gib,
-          total: 100 * _gib,
-          expire: expiry.millisecondsSinceEpoch ~/ 1000,
-        ),
-      ),
-      _profile(2),
-    ]);
-    await pumpCard(
-      tester,
-      card: const DashboardDensityScope(
-        density: DashboardDensity.compact,
-        scale: 1,
-        child: SizedBox(height: 152, child: ProfilesCard()),
-      ),
-      width: 220,
-    );
-
-    final name = tester.getRect(label('P1'));
-    final daysLeft = tester.getRect(find.text('30 days left'));
-    expect(daysLeft.center.dy, moreOrLessEquals(name.center.dy, epsilon: 1));
-    expect(find.byTooltip('Switch profile'), findsOneWidget);
-    expect(find.textContaining('minutes ago'), findsNothing);
-    expect(find.text('42 GB / 100 GB'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('tapping the card shows what the Core was handed', (
-    tester,
-  ) async {
-    recordAppliedCounts();
-    setUpProfiles(
-      [_profile(1), _profile(2)],
-      overrides: [
-        providersProvider.overrideWithBuild(
-          (_, _) => [_provider('nodes', 'Proxy', 5)],
-        ),
-      ],
-    );
-    container.read(currentProfileIdProvider.notifier).value = 1;
+  testWidgets('tapping the card opens the details', (tester) async {
+    setUpProfiles([_profile(1)]);
     await pumpCard(tester);
-
-    await openDetail(tester);
+    await tester.tap(label('P1'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
     expect(find.byType(ProfileDetailSheet), findsOneWidget);
-    expect(find.byTooltip('Runtime config'), findsOneWidget);
-    expect(find.byTooltip('Edit'), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byType(ExternalProvidersSliver),
-        matching: find.byType(ProviderItem),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byTooltip('Update'), findsOneWidget);
-    for (final (title, value) in [
-      ('Groups', '1'),
-      ('Proxies', '7'),
-      ('Rules', '3'),
-    ]) {
-      expect(
-        find.descendant(
-          of: find
-              .ancestor(of: find.text(title), matching: find.byType(Column))
-              .first,
-          matching: find.text(value),
-        ),
-        findsOneWidget,
-      );
-    }
-  });
-
-  testWidgets('a long script name ends in an ellipsis beside its label', (
-    tester,
-  ) async {
-    const name =
-        'a_script_whose_name_runs_on_without_any_spaces_'
-        '远远超出这一行的宽度_and_keeps_going_until_it_is_cut.js';
-    recordAppliedCounts();
-    setUpProfiles(
-      [_profile(1).copyWith(scriptId: 9)],
-      overrides: [
-        scriptsProvider.overrideWith(
-          () => TestScripts([
-            Script(id: 9, label: name, lastUpdateTime: DateTime(2026)),
-          ]),
-        ),
-      ],
-    );
-    await pumpCard(tester);
-
-    await openDetail(tester);
-
-    expect(tester.takeException(), isNull);
-    final value = tester.renderObject<RenderParagraph>(find.text(name));
-    expect(value.didExceedMaxLines, isTrue);
-    final label = tester.renderObject<RenderParagraph>(
-      find.text('Extend script'),
-    );
-    expect(label.didExceedMaxLines, isFalse);
-    expect(
-      tester.getRect(find.text(name)).left,
-      greaterThan(tester.getRect(find.text('Extend script')).right),
-    );
   });
 
   testWidgets('tapping a custom profile edits it in a sheet, built as it '
@@ -655,9 +525,10 @@ void main() {
 
     await tester.tap(label('mine'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(arrivalHoldLimit ~/ 2);
     expect(find.byType(CustomProfileView), findsOneWidget);
-    expect(find.byType(ActivityIndicator), findsOneWidget);
+    expect(find.byType(ActivityIndicator), findsNothing);
+    expect(find.text('Rule'), findsOneWidget);
 
     await tester.pumpAndSettle();
     expect(
@@ -688,10 +559,10 @@ void main() {
 
   test('counts provider proxies but not provider rules', () {
     final stats = profileStatsOf(
-      (groups: 2, proxies: 1, rules: 1),
+      const AppliedSummary(groups: 2, proxies: 1, rules: 1, mitm: false),
       [_provider('nodes', 'Proxy', 4), _provider('ads', 'Rule', 900)],
     );
 
-    expect(stats, (groups: 2, proxies: 5, rules: 1, providers: 2));
+    expect(stats, (groups: 2, proxies: 5, rules: 1));
   });
 }

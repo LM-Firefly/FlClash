@@ -18,6 +18,8 @@ void main() {
     'tun': top['tun']!,
     'sniffer': top['sniffer']!,
     'ntp': top['ntp']!,
+    'mesh': top['mesh']!,
+    'mesh.tailscale': top['mesh']!.fields['tailscale']!,
     'geox-url': top['geox-url']!,
     'profile': top['profile']!,
   };
@@ -30,10 +32,20 @@ void main() {
     );
   });
 
+  // Concord reads these only without the `sniff` that replaced them.
+  const replaced = {'sniffing', 'port-whitelist'};
+
   for (final MapEntry(key: section, value: schema) in sections.entries) {
     test('completes only the $section keys Concord applies', () {
       expect(schema.concordSection, section);
       expect(concordSupportedKeys(section), containsAll(schema.fields.keys));
+    });
+
+    test('completes every $section key Concord applies', () {
+      expect(
+        schema.fields.keys,
+        containsAll(concordSupportedKeys(section).difference(replaced)),
+      );
     });
 
     test('lists only $section keys Concord knows', () {
@@ -41,13 +53,13 @@ void main() {
     });
   }
 
-  test('completes only the rule types Concord applies', () {
-    expect(concordSupportedKeys('rule-types'), containsAll(ruleTypes.keys));
+  test('completes the rule types Concord applies and no others', () {
+    expect(ruleTypes.keys.toSet(), concordSupportedKeys('rule-types'));
   });
 
-  test('completes only the proxy and group types Concord applies', () {
+  test('completes the proxy and group types Concord applies', () {
     final proxies = concordSupportedKeys('proxy-types');
-    expect(proxies, containsAll(proxy.fields['type']!.values));
+    expect(proxy.fields['type']!.values.toSet(), proxies);
     expect(proxies, containsAll(proxy.variants.keys));
     final groups = concordSupportedKeys('group-types');
     expect(groups, containsAll(group.fields['type']!.values));

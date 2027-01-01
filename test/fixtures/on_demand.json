@@ -1,0 +1,122 @@
+[
+  {
+    "name": "off, the rules are kept and do nothing",
+    "settings": {
+      "enable": false,
+      "networks": [{"ssid": "Home", "action": "pause"}],
+      "wifi": "pause",
+      "cellular": "pause",
+      "ethernet": "pause"
+    },
+    "resumed": null,
+    "rules": null,
+    "judged": [
+      {"running": true, "network": {"kind": "wifi", "ssid": "Home"}, "verdict": "run"},
+      {"running": true, "network": {"kind": "cellular", "ssid": null}, "verdict": "run"}
+    ]
+  },
+  {
+    "name": "a named Wi-Fi goes before the other ones",
+    "settings": {
+      "enable": true,
+      "networks": [
+        {"ssid": "Home", "action": "pause"},
+        {"ssid": "Office", "action": "run"}
+      ],
+      "wifi": "pause",
+      "cellular": "run",
+      "ethernet": "pause"
+    },
+    "resumed": null,
+    "rules": [
+      {"kind": "wifi", "ssid": "Home", "action": "pause"},
+      {"kind": "wifi", "ssid": "Office", "action": "run"},
+      {"kind": "wifi", "ssid": null, "action": "pause"},
+      {"kind": "cellular", "ssid": null, "action": "run"},
+      {"kind": "ethernet", "ssid": null, "action": "pause"},
+      {"kind": null, "ssid": null, "action": "run"}
+    ],
+    "judged": [
+      {"running": true, "network": {"kind": "wifi", "ssid": "Home"}, "verdict": "pause"},
+      {"running": true, "network": {"kind": "wifi", "ssid": "Office"}, "verdict": "run"},
+      {"running": true, "network": {"kind": "wifi", "ssid": "Cafe"}, "verdict": "pause"},
+      {"running": true, "network": {"kind": "wifi", "ssid": null}, "verdict": "pause"},
+      {"running": true, "network": {"kind": "cellular", "ssid": null}, "verdict": "run"},
+      {"running": true, "network": {"kind": "ethernet", "ssid": null}, "verdict": "pause"},
+      {"running": true, "network": {"kind": "other", "ssid": null}, "verdict": "run"},
+      {"running": true, "network": null, "verdict": "run"},
+      {"running": false, "network": {"kind": "wifi", "ssid": "Home"}, "verdict": "stopped"},
+      {"running": false, "network": {"kind": "wifi", "ssid": "Office"}, "verdict": "stopped"}
+    ]
+  },
+  {
+    "name": "a Wi-Fi without a name is one of the other ones",
+    "settings": {
+      "enable": true,
+      "networks": [{"ssid": "Home", "action": "pause"}],
+      "wifi": "run",
+      "cellular": "pause",
+      "ethernet": "run"
+    },
+    "resumed": null,
+    "rules": [
+      {"kind": "wifi", "ssid": "Home", "action": "pause"},
+      {"kind": "wifi", "ssid": null, "action": "run"},
+      {"kind": "cellular", "ssid": null, "action": "pause"},
+      {"kind": "ethernet", "ssid": null, "action": "run"},
+      {"kind": null, "ssid": null, "action": "run"}
+    ],
+    "judged": [
+      {"running": true, "network": {"kind": "wifi", "ssid": null}, "verdict": "run"},
+      {"running": true, "network": {"kind": "cellular", "ssid": null}, "verdict": "pause"}
+    ]
+  },
+  {
+    "name": "resumed in one Wi-Fi",
+    "settings": {
+      "enable": true,
+      "networks": [{"ssid": "Home", "action": "pause"}],
+      "wifi": "pause",
+      "cellular": "pause",
+      "ethernet": "run"
+    },
+    "resumed": {"kind": "wifi", "ssid": "Home"},
+    "rules": [
+      {"kind": "wifi", "ssid": "Home", "action": "run"},
+      {"kind": "wifi", "ssid": "Home", "action": "pause"},
+      {"kind": "wifi", "ssid": null, "action": "pause"},
+      {"kind": "cellular", "ssid": null, "action": "pause"},
+      {"kind": "ethernet", "ssid": null, "action": "run"},
+      {"kind": null, "ssid": null, "action": "run"}
+    ],
+    "judged": [
+      {"running": true, "network": {"kind": "wifi", "ssid": "Home"}, "verdict": "run"},
+      {"running": true, "network": {"kind": "wifi", "ssid": "Cafe"}, "verdict": "pause"},
+      {"running": true, "network": {"kind": "wifi", "ssid": null}, "verdict": "pause"},
+      {"running": true, "network": {"kind": "cellular", "ssid": null}, "verdict": "pause"},
+      {"running": false, "network": {"kind": "wifi", "ssid": "Home"}, "verdict": "stopped"}
+    ]
+  },
+  {
+    "name": "resumed on mobile data",
+    "settings": {
+      "enable": true,
+      "networks": [],
+      "wifi": "pause",
+      "cellular": "pause",
+      "ethernet": "run"
+    },
+    "resumed": {"kind": "cellular", "ssid": null},
+    "rules": [
+      {"kind": "cellular", "ssid": null, "action": "run"},
+      {"kind": "wifi", "ssid": null, "action": "pause"},
+      {"kind": "cellular", "ssid": null, "action": "pause"},
+      {"kind": "ethernet", "ssid": null, "action": "run"},
+      {"kind": null, "ssid": null, "action": "run"}
+    ],
+    "judged": [
+      {"running": true, "network": {"kind": "cellular", "ssid": null}, "verdict": "run"},
+      {"running": true, "network": {"kind": "wifi", "ssid": "Home"}, "verdict": "pause"}
+    ]
+  }
+]

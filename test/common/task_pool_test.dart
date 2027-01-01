@@ -31,8 +31,6 @@ void main() {
     await Future.wait(runs);
 
     expect(peak, 3);
-    expect(pool.activeCount, 0);
-    expect(pool.pendingCount, 0);
   });
 
   test('admits queued tasks in the order they arrived', () async {
@@ -58,6 +56,5 @@ void main() {
     );
 
     expect(await pool.run(() async => 'next'), 'next');
-    expect(pool.activeCount, 0);
   });
 }

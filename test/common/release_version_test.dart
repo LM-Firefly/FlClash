@@ -84,34 +84,6 @@ void main() {
     });
   });
 
-  group('releaseTagsNewestFirst', () {
-    const tags = [
-      'v1.2.0',
-      'v1.2.1-rs.3',
-      'v1.2.1-pre.2',
-      'v1.2.1-pre.10',
-      'nightly',
-      'v1.2.1-pre.2+4',
-    ];
-
-    test('orders by version, not by listing', () {
-      expect(releaseTagsNewestFirst(tags), [
-        'v1.2.1-pre.10',
-        'v1.2.1-pre.2+4',
-        'v1.2.1-pre.2',
-        'v1.2.0',
-      ]);
-    });
-
-    test('skips the -rs.N tags of the Concord preview', () {
-      expect(releaseTagsNewestFirst(['v0.9.5-rs.3', 'v0.9.6-pre.1']), [
-        'v0.9.6-pre.1',
-      ]);
-      expect(releaseTagsNewestFirst(['v0.9.5-rs.1', 'v0.9.4']), ['v0.9.4']);
-      expect(releaseTagsNewestFirst(['v1.2.0-rs.1']), isEmpty);
-    });
-  });
-
   group('installedReleaseVersion', () {
     test('prefers the tag the build was made from', () {
       expect(

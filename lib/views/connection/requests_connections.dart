@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection_poller.dart';
+import 'requests_detail_pane.dart';
 import 'requests_memory.dart';
 
 String connectionDetailTitle(BuildContext context) {
@@ -23,8 +24,6 @@ String connectionDetailTitle(BuildContext context) {
 class ConnectionsSegmentController {
   final WidgetRef _ref;
   final bool Function() _isMounted;
-  final bool Function() _isShowing;
-  final void Function(VoidCallback) _updateWhenRouteSettled;
   final VoidCallback _onSelectionGone;
 
   final rows = ConnectionRows();
@@ -36,39 +35,37 @@ class ConnectionsSegmentController {
     hideHost: _hideHost,
   );
 
-  /// The dashboard's sheet can show over this page, each refreshing its own.
-  late final _refreshTag = (FunctionTag.requests, this);
-  ProviderSubscription<int>? _requestsSubscription;
+  late final LiveContent _live;
+  ProviderSubscription<Object>? _requestsSubscription;
 
   var _query = '';
-  var _rowsQuery = '';
-  var _behind = false;
 
   ConnectionsSegmentController({
     required WidgetRef ref,
     required RequestsEntry? entry,
     required bool Function() isMounted,
     required bool Function() isShowing,
-    required void Function(VoidCallback) updateWhenRouteSettled,
+    required void Function(VoidCallback, {Object key}) updateWhenRouteSettled,
     required VoidCallback onSelectionGone,
   }) : _ref = ref,
        _isMounted = isMounted,
-       _isShowing = isShowing,
-       _updateWhenRouteSettled = updateWhenRouteSettled,
        _onSelectionGone = onSelectionGone {
+    _live = LiveContent(
+      hold: updateWhenRouteSettled,
+      rests: () =>
+          !isShowing() && rows.canDeferUpdate(_ref.read(requestsProvider)),
+      show: () => rows.update(_ref.read(requestsProvider)),
+    );
     rows
       ..addListener(_offerCounts)
       ..addListener(_dropGone);
     filters.addListener(_showWhere);
     rememberFilters(ref, RequestsSegment.connections, filters, entry: entry);
     follow();
-    _requestsSubscription = _ref.listenManual(
-      requestsProvider.select((state) => state.revision),
-      (_, _) {
-        _dropGone();
-        _scheduleRefresh();
-      },
-    );
+    _requestsSubscription = _ref.listenManual(requestsProvider, (_, _) {
+      _dropGone();
+      _live.changed();
+    });
   }
 
   CoreController get _core => _ref.read(coreHandlerProvider);
@@ -80,30 +77,23 @@ class ConnectionsSegmentController {
 
   void follow() => rows.follow(_ref.read(requestsProvider));
 
-  void catchUpIfBehind() {
-    if (!_behind) {
-      return;
+  void catchUp() {
+    if (_live.isBehind) {
+      rows.staggerDetails();
+      _live.catchUp();
     }
-    _behind = false;
-    rows.catchUp(_ref.read(requestsProvider));
   }
 
   void search(String query) {
-    _query = query;
-    if (_rowsQuery != _query) {
-      _showWhere();
+    if (query == _query) {
+      return;
     }
+    _query = query;
+    _showWhere();
   }
 
-  /// Beside the list, choosing the selected row again empties the pane.
-  bool select(TrackerInfo trackerInfo, {required bool split}) {
-    if (split && selected.value == trackerInfo.id) {
-      selected.value = null;
-      return false;
-    }
-    selected.value = trackerInfo.id;
-    return true;
-  }
+  bool select(TrackerInfo trackerInfo, {required bool split}) =>
+      chooseRow(selected, trackerInfo.id, split: split);
 
   void selectId(int id) => selected.value = id;
 
@@ -131,7 +121,7 @@ class ConnectionsSegmentController {
   }
 
   void dispose() {
-    throttler.cancel(_refreshTag);
+    _live.dispose();
     _requestsSubscription?.close();
     _requestsSubscription = null;
     rows
@@ -144,28 +134,9 @@ class ConnectionsSegmentController {
     selected.dispose();
   }
 
-  void _scheduleRefresh() {
-    throttler.call(_refreshTag, () {
-      if (!_isMounted()) {
-        return;
-      }
-      _updateWhenRouteSettled(() {
-        if (!_isMounted()) {
-          return;
-        }
-        final log = _ref.read(requestsProvider);
-        _behind = !_isShowing() && rows.canDeferUpdate(log);
-        if (!_behind) {
-          rows.update(log);
-        }
-      });
-    }, duration: renderThrottleDuration);
-  }
-
   void _offerCounts() => filters.offerCounts(rows.counts, () => rows.held);
 
   void _showWhere() {
-    _rowsQuery = _query;
     final searched = trackerInfoQueryMatcher(_query);
     final filtered = filters.shows;
     rows.showWhere(
@@ -182,7 +153,7 @@ class ConnectionsSegmentController {
   Future<void> _close(Future<void> Function() close) async {
     await globalState.safeRun(close, title: 'close connections');
     if (_isMounted()) {
-      _scheduleRefresh();
+      _live.changed();
     }
   }
 
@@ -204,11 +175,10 @@ class ConnectionsSegmentController {
   }
 
   void _hideHost(TrackerInfo trackerInfo) {
-    final host = trackerInfo.metadata.host;
     filters.addCondition(
       ConnectionCondition(
         ConnectionField.host,
-        host.isNotEmpty ? host : trackerInfo.title,
+        trackerInfo.title,
         excludes: true,
       ),
     );
@@ -228,48 +198,44 @@ class ConnectionsSegmentList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TrackerClock(
-      child: RecordFilterScope(
-        onFilter: controller.filters.add,
-        child: ListenableBuilder(
-          listenable: controller.rows,
-          builder: (context, _) {
-            final appLocalizations = context.appLocalizations;
-            return TrackerRepeats(
-              counts: controller.rows.repeats,
-              child: RecordFeedView<int>(
-                rows: controller.rows,
-                isEmpty: controller.rows.shownCount == 0,
-                isSearching: controller.isSearching,
-                nullStatus: NullStatus(
-                  label: controller.filters.status.emptyLabel(appLocalizations),
-                  illustration: NullStatusIllustration.connections,
-                ),
-                controller: scrollController,
-                hintAt: (fraction) => switch (controller.rows.atFraction(
-                  fraction,
-                )) {
-                  null => '',
-                  final trackerInfo => switch (controller.filters.shownOrder) {
-                    ConnectionOrder.time => trackerInfo.start.showFull,
-                    ConnectionOrder.total => trackerTotalText(trackerInfo),
-                    ConnectionOrder.speed => trackerSpeedText(trackerInfo),
-                  },
-                },
-                following: controller.rows.following,
-                onStopFollowing: controller.rows.stopFollowing,
-                onFollow: controller.follow,
-                onHover: (hovered) => controller.rows.hovered = hovered,
-                onPress: (pressed) => controller.rows.pressed = pressed,
-                itemBuilder: trackerInfoRows(
-                  controller.rows,
-                  detailTitle: connectionDetailTitle(context),
-                  onClose: controller.closeConnection,
-                ),
-                addAutomaticKeepAlives: false,
+      child: ListenableBuilder(
+        listenable: controller.rows,
+        builder: (context, _) {
+          final appLocalizations = context.appLocalizations;
+          return TrackerRepeats(
+            counts: controller.rows.repeats,
+            child: RecordFeedView<int>(
+              rows: controller.rows,
+              isEmpty: controller.rows.shownCount == 0,
+              isSearching: controller.isSearching,
+              nullStatus: NullStatus(
+                label: controller.filters.status.emptyLabel(appLocalizations),
+                illustration: NullStatusIllustration.connections,
               ),
-            );
-          },
-        ),
+              controller: scrollController,
+              hintAt: (fraction) => switch (controller.rows.atFraction(
+                fraction,
+              )) {
+                null => '',
+                final trackerInfo => switch (controller.filters.shownOrder) {
+                  ConnectionOrder.time => trackerInfo.start.showFull,
+                  ConnectionOrder.total => trackerTotalText(trackerInfo),
+                  ConnectionOrder.speed => trackerSpeedText(trackerInfo),
+                },
+              },
+              following: controller.rows.following,
+              onStopFollowing: controller.rows.stopFollowing,
+              onFollow: controller.follow,
+              onHover: (hovered) => controller.rows.hovered = hovered,
+              onPress: (pressed) => controller.rows.pressed = pressed,
+              itemBuilder: trackerInfoRows(
+                controller.rows,
+                detailTitle: connectionDetailTitle(context),
+              ),
+              addAutomaticKeepAlives: false,
+            ),
+          );
+        },
       ),
     );
   }

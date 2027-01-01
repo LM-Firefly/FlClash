@@ -18,14 +18,14 @@ MitmExchangeSummary _exchange(
   pending: pending,
 );
 
-/// Answers as Concord does: newest first, [limit] at a time, and with
+/// Answers as Concord does: newest first, 64 at a time, and with
 /// `since` only what changed after that version.
 class _Core {
   final exchanges = <MitmExchangeSummary>[];
   final changedAt = <int, int>{};
   var version = 0;
   var oldest = 0;
-  final calls = <({int? before, int? since, int limit})>[];
+  final calls = <({int? before, int? since})>[];
 
   void put(MitmExchangeSummary exchange) {
     version++;
@@ -35,12 +35,8 @@ class _Core {
     changedAt[exchange.id] = version;
   }
 
-  Future<MitmQueryPage> query({
-    int? before,
-    int? since,
-    required int limit,
-  }) async {
-    calls.add((before: before, since: since, limit: limit));
+  Future<MitmQueryPage> query({int? before, int? since}) async {
+    calls.add((before: before, since: since));
     final matching = [
       for (final exchange in exchanges.reversed)
         if (exchange.id >= oldest &&
@@ -50,7 +46,7 @@ class _Core {
                 exchange.pending))
           exchange,
     ]..sort((a, b) => b.id - a.id);
-    final page = matching.take(limit).toList();
+    final page = matching.take(64).toList();
     return MitmQueryPage(
       version: version,
       oldest: oldest,
@@ -118,9 +114,9 @@ void main() {
       for (var id = 1; id <= 150; id++) id,
     ]);
     expect(core.calls, [
-      (before: null, since: null, limit: mitmQueryPageLimit),
-      (before: 87, since: null, limit: mitmQueryPageLimit),
-      (before: 23, since: null, limit: mitmQueryPageLimit),
+      (before: null, since: null),
+      (before: 87, since: null),
+      (before: 23, since: null),
     ]);
   });
 
@@ -203,15 +199,11 @@ void main() {
 
     final restarted = _Core();
     var calls = 0;
-    Future<MitmQueryPage> failingOnce({
-      int? before,
-      int? since,
-      required int limit,
-    }) {
+    Future<MitmQueryPage> failingOnce({int? before, int? since}) {
       if (++calls == 2) {
         throw StateError('Core went away');
       }
-      return restarted.query(before: before, since: since, limit: limit);
+      return restarted.query(before: before, since: since);
     }
 
     await expectLater(feed.read(failingOnce), throwsStateError);
@@ -232,16 +224,14 @@ void main() {
     addTearDown(feed.dispose);
     await feed.read(core.query);
     final waiting = Completer<MitmQueryPage>();
-    final reading = feed.read(
-      ({before, since, required limit}) => waiting.future,
-    );
+    final reading = feed.read(({before, since}) => waiting.future);
 
     feed.reset();
     final restarted = _Core()..put(_exchange(1, status: 404));
     for (var id = 2; id <= 5; id++) {
       restarted.put(_exchange(id, status: 500));
     }
-    waiting.complete(await core.query(limit: mitmQueryPageLimit));
+    waiting.complete(await core.query());
     await reading;
 
     expect(feed.items, isEmpty);
@@ -264,10 +254,10 @@ void main() {
     final feed = HttpRequestFeed();
     final waiting = Completer<void>();
     var calls = 0;
-    final reading = feed.read(({before, since, required limit}) async {
+    final reading = feed.read(({before, since}) async {
       calls++;
       await waiting.future;
-      return core.query(before: before, since: since, limit: limit);
+      return core.query(before: before, since: since);
     });
 
     feed.dispose();

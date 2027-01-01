@@ -1,79 +1,55 @@
 part of '../action.dart';
 
-typedef _Gallery = ({String name, List<IconSetIcon> icons});
-
 @Riverpod(keepAlive: true)
 class IconSetsAction extends _$IconSetsAction {
   @override
   void build() {}
 
-  Future<IconSet?> importUrl(String url, {String name = ''}) async {
-    final existing = (await database.iconSetsDao.query().get())
-        .where((item) => item.url == url)
-        .firstOrNull;
-    final content = await _download(url);
-    if (existing != null) {
-      return database.iconSetsDao.change(
-        existing,
-        icons: content.icons,
-        name: name.isEmpty ? null : name,
+  Future<void> importUrl(String url, {String name = ''}) =>
+      _add(IconSet(id: snowflake.id, name: name, url: url), url.urlFileName);
+
+  Future<void> importContent(String fileName, List<int> content) =>
+      withStagedFile(
+        content,
+        (file) => _add(
+          IconSet(id: snowflake.id, name: ''),
+          fileName,
+          file: file,
+        ),
       );
-    }
-    return _create(content, url.urlFileName, url: url, name: name);
-  }
 
-  Future<IconSet> importContent(String fileName, String content) =>
-      _create(_parse(content), fileName);
-
-  Future<IconSet> _create(
-    _Gallery content,
-    String fileName, {
-    String url = '',
-    String name = '',
-  }) async {
-    final set = IconSet(
-      id: snowflake.id,
-      name: _nameOf(name, content.name, fileName.fileStem),
-      url: url,
-      icons: content.icons,
-      lastUpdateTime: DateTime.now(),
-    );
-    await database.into(database.iconSets).insert(set.toCompanion());
-    return set;
-  }
-
-  Future<IconSet?> sync(IconSet set) async =>
-      database.iconSetsDao.change(set, icons: (await _download(set.url)).icons);
-
-  Future<IconSet?> edit(IconSet set, String name, {String? url}) async {
-    if (name.isEmpty && url == null) return null;
-    return database.iconSetsDao.change(
-      set,
-      name: name.isEmpty ? null : name,
-      url: url,
-      icons: url == null ? null : (await _download(url)).icons,
+  Future<void> _add(IconSet iconSet, String fileName, {String? file}) {
+    final stem = fileName.fileStem.trim();
+    return _landed(
+      host.client.addIconSet(
+        iconSet,
+        fallback: stem.isEmpty ? currentAppLocalizations.iconSets : stem,
+        file: file,
+      ),
     );
   }
 
-  String _nameOf(String name, String parsedName, String fallback) {
-    for (final candidate in [name, parsedName, fallback]) {
-      if (candidate.trim().isNotEmpty) {
-        return candidate.trim();
-      }
-    }
-    return currentAppLocalizations.iconSets;
-  }
+  Future<void> sync(IconSet iconSet) =>
+      _landed(host.client.updateResource(ResourceIconSet(id: iconSet.id)));
 
-  Future<_Gallery> _download(String url) async {
-    final response = await request.getTextResponseForUrl(url);
-    return _parse(response.data ?? '');
-  }
-
-  _Gallery _parse(String content) {
-    try {
-      return parseIconSet(content);
-    } on FormatException {
-      throw MessageException(currentAppLocalizations.invalidIconSet);
+  Future<void> edit(IconSet iconSet, String name, {String? url}) async {
+    final renamed = name.isEmpty || name == iconSet.name ? null : name;
+    if (url != null) {
+      await _landed(
+        host.client.moveResource(
+          ResourceIconSet(id: iconSet.id),
+          url,
+          name: renamed,
+        ),
+      );
+    } else if (renamed != null) {
+      await host.client.edit(
+        HostApi.iconSetsUpdate(
+          id: iconSet.id,
+          expect: {'url': iconSet.url},
+          set: {'name': renamed},
+        ),
+      );
     }
   }
 }

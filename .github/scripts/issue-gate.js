@@ -221,7 +221,7 @@ async function sweep({ github, context, now = Date.now() }) {
     state: 'open',
     labels: NEEDS_INFO,
   });
-  for (const issue of open.filter((item) => !item.pull_request)) {
+  for (const issue of open.filter((item) => !item.pull_request && item.created_at >= GATE_SINCE)) {
     const events = await github.paginate(github.rest.issues.listEvents, { ...repo, issue_number: issue.number });
     const labelled = events
       .filter((event) => event.event === 'labeled' && event.label && event.label.name === NEEDS_INFO)

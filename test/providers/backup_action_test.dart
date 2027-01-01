@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive_io.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/database/backup.dart';
-import 'package:fl_clash/database/database.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/state_queries.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -16,21 +16,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
 import 'package:riverpod/riverpod.dart';
 
+import '../drift/database.dart' show Database, DatabaseSnapshot;
 import '../helpers/app_paths.dart';
-import '../helpers/database.dart';
-import '../helpers/preferences.dart';
+import '../helpers/backup_archive.dart';
+import '../helpers/host.dart';
+import '../helpers/on_demand.dart';
+import '../helpers/settings.dart';
 
 Profile _profile(int id, String label) =>
     Profile(id: id, label: label, autoUpdateDuration: Duration.zero);
 
+Matcher _refusedWith(String message) => throwsA(
+  isA<CoreMethodException>().having(
+    (error) => userFacingErrorMessage(error, currentAppLocalizations),
+    'message',
+    message,
+  ),
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Database testDatabase;
+  late TestState store;
   late Directory home;
 
   setUpAll(() async {
-    await mockPreferences({'version': 1});
     loadAppLocalizations(const Locale('en'));
     home = Directory.systemTemp.createTempSync('flclash-backup-action-');
     await useAppPaths(home);
@@ -40,23 +50,20 @@ void main() {
     if (home.existsSync()) home.deleteSync(recursive: true);
   });
 
-  setUp(() {
-    testDatabase = useTestDatabase();
+  setUp(() async {
+    store = await useBackupHost();
   });
 
   // AppStateManager's listen keeps the settings alive while a restore awaits.
   ProviderContainer buildContainer() {
-    final container = ProviderContainer()..listen(configProvider, (_, _) {});
+    final container = ProviderContainer();
+    keepSettings(container);
     addTearDown(container.dispose);
     return container;
   }
 
   BackupAction actionOf(ProviderContainer container) =>
       container.read(backupActionProvider.notifier);
-
-  Map<String, Object?> configMapOf(ProviderContainer container) =>
-      jsonDecode(jsonEncode(container.read(configProvider).toJson()))
-          as Map<String, Object?>;
 
   group('backup and restore round trip', () {
     late Directory kept;
@@ -66,11 +73,11 @@ void main() {
       addTearDown(() => kept.deleteSync(recursive: true));
     });
 
-    Set<String> workDirs() => home
-        .listSync()
-        .map((entity) => basename(entity.path))
-        .where((name) => name.startsWith('backup'))
-        .toSet();
+    Set<String> workDirs() {
+      final temp = Directory(join(home.path, 'temp'));
+      final left = temp.existsSync() ? temp.listSync() : <FileSystemEntity>[];
+      return {for (final entity in left) basename(entity.path)};
+    }
 
     Future<String> backupToKept(BackupAction action) async {
       final keptPath = join(kept.path, 'kept.zip');
@@ -87,7 +94,7 @@ void main() {
       Map<String, Object?> config = const {'version': 1},
       List<int>? bytes,
     }) async {
-      final file = File(join(kept.path, backupDatabaseName));
+      final file = File(join(kept.path, 'database.sqlite'));
       if (sql != null) {
         final db = Database.onFile(file);
         try {
@@ -100,53 +107,19 @@ void main() {
         }
         bytes = await file.readAsBytes();
       }
-      final archive = join(kept.path, 'source.zip');
-      final encoder = ZipFileEncoder()..create(archive);
-      encoder.addArchiveFile(
-        ArchiveFile.string(configJsonName, json.encode(config)),
-      );
-      if (bytes != null) {
-        encoder.addArchiveFile(
-          ArchiveFile(backupDatabaseName, bytes.length, bytes),
-        );
-      }
-      await encoder.close();
-      return archive;
-    }
-
-    ProviderContainer targetWith(RestoreStrategy strategy) {
-      final target = buildContainer();
-      target
-          .read(appSettingProvider.notifier)
-          .update((state) => state.copyWith(restoreStrategy: strategy));
-      return target;
+      return writeBackup(join(kept.path, 'source.zip'), {
+        'config.json': utf8.encode(json.encode(config)),
+        'database.sqlite': ?bytes,
+      });
     }
 
     Future<void> seedTarget() async {
-      await testDatabase.profilesDao.putAll([
-        _profile(9, 'Target').toCompanion(),
-      ]);
+      await store.putProfiles([_profile(9, 'Target')]);
     }
 
-    Future<Database> restoreToFile(
-      String source,
-      RestoreStrategy strategy,
-    ) async {
-      final file = File(join(kept.path, 'target.sqlite'));
-      final previous = database;
-      database = testDatabase = Database.onFile(file);
-      try {
-        await seedTarget();
-        await actionOf(
-          targetWith(strategy),
-        ).restore(RestoreOption.all, (_) async => source);
-      } finally {
-        await testDatabase.close();
-        database = testDatabase = previous;
-      }
-      final reopened = Database.onFile(file);
-      addTearDown(reopened.close);
-      return reopened;
+    Future<void> restoreInto(String source) async {
+      await seedTarget();
+      await actionOf(buildContainer()).restore(RestoreOption.all, file: source);
     }
 
     const script =
@@ -156,69 +129,58 @@ void main() {
         'auto_update_duration_millis, auto_update, selected_map, unfold_set) '
         "VALUES (2, 'future', 'Future', '', 'standard', 0, 1, '{}', '[]')";
 
-    for (final strategy in RestoreStrategy.values) {
-      for (final (name, sql) in <(String, List<String>?)>[
-        ('no database', null),
-        ('empty database', []),
-        ('old empty database', ['PRAGMA user_version = 26']),
-        ('one script', [script]),
-        ('all rows unreadable', [broken]),
-        ('unreadable profile and readable script', [broken, script]),
-      ]) {
-        test('restore $name with ${strategy.name}', () async {
-          final source = await archiveWith(sql: sql);
-          final reopened = await restoreToFile(source, strategy);
-          final replace =
-              strategy == RestoreStrategy.override &&
-              sql != null &&
-              !sql.contains(broken);
-          expect(
-            await reopened.profilesDao.ids().get(),
-            replace ? isEmpty : [9],
-          );
-          expect(
-            await reopened.scriptsDao.ids().get(),
-            sql?.contains(script) == true ? [3] : isEmpty,
-          );
-        });
-      }
+    for (final (name, sql) in <(String, List<String>?)>[
+      ('no database', null),
+      ('empty database', []),
+      ('old empty database', ['PRAGMA user_version = 26']),
+      ('one script', [script]),
+    ]) {
+      test('restore $name', () async {
+        await restoreInto(await archiveWith(sql: sql));
+        expect(
+          store.profiles.map((item) => item.id),
+          sql == null ? [9] : isEmpty,
+        );
+        expect(
+          (await host.client.scripts()).map((item) => item.id),
+          sql?.contains(script) == true ? [3] : isEmpty,
+        );
+      });
     }
 
-    test('a skipped row keeps the target and merges readable peers', () async {
-      final source = await archiveWith(
-        sql: [broken, broken.replaceFirst("2, 'future'", "4, 'file'")],
-      );
-      await seedTarget();
-      await actionOf(
-        targetWith(RestoreStrategy.override),
-      ).restore(RestoreOption.all, (_) async => source);
-      expect(
-        await testDatabase.profilesDao.ids().get(),
-        unorderedEquals([4, 9]),
-      );
-    });
+    for (final (name, sql) in [
+      ('a profile', [script, broken]),
+      (
+        'an icon set',
+        [
+          script,
+          "INSERT INTO icon_sets (id, name, url, icons) VALUES (4, 'Broken', '', '{')",
+        ],
+      ),
+    ]) {
+      test('$name that cannot be read refuses the backup', () async {
+        final source = await archiveWith(sql: sql);
+        await expectLater(
+          restoreInto(source),
+          _refusedWith(currentAppLocalizations.backupUnreadable),
+        );
+        expect(store.profiles.map((item) => item.id), [9]);
+        expect(await host.client.scripts(), isEmpty);
+      });
+    }
 
-    test(
-      'legacy rows merge even when the target requests replacement',
-      () async {
-        final source = await archiveWith(
-          config: const {
-            'scripts': [
-              {'id': 'old', 'label': 'Old', 'content': 'function main() {}'},
-            ],
-          },
-        );
-        await seedTarget();
-        await actionOf(
-          targetWith(RestoreStrategy.override),
-        ).restore(RestoreOption.all, (_) async => source);
-        expect(await testDatabase.profilesDao.ids().get(), [9]);
-        expect(
-          (await testDatabase.scriptsDao.query().get()).single.label,
-          'Old',
-        );
-      },
-    );
+    test('a backup from before the database replaces the rows', () async {
+      final source = await archiveWith(
+        config: const {
+          'scripts': [
+            {'id': 'old', 'label': 'Old', 'content': 'function main() {}'},
+          ],
+        },
+      );
+      await restoreInto(source);
+      expect(store.profiles, isEmpty);
+      expect((await host.client.scripts()).single.label, 'Old');
+    });
 
     for (final (name, sql, bytes) in <(String, List<String>?, List<int>?)>[
       ('truncated', null, [1, 2, 3]),
@@ -235,15 +197,15 @@ void main() {
         final file = File(await appPath.getProfilePath('9'))
           ..createSync(recursive: true)
           ..writeAsStringSync('kept');
-        final target = targetWith(RestoreStrategy.override);
-        target.read(excludeSSIDsProvider.notifier).value = ['keep'];
+        final target = buildContainer();
+        pauseIn(target, ['keep']);
         await expectLater(
-          actionOf(target).restore(RestoreOption.all, (_) async => source),
+          actionOf(target).restore(RestoreOption.all, file: source),
           throwsA(anything),
         );
-        expect(await testDatabase.profilesDao.ids().get(), [9]);
+        expect(store.profiles.map((item) => item.id), [9]);
         expect(file.readAsStringSync(), 'kept');
-        expect(target.read(excludeSSIDsProvider), ['keep']);
+        expect(target.read(onDemandSettingProvider), pausedIn(['keep']));
       });
     }
 
@@ -261,130 +223,74 @@ void main() {
         final source = buildContainer();
         final subscription = source.listen(iconSetsProvider, (_, _) {});
         await source.read(iconSetsProvider.future);
-        await source
-            .read(iconSetsActionProvider.notifier)
-            .importContent(
-              'Local.json',
-              '{"icons":[{"name":"Test.png","url":"https://example.invalid/test.png"}]}',
-            );
-        final stored = testDatabase.iconSetsDao.query();
-        final local = (await stored.watch().firstWhere(
-          (rows) => rows.isNotEmpty,
-        )).single;
-        expect(local.name, 'Local');
-        expect(local.icons.single.name, 'Test.png');
-        expect(local.lastUpdateTime, isNotNull);
+        await store.putIconSets([
+          IconSet(
+            id: 7,
+            name: 'Local',
+            icons: const [IconSetIcon(name: 'A', url: 'https://a.test/a.png')],
+            lastUpdateTime: DateTime(2026),
+          ),
+        ]);
         subscription.close();
-        await testDatabase.iconSetsDao.putAll([remote.toCompanion()]);
-        final before = await stored.get();
+        await store.putIconSets([remote]);
+        final before = await host.client.iconSets();
         final archive = await backupToKept(actionOf(source));
-        final reopened = await restoreToFile(archive, RestoreStrategy.override);
-        expect(await reopened.iconSetsDao.query().get(), before);
+        await host.client.tell('icon_sets.delete', {'id': remote.id});
+        await store.putIconSets([oldSet]);
+        await restoreInto(archive);
+        expect(await host.client.iconSets(), before);
       },
     );
 
     const insertSet =
         "INSERT INTO icon_sets (id, name, url, icons) VALUES (8, 'Updated', '', '[]')";
-    for (final (name, sql, option, strategy, expected)
-        in <
-          (String, List<String>, RestoreOption, RestoreStrategy, List<String>)
-        >[
+    for (final (name, sql, option, expected)
+        in <(String, List<String>, RestoreOption, List<String>)>[
           (
             'missing table',
             ['DROP TABLE icon_sets', 'PRAGMA user_version = 16'],
             RestoreOption.all,
-            RestoreStrategy.override,
             ['Subscription', 'Kept'],
           ),
           (
             'rewound version',
             [insertSet, 'PRAGMA user_version = 16'],
             RestoreOption.all,
-            RestoreStrategy.override,
             ['Updated'],
           ),
-          ('empty table', [], RestoreOption.all, RestoreStrategy.override, []),
-          (
-            'empty merge',
-            [],
-            RestoreOption.all,
-            RestoreStrategy.compatible,
-            ['Subscription', 'Kept'],
-          ),
+          ('empty table', [], RestoreOption.all, []),
           (
             'profiles only',
             [insertSet],
             RestoreOption.onlyProfiles,
-            RestoreStrategy.override,
             ['Subscription', 'Kept'],
           ),
-          (
-            'merge by id',
-            [insertSet],
-            RestoreOption.all,
-            RestoreStrategy.compatible,
-            ['Kept', 'Updated'],
-          ),
-          (
-            'replace',
-            [insertSet],
-            RestoreOption.all,
-            RestoreStrategy.override,
-            ['Updated'],
-          ),
+          ('replace', [insertSet], RestoreOption.all, ['Updated']),
         ]) {
       test('restore icons with $name', () async {
         final archive = await archiveWith(sql: sql);
-        await testDatabase.iconSetsDao.putAll([
-          oldSet.toCompanion(),
-          remote.toCompanion(),
-        ]);
-        await actionOf(
-          targetWith(strategy),
-        ).restore(option, (_) async => archive);
+        await store.putIconSets([oldSet, remote]);
+        await actionOf(buildContainer()).restore(option, file: archive);
         expect(
-          (await testDatabase.iconSetsDao.query().get()).map(
-            (item) => item.name,
-          ),
+          (await host.client.iconSets()).map((item) => item.name),
           expected,
         );
       });
     }
 
-    test('an unreadable icon set guards all tables against deletion', () async {
-      final archive = await archiveWith(
-        sql: [
-          insertSet,
-          "INSERT INTO icon_sets (id, name, url, icons) VALUES (4, 'Broken', '', '{')",
-        ],
-      );
-      await seedTarget();
-      await testDatabase.iconSetsDao.putAll([oldSet.toCompanion()]);
-      await actionOf(
-        targetWith(RestoreStrategy.override),
-      ).restore(RestoreOption.all, (_) async => archive);
-      expect(await testDatabase.profilesDao.ids().get(), [9]);
-      expect(
-        (await testDatabase.iconSetsDao.query().get()).map((item) => item.id),
-        [7, 8],
-      );
-    });
-
     test('an aborted restore rolls the icon replacement back', () async {
       final archive = await archiveWith(sql: [insertSet, script]);
       await seedTarget();
-      await testDatabase.iconSetsDao.putAll([oldSet.toCompanion()]);
-      await testDatabase.customStatement(
+      await store.putIconSets([oldSet]);
+      store.sql(
         "CREATE TRIGGER fail BEFORE INSERT ON scripts BEGIN SELECT RAISE(ABORT, 'stop'); END",
       );
       await expectLater(
-        actionOf(
-          targetWith(RestoreStrategy.override),
-        ).restore(RestoreOption.all, (_) async => archive),
+        actionOf(buildContainer()).restore(RestoreOption.all, file: archive),
         throwsA(predicate((error) => error.toString().contains('stop'))),
       );
-      expect(await testDatabase.profilesDao.ids().get(), [9]);
-      expect(await testDatabase.iconSetsDao.query().get(), [oldSet]);
+      expect(store.profiles.map((item) => item.id), [9]);
+      expect(await host.client.iconSets(), [oldSet]);
     });
 
     test('a settings archive skips module checks and file cleanup', () async {
@@ -399,42 +305,37 @@ void main() {
         name: 'Missing file',
         lastUpdateTime: DateTime(2026),
       );
-      await testDatabase.mitmModulesDao.putAll([module.toCompanion()]);
+      await store.putModules([module]);
+      store.sql('UPDATE mitm_modules SET asks_consent = 0');
       final file =
           File(join(await appPath.mitmModulesDirPath, 'unlisted.sgmodule'))
             ..createSync(recursive: true)
             ..writeAsStringSync('kept');
       addTearDown(() => file.safeDelete());
-      final target = targetWith(RestoreStrategy.override);
-      await actionOf(target).restore(RestoreOption.all, (_) async => archive);
+      final target = buildContainer();
+      await actionOf(target).restore(RestoreOption.all, file: archive);
       expect(file.existsSync(), isTrue);
-      expect(await testDatabase.mitmModulesDao.query().get(), [module]);
-      expect(target.read(excludeSSIDsProvider), ['from backup']);
+      expect(await host.client.mitmModules(), [module]);
+      expect(target.read(onDemandSettingProvider), pausedIn(['from backup']));
     });
 
     test('restores the rows, files and settings a backup carries', () async {
-      await testDatabase.profilesDao.putAll([
-        _profile(1, 'Backed up').toCompanion(0),
-      ]);
+      await store.putProfiles([_profile(1, 'Backed up')]);
       final profileFile = File(await appPath.getProfilePath('1'))
         ..createSync(recursive: true)
         ..writeAsStringSync('proxies: []');
       final source = buildContainer();
-      source.read(excludeSSIDsProvider.notifier).value = ['home-wifi'];
+      pauseIn(source, ['home-wifi']);
       final archivePath = await backupToKept(actionOf(source));
 
-      await testDatabase.delete(testDatabase.profiles).go();
-      profileFile.deleteSync();
+      await host.client.tell('profiles.delete', {'id': 1});
+      expect(profileFile.existsSync(), isFalse);
       final target = buildContainer();
-      final restored = await actionOf(
-        target,
-      ).restore(RestoreOption.all, (_) async => archivePath);
+      await actionOf(target).restore(RestoreOption.all, file: archivePath);
 
-      expect(restored, isTrue);
-      final stored = await testDatabase.profilesDao.query().get();
-      expect(stored.map((item) => item.label), ['Backed up']);
+      expect(store.profiles.map((item) => item.label), ['Backed up']);
       expect(profileFile.readAsStringSync(), 'proxies: []');
-      expect(target.read(excludeSSIDsProvider), ['home-wifi']);
+      expect(target.read(onDemandSettingProvider), pausedIn(['home-wifi']));
       expect(workDirs(), isEmpty);
     });
 
@@ -446,7 +347,7 @@ void main() {
         resources: const {'own.json': 'own.json'},
         lastUpdateTime: DateTime(2026),
       );
-      await testDatabase.mitmModulesDao.putAll([module.toCompanion()]);
+      await store.putModules([module]);
       File(join(home.path, 'mitm', 'modules', module.fileName))
         ..createSync(recursive: true)
         ..writeAsStringSync('[Map Local]\n^https://a data="own.json"\n');
@@ -459,11 +360,8 @@ void main() {
       own.deleteSync();
       final stale = File(join(resources, 'stale.json'))..writeAsStringSync('');
       final target = buildContainer();
-      final restored = await actionOf(
-        target,
-      ).restore(RestoreOption.all, (_) async => archivePath);
+      await actionOf(target).restore(RestoreOption.all, file: archivePath);
 
-      expect(restored, isTrue);
       expect(own.readAsStringSync(), '{}');
       expect(stale.existsSync(), isTrue);
     });
@@ -481,36 +379,18 @@ void main() {
       expect(workDirs(), isEmpty);
     });
 
-    test('a cancelled fetch changes nothing', () async {
-      final container = buildContainer();
-
-      final restored = await actionOf(
-        container,
-      ).restore(RestoreOption.all, (_) async => null);
-
-      expect(restored, isFalse);
-    });
-
     test('an unreadable archive is reported and changes nothing', () async {
-      await testDatabase.profilesDao.putAll([
-        _profile(9, 'Pre-existing').toCompanion(0),
-      ]);
+      await store.putProfiles([_profile(9, 'Pre-existing')]);
       final bogus = File(join(kept.path, 'bogus.zip'))
         ..writeAsStringSync('not a zip');
       final container = buildContainer();
 
       await expectLater(
-        actionOf(container).restore(RestoreOption.all, (_) async => bogus.path),
-        throwsA(
-          isA<MessageException>().having(
-            (error) => error.message,
-            'message',
-            currentAppLocalizations.invalidBackupFile,
-          ),
-        ),
+        actionOf(container).restore(RestoreOption.all, file: bogus.path),
+        _refusedWith(currentAppLocalizations.invalidBackupFile),
       );
 
-      final stored = await testDatabase.profilesDao.query().get();
+      final stored = store.profiles;
       expect(stored.map((item) => item.label), ['Pre-existing']);
       expect(workDirs(), isEmpty);
     });
@@ -518,27 +398,19 @@ void main() {
     test(
       'an archive with too many entries reports the specific limit',
       () async {
-        final tooMany = join(kept.path, 'many.zip');
-        final encoder = ZipFileEncoder()..create(tooMany);
-        encoder.addArchiveFile(
-          ArchiveFile.string(configJsonName, json.encode({'version': 1})),
+        final tooMany = await writeBackupOf(
+          join(kept.path, 'many.zip'),
+          config: {'version': 1},
+          files: {
+            for (var i = 0; i < maxBackupFiles; i++) 'profiles/$i.yaml': '',
+          },
         );
-        for (var i = 0; i < maxBackupEntries; i++) {
-          encoder.addArchiveFile(
-            ArchiveFile.bytes('profiles/$i.yaml', const []),
-          );
-        }
-        await encoder.close();
         final container = buildContainer();
 
         await expectLater(
-          actionOf(container).restore(RestoreOption.all, (_) async => tooMany),
-          throwsA(
-            isA<MessageException>().having(
-              (error) => error.message,
-              'message',
-              currentAppLocalizations.backupTooManyFiles(maxBackupEntries),
-            ),
+          actionOf(container).restore(RestoreOption.all, file: tooMany),
+          _refusedWith(
+            currentAppLocalizations.backupTooManyFiles(maxBackupFiles),
           ),
         );
         expect(workDirs(), isEmpty);
@@ -547,15 +419,10 @@ void main() {
 
     test('an entry that inflates past its declared size is refused', () async {
       const declared = 16;
-      final lying = join(kept.path, 'lying.zip');
-      final encoder = ZipFileEncoder()..create(lying);
-      encoder.addArchiveFile(
-        ArchiveFile.string(configJsonName, json.encode({'version': 1})),
-      );
-      encoder.addArchiveFile(
-        ArchiveFile.bytes('profiles/1.yaml', Uint8List(1 << 20)),
-      );
-      await encoder.close();
+      final lying = await writeBackup(join(kept.path, 'lying.zip'), {
+        'config.json': utf8.encode(json.encode({'version': 1})),
+        'profiles/1.yaml': Uint8List(1 << 20),
+      });
       final bytes = File(lying).readAsBytesSync();
       final view = ByteData.sublistView(bytes);
       for (var i = 0; i + 4 <= bytes.length; i++) {
@@ -574,102 +441,85 @@ void main() {
       final container = buildContainer();
 
       await expectLater(
-        actionOf(container).restore(RestoreOption.all, (_) async => lying),
-        throwsA(
-          isA<MessageException>().having(
-            (error) => error.message,
-            'message',
-            currentAppLocalizations.invalidBackupFile,
-          ),
-        ),
+        actionOf(container).restore(RestoreOption.all, file: lying),
+        _refusedWith(currentAppLocalizations.invalidBackupFile),
       );
       expect(workDirs(), isEmpty);
     });
-
-    test('removes the staging an earlier version left behind', () async {
-      final legacyArchive = File(join(home.path, 'backup.zip'))
-        ..writeAsStringSync('stale');
-      final legacyStaging = Directory(join(home.path, 'restore'))..createSync();
-      final container = buildContainer();
-
-      await actionOf(container).restore(RestoreOption.all, (_) async => null);
-
-      expect(legacyArchive.existsSync(), isFalse);
-      expect(legacyStaging.existsSync(), isFalse);
-    });
   });
 
-  group('applyRestore writes the database', () {
+  Future<String> settingsOf(Map<String, Object?> config) => writeBackupOf(
+    join(home.path, 'settings.zip'),
+    config: {'version': 1, ...config},
+  );
+
+  Future<void> restoreSettings(
+    ProviderContainer target,
+    Map<String, Object?> config,
+  ) async => actionOf(
+    target,
+  ).restore(RestoreOption.all, file: await settingsOf(config));
+
+  /// A backup as the app wrote it before the host did.
+  Future<String> backupOf(
+    DatabaseSnapshot snapshot, {
+    Map<String, Object?> configMap = const {},
+    Map<String, String> files = const {},
+  }) async {
+    final copy = File(join(home.path, 'copy.sqlite'));
+    final database = Database.onFile(copy);
+    await database.customStatement('PRAGMA foreign_keys = OFF');
+    await database.restore(snapshot);
+    // Which the restore above drops where their profile is not in the backup.
+    await database.batch(
+      (b) => database.proxyGroupsDao.putAllWithBatch(b, snapshot.proxyGroups),
+    );
+    await database.close();
+    try {
+      return await writeBackupOf(
+        join(home.path, 'rows.zip'),
+        config: {'version': 1, ...configMap},
+        database: copy.path,
+        files: files,
+      );
+    } finally {
+      copy.deleteSync();
+    }
+  }
+
+  group('a restore writes the database', () {
     test('inserts the profiles the backup carries', () async {
       final container = buildContainer();
 
-      await actionOf(container).applyRestore(
-        MigrationData(
-          snapshot: DatabaseSnapshot(
+      await actionOf(container).restore(
+        RestoreOption.onlyProfiles,
+        file: await backupOf(
+          DatabaseSnapshot(
             complete: true,
             profiles: [_profile(1, 'From backup')],
           ),
         ),
-        RestoreOption.onlyProfiles,
       );
 
-      final stored = await testDatabase.profilesDao.query().get();
+      final stored = store.profiles;
       expect(stored.map((item) => item.label), ['From backup']);
     });
 
-    test('an override restore drops profiles the backup omits', () async {
+    test('a restore drops profiles the backup omits', () async {
       final container = buildContainer();
-      await testDatabase.profilesDao.putAll([
-        _profile(9, 'Pre-existing').toCompanion(0),
-      ]);
-      container
-          .read(appSettingProvider.notifier)
-          .update(
-            (state) =>
-                state.copyWith(restoreStrategy: RestoreStrategy.override),
-          );
-
-      await actionOf(container).applyRestore(
-        MigrationData(
-          snapshot: DatabaseSnapshot(
+      await store.putProfiles([_profile(9, 'Pre-existing')]);
+      await actionOf(container).restore(
+        RestoreOption.onlyProfiles,
+        file: await backupOf(
+          DatabaseSnapshot(
             complete: true,
             profiles: [_profile(1, 'From backup')],
           ),
         ),
-        RestoreOption.onlyProfiles,
       );
 
-      final stored = await testDatabase.profilesDao.query().get();
+      final stored = store.profiles;
       expect(stored.map((item) => item.label), ['From backup']);
-    });
-
-    test('a compatible restore keeps profiles the backup omits', () async {
-      final container = buildContainer();
-      await testDatabase.profilesDao.putAll([
-        _profile(9, 'Pre-existing').toCompanion(0),
-      ]);
-      container
-          .read(appSettingProvider.notifier)
-          .update(
-            (state) =>
-                state.copyWith(restoreStrategy: RestoreStrategy.compatible),
-          );
-
-      await actionOf(container).applyRestore(
-        MigrationData(
-          snapshot: DatabaseSnapshot(
-            complete: true,
-            profiles: [_profile(1, 'From backup')],
-          ),
-        ),
-        RestoreOption.onlyProfiles,
-      );
-
-      final stored = await testDatabase.profilesDao.query().get();
-      expect(stored.map((item) => item.label).toSet(), {
-        'Pre-existing',
-        'From backup',
-      });
     });
 
     test('a restore drops the cache of a provider it replaced', () async {
@@ -679,33 +529,24 @@ void main() {
         url: 'https://example.com/dropped.yaml',
       );
       const kept = ClashProvider(id: 6, label: 'Kept');
-      await testDatabase.clashProvidersDao.putAll(
-        [dropped, kept].map((item) => item.toCompanion()),
-      );
+      await store.putRuleSets([dropped, kept]);
       for (final path in [
         await dropped.path,
-        await dropped.legacyCompiledPath,
+        '${await dropped.path}.mrs',
         await kept.path,
       ]) {
         File(path).createSync(recursive: true);
       }
       final container = buildContainer();
-      container
-          .read(appSettingProvider.notifier)
-          .update(
-            (state) =>
-                state.copyWith(restoreStrategy: RestoreStrategy.override),
-          );
-
-      await actionOf(container).applyRestore(
-        const MigrationData(
-          snapshot: DatabaseSnapshot(complete: true, clashProviders: [kept]),
-        ),
+      await actionOf(container).restore(
         RestoreOption.onlyProfiles,
+        file: await backupOf(
+          const DatabaseSnapshot(complete: true, clashProviders: [kept]),
+        ),
       );
 
       expect(File(await dropped.path).existsSync(), isFalse);
-      expect(File(await dropped.legacyCompiledPath).existsSync(), isFalse);
+      expect(File('${await dropped.path}.mrs').existsSync(), isFalse);
       expect(File(await kept.path).existsSync(), isTrue);
     });
 
@@ -714,29 +555,24 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsStringSync('current');
       final added = File(await appPath.getProfilePath('42'));
-      final staging = Directory.systemTemp.createTempSync('flclash-staging-');
-      addTearDown(() => staging.deleteSync(recursive: true));
-      for (final id in [41, 42]) {
-        File(BackupEntries.resolve(staging.path, BackupEntries.profile(id)))
-          ..createSync(recursive: true)
-          ..writeAsStringSync('from backup');
-      }
-      await testDatabase.customStatement(
+      final data = await backupOf(
+        DatabaseSnapshot(
+          complete: true,
+          profiles: [_profile(41, 'One'), _profile(42, 'Two')],
+        ),
+        files: {
+          for (final id in [41, 42]) 'profiles/$id.yaml': 'from backup',
+        },
+      );
+      store.sql(
         'CREATE TRIGGER refuse_profiles BEFORE INSERT ON profiles '
         "BEGIN SELECT RAISE(ABORT, 'refused'); END",
       );
 
       await expectLater(
-        actionOf(buildContainer()).applyRestore(
-          MigrationData(
-            snapshot: DatabaseSnapshot(
-              complete: true,
-              profiles: [_profile(41, 'One'), _profile(42, 'Two')],
-            ),
-          ),
-          RestoreOption.onlyProfiles,
-          stagingDirPath: staging.path,
-        ),
+        actionOf(
+          buildContainer(),
+        ).restore(RestoreOption.onlyProfiles, file: data),
         throwsA(anything),
       );
 
@@ -744,16 +580,15 @@ void main() {
       expect(added.existsSync(), isFalse);
     });
 
-    test('a backup carrying only proxy groups still writes them', () async {
-      await testDatabase.profiles.put(
-        const Profile(id: 7, autoUpdateDuration: Duration.zero).toCompanion(),
-      );
+    test('a backup carrying proxy groups writes them', () async {
       final container = buildContainer();
 
-      await actionOf(container).applyRestore(
-        const MigrationData(
-          snapshot: DatabaseSnapshot(
+      await actionOf(container).restore(
+        RestoreOption.onlyProfiles,
+        file: await backupOf(
+          const DatabaseSnapshot(
             complete: true,
+            profiles: [Profile(id: 7, autoUpdateDuration: Duration.zero)],
             proxyGroups: [
               ProxyGroup(
                 id: 1,
@@ -764,30 +599,23 @@ void main() {
             ],
           ),
         ),
-        RestoreOption.onlyProfiles,
       );
 
-      final stored = await testDatabase.proxyGroupsDao.query(7).get();
+      final stored = await host.client.proxyGroups(7);
       expect(stored.map((item) => item.name), ['Selector']);
     });
   });
 
-  group('applyRestore writes the settings providers', () {
+  group('a restore writes the settings providers', () {
     test('restores every settings provider the config carries', () async {
-      final source = buildContainer();
-      source
-          .read(appSettingProvider.notifier)
-          .update((state) => state.copyWith(autoLaunch: true));
-      source.read(currentProfileIdProvider.notifier).value = 42;
-      source
-          .read(patchClashConfigProvider.notifier)
-          .update((state) => state.copyWith(mixedPort: 7899));
-      final configMap = configMapOf(source);
+      final configMap = {
+        'currentProfileId': 42,
+        'appSettingProps': {'autoLaunch': true},
+        'patchClashConfig': {'mixed-port': 7899},
+      };
 
       final target = buildContainer();
-      await actionOf(
-        target,
-      ).applyRestore(MigrationData(configMap: configMap), RestoreOption.all);
+      await restoreSettings(target, configMap);
 
       expect(target.read(currentProfileIdProvider), 42);
       expect(target.read(appSettingProvider).autoLaunch, isTrue);
@@ -797,9 +625,9 @@ void main() {
     test(
       'a backup holding a mixed port of 0 restores the default and says so',
       () async {
-        final configMap = configMapOf(buildContainer());
-        (configMap['patchClashConfig']! as Map<String, Object?>)['mixed-port'] =
-            0;
+        final configMap = {
+          'patchClashConfig': {'mixed-port': 0},
+        };
         final banners = <String>[];
         final print = debugPrint;
         debugPrint = (message, {wrapWidth}) => banners.add(message ?? '');
@@ -809,9 +637,7 @@ void main() {
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith(mixedPort: 7899));
 
-        await actionOf(
-          target,
-        ).applyRestore(MigrationData(configMap: configMap), RestoreOption.all);
+        await restoreSettings(target, configMap);
 
         expect(
           target.read(patchClashConfigProvider).mixedPort,
@@ -827,14 +653,12 @@ void main() {
     );
 
     test('keeps the bound WebDAV account when the backup has none', () async {
-      final configMap = configMapOf(buildContainer());
+      final configMap = {'davProps': null};
       const dav = DAVProps(uri: 'https://dav.example', user: 'me');
       final target = buildContainer();
       target.read(davSettingProvider.notifier).value = dav;
 
-      await actionOf(
-        target,
-      ).applyRestore(MigrationData(configMap: configMap), RestoreOption.all);
+      await restoreSettings(target, configMap);
 
       expect(target.read(davSettingProvider), dav);
     });
@@ -842,11 +666,9 @@ void main() {
     test('keeps this device\'s Tailscale inbound ports', () async {
       const theirs = TailscaleInbound(tcp: [22], udp: [53]);
       const own = TailscaleInbound(tcp: [8080]);
-      final source = buildContainer();
-      source
-          .read(tailscaleSettingProvider.notifier)
-          .update((state) => state.copyWith(enable: true, inbound: theirs));
-      final configMap = configMapOf(source);
+      final configMap = {
+        'tailscale': const Tailscale(enable: true, inbound: theirs).toJson(),
+      };
 
       for (final kept in [own, const TailscaleInbound()]) {
         final target = buildContainer();
@@ -854,9 +676,7 @@ void main() {
             .read(tailscaleSettingProvider.notifier)
             .update((state) => state.copyWith(inbound: kept));
 
-        await actionOf(
-          target,
-        ).applyRestore(MigrationData(configMap: configMap), RestoreOption.all);
+        await restoreSettings(target, configMap);
 
         expect(target.read(tailscaleSettingProvider).enable, isTrue);
         expect(target.read(tailscaleSettingProvider).inbound, kept);
@@ -864,7 +684,7 @@ void main() {
     });
 
     test('keeps the picked apps when the backup lists none', () async {
-      final configMap = configMapOf(buildContainer());
+      final configMap = {'vpnProps': const VpnProps().toJson()};
       const picked = AccessControlProps(
         enable: true,
         mode: AccessControlMode.acceptSelected,
@@ -875,9 +695,7 @@ void main() {
           .read(vpnSettingProvider.notifier)
           .update((state) => state.copyWith(accessControlProps: picked));
 
-      await actionOf(
-        target,
-      ).applyRestore(MigrationData(configMap: configMap), RestoreOption.all);
+      await restoreSettings(target, configMap);
 
       expect(target.read(vpnSettingProvider).accessControlProps, picked);
     });
@@ -887,11 +705,9 @@ void main() {
         enable: true,
         rejectList: ['com.example.bank'],
       );
-      final source = buildContainer();
-      source
-          .read(vpnSettingProvider.notifier)
-          .update((state) => state.copyWith(accessControlProps: listed));
-      final configMap = configMapOf(source);
+      final configMap = {
+        'vpnProps': const VpnProps(accessControlProps: listed).toJson(),
+      };
       final target = buildContainer();
       target
           .read(vpnSettingProvider.notifier)
@@ -903,84 +719,50 @@ void main() {
             ),
           );
 
-      await actionOf(
-        target,
-      ).applyRestore(MigrationData(configMap: configMap), RestoreOption.all);
+      await restoreSettings(target, configMap);
 
       expect(target.read(vpnSettingProvider).accessControlProps, listed);
     });
 
     test('leaves the settings untouched for an onlyProfiles restore', () async {
-      final source = buildContainer();
-      source.read(currentProfileIdProvider.notifier).value = 42;
-      final configMap = configMapOf(source);
+      final configMap = {'currentProfileId': 42};
 
       final target = buildContainer();
       final before = target.read(currentProfileIdProvider);
 
-      await actionOf(target).applyRestore(
-        MigrationData(
-          configMap: configMap,
-          snapshot: DatabaseSnapshot(
-            complete: true,
-            profiles: [_profile(1, 'P')],
-          ),
-        ),
+      await actionOf(target).restore(
         RestoreOption.onlyProfiles,
+        file: await backupOf(
+          DatabaseSnapshot(complete: true, profiles: [_profile(1, 'P')]),
+          configMap: configMap,
+        ),
       );
 
       expect(target.read(currentProfileIdProvider), before);
-      expect(await testDatabase.profilesDao.query().get(), hasLength(1));
-    });
-
-    test('a backup without a config still restores the database', () async {
-      final container = buildContainer();
-      final before = container.read(currentProfileIdProvider);
-
-      await actionOf(container).applyRestore(
-        MigrationData(
-          snapshot: DatabaseSnapshot(
-            complete: true,
-            profiles: [_profile(1, 'P')],
-          ),
-        ),
-        RestoreOption.all,
-      );
-
-      expect(container.read(currentProfileIdProvider), before);
-      expect(await testDatabase.profilesDao.query().get(), hasLength(1));
+      expect(store.profiles, hasLength(1));
     });
   });
 
   group('a config with unreadable values', () {
     test('restores the rest without keeping a dropped profile', () async {
       final container = buildContainer();
-      await testDatabase.profilesDao.putAll([
-        _profile(9, 'Pre-existing').toCompanion(0),
-      ]);
+      await store.putProfiles([_profile(9, 'Pre-existing')]);
       container.read(currentProfileIdProvider.notifier).value = 9;
-      container
-          .read(appSettingProvider.notifier)
-          .update(
-            (state) =>
-                state.copyWith(restoreStrategy: RestoreStrategy.override),
-          );
-
-      await actionOf(container).applyRestore(
-        MigrationData(
+      await actionOf(container).restore(
+        RestoreOption.all,
+        file: await backupOf(
+          DatabaseSnapshot(
+            complete: true,
+            profiles: [_profile(1, 'From backup')],
+          ),
           configMap: const {
             'currentProfileId': 'not an int',
             'appSettingProps': {'hideIp': true},
           },
-          snapshot: DatabaseSnapshot(
-            complete: true,
-            profiles: [_profile(1, 'From backup')],
-          ),
         ),
-        RestoreOption.all,
       );
 
-      final stored = await testDatabase.profilesDao.query().get();
+      final stored = store.profiles;
       expect(stored.map((item) => item.label), ['From backup']);
       expect(container.read(currentProfileIdProvider), isNull);
       expect(container.read(appSettingProvider).hideIp, true);

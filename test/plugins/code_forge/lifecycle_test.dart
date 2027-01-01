@@ -10,6 +10,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+class _ListeningController extends CodeForgeController {
+  final listeners = <VoidCallback>[];
+
+  @override
+  void addListener(VoidCallback listener) {
+    listeners.add(listener);
+    super.addListener(listener);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    listeners.remove(listener);
+    super.removeListener(listener);
+  }
+}
+
 void main() {
   setUpAll(initEditorNative);
 
@@ -508,5 +524,20 @@ void main() {
     }
 
     expect(printed, isEmpty);
+  });
+
+  testWidgets('a closed editor leaves no listener on its controller', (
+    tester,
+  ) async {
+    final controller = _ListeningController()..text = 'mode: rule';
+    addTearDown(controller.dispose);
+    final before = controller.listeners.length;
+    await pumpEditor(tester, controller);
+    expect(controller.listeners.length, greaterThan(before));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await settle(tester, 2);
+
+    expect(controller.listeners, hasLength(before));
   });
 }

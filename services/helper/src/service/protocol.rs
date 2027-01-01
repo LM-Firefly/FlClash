@@ -2,15 +2,15 @@ use http::uri::Authority;
 use serde::{Deserialize, Serialize};
 
 #[cfg(not(target_os = "linux"))]
-const CORE_PIPE_PREFIX: &str = r"\\.\pipe\FlClashCore_";
+const CORE_PIPE_PREFIX: &str = env!("HELPER_CORE_PIPE");
 #[cfg(target_os = "linux")]
 const CORE_SOCKET_SUFFIX: &str = ".sock";
 
-pub(super) const PROTOCOL_VERSION_HEADER: &str = "x-flclash-helper-protocol";
+pub(super) const PROTOCOL_VERSION_HEADER: &str = env!("HELPER_PROTOCOL_HEADER");
 #[cfg(windows)]
-pub(super) const PROTOCOL_VERSION: &str = "10";
+pub(super) const PROTOCOL_VERSION: &str = env!("HELPER_PROTOCOL_WINDOWS");
 #[cfg(not(windows))]
-pub(super) const PROTOCOL_VERSION: &str = "7";
+pub(super) const PROTOCOL_VERSION: &str = env!("HELPER_PROTOCOL_LINUX");
 pub(super) const MAX_REQUEST_BODY_BYTES: u64 = 4096;
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -89,45 +89,9 @@ pub(super) fn parse_ping_query(query: Option<&str>) -> Option<PingParams> {
     if key != "coreSha256" {
         return None;
     }
-    let core_sha256 = percent_decode_form_value(value)?;
-    Some(PingParams { core_sha256 })
-}
-
-fn percent_decode_form_value(input: &str) -> Option<String> {
-    let bytes = input.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        match bytes[index] {
-            b'+' => {
-                decoded.push(b' ');
-                index += 1;
-            }
-            b'%' => {
-                if index + 2 >= bytes.len() {
-                    return None;
-                }
-                let hi = hex_nibble(bytes[index + 1])?;
-                let lo = hex_nibble(bytes[index + 2])?;
-                decoded.push((hi << 4) | lo);
-                index += 3;
-            }
-            byte => {
-                decoded.push(byte);
-                index += 1;
-            }
-        }
-    }
-    String::from_utf8(decoded).ok()
-}
-
-fn hex_nibble(byte: u8) -> Option<u8> {
-    match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
-        b'A'..=b'F' => Some(byte - b'A' + 10),
-        _ => None,
-    }
+    Some(PingParams {
+        core_sha256: value.to_owned(),
+    })
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -153,13 +117,13 @@ pub(super) fn is_allowed_core_address(address: &str) -> bool {
 /// without one; `ensure_owner_socket` checks who owns what it finds there.
 #[cfg(target_os = "linux")]
 fn is_core_socket_directory(directory: &str) -> bool {
-    if directory == "/tmp/FlClash" {
+    let Some(runtime) = directory.strip_suffix(concat!("/", env!("HELPER_CORE_DIRECTORY"))) else {
+        return false;
+    };
+    if runtime == "/tmp" {
         return true;
     }
-    let Some(user) = directory
-        .strip_prefix("/run/user/")
-        .and_then(|rest| rest.strip_suffix("/FlClash"))
-    else {
+    let Some(user) = runtime.strip_prefix("/run/user/") else {
         return false;
     };
     !user.is_empty() && user.len() <= 10 && user.bytes().all(|byte| byte.is_ascii_digit())
@@ -177,8 +141,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn protocol_uses_lowercase_session_ownership() {
-        assert_eq!(PROTOCOL_VERSION, if cfg!(windows) { "10" } else { "7" });
+    fn a_session_id_is_32_lowercase_hex_digits() {
         assert!(is_valid_session_id("0123456789abcdef0123456789abcdef"));
         assert!(!is_valid_session_id("ABCDEF0123456789abcdef0123456789"));
         assert!(!is_valid_session_id("0123456789abcdef"));
@@ -202,7 +165,6 @@ mod tests {
         assert_eq!(parse_ping_query(Some("")), None);
         assert_eq!(parse_ping_query(Some("coreSha256=abc&extra=1")), None);
         assert_eq!(parse_ping_query(Some("other=abc")), None);
-        assert_eq!(parse_ping_query(Some("coreSha256=%ZZ")), None);
     }
 
     #[test]

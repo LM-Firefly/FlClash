@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fl_clash/core/api/core_client.dart';
 import 'package:fl_clash/core/api/rpc_core_api.dart';
 
 import 'fake_channel.dart';
@@ -354,13 +353,8 @@ Object? _same(Object? answer) => answer;
 
 /// Answers the schema types as optional where the Core always fills them.
 Map<String, Object? Function(Object? answer)> coreFills(ApiSchema schema) => {
-  'mitm.generateCertificate': (_) => {
-    'certificate': schema.generate(
-      {r'$ref': r'#/$defs/MitmCertificateInfo'},
-      full: false,
-      rotation: Rotation(),
-    ),
-  },
+  'ruleSet.dump': (_) => {'text': ''},
+  'ruleSet.inspect': (_) => {'behavior': 'domain', 'format': 'mrs'},
 };
 
 const _maxRounds = 200;
@@ -383,8 +377,7 @@ Future<void> answerEveryChoice<T>(
       rotation: rotation,
       adjust: adjust,
     );
-    final client = CoreClient(channel, debug: true);
-    channel.connect();
+    final client = CoreClient(channel);
     try {
       check(
         await call(RpcCoreApi(client)).timeout(const Duration(seconds: 5)),

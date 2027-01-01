@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
@@ -9,7 +13,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/app_paths.dart';
 import '../helpers/context_menu.dart';
+import '../helpers/local_network.dart';
+import '../helpers/remote_icons.dart';
 import '../helpers/test_app.dart';
 import 'package:prism_ui/prism_ui.dart';
 
@@ -47,26 +54,51 @@ class _RecordingIconSetsAction extends IconSetsAction {
   final saved = <IconSet>[];
 
   @override
-  Future<IconSet> edit(IconSet set, String name, {String? url}) async {
-    final next = set.copyWith(name: name, url: url ?? set.url);
-    saved.add(next);
-    return next;
+  Future<void> edit(IconSet set, String name, {String? url}) async {
+    saved.add(set.copyWith(name: name, url: url ?? set.url));
   }
 
   @override
-  Future<IconSet> importUrl(String url, {String name = ''}) async {
+  Future<void> importUrl(String url, {String name = ''}) async {
     if (failure case final failure?) {
       throw failure;
     }
     imported.add((url: url, name: name));
-    return IconSet(id: 9, name: name, url: url);
   }
 
   @override
-  Future<IconSet> sync(IconSet iconSet) async {
+  Future<void> sync(IconSet iconSet) async {
     synced.add(iconSet);
-    return iconSet;
   }
+}
+
+final class _UnreadableFile extends PlatformFile {
+  @override
+  String get name => 'set.json';
+
+  @override
+  Future<Uint8List> readAsBytes() async =>
+      throw const MessageException('Cannot read the file');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnreadablePicker extends FilePickerPlatform {
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => _UnreadableFile();
 }
 
 const _remote = IconSet(
@@ -89,6 +121,7 @@ Future<void> _pumpView(
   WidgetTester tester, {
   required _TestIconSets iconSets,
   IconSetsAction? action,
+  List<String>? asked,
   Widget child = const IconSetsView(),
 }) async {
   const size = Size(1400, 1000);
@@ -101,6 +134,10 @@ Future<void> _pumpView(
     overrides: [
       iconSetsProvider.overrideWith(() => iconSets),
       if (action != null) iconSetsActionProvider.overrideWith(() => action),
+      if (asked != null)
+        systemActionProvider.overrideWith(
+          () => LocalNetworkSystemAction(asked, granted: false),
+        ),
     ],
   );
   addTearDown(container.dispose);
@@ -127,6 +164,8 @@ Finder _formField(String title) => find.descendant(
 );
 
 void main() {
+  withoutRemoteIcons();
+
   testWidgets('lists each set with its size and where it comes from', (
     tester,
   ) async {
@@ -145,7 +184,13 @@ void main() {
     tester,
   ) async {
     final action = _RecordingIconSetsAction();
-    await _pumpView(tester, iconSets: _TestIconSets(const []), action: action);
+    final asked = <String>[];
+    await _pumpView(
+      tester,
+      iconSets: _TestIconSets(const []),
+      action: action,
+      asked: asked,
+    );
 
     await tester.tap(find.byTooltip('Add'));
     await tester.pumpAndSettle();
@@ -154,6 +199,8 @@ void main() {
     await tester.enterText(_formField('URL'), 'https://example.com/set.json');
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
+
+    expect(asked, isEmpty);
 
     expect(action.imported.single, (
       url: 'https://example.com/set.json',
@@ -275,5 +322,73 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Qure'), findsOne);
+  });
+
+  testWidgets('a local url is not imported without the permission', (
+    tester,
+  ) async {
+    final action = _RecordingIconSetsAction();
+    final asked = <String>[];
+    await _pumpView(
+      tester,
+      iconSets: _TestIconSets(const []),
+      action: action,
+      asked: asked,
+    );
+
+    await tester.tap(find.byTooltip('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import from URL'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_formField('URL'), 'http://nas.local/set.json');
+    await tester.tap(find.text('Submit'));
+    await tester.pumpAndSettle();
+
+    expect(asked, ['ask']);
+    expect(action.imported, isEmpty);
+    expect(
+      find.text(currentAppLocalizations.localImportPermissionDenied),
+      findsOne,
+    );
+  });
+
+  testWidgets('a set is not moved to a local url without the permission', (
+    tester,
+  ) async {
+    final action = _RecordingIconSetsAction();
+    final asked = <String>[];
+    await _pumpView(
+      tester,
+      iconSets: _TestIconSets(const [_remote]),
+      action: action,
+      asked: asked,
+    );
+
+    await _openMenu(tester, 'Qure');
+    await tester.tap(find.text('Options'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_formField('URL'), 'http://nas.local/qure.json');
+    await tester.tap(find.text('Submit'));
+    await tester.pumpAndSettle();
+
+    expect(asked, ['ask']);
+    expect(action.saved, isEmpty);
+  });
+
+  testWidgets('a picked file that cannot be read says so', (tester) async {
+    await tester.runAsync(() => useAppPaths(Directory.systemTemp));
+    final previous = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = previous);
+    FilePickerPlatform.instance = _UnreadablePicker();
+    final action = _RecordingIconSetsAction();
+    await _pumpView(tester, iconSets: _TestIconSets(const []), action: action);
+
+    await tester.tap(find.byTooltip('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import from file'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Cannot read the file'), findsOne);
   });
 }

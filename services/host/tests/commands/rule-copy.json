@@ -1,0 +1,191 @@
+{
+ "calls": [
+  {
+   "method": "rules.insert",
+   "params": {
+    "profile": 2,
+    "runs": [
+     {
+      "after": 31,
+      "rows": [
+       {
+        "id": 36,
+        "rule_action": "DOMAIN_SUFFIX",
+        "content": "example.org",
+        "rule_target": "Auto",
+        "rule_provider": null,
+        "sub_rule": null,
+        "no_resolve": false,
+        "src": false,
+        "custom_exit": false
+       }
+      ]
+     },
+     {
+      "after": 33,
+      "rows": [
+       {
+        "id": 37,
+        "rule_action": "MATCH",
+        "content": null,
+        "rule_target": "Auto",
+        "rule_provider": null,
+        "sub_rule": null,
+        "no_resolve": false,
+        "src": false,
+        "custom_exit": false
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "after": {
+  "rules": [
+   {
+    "id": 31,
+    "profile_id": 2,
+    "rule_action": "DOMAIN_SUFFIX",
+    "content": "example.org",
+    "rule_target": "Auto",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a0",
+    "custom_exit": 0
+   },
+   {
+    "id": 32,
+    "profile_id": 2,
+    "rule_action": "IP_CIDR",
+    "content": "10.0.0.0/8",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 1,
+    "src": 0,
+    "order": "a1",
+    "custom_exit": 0
+   },
+   {
+    "id": 33,
+    "profile_id": 2,
+    "rule_action": "MATCH",
+    "content": null,
+    "rule_target": "Auto",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a2",
+    "custom_exit": 0
+   },
+   {
+    "id": 36,
+    "profile_id": 2,
+    "rule_action": "DOMAIN_SUFFIX",
+    "content": "example.org",
+    "rule_target": "Auto",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a0V",
+    "custom_exit": 0
+   },
+   {
+    "id": 37,
+    "profile_id": 2,
+    "rule_action": "MATCH",
+    "content": null,
+    "rule_target": "Auto",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a3",
+    "custom_exit": 0
+   },
+   {
+    "id": 41,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "a.example",
+    "rule_target": "Auto",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a0",
+    "custom_exit": 0
+   },
+   {
+    "id": 42,
+    "profile_id": null,
+    "rule_action": "DOMAIN",
+    "content": "b.example",
+    "rule_target": "DIRECT",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a1",
+    "custom_exit": 0
+   },
+   {
+    "id": 44,
+    "profile_id": 3,
+    "rule_action": "AND",
+    "content": "((RULE-SET,ads),(rule-set,ads,src),(NETWORK,udp))",
+    "rule_target": "HK",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a0",
+    "custom_exit": 0
+   },
+   {
+    "id": 45,
+    "profile_id": 3,
+    "rule_action": "RULE_SET",
+    "content": null,
+    "rule_target": "DIRECT",
+    "rule_provider": "ads",
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a1",
+    "custom_exit": 0
+   },
+   {
+    "id": 46,
+    "profile_id": 4,
+    "rule_action": "RULE_SET",
+    "content": null,
+    "rule_target": "REJECT",
+    "rule_provider": "ads",
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a0",
+    "custom_exit": 0
+   },
+   {
+    "id": 47,
+    "profile_id": 3,
+    "rule_action": "OR",
+    "content": "((RULE-SET,lan),(DOMAIN,ads))",
+    "rule_target": "HK",
+    "rule_provider": null,
+    "sub_rule": null,
+    "no_resolve": 0,
+    "src": 0,
+    "order": "a2",
+    "custom_exit": 0
+   }
+  ]
+ }
+}

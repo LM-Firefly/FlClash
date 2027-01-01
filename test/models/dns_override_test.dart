@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -12,50 +13,49 @@ PatchClashConfig _decode(Map<String, Object?> json) {
   );
 }
 
+/// Left to the profile, as no setting offers it.
+const _notOffered = 'fake-ip-disable-mapping';
+
+String _coreText(String file, String pattern) => RegExp(
+  pattern,
+).firstMatch(File('concord/crates/$file').readAsStringSync())!.group(1)!;
+
 void main() {
   test('DnsOverrideKey names every key of the core DNS section', () {
     expect(DnsOverrideKey.values.map((key) => key.path).toSet(), {
       for (final key in concordKeys('dns'))
-        if (key != DnsOverrideKey.fallbackFilterSection) key,
+        if (key != DnsOverrideKey.fallbackFilterSection && key != _notOffered)
+          key,
       for (final key in concordKeys('dns.fallback-filter'))
         '${DnsOverrideKey.fallbackFilterSection}.$key',
     });
   });
 
-  test('the model defaults match the core\'s', () {
-    final core = concordDefaults('dns');
+  test('the model defaults are the core\'s, as the pages show them', () {
+    final core = concordDefaults('dns')..remove(_notOffered);
+    final own = json.decode(json.encode(defaultDns)) as Map<String, Object?>;
+    Map<String, Object?> read(Map<String, Object?> dns) => {
+      for (final MapEntry(:key, :value) in dns.entries)
+        key: switch (value) {
+          final Map<String, Object?> nested => read(nested),
+          null => own[key] is Map ? const <String, Object?>{} : const [],
+          _ => value,
+        },
+    };
 
-    expect(core['enable'], defaultDns.enable);
-    expect(core['ipv6'], defaultDns.ipv6);
-    expect(core['use-hosts'], defaultDns.useHosts);
-    expect(core['use-system-hosts'], defaultDns.useSystemHosts);
-    expect(core['ipv6-timeout'], defaultDns.ipv6Timeout);
-    expect(core['fake-ip-ttl'], defaultDns.fakeIpTtl);
-    final filter = core['fallback-filter']! as Map;
-    expect(filter['geoip'], defaultDns.fallbackFilter.geoip);
-    expect(filter['geoip-code'], defaultDns.fallbackFilter.geoipCode);
-    expect(core['enhanced-mode'], 'redir-host');
-    expect(defaultDns.enhancedMode, DnsMode.redirHost);
-    expect(core['fake-ip-filter-mode'], 'blacklist');
-    expect(defaultDns.fakeIpFilterMode, FakeIpFilterMode.blacklist);
-    expect(core['fake-ip-range'], defaultDns.fakeIpRange);
-    expect(core['fake-ip-filter'], defaultDns.fakeIpFilter);
-    expect(core['default-nameserver'], defaultDns.defaultNameserver);
-    expect(core['nameserver'], defaultDns.nameserver);
-    expect(core['listen'], isEmpty);
-    expect(core['fake-ip-range6'], isEmpty);
-    expect(
-      defaultDns.overrideJson({
-        DnsOverrideKey.listen,
-        DnsOverrideKey.fakeIpRange6,
-        DnsOverrideKey.fallbackFilterGeoipCode,
-      }),
-      {
-        'listen': '',
-        'fake-ip-range6': '',
-        'fallback-filter': {'geoip-code': ''},
-      },
+    // The core leaves both unset and settles them where it uses them.
+    expect(core['cache-algorithm'], '');
+    expect(core['cache-max-size'], 0);
+    core['cache-algorithm'] = _coreText(
+      'config/src/dns.rs',
+      r'enum CacheAlgorithm \{\s+#\[default\]\s+(\w+)',
+    ).toLowerCase();
+    core['cache-max-size'] = int.parse(
+      _coreText('dns/src/resolver.rs', r'DEFAULT_CACHE_SIZE: usize = (\d+);'),
     );
+    final filter = core['fallback-filter']! as Map<String, Object?>;
+    core['fallback-filter'] = {...filter, 'domain': filter['domain'] ?? []};
+    expect(own, read(core));
   });
 
   group('Dns.overrideJson', () {
@@ -73,7 +73,10 @@ void main() {
 
     test('nests fallback filter keys and splits policy servers', () {
       const dns = Dns(
-        nameserverPolicy: {'geosite:cn': 'a, b', 'x.com': '1.1.1.1'},
+        nameserverPolicy: ServerPolicy({
+          'geosite:cn': 'a, b',
+          'x.com': '1.1.1.1',
+        }),
         fallbackFilter: FallbackFilter(geoipCode: 'US'),
       );
       final json = dns.overrideJson({
@@ -90,6 +93,30 @@ void main() {
 
     test('is empty without keys', () {
       expect(const Dns().overrideJson({}), isEmpty);
+    });
+
+    test('an empty list is set only where the core takes one', () {
+      const dns = Dns(nameserver: [], defaultNameserver: [], fakeIpFilter: []);
+      const picked = {
+        DnsOverrideKey.nameserver,
+        DnsOverrideKey.defaultNameserver,
+        DnsOverrideKey.fakeIpFilter,
+        DnsOverrideKey.fallback,
+      };
+      const left = {DnsOverrideKey.fakeIpFilter, DnsOverrideKey.fallback};
+
+      expect(dns.setKeys(picked), left);
+      expect(dns.overrideJson(picked), {'fake-ip-filter': [], 'fallback': []});
+      expect(
+        defaultDns
+            .applyOverrideYaml(
+              'nameserver: []\ndefault-nameserver: []\n'
+              'fake-ip-filter: []\nfallback: []',
+            )
+            .keys,
+        left,
+      );
+      expect(defaultDns.setKeys(picked), picked);
     });
   });
 
@@ -114,16 +141,6 @@ void main() {
       expect(const PatchClashConfig().dnsOverrideKeys, isEmpty);
     });
 
-    test('a config saved before the key set keeps the keys it overrode', () {
-      final json = const PatchClashConfig().toJson()
-        ..remove('dns-override-keys');
-      final keys = _decode(json).dnsOverrideKeys;
-
-      expect(keys, hasLength(20));
-      expect(keys, contains(DnsOverrideKey.fallbackFilterDomain));
-      expect(keys, isNot(contains(DnsOverrideKey.directNameserver)));
-    });
-
     test('a saved empty key set wins over edited values', () {
       final json = const PatchClashConfig(dns: Dns(ipv6: true)).toJson();
       json['dns-override-keys'] = <String>[];
@@ -144,7 +161,7 @@ void main() {
   group('Dns.applyOverrideYaml', () {
     const dns = Dns(
       ipv6: true,
-      nameserverPolicy: {'geosite:cn': 'a, b'},
+      nameserverPolicy: ServerPolicy({'geosite:cn': 'a, b'}),
       fallbackFilter: FallbackFilter(geoipCode: 'US'),
     );
     const keys = {
@@ -178,6 +195,20 @@ fallback-filter:
       expect(result.dns.ipv6, isTrue);
     });
 
+    test('keeps the order the document names the domains in', () {
+      final turned = dns
+          .applyOverrideYaml('''
+nameserver-policy:
+  b.example: 1.1.1.1
+  geosite:cn: 8.8.8.8
+  a.example: 9.9.9.9
+''')
+          .dns
+          .nameserverPolicy;
+
+      expect(turned.servers.keys, ['b.example', 'geosite:cn', 'a.example']);
+    });
+
     test('an empty document clears the key set', () {
       final result = dns.applyOverrideYaml('');
 
@@ -199,7 +230,7 @@ proxy-server-nameserver-policy:
       expect(result.dns.cacheAlgorithm, DnsCacheAlgorithm.arc);
       expect(result.dns.fakeIpFilterMode, FakeIpFilterMode.whitelist);
       expect(result.dns.directNameserverFollowPolicy, isTrue);
-      expect(result.dns.proxyServerNameserverPolicy, {
+      expect(result.dns.proxyServerNameserverPolicy.servers, {
         'node.example': '1.1.1.1, 8.8.8.8',
       });
       expect(
@@ -210,6 +241,24 @@ proxy-server-nameserver-policy:
           },
         },
       );
+    });
+
+    test('a policy server that exits by a spaced name stays one server', () {
+      final policy = dns
+          .applyOverrideYaml('''
+nameserver-policy:
+  a.example: 1.1.1.1#香港 01
+  b.example: ['1.1.1.1#香港 01', 8.8.8.8]
+  c.example: 1.1.1.1#香港%2001, 8.8.8.8
+''')
+          .dns
+          .nameserverPolicy;
+
+      expect(policy.servers, {
+        'a.example': '1.1.1.1#香港%2001',
+        'b.example': '1.1.1.1#香港%2001, 8.8.8.8',
+        'c.example': '1.1.1.1#香港%2001, 8.8.8.8',
+      });
     });
 
     test('rejects unknown keys and values the model cannot hold', () {
@@ -230,46 +279,19 @@ proxy-server-nameserver-policy:
     });
   });
 
-  test('ProfileOverrides names the rule sets its picked policies match', () {
-    const overrides = ProfileOverrides(
-      dns: Dns(
-        nameserverPolicy: {
-          'rule-set:cn,private': '223.5.5.5',
-          'geosite:gfw': '8.8.8.8',
-        },
-        proxyServerNameserverPolicy: {'RULE-SET:proxy': '1.1.1.1'},
-      ),
-      dnsOverrideKeys: {DnsOverrideKey.nameserverPolicy},
-    );
-
-    expect(overrides.ruleSets, {'cn', 'private'});
-    expect(
-      overrides
-          .copyWith(
-            dnsOverrideKeys: {
-              DnsOverrideKey.nameserverPolicy,
-              DnsOverrideKey.proxyServerNameserverPolicy,
-            },
-          )
-          .ruleSets,
-      {'cn', 'private', 'proxy'},
-    );
-    expect(overrides.copyWith(dnsOverrideKeys: {}).ruleSets, isEmpty);
-  });
-
-  test('a custom profile resolves unless it turns DNS off, and runs NTP and '
-      'sniffing only once it turns them on', () {
+  test('a custom profile runs its own DNS, NTP and sniffing only once it turns '
+      'them on', () {
     const fresh = ProfileOverrides();
-    expect(fresh.customDnsEnabled, isTrue);
+    expect(fresh.customDnsEnabled, isFalse);
     expect(fresh.customNtpEnabled, isFalse);
     expect(fresh.customSnifferEnabled, isFalse);
 
     final picked = fresh.copyWith(
-      dns: const Dns(enable: false),
+      dns: const Dns(enable: true),
       ntp: const Ntp(enable: true),
       sniffer: const Sniffer(enable: true),
     );
-    expect(picked.customDnsEnabled, isTrue);
+    expect(picked.customDnsEnabled, isFalse);
     expect(picked.customNtpEnabled, isFalse);
     expect(picked.customSnifferEnabled, isFalse);
 
@@ -278,71 +300,12 @@ proxy-server-nameserver-policy:
       ntpOverrideKeys: {NtpOverrideKey.enable},
       snifferOverrideKeys: {SnifferOverrideKey.enable},
     );
-    expect(on.customDnsEnabled, isFalse);
+    expect(on.customDnsEnabled, isTrue);
     expect(on.customNtpEnabled, isTrue);
     expect(on.customSnifferEnabled, isTrue);
   });
 
   group('ProxyProviderOptions', () {
-    test('writes nothing until an option is set', () {
-      expect(const ProxyProviderOptions().definition, isEmpty);
-      expect(const ProxyProviderOptions(filter: 'HK').definition, {
-        'filter': 'HK',
-      });
-    });
-
-    test('a health check always names a url, so the core runs it', () {
-      const options = ProxyProviderOptions(
-        healthCheck: ProviderHealthCheck(timeout: 3000, lazy: false),
-      );
-
-      expect(options.definition, {
-        'health-check': {
-          'enable': true,
-          'url': 'https://www.gstatic.com/generate_204',
-          'timeout': 3000,
-          'lazy': false,
-        },
-      });
-    });
-
-    test('text options left empty write nothing', () {
-      const options = ProxyProviderOptions(
-        healthCheck: ProviderHealthCheck(url: '', expectedStatus: ''),
-        proxyOverride: ProviderOverride(
-          additionalPrefix: '',
-          additionalSuffix: '',
-        ),
-      );
-
-      expect(options.definition, isEmpty);
-      expect(options.copyWith.healthCheck(timeout: 3000).definition, {
-        'health-check': {
-          'enable': true,
-          'url': 'https://www.gstatic.com/generate_204',
-          'timeout': 3000,
-        },
-      });
-    });
-
-    test('writes only the overrides that are set, as the core names them', () {
-      const options = ProxyProviderOptions(
-        proxyOverride: ProviderOverride(
-          additionalPrefix: 'HK-',
-          udp: false,
-          ipVersion: IpVersion.ipv4Prefer,
-        ),
-      );
-
-      expect(options.definition, {
-        'override': {
-          'additional-prefix': 'HK-',
-          'udp': false,
-          'ip-version': 'ipv4-prefer',
-        },
-      });
-    });
-
     test('survives a round trip through the profile overrides', () {
       const overrides = ProfileOverrides(
         proxyProviders: {

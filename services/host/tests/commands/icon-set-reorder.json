@@ -1,0 +1,38 @@
+{
+ "calls": [
+  {
+   "method": "icon_sets.reorder",
+   "params": {
+    "ids": [
+     82,
+     81
+    ]
+   }
+  }
+ ],
+ "after": {
+  "icon_sets": [
+   {
+    "id": 81,
+    "name": "Flags",
+    "url": "https://icons.example/set.json",
+    "icons": [
+     {
+      "name": "hk",
+      "url": "https://icons.example/hk"
+     }
+    ],
+    "last_update_time": 1750000000,
+    "order": 1
+   },
+   {
+    "id": 82,
+    "name": "Empty",
+    "url": "",
+    "icons": [],
+    "last_update_time": null,
+    "order": 0
+   }
+  ]
+ }
+}

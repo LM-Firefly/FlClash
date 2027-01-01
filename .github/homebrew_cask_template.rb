@@ -30,7 +30,10 @@ cask "flclash" do
         writable_base:  :appdir
   end
 
-  uninstall quit: "com.follow.clash"
+  uninstall quit: [
+    "com.follow.clash",
+    "com.follow.clash.host",
+  ]
 
   zap trash: [
     "~/Library/Application Support/com.follow.clash",

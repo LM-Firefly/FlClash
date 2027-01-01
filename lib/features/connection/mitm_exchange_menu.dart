@@ -8,6 +8,7 @@ import 'package:fl_clash/common/mitm_export.dart';
 import 'package:fl_clash/common/mitm_module_file.dart';
 import 'package:fl_clash/features/mitm/module_editor.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/mitm.dart';
@@ -15,10 +16,8 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart' show compute;
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' show join;
 
 /// The modules the user wrote, which a rule can be added to.
 List<MitmModule> watchLocalMitmModules(WidgetRef ref) => ref.watch(
@@ -293,17 +292,18 @@ Future<void> _addRule(
   Map<String, List<int>> attachments = const {},
 }) async {
   if (module != null) {
+    final action = ref.read(mitmModulesActionProvider.notifier);
     final text = await globalState.safeRun(
-      () async => File(
-        join(await appPath.mitmModulesDirPath, module.fileName),
-      ).readAsString(),
+      () async => File(await module.path).readAsString(),
     );
     if (text == null) {
       return;
     }
-    if (mitmAddLine(text, section, line) == null) {
-      await Clipboard.setData(ClipboardData(text: line));
-      dialogs.showBanner(currentAppLocalizations.mitmRuleCopiedForStash);
+    if (await action.isStashOverride(module, text)) {
+      await dialogs.copy(
+        line,
+        done: currentAppLocalizations.mitmRuleCopiedForStash,
+      );
       return;
     }
   }
@@ -314,7 +314,7 @@ Future<void> _addRule(
     context,
     ref,
     module: module,
-    edit: (text) => mitmAddLine(text, section, line) ?? text,
+    edit: (text) => mitmAddLine(text, section, line),
     attachments: attachments,
   );
 }

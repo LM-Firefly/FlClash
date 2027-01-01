@@ -1,0 +1,16 @@
+{
+ "check": {
+  "trust": "untrusted",
+  "missing_stores": ["Chrome"],
+  "untrusted_stores": ["Firefox (one)"],
+  "certutil_install": "sudo pacman -S nss"
+ },
+ "trust": ["not_generated", "not_installed", "untrusted", "ready"],
+ "install": "installed",
+ "remove": ["removed", "failed"],
+ "errors": {
+  "failed": "trust_failed",
+  "not_taken": "trust_system_store",
+  "certutil_missing": "trust_certutil_missing"
+ }
+}

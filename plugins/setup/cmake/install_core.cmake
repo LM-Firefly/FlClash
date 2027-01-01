@@ -1,0 +1,28 @@
+# The setup build hook publishes one set of Core artifacts during
+# flutter_assemble and names it in `current`; read it once and copy what that
+# set's manifest lists. string(JSON) needs CMake 3.19 where this runs.
+function(install_core destination)
+  set(CORE_ARTIFACTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libclash/${FLUTTER_TARGET_PLATFORM}")
+  install(CODE "
+  if(CMAKE_VERSION VERSION_LESS 3.19)
+    message(FATAL_ERROR \"Installing the Core reads its manifest with string(JSON), which needs CMake 3.19 or later; this is CMake \${CMAKE_VERSION}\")
+  endif()
+  file(STRINGS \"${CORE_ARTIFACTS_DIR}/current\" core_set LIMIT_COUNT 1)
+  set(core_set_dir \"${CORE_ARTIFACTS_DIR}/\${core_set}\")
+  set(core_manifest_file \"\${core_set_dir}/manifest.json\")
+  if(NOT core_set OR NOT EXISTS \"\${core_manifest_file}\")
+    message(FATAL_ERROR \"No Core artifacts in ${CORE_ARTIFACTS_DIR}; the setup build hook did not publish them\")
+  endif()
+  file(READ \"\${core_manifest_file}\" core_manifest)
+  string(JSON core_count LENGTH \"\${core_manifest}\" files)
+  math(EXPR core_last \"\${core_count} - 1\")
+  foreach(core_index RANGE \${core_last})
+    string(JSON core_name GET \"\${core_manifest}\" files \${core_index})
+    if(NOT EXISTS \"\${core_set_dir}/\${core_name}\")
+      message(FATAL_ERROR \"\${core_set_dir} lacks \${core_name}, which its manifest lists\")
+    endif()
+    get_filename_component(core_dir \"\${core_name}\" DIRECTORY)
+    file(INSTALL \"\${core_set_dir}/\${core_name}\" DESTINATION \"${destination}/\${core_dir}\" USE_SOURCE_PERMISSIONS)
+  endforeach()
+" COMPONENT Runtime)
+endfunction()

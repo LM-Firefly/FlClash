@@ -204,17 +204,12 @@ List<TimelineEvent> trackerTimelineEvents(
       at: at(timing?.dialEnd ?? timing?.connected),
       mark: failure != null ? RailMark.error : RailMark.step,
     ),
-    if (metadata.mitm)
-      TimelineEvent(
-        kind: appLocalizations.decryption,
-        title: appLocalizations.connectionsDecrypted,
+    if (metadata.decryption case final decryption?)
+      _decryptionEvent(
+        appLocalizations,
+        decryption,
+        noRequest: end?.noRequest ?? false,
         at: at(timing?.decrypted),
-      ),
-    if (metadata.mitmRefused)
-      TimelineEvent(
-        kind: appLocalizations.decryption,
-        title: appLocalizations.mitmCertificateRefused,
-        mark: RailMark.error,
       ),
     if (first != null && latest != null)
       TimelineEvent(
@@ -251,6 +246,25 @@ List<TimelineEvent> trackerTimelineEvents(
       ),
   ];
 }
+
+TimelineEvent _decryptionEvent(
+  AppLocalizations appLocalizations,
+  ConnectionDecryption decryption, {
+  required bool noRequest,
+  required DateTime? at,
+}) => TimelineEvent(
+  kind: appLocalizations.decryption,
+  title: decryption.outcome.label,
+  notes: [
+    if (decryption.reason == UndecryptedReason.refused)
+      (appLocalizations.mitmCertificateRefused, RecordTone.neutral),
+    if (noRequest) (appLocalizations.connectionNoRequest, RecordTone.neutral),
+  ],
+  at: at,
+  mark: decryption.outcome == DecryptionOutcome.failed
+      ? RailMark.error
+      : RailMark.step,
+);
 
 /// What happened to a connection, step by step from its address to now; the
 /// steps the Core timed carry their time.

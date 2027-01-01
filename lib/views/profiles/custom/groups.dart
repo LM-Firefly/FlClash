@@ -4,7 +4,6 @@ import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
 import 'package:fl_clash/models/models.dart' hide FileInfo;
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -13,8 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'group_edit.dart';
 
 export 'group_edit.dart' show EditProxyGroupView;
-
-double get _groupRowExtent => globalState.measure.listTwoLineRowHeight();
 
 /// Keeps the actions on the groups in their own header, off the page bar,
 /// which belongs to the whole profile.
@@ -73,24 +70,12 @@ class _CustomProxyGroupsSectionState
     });
   }
 
-  Future<void> _handleDelete(Set<int> ids, {required String message}) async {
+  Future<void> _handleDelete(Set<int> ids) async {
     final appLocalizations = context.appLocalizations;
-    final inUse = await ref
-        .read(profilesActionProvider.notifier)
-        .groupsInUse(widget.profileId, ids);
-    if (!mounted) {
-      return;
-    }
-    final res = await dialogs.showMessage(
-      message: TextSpan(
-        text: inUse.isEmpty
-            ? message
-            : appLocalizations.proxyGroupInUse(inUse.join(', ')),
-      ),
-      destructive: true,
-      confirmText: appLocalizations.delete,
+    final confirmed = await dialogs.confirmDelete(
+      appLocalizations.confirmDeleteProxyGroup(ids.length),
     );
-    if (res != true || !mounted) {
+    if (!confirmed || !mounted) {
       return;
     }
     ref.read(proxyGroupsProvider(widget.profileId).notifier).delAll(ids);
@@ -129,9 +114,7 @@ class _CustomProxyGroupsSectionState
         glyph: AppGlyphs.delete,
         label: appLocalizations.delete,
         danger: true,
-        onPressed: () => _handleDelete({
-          proxyGroup.id,
-        }, message: appLocalizations.confirmDeleteProxyGroup),
+        onPressed: () => _handleDelete({proxyGroup.id}),
       ),
     ];
   }
@@ -143,12 +126,7 @@ class _CustomProxyGroupsSectionState
         IconButtonData(
           glyph: AppGlyphs.delete,
           tooltip: appLocalizations.delete,
-          onPressed: () => _handleDelete(
-            selected,
-            message: appLocalizations.deleteMultipTip(
-              appLocalizations.proxyGroup,
-            ),
-          ),
+          onPressed: () => _handleDelete(selected),
         ),
         IconButtonData(
           glyph: AppGlyphs.selectAll,
@@ -244,7 +222,9 @@ class _CustomProxyGroupsSectionState
               SliverPrismReorderableList(
                 itemBuilder: (_, index) => itemAt(index),
                 itemCount: proxyGroups.length,
-                itemExtent: _groupRowExtent,
+                estimatedItemExtent:
+                    estimatedListRowExtentOf(context) +
+                    listSegmentGapOf(context),
                 proxyDecorator: (child, index, animation) =>
                     commonProxyDecorator(itemAt(index), index, animation),
                 onReorderItem: _handleReorder,

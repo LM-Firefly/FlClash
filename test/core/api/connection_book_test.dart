@@ -1,15 +1,16 @@
 import 'package:fl_clash/core/api/connection_book.dart';
 import 'package:fl_clash/core/api/core_api.dart';
 import 'package:fl_clash/core/api/dto.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-ConnectionInfo _info(
+TrackerInfo _info(
   int id, {
   int upload = 0,
   int download = 0,
   Map<String, Object?> more = const {},
-}) => ConnectionInfo.fromJson({
+}) => trackerOf({
   'id': id,
   'start': 1000 + id,
   'network': 'tcp',
@@ -96,6 +97,59 @@ void main() {
     expect(book.read().trackers.single.download, 4);
   });
 
+  test('what is counted before a connection is told of is its total then', () {
+    final book = ConnectionBook();
+    ConnectionUpdate counted(int id, {List<int> closed = const []}) =>
+        ConnectionsChanged(
+          ConnectionDelta(
+            counters: [ConnectionCounter(id: id, upload: 5, download: 6)],
+            closed: closed,
+          ),
+        );
+    expect(book.countersOf(counted(1)), isEmpty);
+    expect(book.countersOf(counted(2, closed: [2])), isEmpty);
+    final change = book.apply(
+      ConnectionsChanged(ConnectionDelta(opened: [_info(1), _info(2)])),
+    );
+    expect(change.opened.map((tracker) => (tracker.upload, tracker.download)), [
+      (5, 6),
+      (0, 0),
+    ]);
+  });
+
+  test('what the counting watch gives of one as it opens counts too', () {
+    ConnectionUpdate opened(int id, {int download = 0}) => ConnectionsChanged(
+      ConnectionDelta(opened: [_info(id, download: download)]),
+    );
+    final book = ConnectionBook()..apply(opened(1));
+    expect(book.countersOf(opened(1, download: 6)), {
+      1: (upload: 0, download: 6),
+    });
+    expect(book.countersOf(opened(2, download: 6)), isEmpty);
+    expect(book.countersOf(opened(3)), isEmpty);
+    final change = book.apply(
+      ConnectionsChanged(
+        ConnectionDelta(opened: [_info(2), _info(3, download: 7)]),
+      ),
+    );
+    expect(change.opened.map((tracker) => tracker.download), [6, 7]);
+  });
+
+  test('a list from before the last count does not take the count back', () {
+    final book = ConnectionBook()
+      ..apply(
+        ConnectionsReset(
+          ConnectionSnapshot([_info(1, upload: 5), _info(2, upload: 5)]),
+        ),
+      );
+    book.replace([
+      _info(1),
+      _info(2, more: {'start': 1}),
+      _info(3),
+    ]);
+    expect(book.read().trackers.map((tracker) => tracker.upload), [5, 0, 0]);
+  });
+
   test('reads each connection with the hash of its details as it opened', () {
     final book = ConnectionBook()
       ..apply(ConnectionsReset(ConnectionSnapshot([_info(1), _info(2)])));
@@ -165,5 +219,32 @@ void main() {
     );
     expect([timing.connected, timing.tls, timing.dialEnd], [9200, null, 15200]);
     expect(change.opened.last.timing, isNull);
+  });
+
+  test('a decryption result is read, also from a Core that sends a flag', () {
+    ConnectionDecryption? of(Map<String, Object?> more) =>
+        _info(1, more: more).metadata.decryption;
+    ConnectionDecryption result(
+      DecryptionOutcome outcome, [
+      UndecryptedReason? reason,
+    ]) => ConnectionDecryption(outcome: outcome, reason: reason);
+
+    expect(of({}), isNull);
+    expect(of({'mitm': true}), result(DecryptionOutcome.decrypted));
+    for (final (code, reason) in [
+      ('server_first', UndecryptedReason.serverFirst),
+      ('unlisted', UndecryptedReason.unlisted),
+      ('added_later', UndecryptedReason.other),
+    ]) {
+      expect(
+        of({
+          'decryption': {'outcome': 'relayed', 'reason': code},
+        }),
+        result(DecryptionOutcome.relayed, reason),
+      );
+    }
+    final end = {'reason': 'finished', 'endedAt': 1000};
+    expect(connectionEndOf(end).noRequest, isFalse);
+    expect(connectionEndOf({...end, 'noRequest': true}).noRequest, isTrue);
   });
 }

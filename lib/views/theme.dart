@@ -9,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'font_family.dart';
 import 'theme_color.dart';
+import 'theme_choice.dart';
 import 'theme_preview.dart';
+import 'theme_section.dart';
 import 'theme_text_scale.dart';
 
 class ThemeView extends StatelessWidget {
@@ -44,7 +46,7 @@ class ThemeView extends StatelessWidget {
             _SidebarBlurItem(),
             SizedBox(height: infoSectionSpacing),
           ],
-          const _FilledPrefixIconsItem(),
+          const _ListStyleItem(),
           const SizedBox(height: infoSectionSpacing),
           const _FontFamilyItem(),
           const SizedBox(height: infoSectionSpacing),
@@ -64,8 +66,8 @@ class _ThemeModeItem extends ConsumerWidget {
     final themeMode = ref.watch(
       themeSettingProvider.select((state) => state.themeMode),
     );
-    final floatingBar = ref.watch(themeFloatingBarProvider);
-    final liquidGlass = ref.watch(themeLiquidGlassProvider);
+    final floatingBar = ref.watch(floatingBarProvider);
+    final liquidGlass = ref.watch(hasLiquidGlassProvider);
     final light = MiniScreen(
       colorScheme: ref.watch(genColorSchemeProvider(Brightness.light)),
       floatingBar: floatingBar,
@@ -116,8 +118,8 @@ class _PureBlackItem extends ConsumerWidget {
     final pureBlack = ref.watch(
       themeSettingProvider.select((state) => state.pureBlack),
     );
-    final floatingBar = ref.watch(themeFloatingBarProvider);
-    final liquidGlass = ref.watch(themeLiquidGlassProvider);
+    final floatingBar = ref.watch(floatingBarProvider);
+    final liquidGlass = ref.watch(hasLiquidGlassProvider);
     Widget preview(bool pureBlack) => MiniScreenThumb(
       screen: MiniScreen(
         colorScheme: ref.watch(
@@ -160,13 +162,13 @@ class _NavigationBarItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
-    final floatingBar = ref.watch(themeFloatingBarProvider);
-    final liquidGlass = ref.watch(themeLiquidGlassProvider);
+    final floatingBar = ref.watch(floatingBarProvider);
+    final liquidGlass = ref.watch(hasLiquidGlassProvider);
     final colorScheme = context.colorScheme;
     return PreviewChoiceGroup<bool>(
       info: Info(
         label: appLocalizations.navigationBarStyle,
-        glyph: AppGlyphs.appsList,
+        glyph: AppGlyphs.navigationBar,
       ),
       value: floatingBar,
       choices: [
@@ -207,8 +209,8 @@ class _TabAnimationItem extends ConsumerWidget {
     final tabAnimation = ref.watch(
       appSettingProvider.select((state) => state.tabAnimation),
     );
-    final floatingBar = ref.watch(themeFloatingBarProvider);
-    final liquidGlass = ref.watch(themeLiquidGlassProvider);
+    final floatingBar = ref.watch(floatingBarProvider);
+    final liquidGlass = ref.watch(hasLiquidGlassProvider);
     final colorScheme = context.colorScheme;
     Widget switching(TabAnimation tabAnimation) => MiniScreenThumb(
       screen: MiniScreen(
@@ -303,61 +305,65 @@ class _SidebarBlurItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InfoHeader(
-          info: Info(label: appLocalizations.sidebar, glyph: AppGlyphs.blur),
+    return InfoSection(
+      info: Info(label: appLocalizations.sidebar, glyph: AppGlyphs.sidebar(0)),
+      child: generateGroup([
+        ConfigToggleItem(
+          title: (l) => l.backgroundBlur,
+          selector: themeSettingProvider.select((state) => state.sidebarBlur),
+          onChanged: (ref, value) => ref
+              .read(themeSettingProvider.notifier)
+              .update((state) => state.copyWith(sidebarBlur: value)),
         ),
-        Padding(
-          padding: context.listInsets.page(top: infoSectionContentGap),
-          child: generateGroup([
-            ConfigToggleItem(
-              title: (l) => l.backgroundBlur,
-              selector: themeSettingProvider.select(
-                (state) => state.sidebarBlur,
-              ),
-              onChanged: (ref, value) => ref
-                  .read(themeSettingProvider.notifier)
-                  .update((state) => state.copyWith(sidebarBlur: value)),
-            ),
-          ]),
-        ),
-      ],
+      ]),
     );
   }
 }
 
-class _FilledPrefixIconsItem extends StatelessWidget {
-  const _FilledPrefixIconsItem();
+class _ListStyleItem extends ConsumerWidget {
+  const _ListStyleItem();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InfoHeader(
-          info: Info(
-            label: appLocalizations.listIcons,
-            glyph: AppGlyphs.iconTile,
-          ),
-        ),
-        Padding(
-          padding: context.listInsets.page(top: infoSectionContentGap),
-          child: generateGroup([
-            ConfigToggleItem(
-              title: (l) => l.filledIcons,
-              selector: themeSettingProvider.select(
-                (state) => state.filledPrefixIcons,
-              ),
-              onChanged: (ref, value) => ref
-                  .read(themeSettingProvider.notifier)
-                  .update((state) => state.copyWith(filledPrefixIcons: value)),
+    final listStyle = ref.watch(
+      themeSettingProvider.select((state) => state.listStyle),
+    );
+    final colorScheme = context.colorScheme;
+    PreviewChoice<ListStyle> choice(ListStyle style, String label) =>
+        PreviewChoice(
+          value: style,
+          label: label,
+          pictogram: MiniScreenThumb(
+            screen: MiniListScreen(
+              colorScheme: colorScheme,
+              segmented: style == ListStyle.segmented,
             ),
-          ]),
-        ),
+          ),
+        );
+    return PreviewChoiceGroup<ListStyle>(
+      info: Info(label: appLocalizations.list, glyph: AppGlyphs.appsList),
+      value: listStyle,
+      choices: [
+        choice(ListStyle.divided, appLocalizations.dividedList),
+        choice(ListStyle.segmented, appLocalizations.spacedList),
       ],
+      onChanged: (value) {
+        ref
+            .read(themeSettingProvider.notifier)
+            .update((state) => state.copyWith(listStyle: value));
+      },
+      footer: generateGroup([
+        ConfigToggleItem(
+          title: (l) => l.filledIcons,
+          selector: themeSettingProvider.select(
+            (state) => state.filledPrefixIcons,
+          ),
+          onChanged: (ref, value) => ref
+              .read(themeSettingProvider.notifier)
+              .update((state) => state.copyWith(filledPrefixIcons: value)),
+        ),
+      ]),
     );
   }
 }
@@ -408,34 +414,26 @@ class _FontFamilyItem extends ConsumerWidget {
     final cardColor = context.raisedSurfaceLevel.colorOf(colorScheme);
     Widget card(VoidCallback onTap) => PressSurface(
       fill: cardColor,
-      shape: AppShape.lg,
+      shape: AppShape.all(AppCorner.listGroup),
       childFills: true,
       clipsChild: true,
       onPressed: onTap,
       child: preview,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InfoHeader(
-          info: Info(label: appLocalizations.fontFamily, glyph: AppGlyphs.font),
-        ),
-        Padding(
-          padding: context.listInsets.page(top: infoSectionContentGap),
-          child: context.isMobileView
-              ? OpenContainer<void>(
-                  closedShape: AppShape.lg,
-                  closedBuilder: (_, open) => card(open),
-                  openBuilder: (_, _) => const FontFamilyView(),
-                )
-              : card(
-                  () => showNestedSheet<void>(
-                    context,
-                    builder: (_) => const FontFamilyView(),
-                  ),
-                ),
-        ),
-      ],
+    return InfoSection(
+      info: Info(label: appLocalizations.fontFamily, glyph: AppGlyphs.font),
+      child: context.isMobileView
+          ? OpenContainer<void>(
+              closedShape: AppShape.all(AppCorner.listGroup),
+              closedBuilder: (_, open) => card(open),
+              openBuilder: (_, _) => const FontFamilyView(),
+            )
+          : card(
+              () => showNestedSheet<void>(
+                context,
+                builder: (_) => const FontFamilyView(),
+              ),
+            ),
     );
   }
 }

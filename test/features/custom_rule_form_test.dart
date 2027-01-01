@@ -13,6 +13,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/custom_profile_fakes.dart';
+import '../helpers/selection_sheet.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -100,6 +102,7 @@ class _Harness {
         customProfileDataProvider(
           profile.id,
         ).overrideWith((ref) => ref.watch(_testCustomDataProvider)),
+        customProxiesProvider.overrideWith(() => FixedCustomProxies(const [])),
         clashProvidersProvider.overrideWith(
           () => _TestClashProviders(appRuleProviders),
         ),
@@ -197,6 +200,37 @@ void main() {
 
     expect(find.text(RuleAction.NOT.value), findsOne);
     expect(find.text(RuleAction.SUB_RULE.value), findsNothing);
+  });
+
+  testWidgets('the target sheet offers TAILSCALE only with an exit node or '
+      'once picked', (tester) async {
+    final harness = _Harness();
+    await harness.pump(tester);
+    harness.container.listen(tailscaleSettingProvider, (_, _) {});
+    Future<void> useExit(String exitNode) async {
+      harness.container.read(tailscaleSettingProvider.notifier).value =
+          Tailscale(enable: true, exitNode: exitNode);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openTargets() async {
+      await tester.tap(find.text(currentAppLocalizations.splitStrategy).last);
+      await tester.pumpAndSettle();
+    }
+
+    final tailscale = inSelectionSheet(tailscaleOutbound);
+    await useExit('');
+    await harness.openAddSheet(tester);
+    await openTargets();
+    expect(inSelectionSheet('GLOBAL'), findsOneWidget);
+    expect(tailscale, findsNothing);
+
+    await useExit('100.64.0.2');
+    await tester.tap(tailscale);
+    await tester.pumpAndSettle();
+    await useExit('');
+    await openTargets();
+    expect(tailscale, findsNWidgets(2), reason: 'the header and the row');
   });
 
   testWidgets('a SUB-RULE kept from before cannot be saved as one', (
@@ -416,6 +450,13 @@ void main() {
       false,
       false,
     ]);
+
+    await tester.tap(switches.at(1));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(switches.at(0)).value, isTrue);
+    expect(tester.widget<Switch>(switches.at(0)).onChanged, isNull);
+    await tester.tap(switches.at(1));
+    await tester.pumpAndSettle();
 
     await tester.tap(switches.at(0));
     await tester.pumpAndSettle();

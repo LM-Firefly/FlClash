@@ -200,8 +200,8 @@ abstract class CargoBuild : DefaultTask() {
                 commandLine(cargoExecutable.get(), "build", "--release", "--locked", "--target", triple)
             }
             val manifest = JsonSlurper().parse(dist.resolve("dist.json")) as Map<*, *>
-            val published = listOf("core").map { dist.resolve((manifest[it] as Map<*, *>)["file"] as String) }
-            built += abi to published + target.resolve("$triple/release/libcore_jni.so")
+            val core = dist.resolve((manifest["core"] as Map<*, *>)["file"] as String)
+            built += abi to listOf(core, target.resolve("$triple/release/libcore_jni.so"))
         }
         // Only this run's ABIs, and only their named files, so nothing from an earlier selection stays;
         // copyTo fails on a missing source where a copy spec would skip it.
@@ -221,7 +221,7 @@ abstract class CargoBuild : DefaultTask() {
         return out.toString().trim()
     }
 
-    // Mirrors plugins/setup/setup_hooks/lib/src/path_remap.dart, which the Helper and `native` builds use.
+    // Mirrors plugins/setup/setup_hooks/lib/src/path_remap.dart, which the Helper and `bridge` builds use.
     private fun pathPrefixes(verbose: String, target: File): List<Pair<String, String>> {
         val commit = Regex("^commit-hash: (\\S+)$", RegexOption.MULTILINE).find(verbose)?.groupValues?.get(1) ?: "unknown"
         val home = System.getenv("HOME") ?: System.getenv("USERPROFILE")
@@ -238,15 +238,10 @@ abstract class CargoBuild : DefaultTask() {
     }
 }
 
-val concordWorkspace =
-    buildConfig.map { config ->
-        rootProject.layout.projectDirectory.dir("..").asFile.resolve(config["concord_dir"] ?: "concord")
-    }
-
 val cargoCore =
     tasks.register<CargoBuild>("cargoCore") {
         outputs.upToDateWhen { false }
-        workspace.set(layout.dir(concordWorkspace))
+        workspace.set(rootProject.layout.projectDirectory.dir("../concord"))
         glue.set(layout.projectDirectory.dir("jni"))
         checkoutDirectory.set(rootProject.layout.projectDirectory.dir(".."))
         cargoExecutable.set(cargoExecutablePath)

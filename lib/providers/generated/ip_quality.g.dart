@@ -9,110 +9,16 @@ part of '../ip_quality.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(ipQualityFailureCooldown)
-final ipQualityFailureCooldownProvider = IpQualityFailureCooldownProvider._();
+@ProviderFor(IpQualityState)
+final ipQualityProvider = IpQualityStateFamily._();
 
-final class IpQualityFailureCooldownProvider
-    extends $FunctionalProvider<Duration, Duration, Duration>
-    with $Provider<Duration> {
-  IpQualityFailureCooldownProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'ipQualityFailureCooldownProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$ipQualityFailureCooldownHash();
-
-  @$internal
-  @override
-  $ProviderElement<Duration> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  Duration create(Ref ref) {
-    return ipQualityFailureCooldown(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(Duration value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<Duration>(value),
-    );
-  }
-}
-
-String _$ipQualityFailureCooldownHash() =>
-    r'173ce54985dc17ba4d9118d84b8a22fd0fa49f24';
-
-@ProviderFor(ipQualityMaxAge)
-final ipQualityMaxAgeProvider = IpQualityMaxAgeProvider._();
-
-final class IpQualityMaxAgeProvider
-    extends $FunctionalProvider<Duration, Duration, Duration>
-    with $Provider<Duration> {
-  IpQualityMaxAgeProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'ipQualityMaxAgeProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$ipQualityMaxAgeHash();
-
-  @$internal
-  @override
-  $ProviderElement<Duration> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  Duration create(Ref ref) {
-    return ipQualityMaxAge(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(Duration value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<Duration>(value),
-    );
-  }
-}
-
-String _$ipQualityMaxAgeHash() => r'74aa9def150c9c1955f8c09d6eec1e9038754551';
-
-/// Invalidating skips the stored record and asks the sources again.
-
-@ProviderFor(ipQuality)
-final ipQualityProvider = IpQualityFamily._();
-
-/// Invalidating skips the stored record and asks the sources again.
-
-final class IpQualityProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<IpQuality>,
-          IpQuality,
-          FutureOr<IpQuality>
-        >
-    with $FutureModifier<IpQuality>, $FutureProvider<IpQuality> {
-  /// Invalidating skips the stored record and asks the sources again.
-  IpQualityProvider._({
-    required IpQualityFamily super.from,
+final class IpQualityStateProvider
+    extends $NotifierProvider<IpQualityState, IpQualityCheck> {
+  IpQualityStateProvider._({
+    required IpQualityStateFamily super.from,
     required String super.argument,
   }) : super(
-         retry: _noRetry,
+         retry: null,
          name: r'ipQualityProvider',
          isAutoDispose: true,
          dependencies: null,
@@ -120,7 +26,7 @@ final class IpQualityProvider
        );
 
   @override
-  String debugGetCreateSourceHash() => _$ipQualityHash();
+  String debugGetCreateSourceHash() => _$ipQualityStateHash();
 
   @override
   String toString() {
@@ -131,18 +37,19 @@ final class IpQualityProvider
 
   @$internal
   @override
-  $FutureProviderElement<IpQuality> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
+  IpQualityState create() => IpQualityState();
 
-  @override
-  FutureOr<IpQuality> create(Ref ref) {
-    final argument = this.argument as String;
-    return ipQuality(ref, argument);
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(IpQualityCheck value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<IpQualityCheck>(value),
+    );
   }
 
   @override
   bool operator ==(Object other) {
-    return other is IpQualityProvider && other.argument == argument;
+    return other is IpQualityStateProvider && other.argument == argument;
   }
 
   @override
@@ -151,26 +58,50 @@ final class IpQualityProvider
   }
 }
 
-String _$ipQualityHash() => r'120254d66bea59cae892cd3dcc86ad651c22b3c2';
+String _$ipQualityStateHash() => r'89b5df4e78c718fbe1607e00157f1edacd936be0';
 
-/// Invalidating skips the stored record and asks the sources again.
-
-final class IpQualityFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<IpQuality>, String> {
-  IpQualityFamily._()
+final class IpQualityStateFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          IpQualityState,
+          IpQualityCheck,
+          IpQualityCheck,
+          IpQualityCheck,
+          String
+        > {
+  IpQualityStateFamily._()
     : super(
-        retry: _noRetry,
+        retry: null,
         name: r'ipQualityProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
         isAutoDispose: true,
       );
 
-  /// Invalidating skips the stored record and asks the sources again.
-
-  IpQualityProvider call(String ip) =>
-      IpQualityProvider._(argument: ip, from: this);
+  IpQualityStateProvider call(String ip) =>
+      IpQualityStateProvider._(argument: ip, from: this);
 
   @override
   String toString() => r'ipQualityProvider';
+}
+
+abstract class _$IpQualityState extends $Notifier<IpQualityCheck> {
+  late final _$args = ref.$arg as String;
+  String get ip => _$args;
+
+  IpQualityCheck build(String ip);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<IpQualityCheck, IpQualityCheck>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<IpQualityCheck, IpQualityCheck>,
+              IpQualityCheck,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
 }

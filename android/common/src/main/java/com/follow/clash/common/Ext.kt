@@ -131,6 +131,7 @@ fun Context.registerReceiverCompat(
 
 fun Context.receiveBroadcastFlow(
     exported: Boolean = false,
+    first: Intent? = null,
     configure: IntentFilter.() -> Unit,
 ): Flow<Intent> = callbackFlow {
     val filter = IntentFilter().apply(configure)
@@ -141,6 +142,7 @@ fun Context.receiveBroadcastFlow(
         }
     }
     registerReceiverCompat(receiver, filter, exported)
+    first?.let(::trySend)
     awaitClose {
         // Cancellation reaches here on another thread, so a Service whose
         // onDestroy cancelled the collector may already have had the system

@@ -1,8 +1,9 @@
 import 'package:drift/drift.dart';
-import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../drift/database.dart';
 
 void main() {
   test('profile and script generated data classes preserve all fields', () {

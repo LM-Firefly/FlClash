@@ -10,7 +10,6 @@ GroupInfo _group(String name, {String? now}) => GroupInfo(
   testUrl: '',
   hidden: false,
   icon: '',
-  emptyFallback: '',
 );
 
 NodeInfo _node(String name, {String type = 'ss'}) =>

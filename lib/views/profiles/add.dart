@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/pages/scan.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -80,15 +81,7 @@ class AddProfileMenu extends ConsumerWidget {
   Future<void> _toSendFromPhone(WidgetRef ref) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final systemAction = ref.read(systemActionProvider.notifier);
-    if (!await systemAction.requestLocalNetworkPermission()) {
-      final appLocalizations = currentAppLocalizations;
-      final res = await dialogs.showMessage(
-        message: TextSpan(text: appLocalizations.sendFromPhonePermissionDenied),
-        confirmText: appLocalizations.settings,
-      );
-      if (res == true) {
-        await systemAction.openAppSettings();
-      }
+    if (!await systemAction.ensureLocalNetworkPermission()) {
       return;
     }
     final link = await dialogs.showCommonDialog<String>(
@@ -108,10 +101,15 @@ class AddProfileMenu extends ConsumerWidget {
     }
   }
 
-  void _toAddCustom(BuildContext context, WidgetRef ref) {
-    final profileId = ref
-        .read(profilesActionProvider.notifier)
-        .addCustomProfile(context.appLocalizations.unnamed);
+  Future<void> _toAddCustom(BuildContext context, WidgetRef ref) async {
+    final profilesAction = ref.read(profilesActionProvider.notifier);
+    final label = context.appLocalizations.unnamed;
+    final profileId = await globalState.safeRun(
+      () => profilesAction.addCustomProfile(label),
+    );
+    if (profileId == null || !context.mounted) {
+      return;
+    }
     unawaited(
       BaseNavigator.push(
         context,

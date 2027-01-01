@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/logs.dart';
 import '../helpers/mitm_fakes.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
@@ -142,7 +143,9 @@ void main() {
         .update((state) => state.copyWith(openLogs: true));
     final logs = container.read(logsProvider.notifier);
     for (var i = 0; i < 3; i++) {
-      logs.add(Log(payload: 'log $i', dateTime: '2024-01-01 12:00:0$i'));
+      logs.add(
+        Log(payload: 'log $i', dateTime: DateTime(2024, 1, 1, 12, 0, i)),
+      );
     }
 
     await tester.pumpWidget(
@@ -160,7 +163,7 @@ void main() {
       }
     };
     addTearDown(() => debugOnRebuildDirtyWidget = null);
-    logs.add(const Log(payload: 'log 3', dateTime: '2024-01-01 12:00:03'));
+    logs.add(Log(payload: 'log 3', dateTime: DateTime(2024, 1, 1, 12, 0, 3)));
     await tester.pump();
     debugOnRebuildDirtyWidget = null;
     expect(rebuilt, 0);

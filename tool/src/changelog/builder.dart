@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/release_version.dart';
+
 import 'git.dart';
 import 'models.dart';
 import 'parser.dart';
@@ -57,7 +59,7 @@ class ChangelogBuilder {
       for (final version in recorded?.versions ?? const <ChangelogVersion>[])
         if (!version.prerelease) version.tag: version,
     };
-    final boundaryTag = VersionTag.tryParse(boundary);
+    final boundaryTag = ReleaseVersion.tryParse(boundary);
     final stable = git
         .stableTags()
         .where((tag) => boundaryTag == null || tag.compareTo(boundaryTag) > 0)
@@ -68,7 +70,7 @@ class ChangelogBuilder {
 
     if (pending != null && !git.tagExists(pending.tag)) {
       final commits = git.commits(
-        from: stable.isEmpty ? boundaryTag?.name : stable.first.name,
+        from: (stable.firstOrNull ?? boundaryTag)?.toString(),
         to: 'HEAD',
       );
       commitIdsByTag[pending.tag] = _idsOf(commits);
@@ -84,22 +86,21 @@ class ChangelogBuilder {
     }
 
     for (var index = 0; index < stable.length; index++) {
-      final tag = stable[index];
-      final previous = index + 1 < stable.length
-          ? stable[index + 1].name
-          : boundaryTag?.name;
-      final commits = git.commits(from: previous, to: tag.name);
-      commitIdsByTag[tag.name] = _idsOf(commits);
-      final existing = kept[tag.name];
+      final version = stable[index];
+      final tag = '$version';
+      final previous = stable.elementAtOrNull(index + 1) ?? boundaryTag;
+      final commits = git.commits(from: previous?.toString(), to: tag);
+      commitIdsByTag[tag] = _idsOf(commits);
+      final existing = kept[tag];
       if (existing != null) {
         versions.add(existing);
         continue;
       }
       versions.add(
         ChangelogVersion(
-          version: tag.version,
-          tag: tag.name,
-          date: git.tagDate(tag.name),
+          version: tag.substring(1),
+          tag: tag,
+          date: git.tagDate(tag),
           groups: groupItems(parser.parseAll(commits)),
         ),
       );

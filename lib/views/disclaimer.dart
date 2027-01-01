@@ -153,7 +153,7 @@ class _DisclaimerIntro extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: context.raisedSurfaceLevel.colorOf(colorScheme),
-        shape: AppShape.xl,
+        shape: AppShape.all(AppCorner.listGroup),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),

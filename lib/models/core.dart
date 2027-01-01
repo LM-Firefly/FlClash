@@ -1,23 +1,9 @@
-import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'generated/core.freezed.dart';
 part 'generated/core.g.dart';
-
-@freezed
-abstract class CoreOptions with _$CoreOptions {
-  const factory CoreOptions({
-    required String testUrl,
-    @Default(false) bool skipCertVerify,
-    @Default(defaultDelayTestTimeout) int delayTestTimeout,
-    @Default(false) bool mitmCapture,
-  }) = _CoreOptions;
-
-  factory CoreOptions.fromJson(Map<String, Object?> json) =>
-      _$CoreOptionsFromJson(json);
-}
 
 /// The CA the Core signs decrypted hosts' certificates with.
 @freezed
@@ -308,137 +294,52 @@ abstract class MitmBody with _$MitmBody {
       _$MitmBodyFromJson(json);
 }
 
+/// No part has a default: without its routes a VPN would take no traffic.
+@Freezed(unionKey: 'refused', fallbackUnion: 'default')
+sealed class VpnTunnel with _$VpnTunnel {
+  const factory VpnTunnel({
+    required List<String> addresses,
+    required List<String> dns,
+    required List<String> routes,
+    required int mtu,
+    required List<String> hijackedDns,
+    required String congestionController,
+    @JsonKey(includeIfNull: false) bool? refuseIpv6,
+  }) = TunnelNetwork;
+
+  @FreezedUnionValue('address')
+  const factory VpnTunnel.addressRefused({required String address}) =
+      TunnelAddressRefused;
+
+  @FreezedUnionValue('routes')
+  const factory VpnTunnel.routesRefused({
+    required int limit,
+    required int count,
+  }) = TunnelRoutesRefused;
+
+  factory VpnTunnel.fromJson(Map<String, Object?> json) =>
+      _$VpnTunnelFromJson(json);
+}
+
 @freezed
 abstract class VpnOptions with _$VpnOptions {
   const factory VpnOptions({
     required bool enable,
-    required int port,
-    required bool ipv6,
-    required bool dnsHijacking,
-    @Default('') String inet4Address,
-    @Default('') String inet6Address,
     required AccessControlProps accessControlProps,
     required bool allowBypass,
     required bool systemProxy,
     required List<String> bypassDomain,
-    @JsonKey(name: 'routes') @Default([]) List<String> routeAddress,
-    @Default(0) int mtu,
-    @Default('') String congestionController,
+    required VpnTunnel tunnel,
   }) = _VpnOptions;
 
   factory VpnOptions.fromJson(Map<String, Object?> json) =>
       _$VpnOptionsFromJson(json);
 }
 
-extension VpnOptionsExt on VpnOptions {
-  /// Only what `ServiceController.start` and `VpnService.handleStart` read.
-  VpnOptions get effective {
-    if (!enable) {
-      return const VpnOptions(
-        enable: false,
-        port: 0,
-        ipv6: false,
-        dnsHijacking: false,
-        accessControlProps: AccessControlProps(),
-        allowBypass: false,
-        systemProxy: false,
-        bypassDomain: [],
-      );
-    }
-    final accessControl = accessControlProps;
-    final accepts = accessControl.mode == AccessControlMode.acceptSelected;
-    return copyWith(
-      inet6Address: ipv6 ? inet6Address : '',
-      port: systemProxy ? port : 0,
-      bypassDomain: systemProxy ? bypassDomain : const [],
-      accessControlProps: accessControl.enable
-          ? AccessControlProps(
-              enable: true,
-              mode: accessControl.mode,
-              acceptList: accepts ? accessControl.acceptList : const [],
-              rejectList: accepts ? const [] : accessControl.rejectList,
-            )
-          : const AccessControlProps(),
-    );
-  }
-}
-
-@freezed
-abstract class RouteSnapshot with _$RouteSnapshot {
-  const factory RouteSnapshot({
-    @Default(0) int coreEpoch,
-    @Default(0) int routeVersion,
-    @Default(false) bool running,
-  }) = _RouteSnapshot;
-}
-
 @freezed
 abstract class Delay with _$Delay {
   const factory Delay({required String name, required String url, int? value}) =
       _Delay;
-
-  factory Delay.fromJson(Map<String, Object?> json) => _$DelayFromJson(json);
-}
-
-@freezed
-abstract class OutboundIpParams with _$OutboundIpParams {
-  const factory OutboundIpParams({
-    String? reuse,
-    @JsonKey(name: 'proxy-name') @Default('') String proxyName,
-    @Default([]) List<String> urls,
-    required int timeout,
-  }) = _OutboundIpParams;
-
-  factory OutboundIpParams.fromJson(Map<String, Object?> json) =>
-      _$OutboundIpParamsFromJson(json);
-}
-
-@freezed
-abstract class OutboundIpResult with _$OutboundIpResult {
-  const factory OutboundIpResult({
-    @Default('') String url,
-    @Default('') String body,
-    @Default(0) int delay,
-    @Default([]) List<String> chains,
-    String? error,
-    String? route,
-    @Default(false) bool reused,
-    @JsonKey(name: 'core-epoch') @Default(0) int coreEpoch,
-    @JsonKey(name: 'route-version') @Default(0) int routeVersion,
-  }) = _OutboundIpResult;
-
-  factory OutboundIpResult.fromJson(Map<String, Object?> json) =>
-      _$OutboundIpResultFromJson(json);
-}
-
-@freezed
-abstract class ServiceCheckParams with _$ServiceCheckParams {
-  const factory ServiceCheckParams({
-    @JsonKey(name: 'proxy-name') @Default('') String proxyName,
-    @Default([]) List<String> names,
-    required int timeout,
-  }) = _ServiceCheckParams;
-
-  factory ServiceCheckParams.fromJson(Map<String, Object?> json) =>
-      _$ServiceCheckParamsFromJson(json);
-}
-
-@freezed
-abstract class ServiceCheckItem with _$ServiceCheckItem {
-  const factory ServiceCheckItem({
-    @Default('') String name,
-    @Default('') String status,
-    @Default('') String region,
-    @Default('') String ip,
-    @Default(0) int delay,
-    @Default([]) List<String> chains,
-    @JsonKey(name: 'checked-at') @Default(0) int checkedAt,
-    @JsonKey(name: 'core-epoch') @Default(0) int coreEpoch,
-    @JsonKey(name: 'route-version') @Default(0) int routeVersion,
-  }) = _ServiceCheckItem;
-
-  factory ServiceCheckItem.fromJson(Map<String, Object?> json) =>
-      _$ServiceCheckItemFromJson(json);
 }
 
 @freezed
@@ -479,34 +380,8 @@ abstract class CoreMemoryStats with _$CoreMemoryStats {
     int? privateCommitBytes,
     int? nativeHeapInUseBytes,
     int? nativeHeapReservedBytes,
-    int? goBytes,
     ({int? workers, int? aliveTasks, int? globalQueueDepth})? runtime,
-    ({
-      int? rxPackets,
-      int? rxDropped,
-      int? txErrors,
-      int? tcpAccepted,
-      int? tcpRefused,
-      int? tcpActive,
-      int? udpPackets,
-      int? udpReplies,
-      int? udpOversize,
-      int? udpSessions,
-      int? dnsHijacked,
-      int? icmpEcho,
-    })?
-    tun,
   }) = _CoreMemoryStats;
-}
-
-SubscriptionInfo? subscriptionInfoFormCore(Map<String, Object?>? json) {
-  if (json == null) return null;
-  return SubscriptionInfo(
-    upload: (json['Upload'] as num?)?.toInt() ?? 0,
-    download: (json['Download'] as num?)?.toInt() ?? 0,
-    total: (json['Total'] as num?)?.toInt() ?? 0,
-    expire: (json['Expire'] as num?)?.toInt() ?? 0,
-  );
 }
 
 @freezed
@@ -516,16 +391,15 @@ abstract class ExternalProvider with _$ExternalProvider {
     required String type,
     String? path,
     required int count,
-    @JsonKey(name: 'subscription-info', fromJson: subscriptionInfoFormCore)
     SubscriptionInfo? subscriptionInfo,
-    @JsonKey(name: 'vehicle-type') required String vehicleType,
-    @JsonKey(name: 'update-at') required DateTime updateAt,
+    required String vehicleType,
+    required DateTime updateAt,
+    @Default(false) bool awaitsCore,
   }) = _ExternalProvider;
-
-  factory ExternalProvider.fromJson(Map<String, Object?> json) =>
-      _$ExternalProviderFromJson(json);
 }
 
 extension ExternalProviderExt on ExternalProvider {
-  String get updatingKey => 'provider_$name';
+  String get updatingKey => 'provider_${type}_$name';
+
+  bool get hasFile => updateAt.microsecondsSinceEpoch > 0;
 }

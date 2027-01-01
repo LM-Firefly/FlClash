@@ -27,14 +27,12 @@ class UpdatingAction extends _$UpdatingAction {
   }
 
   void _sweep() {
-    // Core-scope updates hang if the Core process wedges without dropping the
-    // connection, so they get a stale-timeout safety net. Local-scope updates
-    // (e.g. large subscription downloads) have no such upper bound and rely
-    // on their own network timeout/error handling instead.
+    // An update of the Core's never ends if its process wedges without dropping
+    // the connection. The host ends those it shows itself.
     final notifier = ref.read(updatingKeysProvider.notifier);
     final expired = <String>[];
     for (final key in ref.read(updatingKeysProvider)) {
-      if (notifier.scopeOf(key) != UpdatingScope.core) {
+      if (!notifier.isOwn(key)) {
         continue;
       }
       final elapsed = (_elapsed[key] ?? Duration.zero) + updatingSweepInterval;

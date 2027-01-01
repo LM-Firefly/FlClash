@@ -1,0 +1,27 @@
+{
+ "calls": [
+  {
+   "method": "proxies.delete",
+   "params": {
+    "ids": [
+     51
+    ]
+   }
+  }
+ ],
+ "after": {
+  "custom_proxies": [
+   {
+    "id": 52,
+    "definition": {
+     "name": "JP",
+     "type": "direct",
+     "udp": true
+    },
+    "order": "a1",
+    "empty_options": []
+   }
+  ],
+  "proxy_dialers": []
+ }
+}

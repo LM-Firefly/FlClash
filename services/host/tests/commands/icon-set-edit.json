@@ -1,0 +1,55 @@
+{
+ "calls": [
+  {
+   "method": "icon_sets.update",
+   "params": {
+    "id": 81,
+    "expect": {
+     "url": "https://icons.example/set.json",
+     "last_update_time": 1750000000,
+     "icons": [
+      {
+       "name": "hk",
+       "url": "https://icons.example/hk"
+      }
+     ]
+    },
+    "set": {
+     "name": "Two",
+     "icons": [
+      {
+       "name": "jp",
+       "url": "https://icons.example/jp"
+      }
+     ],
+     "last_update_time": 0
+    }
+   }
+  }
+ ],
+ "after": {
+  "icon_sets": [
+   {
+    "id": 81,
+    "name": "Two",
+    "url": "https://icons.example/set.json",
+    "icons": [
+     {
+      "name": "jp",
+      "url": "https://icons.example/jp"
+     }
+    ],
+    "last_update_time": 0,
+    "order": null
+   },
+   {
+    "id": 82,
+    "name": "Empty",
+    "url": "",
+    "icons": [],
+    "last_update_time": null,
+    "order": null
+   }
+  ]
+ }
+}

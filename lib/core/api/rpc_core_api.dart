@@ -1,51 +1,21 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/constant.dart';
-import 'package:fl_clash/common/exception.dart';
-import 'package:fl_clash/common/path.dart';
-import 'package:fl_clash/common/recipe.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/state.dart';
-import 'package:native/native.dart' as native;
+import 'package:fl_clash/models/models.dart';
 
 import 'core_api.dart';
 import 'core_client.dart';
 import 'dto.dart';
 import 'errors.dart';
 
-JsonMap _profile(String path) => {'path': path};
-
-JsonMap _output(String? file) => file == null
-    ? {}
-    : {
-        'output': {'file': file},
-      };
-
 JsonMap _object(Object? value) => value as JsonMap;
 
 const _tailnet = {'network': 'tailscale'};
 
-/// The stage as the Core worded it in a compose error, so a refusal reads the
-/// same whether the host or the Core composed.
-String _composeFailure(native.ComposeProfileError error) {
-  final stage = switch (error.stage) {
-    'source' => 'the source',
-    'script' => 'the script',
-    'patch' => 'the patch',
-    'load' => 'the profile made',
-    _ => 'the recipe',
-  };
-  final path = error.path;
-  return path == null || path.isEmpty
-      ? '$stage: ${error.message}'
-      : '$stage: ${error.message} ($path)';
-}
-
 /// [CoreApi] over a JSON-RPC session.
 final class RpcCoreApi implements CoreApi {
-  final CoreClient client;
+  final RpcClient<SessionHello> client;
 
   RpcCoreApi(this.client);
 
@@ -54,16 +24,12 @@ final class RpcCoreApi implements CoreApi {
     Decoder<T> decode, {
     Object? params,
     Duration? timeout,
-    int? generation,
-    Future<void>? abort,
   }) {
     return client.call<T>(
       method,
       params: params,
       decode: decode,
       timeout: timeout,
-      generation: generation,
-      abort: abort,
     );
   }
 
@@ -86,47 +52,21 @@ final class RpcCoreApi implements CoreApi {
   }
 
   @override
-  Future<void> init({required String home, int? sdkInt}) {
-    return _command('core.init', params: {'home': home, 'sdkInt': ?sdkInt});
-  }
-
-  @override
   Future<void> releaseMemory() => _command('core.releaseMemory');
 
   @override
-  Future<CoreStats> stats({StatsView? view}) => _call(
+  Future<CoreMemoryStats> stats({StatsView? view}) => _call(
     'core.stats',
-    (r) => CoreStats.fromJson(_object(r)),
+    (r) => memoryOf(_object(r)),
     params: view == null ? null : {'view': view.name},
   );
 
   @override
-  Future<CapabilitiesInfo> capabilities() =>
-      _call('core.capabilities', (r) => CapabilitiesInfo.fromJson(_object(r)));
-
-  @override
-  Future<List<WarningInfo>> lastWarnings() =>
-      _call('core.lastWarnings', (r) => warningsOf(_object(r)));
+  Future<CoreCapabilities> capabilities() =>
+      _call('core.capabilities', (r) => capabilitiesOf(_object(r)));
 
   @override
   Future<void> debugCrash() => _command('debug.crash');
-
-  @override
-  Future<EngineStatus> engineStatus() => client.snapshot(
-    'engine.state',
-    decode: (r) => EngineStatus.fromJson(_object(r)),
-  );
-
-  @override
-  Stream<EngineStatus> watchEngineStatus() {
-    return client
-        .watch<EngineStatus, EngineStatus>(
-          'engine.state',
-          decodeSnapshot: (r) => EngineStatus.fromJson(_object(r)),
-          decodeEvent: EngineStatus.fromJson,
-        )
-        .expand((frame) => [?frame.snapshot, ...frame.events]);
-  }
 
   @override
   Future<MeshStatus> tailnetStatus() => _call(
@@ -148,12 +88,6 @@ final class RpcCoreApi implements CoreApi {
   }
 
   @override
-  Future<void> logoutTailnet() => _command('mesh.logout', params: _tailnet);
-
-  @override
-  Future<void> loginTailnet() => _command('mesh.login', params: _tailnet);
-
-  @override
   Future<MeshPingResult> pingPeer(String addr, {required Duration timeout}) =>
       _call(
         'mesh.ping',
@@ -164,93 +98,6 @@ final class RpcCoreApi implements CoreApi {
           'timeoutMs': timeout.inMilliseconds,
         },
       );
-
-  @override
-  Future<void> startEngine() => _command('engine.start');
-
-  @override
-  Future<void> stopEngine() => _command('engine.stop');
-
-  @override
-  Future<ConfigApplyResult> applyConfig({
-    required ApplyProfile profile,
-    required Map<String, String> selection,
-    required CoreOptionsArg options,
-    required HostSettings host,
-    required JsonMap tailscaleInbound,
-    int? generation,
-  }) {
-    final (kind, fields) = profile.source;
-    return _call(
-      'config.apply',
-      (r) => ConfigApplyResult.fromJson(_object(r)),
-      generation: generation,
-      params: {
-        'source': {
-          kind: {
-            ...fields,
-            'selection': selection,
-            'options': options.toJson(),
-            'host': host.toJson(),
-            'tailscaleInbound': tailscaleInbound,
-          },
-        },
-      },
-    );
-  }
-
-  @override
-  Future<int> patchConfig(ConfigPatch patch, {int? generation}) => _call(
-    'config.patch',
-    (r) => _object(r)['seq'] as int,
-    params: patch.toJson(),
-    generation: generation,
-  );
-
-  @override
-  Future<GeneralStateDto> general() =>
-      _call('config.general', (r) => GeneralStateDto.fromJson(_object(r)));
-
-  @override
-  Future<ComposedProfile> composeProfile(Recipe recipe) async {
-    final native.ComposeProfileOutput out;
-    try {
-      out = await native.composeProfile(
-        recipeJson: jsonEncode(recipe.toJson()),
-        home: await appPath.homeDirPath,
-        buildId:
-            '${globalState.packageInfo.version}+'
-            '${globalState.packageInfo.buildNumber}',
-      );
-    } on native.ComposeProfileError catch (error) {
-      throw MessageException(_composeFailure(error));
-    }
-    return ComposedProfile(
-      document: out.document,
-      digest: sha256.convert(utf8.encode(out.document)).toString(),
-      inboundsDropped: out.inboundsDropped,
-      proxies: [
-        for (final item in out.proxies)
-          ComposedOutbound(name: item.name, kind: item.kind),
-      ],
-      proxyGroups: [
-        for (final item in out.proxyGroups)
-          ComposedOutbound(name: item.name, kind: item.kind),
-      ],
-      rules: out.rules,
-      matchRules: out.matchRules,
-    );
-  }
-
-  @override
-  Future<List<CoreIssue>> validateConfig(String path) => _call(
-    'config.validate',
-    (r) => [
-      for (final issue in _object(r)['issues'] as List)
-        CoreIssue.fromJson(_object(issue)),
-    ],
-    params: {'profile': _profile(path)},
-  );
 
   @override
   Stream<ProxyUpdate> watchProxies() {
@@ -269,34 +116,10 @@ final class RpcCoreApi implements CoreApi {
   }
 
   @override
-  Future<SelectResult> selectProxy(String group, String proxy) => _call(
-    'proxy.select',
-    (r) => (
-      changed: _object(r)['changed'] as bool,
-      seq: _object(r)['seq'] as int? ?? 0,
-    ),
-    params: {'group': group, 'proxy': proxy},
-  );
-
-  @override
   Future<JsonMap?> proxyDefinition(String name) => _find(
     'proxy.definition',
     (r) => _object(_object(r)['proxy']),
     params: {'name': name},
-  );
-
-  @override
-  Future<DelayResult> testDelay(
-    String proxy, {
-    String? url,
-    int? timeout,
-    Future<void>? abort,
-  }) => _call(
-    'delay.test',
-    (r) => DelayResult.fromJson(_object(r)),
-    params: {'proxy': proxy, 'url': ?url, 'timeout': ?timeout},
-    timeout: delayTestGuardDuration,
-    abort: abort,
   );
 
   @override
@@ -331,89 +154,55 @@ final class RpcCoreApi implements CoreApi {
   );
 
   @override
-  Future<List<ProviderInfo>> providers() => _call(
+  Future<List<ExternalProvider>> providers() => _call(
     'provider.list',
     (r) => [
       for (final item in _object(r)['providers'] as List)
-        ProviderInfo.fromJson(_object(item)),
+        providerOf(_object(item)),
     ],
   );
 
   @override
-  Future<ProviderInfo?> provider(String name) => _find(
+  Future<ExternalProvider?> provider(String name, ProviderKind kind) => _find(
     'provider.get',
-    (r) => ProviderInfo.fromJson(_object(r)),
-    params: {'name': name},
+    (r) => providerOf(_object(r)),
+    params: {'name': name, 'type': kind.wire},
   );
 
   @override
-  Future<void> updateProvider(String name) =>
-      _command('provider.update', params: {'name': name});
-
-  @override
-  Future<void> sideLoadProvider(String name, String data) =>
-      _command('provider.sideLoad', params: {'name': name, 'data': data});
-
-  @override
-  Future<TextOutput> dumpRuleSet(String profilePath, {String? outputFile}) =>
-      _call(
-        'ruleSet.dump',
-        (r) => TextOutput.fromJson(_object(r)),
-        params: {'profile': _profile(profilePath), ..._output(outputFile)},
-      );
+  Future<String> dumpRuleSet(String profilePath) => _call(
+    'ruleSet.dump',
+    (r) => _object(r)['text'] as String,
+    params: {
+      'profile': {'path': profilePath},
+    },
+  );
 
   @override
   Future<Object?> ruleList() => _call('rule.list', (r) => _object(r));
 
   @override
-  Future<RuleSetInfoDto> inspectRuleSet(String name, {String? url}) => _call(
-    'ruleSet.inspect',
-    (r) => RuleSetInfoDto.fromJson(_object(r)),
-    params: {'name': name, 'url': ?url},
+  Future<RuleMatch> matchRule(String host, {required int port}) => _call(
+    'rule.match',
+    (r) => RuleMatch.fromJson(_object(r)),
+    params: {'host': host, 'port': port},
   );
-
-  @override
-  Future<void> updateGeo(String kind) =>
-      _command('geo.update', params: {'type': kind});
 
   @override
   Stream<TrafficSample> watchTraffic({
     int? intervalMs,
     bool onlyProxy = false,
-    bool changesOnly = false,
   }) {
     return client
         .watch<TrafficSample, TrafficSample>(
           'traffic.watch',
-          params: {
-            'intervalMs': ?intervalMs,
-            'onlyProxy': onlyProxy,
-            if (changesOnly) 'changesOnly': true,
-          },
+          params: {'intervalMs': ?intervalMs, 'onlyProxy': onlyProxy},
           decodeSnapshot: (r) => TrafficSample.fromJson(_object(r)),
           decodeEvent: TrafficSample.fromJson,
           maxBatchMs: 0,
         )
         .expand((frame) => [?frame.snapshot, ...frame.events]);
   }
-
-  @override
-  Future<void> resetTraffic() => _command('traffic.reset');
-
-  @override
-  int? get readySession => client.readyGeneration;
-
-  @override
-  Future<UsageBatch> takeUsage() => client.callReady(
-    'usage.take',
-    decode: (r) => UsageBatch.fromJson(_object(r)),
-  );
-
-  @override
-  Future<void> ackUsage(int id) => _command('usage.ack', params: {'id': id});
-
-  @override
-  Future<void> stopUsage() => _command('usage.stop');
 
   @override
   Stream<ConnectionUpdate> watchConnections({
@@ -431,7 +220,11 @@ final class RpcCoreApi implements CoreApi {
         .expand(
           (frame) => [
             if (frame.snapshot case final snapshot?) ConnectionsReset(snapshot),
-            for (final delta in frame.events) ConnectionsChanged(delta),
+            for (final (index, delta) in frame.events.indexed)
+              ConnectionsChanged(
+                delta,
+                dropped: index == 0 ? frame.dropped : 0,
+              ),
           ],
         );
   }
@@ -443,19 +236,14 @@ final class RpcCoreApi implements CoreApi {
   );
 
   @override
-  Future<void> resetNetwork() => _command('network.reset');
-
-  @override
-  Future<void> updateNetwork({
-    List<String>? dnsServers,
-    bool interfaceChanged = false,
-  }) => _command(
-    'network.update',
-    params: {'dnsServers': ?dnsServers, 'interfaceChanged': interfaceChanged},
-  );
-
-  @override
   Future<void> clearDnsCache() => _command('dns.clearCache');
+
+  @override
+  Future<DnsLookup> queryDns(String name, {required String type}) => _call(
+    'dns.query',
+    (r) => DnsLookup.fromJson(_object(r)),
+    params: {'name': name, 'qtype': type},
+  );
 
   @override
   Stream<List<LogEntry>> watchLogs({LogLevel level = LogLevel.debug}) {
@@ -464,39 +252,30 @@ final class RpcCoreApi implements CoreApi {
           'log.watch',
           params: {'level': level.name},
           decodeEvent: LogEntry.fromJson,
+          maxBatchMs: recordsGatheredMs,
         )
         .map((frame) => frame.events)
         .where((events) => events.isNotEmpty);
   }
 
   @override
-  Stream<({List<DnsEntry> entries, int dropped})> watchDns() {
+  Stream<({List<DnsQuery> entries, int dropped})> watchDns() {
     return client
-        .watch<Object?, DnsEntry>('dns.watch', decodeEvent: DnsEntry.fromJson)
+        .watch<Object?, DnsQuery>(
+          'dns.watch',
+          decodeEvent: dnsQueryOf,
+          maxBatchMs: recordsGatheredMs,
+        )
         .where((frame) => frame.events.isNotEmpty || frame.dropped > 0)
         .map((frame) => (entries: frame.events, dropped: frame.dropped));
   }
 
   @override
-  Stream<RouteStampDto> watchRoute() {
-    return client
-        .watch<RouteStampDto, RouteStampDto>(
-          'route.watch',
-          decodeSnapshot: (r) => RouteStampDto.fromJson(_object(r)),
-          decodeEvent: RouteStampDto.fromJson,
-        )
-        .expand((frame) => [?frame.snapshot, ...frame.events]);
-  }
-
-  @override
-  Stream<List<CoreEventDto>> watchEvents({
-    bool delays = false,
-    bool state = false,
-  }) {
+  Stream<List<CoreEventDto>> watchEvents({bool delays = false}) {
     return client
         .watch<Object?, CoreEventDto>(
           'events.watch',
-          params: {'delays': delays, 'state': state},
+          params: {'delays': delays},
           decodeEvent: CoreEventDto.fromJson,
         )
         .map(
@@ -509,47 +288,11 @@ final class RpcCoreApi implements CoreApi {
   }
 
   @override
-  Future<OutboundIp> outboundIp(
-    String proxy,
-    List<String> urls, {
-    String? reuse,
-    required int timeout,
-    Duration? guard,
-  }) => _call(
-    'probe.outboundIp',
-    (r) => OutboundIp.fromJson(_object(r)),
-    params: {'proxy': proxy, 'urls': urls, 'timeout': timeout, 'reuse': ?reuse},
-    timeout: guard,
-  );
-
-  @override
-  Future<List<ServiceItem>> checkServices(
-    String proxy,
-    List<String> names, {
-    required int timeout,
-    Duration? guard,
-  }) => _call(
-    'probe.services',
-    (r) => [
-      for (final item in _object(r)['items'] as List)
-        ServiceItem.fromJson(_object(item)),
-    ],
-    params: {'proxy': proxy, 'names': names, 'timeout': timeout},
-    timeout: guard,
-  );
-
-  @override
   Future<JsonMap?> mitmCertificate() => _call(
     'mitm.certificate',
     (r) => _object(r)['certificate'] == null
         ? null
         : _object(_object(r)['certificate']),
-  );
-
-  @override
-  Future<JsonMap> generateMitmCertificate() => _call(
-    'mitm.generateCertificate',
-    (r) => _object(_object(r)['certificate']),
   );
 
   @override
@@ -579,25 +322,12 @@ final class RpcCoreApi implements CoreApi {
   );
 
   @override
-  Future<MitmQueryAnswer> mitmQuery({
-    MitmFilter filter = const MitmFilter(),
-    int? before,
-    int? limit,
-    int? since,
-    bool facets = false,
-    int? rateFrom,
-  }) => _call(
-    'mitm.query',
-    (r) => MitmQueryAnswer.fromJson(_object(r)),
-    params: {
-      'filter': filter.toJson(),
-      'before': ?before,
-      'limit': ?limit,
-      'since': ?since,
-      if (facets) 'facets': true,
-      'rateFrom': ?rateFrom,
-    },
-  );
+  Future<MitmQueryPage> mitmQuery({int? before, int? since, int? limit}) =>
+      _call(
+        'mitm.query',
+        (r) => MitmQueryPage.fromJson(_object(r)),
+        params: {'before': ?before, 'since': ?since, 'limit': ?limit},
+      );
 
   @override
   Future<Object?> mitmExchange(int id) =>
@@ -616,6 +346,7 @@ final class RpcCoreApi implements CoreApi {
     Map<String, String> arguments = const {},
     Map<String, String> attachments = const {},
     String language = '',
+    String systemVersion = '',
     required T Function(JsonMap answer) read,
   }) async {
     final mapped = await _call(
@@ -626,6 +357,7 @@ final class RpcCoreApi implements CoreApi {
         'arguments': arguments,
         'attachments': attachments,
         'language': language,
+        'systemVersion': systemVersion,
       },
     );
     if (mapped.error case final error?) {
@@ -653,10 +385,6 @@ final class RpcCoreApi implements CoreApi {
   @override
   Future<JsonMap> mitmModuleStatus() =>
       _call('mitm.moduleStatus', (r) => _object(r));
-
-  @override
-  Future<void> fetchMitmModule({String? name}) =>
-      _call('mitm.fetchModule', (_) {}, params: {'name': ?name});
 }
 
 Object? _resultOrNull(Object? result) => _object(result)['result'];

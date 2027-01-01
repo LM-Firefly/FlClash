@@ -1,9 +1,10 @@
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/run.dart' show OutboundRef, ProfilePreview;
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
-import 'package:fl_clash/views/profiles/extend/added_rules.dart';
+import 'package:fl_clash/views/profiles/extend/extend.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,19 +49,19 @@ Rule exitRule(int id, String exit) => Rule(
   customExit: true,
 );
 
-const addedRulesOutbounds = ClashConfig(
-  proxies: [Proxy(name: 'HK', type: 'ss')],
-  proxyGroups: [ProxyGroup(id: 1, name: 'Final', type: GroupType.Selector)],
+const addedRulesOutbounds = ProfilePreview(
+  proxies: [OutboundRef(name: 'HK', type: 'ss')],
+  proxyGroups: [OutboundRef(name: 'Final', type: 'select')],
 );
 
-/// A profile's added rules page, whose source's last MATCH goes to Final.
+/// A profile's extension, whose source's last MATCH goes to Final.
 Future<ProviderContainer> pumpAddedRulesPage(
   WidgetTester tester, {
   required Profile profile,
   required TestProfileRules own,
   List<Rule> global = const [],
   List<int> disabled = const [],
-  AsyncValue<ClashConfig> config = const AsyncData(addedRulesOutbounds),
+  AsyncValue<ProfilePreview?> config = const AsyncData(addedRulesOutbounds),
   List<Override> overrides = const [],
 }) async {
   final container = containerFor(
@@ -71,10 +72,11 @@ Future<ProviderContainer> pumpAddedRulesPage(
       currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
       profileRulesProvider.overrideWith2((_) => own),
       globalRulesProvider.overrideWith(() => TestGlobalRules(global)),
+      scriptsProvider.overrideWith(() => TestScripts(const [])),
       profileDisabledRuleIdsProvider.overrideWith2(
         (_) => TestProfileDisabledRuleIds(disabled),
       ),
-      clashConfigProvider(profile.id).overrideWithValue(config),
+      sourcePreviewProvider(profile.id).overrideWithValue(config),
       profileMatchTargetProvider(
         profile.id,
       ).overrideWithValue(const AsyncData('Final')),
@@ -86,9 +88,7 @@ Future<ProviderContainer> pumpAddedRulesPage(
       child: TestApp(
         child: ProfileIdProvider(
           profileId: profile.id,
-          child: const HostScaffold(
-            body: CustomScrollView(slivers: [AddedRulesContent()]),
-          ),
+          child: const HostScaffold(body: ExtendContent()),
         ),
       ),
     ),

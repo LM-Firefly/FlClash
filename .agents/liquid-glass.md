@@ -33,7 +33,7 @@ over it, as iOS's does, and lets go 0.2 s after the change, as LiquidGlassKit's 
   pane would add. The host applies the style changes to every pane it draws, the dock the rest. A popup's drop of glass
   traces its outline (`gooPairOutline`) on 64 rays to 0.15 dp rather than 128 to 0.05, at half the cost and a few pixels
   off along its neck at density 3. A config saved with `standard` before `ultra` existed moves to `ultra` once
-  (`Migration.upgradeVersion` 2), since that was its look. On the SwiftShader emulator (1080×2400 at density 420, ms a
+  (upgrade 2 of `upgrades.rs`), since that was its look. On the SwiftShader emulator (1080×2400 at density 420, ms a
   frame over glass off, median of three alternating runs), `ultra` and `standard` add 11.6 and 7.5 scrolling under the
   bar and the dock, 34.5 and 16.5 dragging the lens, 10.1 and 9.0 opening and closing a menu, 20.4 and 16.0 scrolling
   under it, 15.8 and 10.9 under the docked search, 12.1 and 7.5 flipping a switch and 26.5 and 23.4 opening and closing

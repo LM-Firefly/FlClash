@@ -8,6 +8,9 @@ import 'context.dart';
 import 'steps.dart';
 
 const macosProductsPath = 'build/macos/Build/Products/Release';
+const macosHostPath =
+    'Library/LoginItems/FlClashHost.app/Contents/MacOS/FlClashHost';
+const macosCliPath = 'Helpers/flc';
 
 String macosAppPath(PackageContext context) {
   final apps = Directory(
@@ -39,10 +42,15 @@ void checkMacosSlice(String binary, String lipoArchs, String slice) {
 /// A global `flutter config` outranks [macosBuildEnvironment].
 Task verifyMacosSlice(PackageContext context) {
   final slice = macosSlice(context.arch);
-  return Task('check that the app and its Core are $slice', () async {
+  return Task('check that the app and the programs in it are $slice', () async {
     final app = macosAppPath(context);
-    for (final name in [p.basenameWithoutExtension(app), coreFileName]) {
-      final binary = p.join(app, 'Contents', 'MacOS', name);
+    final contents = p.join(app, 'Contents');
+    for (final binary in [
+      p.join(contents, 'MacOS', p.basenameWithoutExtension(app)),
+      p.join(contents, 'MacOS', coreFileName),
+      p.join(contents, macosHostPath),
+      p.join(contents, macosCliPath),
+    ]) {
       final result = await Process.run('lipo', ['-archs', binary]);
       if (result.exitCode != 0) {
         throw PackageError('lipo cannot read $binary: ${result.stderr}');
@@ -67,11 +75,7 @@ TargetPlan planDmg(PackageContext context) {
         'copy the .app from $macosProductsPath into $stage and write $spec',
         () async {
           await recreateDirectory(stage);
-          await Command('cp', [
-            '-RH',
-            macosAppPath(context),
-            stage,
-          ]).run(verbose: false);
+          await Command('cp', ['-RH', macosAppPath(context), stage]).run();
           File(spec).writeAsStringSync(jsonEncode(config));
           final previous = File(output);
           if (previous.existsSync()) previous.deleteSync();

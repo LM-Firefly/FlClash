@@ -1,0 +1,3 @@
+[toolchain]
+# As services/host, which takes the rules of this crate.
+channel = "1.100.0"

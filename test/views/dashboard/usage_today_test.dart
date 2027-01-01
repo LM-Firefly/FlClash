@@ -1,19 +1,26 @@
-import 'package:drift/native.dart';
-import 'package:fl_clash/database/usage.dart';
+import 'dart:async';
+
+import 'package:fl_clash/core/api/errors.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/usage.dart';
+import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
+import 'package:fl_clash/views/dashboard/widgets/empty.dart';
 import 'package:fl_clash/views/dashboard/widgets/usage_today.dart';
 import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/views/usage/usage_summary.dart';
+import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/host.dart';
 import '../../helpers/host_scaffold.dart';
 import '../../helpers/test_app.dart';
 
@@ -29,9 +36,13 @@ UsageSample _sample(DateTime slot, {bool direct = false, int up = 1024}) =>
       down: 1024,
     );
 
-// Drift answers on real async time while the view advances on the test
+// What a tap starts runs on real async time while the view advances on the test
 // clock, so each turn yields to both.
-Future<void> _until(WidgetTester tester, bool Function() holds) async {
+Future<void> _until(
+  WidgetTester tester,
+  bool Function() holds, [
+  Duration step = const Duration(milliseconds: 50),
+]) async {
   for (var turn = 0; !holds(); turn++) {
     if (turn == 100) {
       fail('the expected state never came');
@@ -39,9 +50,18 @@ Future<void> _until(WidgetTester tester, bool Function() holds) async {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(step);
   }
 }
+
+Iterable<double> _barHeights(WidgetTester tester) => tester
+    .renderObjectList<RenderBox>(
+      find.descendant(
+        of: find.byType(UsageBar),
+        matching: find.byType(ClipRSuperellipse),
+      ),
+    )
+    .map((box) => box.size.height);
 
 bool _shows(Finder finder) => finder.evaluate().isNotEmpty;
 
@@ -51,6 +71,7 @@ Future<void> _pumpCard(
   double width = 380,
   double? height,
   DashboardDensity density = DashboardDensity.mobile,
+  Stream<List<UsageSum>>? recent,
 }) async {
   await tester.pumpWidget(
     TestApp(
@@ -60,6 +81,8 @@ Future<void> _pumpCard(
           (_, _) => AppSettingProps(trafficStatistics: recording),
         ),
         packageIconSourceProvider.overrideWithValue(null),
+        if (recent != null)
+          usageRecentProvider(currentDay()).overrideWith((_) => recent),
       ],
       child: HostScaffold(
         body: Align(
@@ -81,27 +104,20 @@ Future<void> _pumpCard(
 
 Future<void> _close(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
-  await tester.runAsync(usageDatabase.close);
   await tester.pump(const Duration(seconds: 1));
 }
 
 void main() {
-  setUp(() {
-    usageDatabase = UsageDatabase(NativeDatabase.memory());
-  });
-
-  testWidgets('the card shows today alone and follows new writes', (
+  hostWidgets('the card shows today alone and follows new writes', (
     tester,
   ) async {
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        _sample(noon),
-        _sample(noon, direct: true),
-        _sample(noon.subtract(const Duration(days: 1)), up: 1 << 20),
-      ]),
-    );
+    await widgetStore.putUsage([
+      _sample(noon),
+      _sample(noon, direct: true),
+      _sample(noon.subtract(const Duration(days: 1)), up: 1 << 20),
+    ]);
 
     await _pumpCard(tester);
     await _until(tester, () => _shows(find.text('4 KB')));
@@ -114,9 +130,7 @@ void main() {
     expect(todayRect.top, greaterThanOrEqualTo(totalRect.bottom));
     expect(firstBarRect.left, greaterThanOrEqualTo(totalRect.right));
 
-    await tester.runAsync(
-      () => usageDatabase.ingest(2, [_sample(noon, up: 2048)]),
-    );
+    await widgetStore.putUsage([_sample(noon, up: 2048)]);
     await _until(tester, () => _shows(find.text('7 KB')));
 
     expect(find.textContaining('Proxy'), findsNothing);
@@ -124,7 +138,7 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a day without traffic shows zero', (tester) async {
+  hostWidgets('a day without traffic shows zero', (tester) async {
     await _pumpCard(tester, width: 328);
     await _until(tester, () => _shows(find.text('0 B')));
 
@@ -135,12 +149,12 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a stopped card hides the numbers and turns recording on', (
+  hostWidgets('a stopped card hides the numbers and turns recording on', (
     tester,
   ) async {
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(() => usageDatabase.ingest(1, [_sample(noon)]));
+    await widgetStore.putUsage([_sample(noon)]);
 
     await _pumpCard(tester, recording: false);
     final stopped = tester.getSize(find.byType(UsageTodayCard));
@@ -157,15 +171,12 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a cell of the desktop grid fits today and the week', (
+  hostWidgets('a cell of the desktop grid fits today and the week', (
     tester,
   ) async {
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(
-      () =>
-          usageDatabase.ingest(1, [_sample(noon), _sample(noon, direct: true)]),
-    );
+    await widgetStore.putUsage([_sample(noon), _sample(noon, direct: true)]);
 
     await _pumpCard(
       tester,
@@ -200,7 +211,7 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a stopped cell of the desktop grid keeps its notice and its '
+  hostWidgets('a stopped cell of the desktop grid keeps its notice and its '
       'button inside', (tester) async {
     await _pumpCard(
       tester,
@@ -224,7 +235,7 @@ void main() {
   });
 
   for (final recording in [false, true]) {
-    testWidgets('compact details support hover and keyboard with recording '
+    hostWidgets('compact details support hover and keyboard with recording '
         '$recording', (tester) async {
       await _pumpCard(
         tester,
@@ -267,7 +278,26 @@ void main() {
     });
   }
 
-  testWidgets('a tap on the card opens the statistics', (tester) async {
+  hostWidgets('the desktop details arrow aligns with the card content and '
+      'opens the statistics', (tester) async {
+    const density = DashboardDensity.standard;
+    await _pumpCard(tester, width: 300, height: 200, density: density);
+    await _until(tester, () => _shows(find.byType(UsageBar)));
+
+    final details = find.byType(DashboardIconButton);
+    final card = tester.getRect(find.byType(UsageTodayCard));
+    expect(
+      card.right - tester.getCenter(details).dx,
+      dashboardCardPadding(density).right + 8,
+    );
+
+    await tester.tap(details);
+    await _until(tester, () => _shows(find.byType(UsageView)));
+    expect(find.byType(UsageView), findsOneWidget);
+    await _close(tester);
+  });
+
+  hostWidgets('a tap on the card opens the statistics', (tester) async {
     await _pumpCard(tester);
     await _until(tester, () => _shows(find.text('0 B')));
 
@@ -277,21 +307,76 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a day that cannot be read says so', (tester) async {
-    await tester.runAsync(usageDatabase.close);
-    usageDatabase = _UnreadableDays(NativeDatabase.memory());
+  for (final (density, width, height) in [
+    (DashboardDensity.mobile, 380.0, null),
+    (DashboardDensity.standard, 300.0, 176.0),
+    (DashboardDensity.compact, 193.0, 152.0),
+  ]) {
+    hostWidgets('a ${density.name} card holds its place until the week is '
+        'read', (tester) async {
+      final read = StreamController<List<UsageSum>>();
+      addTearDown(read.close);
+      await _pumpCard(
+        tester,
+        density: density,
+        width: width,
+        height: height,
+        recent: read.stream,
+      );
+      await tester.pump();
 
-    await _pumpCard(tester);
-    await _until(tester, () => _shows(find.text('Error')));
+      expect(find.byType(SkeletonText), findsOneWidget);
+      expect(_barHeights(tester), everyElement(greaterThan(20)));
+      expect(find.byType(DashboardRetryBadge), findsNothing);
+      final size = tester.getSize(find.byType(UsageTodayCard));
 
-    await _close(tester);
-  });
-}
+      read.add(List.filled(7, const UsageSum()));
+      await _until(tester, () => _shows(find.text('0 B')));
 
-class _UnreadableDays extends UsageDatabase {
-  _UnreadableDays(super.executor);
+      expect(find.byType(SkeletonText), findsNothing);
+      expect(_barHeights(tester), everyElement(3));
+      expect(tester.getSize(find.byType(UsageTodayCard)), size);
+      expect(tester.takeException(), isNull);
+      await _close(tester);
+    });
 
-  @override
-  Future<Map<int, UsageSum>> days(int from, int to) async =>
-      throw Exception('unreadable');
+    for (final keyboard in [false, true]) {
+      hostWidgets('a ${density.name} card that could not be read reads again '
+          'by ${keyboard ? 'keyboard' : 'a tap'}', (tester) async {
+        widgetStore.run.answers['usage.days'] = (_) =>
+            throw const CoreMethodException(
+              code: 'internal',
+              message: 'unreadable',
+            );
+        await _pumpCard(tester, density: density, width: width, height: height);
+        await _until(tester, () => _shows(find.text("Couldn't read")));
+
+        final badge = find.byType(DashboardRetryBadge);
+        expect(find.bySemanticsLabel('Retry'), findsOneWidget);
+        expect(find.byTooltip('Retry'), findsOneWidget);
+        expect(find.byType(UsageBar), findsNWidgets(7));
+        expect(tester.takeException(), isNull);
+
+        widgetStore.run.answers.remove('usage.days');
+        if (keyboard) {
+          final glyph = find.descendant(
+            of: badge,
+            matching: find.byType(GlyphIcon),
+          );
+          Focus.of(tester.element(glyph)).requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        } else {
+          await tester.tap(badge);
+        }
+        // No time passes, so what reads again is not the provider's own retry.
+        await _until(tester, () => _shows(find.text('0 B')), Duration.zero);
+
+        expect(find.text("Couldn't read"), findsNothing);
+        expect(badge, findsNothing);
+        expect(find.byType(UsageView), findsNothing);
+        await _close(tester);
+      });
+    }
+  }
 }

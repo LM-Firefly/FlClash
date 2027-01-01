@@ -5,35 +5,28 @@
 #include <algorithm>
 
 #include "flutter_window.h"
-#include "native.h"
+#include "bridge.h"
 #include "utils.h"
 
-// The installer and the uninstaller run this after killing the app, whose exit
-// path is what normally turns the system proxy off.
-constexpr char kClearStaleProxyArgument[] = "--clear-stale-proxy";
-
-bool ClearStaleProxy() {
-  const auto clear_stale_proxy =
-      NativeFunction<bool (*)()>("flclash_clear_stale_proxy");
-  return clear_stale_proxy != nullptr && clear_stale_proxy();
-}
+// In the Run value `services/host/src/desktop/autostart` writes.
+constexpr char kAtLoginArgument[] = "--login";
 
 HWND FindRunningWindow() {
   const auto find_running_window =
-      NativeFunction<HWND (*)()>("flclash_find_running_window");
+      BridgeFunction<HWND (*)()>("flclash_find_running_window");
   return find_running_window == nullptr ? nullptr : find_running_window();
 }
 
 void ForwardLinks(HWND window) {
   if (const auto forward_links =
-          NativeFunction<void (*)(HWND)>("flclash_forward_links")) {
+          BridgeFunction<void (*)(HWND)>("flclash_forward_links")) {
     forward_links(window);
   }
 }
 
 void ActivateWindow(HWND window) {
   if (const auto activate_window =
-          NativeFunction<void (*)(HWND)>("flclash_activate_window")) {
+          BridgeFunction<void (*)(HWND)>("flclash_activate_window")) {
     activate_window(window);
   }
 }
@@ -42,14 +35,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
-  if (std::find(command_line_arguments.begin(), command_line_arguments.end(),
-                kClearStaleProxyArgument) != command_line_arguments.end()) {
-    return ClearStaleProxy() ? EXIT_SUCCESS : EXIT_FAILURE;
+  const auto has_argument = [&](const char *argument) {
+    return std::find(command_line_arguments.begin(),
+                     command_line_arguments.end(),
+                     argument) != command_line_arguments.end();
+  };
+
+  // An app about to end does so first, and is not taken for a running one.
+  if (!has_argument(kAtLoginArgument)) {
+    if (const auto make_way = BridgeFunction<void (*)()>("flclash_make_way")) {
+      make_way();
+    }
   }
 
   if (HWND running = FindRunningWindow()) {
     ForwardLinks(running);
-    ActivateWindow(running);
+    if (!has_argument(kAtLoginArgument)) {
+      ActivateWindow(running);
+    }
     return EXIT_SUCCESS;
   }
 
@@ -63,11 +66,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
+  const bool is_blank = !has_argument(kAtLoginArgument);
   flutter::DartProject project(L"data");
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project);
+  FlutterWindow window(project, is_blank);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"FlClash", origin, size)) {

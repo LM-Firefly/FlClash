@@ -1,0 +1,451 @@
+{
+ "calls": [
+  {
+   "method": "profiles.update",
+   "params": {
+    "id": 1,
+    "set": {
+     "label": "",
+     "url": "http://u:p@New.example:8/x"
+    }
+   }
+  },
+  {
+   "method": "profiles.update",
+   "params": {
+    "id": 4,
+    "set": {
+     "label": ""
+    }
+   }
+  }
+ ],
+ "after": {
+  "profiles": [
+   {
+    "id": 1,
+    "type": "url",
+    "label": "new.example",
+    "current_group_name": null,
+    "url": "http://u:p@New.example:8/x",
+    "age_secret_key": null,
+    "last_update_date": 1750000000,
+    "extend_type": "standard",
+    "script_id": null,
+    "match_target": null,
+    "exit_targets": {},
+    "auto_update_duration_millis": 3600000,
+    "subscription_info": null,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {
+     "Proxy": "HK",
+     "Auto": "JP"
+    },
+    "unfold_set": [],
+    "order": 0,
+    "overrides": null
+   },
+   {
+    "id": 2,
+    "type": "custom",
+    "label": "Mine",
+    "current_group_name": "Auto",
+    "url": "",
+    "age_secret_key": null,
+    "last_update_date": null,
+    "extend_type": "standard",
+    "script_id": null,
+    "match_target": null,
+    "exit_targets": {
+     "#1": "Auto"
+    },
+    "auto_update_duration_millis": 86400000,
+    "subscription_info": null,
+    "auto_update": 0,
+    "trust_inbounds": 0,
+    "selected_map": {
+     "Proxy": "Auto",
+     "Auto": "HK",
+     "Media": "Auto"
+    },
+    "unfold_set": [
+     "Auto",
+     "Proxy"
+    ],
+    "order": 1,
+    "overrides": {
+     "dns": {
+      "enable": false,
+      "listen": "",
+      "listen-routing-mark": 0,
+      "prefer-h3": false,
+      "use-hosts": true,
+      "use-system-hosts": true,
+      "respect-rules": false,
+      "ipv6": false,
+      "ipv6-timeout": 100,
+      "cache-algorithm": "lru",
+      "cache-max-size": 4096,
+      "default-nameserver": [
+       "114.114.114.114",
+       "223.5.5.5",
+       "8.8.8.8",
+       "1.0.0.1"
+      ],
+      "enhanced-mode": "redir-host",
+      "fake-ip-range": "198.18.0.1/16",
+      "fake-ip-range6": "",
+      "fake-ip-filter": [
+       "dns.msftncsi.com",
+       "www.msftncsi.com",
+       "www.msftconnecttest.com"
+      ],
+      "fake-ip-filter-mode": "blacklist",
+      "fake-ip-ttl": 1,
+      "nameserver-policy": {
+       "+.example.org": "1.1.1.1#Auto; 8.8.8.8",
+       "rule-set:ads": "9.9.9.9"
+      },
+      "nameserver": [
+       "https://dns.example/q#Auto",
+       "tls://1.1.1.1#h3=true&Auto"
+      ],
+      "fallback": [
+       "ts://Auto/x",
+       "8.8.8.8#Other"
+      ],
+      "fallback-lazy-query": false,
+      "proxy-server-nameserver": [],
+      "proxy-server-nameserver-policy": {},
+      "direct-nameserver": [],
+      "direct-nameserver-follow-policy": false,
+      "fallback-filter": {
+       "geoip": false,
+       "geoip-code": "",
+       "geosite": [],
+       "ipcidr": [],
+       "domain": []
+      }
+     },
+     "dns-override-keys": [
+      "nameserver"
+     ],
+     "ntp": {
+      "enable": false,
+      "server": "time.apple.com",
+      "port": 123,
+      "interval": 30,
+      "dialer-proxy": "Auto",
+      "write-to-system": false
+     },
+     "ntp-override-keys": [],
+     "sniffer": {
+      "enable": false,
+      "override-destination": true,
+      "force-dns-mapping": true,
+      "parse-pure-ip": true,
+      "force-domain": [],
+      "skip-domain": [],
+      "skip-src-address": [],
+      "skip-dst-address": [],
+      "sniff": {}
+     },
+     "sniffer-override-keys": [],
+     "tun": {
+      "mtu": 9000,
+      "congestion-controller": "cubic",
+      "strict-route": false,
+      "route-address": [],
+      "route-exclude-address": [],
+      "dns-hijack": [
+       "any:53"
+      ],
+      "udp-timeout": 300,
+      "disable-icmp-forwarding": false,
+      "include-interface": [],
+      "exclude-interface": [],
+      "include-uid": [],
+      "exclude-uid": [],
+      "exclude-src-port": [],
+      "exclude-dst-port": []
+     },
+     "tun-override-keys": [],
+     "proxy-providers": {
+      "new.example": {
+       "source": null,
+       "health-check": {
+        "url": null,
+        "interval": null,
+        "timeout": null,
+        "lazy": null,
+        "expected-status": null
+       },
+       "filter": "HK",
+       "exclude-filter": null,
+       "override": {
+        "additional-prefix": null,
+        "additional-suffix": null,
+        "udp": null,
+        "skip-cert-verify": null,
+        "ip-version": null
+       },
+       "memberLayout": null
+      },
+      "4": {
+       "source": null,
+       "health-check": {
+        "url": null,
+        "interval": null,
+        "timeout": null,
+        "lazy": null,
+        "expected-status": null
+       },
+       "filter": "JP",
+       "exclude-filter": null,
+       "override": {
+        "additional-prefix": null,
+        "additional-suffix": null,
+        "udp": null,
+        "skip-cert-verify": null,
+        "ip-version": null
+       },
+       "memberLayout": null
+      }
+     },
+     "profile-proxies": [],
+     "landing-proxies": {},
+     "dialer-proxies": {},
+     "proxy-exits": {},
+     "tailscale-dialer-proxy": "Auto"
+    }
+   },
+   {
+    "id": 3,
+    "type": "custom",
+    "label": "Other",
+    "current_group_name": null,
+    "url": "",
+    "age_secret_key": null,
+    "last_update_date": null,
+    "extend_type": "standard",
+    "script_id": null,
+    "match_target": null,
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "subscription_info": null,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {
+     "Auto": "HK"
+    },
+    "unfold_set": [],
+    "order": 2,
+    "overrides": {
+     "dns": {
+      "enable": false,
+      "listen": "",
+      "listen-routing-mark": 0,
+      "prefer-h3": false,
+      "use-hosts": true,
+      "use-system-hosts": true,
+      "respect-rules": false,
+      "ipv6": false,
+      "ipv6-timeout": 100,
+      "cache-algorithm": "lru",
+      "cache-max-size": 4096,
+      "default-nameserver": [
+       "114.114.114.114",
+       "223.5.5.5",
+       "8.8.8.8",
+       "1.0.0.1"
+      ],
+      "enhanced-mode": "redir-host",
+      "fake-ip-range": "198.18.0.1/16",
+      "fake-ip-range6": "",
+      "fake-ip-filter": [
+       "rule-set:ads:ads",
+       " rule-set , ads , fake-ip",
+       "NOT,((RULE-SET,ads)),real-ip",
+       "+.ads"
+      ],
+      "fake-ip-filter-mode": "blacklist",
+      "fake-ip-ttl": 1,
+      "nameserver-policy": {
+       "rule-set:ads": "1.1.1.1#HK",
+       "Rule-Set:lan,ads:x,ads": "8.8.8.8",
+       "rule-set:ads:x": "9.9.9.9"
+      },
+      "nameserver": [
+       "https://doh.pub/dns-query",
+       "tls://223.5.5.5:853"
+      ],
+      "fallback": [],
+      "fallback-lazy-query": false,
+      "proxy-server-nameserver": [],
+      "proxy-server-nameserver-policy": {
+       "rule-set:ads,lan": "8.8.4.4"
+      },
+      "direct-nameserver": [],
+      "direct-nameserver-follow-policy": false,
+      "fallback-filter": {
+       "geoip": false,
+       "geoip-code": "",
+       "geosite": [],
+       "ipcidr": [],
+       "domain": []
+      }
+     },
+     "dns-override-keys": [],
+     "ntp": {
+      "enable": false,
+      "server": "time.apple.com",
+      "port": 123,
+      "interval": 30,
+      "dialer-proxy": "",
+      "write-to-system": false
+     },
+     "ntp-override-keys": [],
+     "sniffer": {
+      "enable": false,
+      "override-destination": true,
+      "force-dns-mapping": true,
+      "parse-pure-ip": true,
+      "force-domain": [
+       "rule-set:ads",
+       "ads"
+      ],
+      "skip-domain": [
+       "rule-set:lan"
+      ],
+      "skip-src-address": [
+       "RULE-SET:ads,lan"
+      ],
+      "skip-dst-address": [
+       "rule-set:ads"
+      ],
+      "sniff": {}
+     },
+     "sniffer-override-keys": [],
+     "tun": {
+      "mtu": 9000,
+      "congestion-controller": "cubic",
+      "strict-route": false,
+      "route-address": [],
+      "route-exclude-address": [],
+      "dns-hijack": [
+       "any:53"
+      ],
+      "udp-timeout": 300,
+      "disable-icmp-forwarding": false,
+      "include-interface": [],
+      "exclude-interface": [],
+      "include-uid": [],
+      "exclude-uid": [],
+      "exclude-src-port": [],
+      "exclude-dst-port": []
+     },
+     "tun-override-keys": [],
+     "proxy-providers": {},
+     "profile-proxies": [],
+     "landing-proxies": {},
+     "dialer-proxies": {},
+     "proxy-exits": {}
+    }
+   },
+   {
+    "id": 4,
+    "type": "file",
+    "label": "4",
+    "current_group_name": null,
+    "url": "",
+    "age_secret_key": null,
+    "last_update_date": null,
+    "extend_type": "script",
+    "script_id": 7,
+    "match_target": null,
+    "exit_targets": {},
+    "auto_update_duration_millis": 0,
+    "subscription_info": null,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": [],
+    "order": null,
+    "overrides": null
+   }
+  ],
+  "proxy_groups": [
+   {
+    "id": 21,
+    "profile_id": 2,
+    "name": "Auto",
+    "type": "url-test",
+    "proxies": [
+     "HK",
+     "JP"
+    ],
+    "use": [
+     "new.example",
+     "4"
+    ],
+    "definition": {
+     "use-position": {
+      "new.example": 1
+     },
+     "interval": 300
+    },
+    "order": "a0"
+   },
+   {
+    "id": 22,
+    "profile_id": 2,
+    "name": "Proxy",
+    "type": "select",
+    "proxies": [
+     "Auto",
+     "DIRECT"
+    ],
+    "use": null,
+    "definition": {
+     "default-selected": "Auto",
+     "empty-fallback": "Auto"
+    },
+    "order": "a1"
+   },
+   {
+    "id": 23,
+    "profile_id": 2,
+    "name": "Media",
+    "type": "select",
+    "proxies": null,
+    "use": [
+     "4"
+    ],
+    "definition": {},
+    "order": "a2"
+   },
+   {
+    "id": 24,
+    "profile_id": 3,
+    "name": "Auto",
+    "type": "url-test",
+    "proxies": [
+     "HK",
+     "JP"
+    ],
+    "use": [
+     "new.example",
+     "4"
+    ],
+    "definition": {
+     "use-position": {
+      "new.example": 1
+     },
+     "interval": 300
+    },
+    "order": "a0"
+   }
+  ]
+ }
+}

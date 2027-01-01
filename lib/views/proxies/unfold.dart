@@ -207,8 +207,9 @@ class RenderUnfoldSliver extends RenderProxySliver {
       _clipLayer.layer = null;
       painter.paint(
         context.canvas,
-        top,
-        _configuration.copyWith(size: Size(width, geometry!.scrollExtent)),
+        // Meets the header inside a device pixel at a fractional scale.
+        top.translate(0, -1),
+        _configuration.copyWith(size: Size(width, geometry!.scrollExtent + 1)),
       );
       context.paintChild(child, offset);
       return;

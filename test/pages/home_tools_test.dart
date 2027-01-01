@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/app_ports.dart';
+import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/home.dart';
@@ -26,6 +27,58 @@ void main() {
     navigationPort = navigation;
     addTearDown(() => navigationPort = null);
   });
+
+  for (final width in [400.0, 1200.0]) {
+    testWidgets('a page opens where the last app left it at $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: [
+          noMitmCertificate,
+          navigationItemsStateProvider.overrideWithValue(
+            NavigationItemsState(
+              value: [
+                NavigationItem(
+                  glyph: AppGlyphs.tools,
+                  label: PageLabel.tools,
+                  builder: (_) => const ToolsView(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container.read(viewSizeProvider.notifier).value = Size(width, 600);
+      container.read(currentPageLabelProvider.notifier).value = PageLabel.tools;
+      final offsets = container.read(keptScrollsProvider).offsets;
+      offsets['tools'] = 180;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(includeNavigatorKey: false, child: HomePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final list = tester.widget<Scrollable>(
+        find
+            .descendant(
+              of: find.byKey(toolsStoreKey),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(list.controller!.offset, 180);
+      list.controller!.jumpTo(100);
+      expect(offsets, {'tools': 100});
+    });
+  }
 
   testWidgets(
     'list content stays valid while resizing through the breakpoint',
@@ -172,7 +225,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final container = ProviderContainer(overrides: [noMitmCertificate]);
+      final container = ProviderContainer(
+        overrides: [noMitmCertificate, noProfiles],
+      );
       addTearDown(container.dispose);
       globalState.container = container;
       container.read(viewSizeProvider.notifier).value = const Size(1400, 1000);
@@ -289,7 +344,7 @@ void main() {
       expect(position().pixels, 0);
       expect(position().maxScrollExtent, greaterThan(0));
 
-      await tester.drag(find.byType(PrismListView), const Offset(0, -80));
+      await tester.drag(find.byKey(toolsStoreKey), const Offset(0, -80));
       await tester.pumpAndSettle();
       final savedOffset = position().pixels;
       expect(savedOffset, greaterThan(0));

@@ -1,48 +1,7 @@
 import 'dart:io';
-import 'dart:isolate';
-import 'dart:math';
 import 'dart:typed_data';
 
 typedef _Range = ({BigInt start, BigInt end});
-
-const _families = [32, 128];
-
-/// The addresses of [include] that [exclude] leaves, as the fewest CIDR
-/// blocks that cover them, IPv4 first. With [wholeWhenEmpty], a family
-/// [include] names no block of counts as its whole address space. Entries that
-/// do not parse are ignored.
-List<String> subtractCidrs(
-  Iterable<String> include,
-  Iterable<String> exclude, {
-  bool wholeWhenEmpty = false,
-}) {
-  final included = _parseAll(include);
-  final excluded = _parseAll(exclude);
-  return [
-    for (final bits in _families)
-      for (final range in _subtract(
-        _merge(
-          included[bits] ??
-              [
-                if (wholeWhenEmpty)
-                  (start: BigInt.zero, end: (BigInt.one << bits) - BigInt.one),
-              ],
-        ),
-        _merge(excluded[bits] ?? []),
-      ))
-        ..._toCidrs(bits, range),
-  ];
-}
-
-Future<List<String>> subtractCidrsTask(
-  List<String> include,
-  List<String> exclude, {
-  bool wholeWhenEmpty = false,
-}) {
-  return Isolate.run(
-    () => subtractCidrs(include, exclude, wholeWhenEmpty: wholeWhenEmpty),
-  );
-}
 
 final _decimal = RegExp(r'^(0|[1-9][0-9]{0,2})$');
 
@@ -76,6 +35,27 @@ bool isCidr(String value) {
     bits = 32;
   }
   return int.parse(prefix) <= bits;
+}
+
+/// Android 17's list; unique local IPv6 falls under its on-link routes.
+final _localNetwork = _parseAll(const [
+  '10.0.0.0/8',
+  '100.64.0.0/10',
+  '169.254.0.0/16',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  'fc00::/7',
+  'fe80::/10',
+]);
+
+bool isLocalNetworkHost(String host) {
+  if (host.endsWith('.local')) return true;
+  final raw = InternetAddress.tryParse(host.split('%').first)?.rawAddress;
+  if (raw == null) return false;
+  final value = _number(raw);
+  return _localNetwork[raw.length * 8]!.any(
+    (range) => range.start <= value && value <= range.end,
+  );
 }
 
 BigInt _number(Uint8List bytes) => bytes.fold<BigInt>(
@@ -138,64 +118,6 @@ Map<int, List<_Range>> _parseAll(Iterable<String> cidrs) {
   final size = BigInt.one << (bits - prefix);
   final start = value ~/ size * size;
   return (bits: bits, range: (start: start, end: start + size - BigInt.one));
-}
-
-List<_Range> _merge(List<_Range> ranges) {
-  final sorted = [...ranges]..sort((a, b) => a.start.compareTo(b.start));
-  final merged = <_Range>[];
-  for (final range in sorted) {
-    if (merged.isNotEmpty && range.start <= merged.last.end + BigInt.one) {
-      final last = merged.removeLast();
-      merged.add((
-        start: last.start,
-        end: range.end > last.end ? range.end : last.end,
-      ));
-    } else {
-      merged.add(range);
-    }
-  }
-  return merged;
-}
-
-List<_Range> _subtract(List<_Range> included, List<_Range> excluded) {
-  final result = <_Range>[];
-  var next = 0;
-  for (final range in included) {
-    while (next < excluded.length && excluded[next].end < range.start) {
-      next++;
-    }
-    var cursor = range.start;
-    for (var index = next; index < excluded.length; index++) {
-      final cut = excluded[index];
-      if (cut.start > range.end) {
-        break;
-      }
-      if (cut.start > cursor) {
-        result.add((start: cursor, end: cut.start - BigInt.one));
-      }
-      cursor = cut.end + BigInt.one;
-      if (cursor > range.end) {
-        break;
-      }
-    }
-    if (cursor <= range.end) {
-      result.add((start: cursor, end: range.end));
-    }
-  }
-  return result;
-}
-
-Iterable<String> _toCidrs(int bits, _Range range) sync* {
-  var start = range.start;
-  while (start <= range.end) {
-    final aligned = start == BigInt.zero
-        ? bits
-        : (start & -start).bitLength - 1;
-    final fits = (range.end - start + BigInt.one).bitLength - 1;
-    final host = min(aligned, fits);
-    yield '${_format(bits, start)}/${bits - host}';
-    start += BigInt.one << host;
-  }
 }
 
 String _format(int bits, BigInt value) {

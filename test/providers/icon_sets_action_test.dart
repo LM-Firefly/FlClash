@@ -1,180 +1,96 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/database/database.dart' as db;
+import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/state_queries.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
-import 'package:fl_clash/providers/database.dart';
-import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' show join;
 import 'package:riverpod/riverpod.dart';
 
-import '../helpers/database.dart';
+import '../helpers/app_paths.dart';
+import '../helpers/host.dart';
 
-String _iconSetJson(String name, List<String> icons) => json.encode({
-  'name': name,
-  'icons': [
-    for (final icon in icons)
-      {'name': '$icon.png', 'url': 'https://example.com/$icon.png'},
-  ],
-});
-
-/// Real downloads over loopback: the test binding answers every request with a
-/// 400, so its override is lifted while a test runs.
 void main() {
-  late HttpServer server;
-  late String body;
-  Completer<void>? held;
-  late db.Database testDatabase;
-  late ProviderContainer container;
+  const iconSet = IconSet(id: 1, name: 'Qure', url: 'https://a.test/qure.json');
+  late TestState store;
+  late IconSetsAction action;
 
-  setUpAll(() async {
-    loadAppLocalizations(const Locale('en'));
-    globalState.packageInfo = PackageInfo(
-      appName: 'FlClash',
-      packageName: 'com.follow.clash',
-      version: '1.0.0',
-      buildNumber: '1',
-    );
-    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    server.listen((request) async {
-      await held?.future;
-      final response = request.response;
-      if (request.uri.path == '/missing') {
-        response.statusCode = HttpStatus.notFound;
-      } else {
-        response.write(body);
-      }
-      await response.close();
-    });
-  });
+  useTemporaryAppPaths();
 
-  tearDownAll(() => server.close(force: true));
+  setUpAll(() => loadAppLocalizations(const Locale('en')));
 
-  setUp(() {
-    final bindingOverrides = HttpOverrides.current;
-    HttpOverrides.global = null;
-    addTearDown(() => HttpOverrides.global = bindingOverrides);
-    held = null;
-    testDatabase = useTestDatabase();
-    container = ProviderContainer();
+  setUp(() async {
+    store = await useTestHost();
+    final container = ProviderContainer();
     addTearDown(container.dispose);
-    globalState.container = container;
-    container.listen(iconSetsProvider, (_, _) {});
+    action = container.read(iconSetsActionProvider.notifier);
   });
 
-  String urlOf(String path) => 'http://127.0.0.1:${server.port}/$path';
+  test('an import falls back to the name of its file', () async {
+    final asked = <(Object?, Object?, Object?, String?)>[];
+    store.run.answers['resources.add'] = (params) async {
+      expect(params['kind'], 'icon_set');
+      final row = params['row']! as JsonMap;
+      final file = params['file'] as String?;
+      final text = file == null
+          ? null
+          : File(join(await appPath.homeDirPath, file)).readAsStringSync();
+      asked.add((row['name'], row['url'], params['fallback'], text));
+      return null;
+    };
 
-  IconSetsAction action() => container.read(iconSetsActionProvider.notifier);
+    await action.importUrl(iconSet.url);
+    await action.importUrl('https://a.test/', name: 'Mine');
+    await action.importContent('My icons.json', utf8.encode('{}'));
 
-  Future<List<IconSet>> stored() async {
-    await pumpEventQueue();
-    return testDatabase.iconSetsDao.query().get();
-  }
-
-  test('a url import takes the name of the set unless one is given', () async {
-    body = _iconSetJson('Qure', ['Proxy']);
-
-    await action().importUrl(urlOf('qure.json'));
-    await action().importUrl(urlOf('mine.json'), name: 'Mine');
-
-    final iconSets = await stored();
-    expect(iconSets.map((iconSet) => iconSet.name), ['Qure', 'Mine']);
-    expect(iconSets.first.url, urlOf('qure.json'));
-    expect(iconSets.first.icons.single.name, 'Proxy.png');
-  });
-
-  test('importing a url again syncs that set instead of adding one', () async {
-    body = _iconSetJson('Qure', ['Proxy']);
-    await action().importUrl(urlOf('qure.json'));
-    await stored();
-    body = _iconSetJson('Renamed upstream', ['Proxy', 'Direct']);
-
-    await action().importUrl(urlOf('qure.json'));
-
-    final iconSets = await stored();
-    expect(iconSets.single.name, 'Qure');
-    expect(iconSets.single.icons.map((icon) => icon.name), [
-      'Proxy.png',
-      'Direct.png',
+    expect(asked, [
+      ('', iconSet.url, 'qure', null),
+      ('Mine', 'https://a.test/', currentAppLocalizations.iconSets, null),
+      ('', '', 'My icons', '{}'),
     ]);
   });
 
-  group('a set changed while it downloads', () {
-    late IconSet saved;
-    late Future<IconSet?> syncing;
+  test('a new URL is downloaded, and a new name alone is an edit', () async {
+    final asked = <JsonMap>[];
+    store.run.answers['resources.move'] = asked.add;
+    await store.putIconSets([iconSet]);
 
-    setUp(() async {
-      body = _iconSetJson('Qure', ['Proxy']);
-      await action().importUrl(urlOf('qure.json'));
-      saved = (await stored()).single;
-      body = _iconSetJson('Qure', ['Proxy', 'Direct']);
-      held = Completer();
-      syncing = action().sync(saved);
-      await pumpEventQueue();
-    });
+    await action.edit(iconSet, 'Moved', url: 'https://b.test/');
+    await action.edit(iconSet, iconSet.name, url: 'https://b.test/');
+    const item = {'kind': 'icon_set', 'id': 1};
+    expect(asked, [
+      {'item': item, 'url': 'https://b.test/', 'name': 'Moved'},
+      {'item': item, 'url': 'https://b.test/'},
+    ]);
 
-    Future<void> download() async {
-      held!.complete();
-      await syncing;
-    }
-
-    test('stays deleted', () async {
-      container.read(iconSetsProvider.notifier).del(saved.id);
-      await pumpEventQueue();
-
-      await download();
-
-      expect(await stored(), isEmpty);
-    });
-
-    test('keeps its new name and takes the new icons', () async {
-      await action().edit(saved, 'Renamed');
-      await pumpEventQueue();
-
-      await download();
-
-      final iconSet = (await stored()).single;
-      expect(iconSet.name, 'Renamed');
-      expect(iconSet.icons, hasLength(2));
-    });
+    await action.edit(iconSet, 'Renamed');
+    expect((await host.client.iconSets()).single.name, 'Renamed');
+    await host.client.tell('icon_sets.delete', {'id': iconSet.id});
+    await action.edit(iconSet, 'Late');
+    expect(await host.client.iconSets(), isEmpty);
   });
 
-  test(
-    'a failed download or a document that is no icon set saves nothing',
-    () async {
-      body = '{"name": "x"}';
-
-      await expectLater(
-        action().importUrl(urlOf('missing')),
-        throwsA(anything),
-      );
-      await expectLater(
-        action().importUrl(urlOf('set.json')),
-        throwsA(
-          isA<MessageException>().having(
-            (e) => e.message,
-            'message',
-            'Not a valid icon set',
-          ),
+  test('a document that is no icon set says so', () async {
+    store.run.answers['resources.update'] = (_) =>
+        throw const CoreMethodException(
+          code: 'invalid_params',
+          message: 'not an icon set',
+          details: {'kind': 'invalid_params', 'path': 'icon_set'},
+        );
+    await expectLater(
+      action.sync(iconSet),
+      throwsA(
+        isA<MessageException>().having(
+          (error) => error.message,
+          'message',
+          currentAppLocalizations.invalidIconSet,
         ),
-      );
-      expect(await stored(), isEmpty);
-    },
-  );
-
-  test('a file import falls back to the file name', () async {
-    await action().importContent(
-      'My icons.json',
-      '{"icons": [{"url": "https://example.com/a.png"}]}',
+      ),
     );
-
-    final iconSets = await stored();
-    expect(iconSets.single.name, 'My icons');
-    expect(iconSets.single.isRemote, isFalse);
   });
 }

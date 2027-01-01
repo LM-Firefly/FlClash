@@ -356,7 +356,7 @@ void main() {
     }
     expect(
       tester.getRect(second).left - tester.getRect(first).right,
-      AppBarActionEdge.container.gap,
+      barButtonGap,
     );
   });
 

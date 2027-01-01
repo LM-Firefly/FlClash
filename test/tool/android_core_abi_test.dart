@@ -16,11 +16,9 @@ class _RustSource {
   final Map<String, String> _aliases;
 
   String alias(String name) {
-    final match = RegExp(
-      '(pub\\s+)?type $name\\s*=\\s*([^;]+);',
-    ).firstMatch(_text);
+    final match = RegExp('\\btype $name\\s*=\\s*([^;]+);').firstMatch(_text);
     expect(match, isNotNull, reason: 'type $name');
-    return _shape(match!.group(2)!);
+    return _shape(match!.group(1)!);
   }
 
   Map<String, String> fields(String struct) {
@@ -107,10 +105,9 @@ void main() {
     [host, ...ffi],
     aliases: {
       ...callbacks,
+      for (final name in const ['Protect', 'ResolveUid', 'ResolvePackage'])
+        name: concord.alias(name),
       'ConcordPlatformHost': 'PlatformHost',
-      'Protect': concord.alias('Protect'),
-      'ResolveUid': concord.alias('ResolveUid'),
-      'ResolvePackage': concord.alias('ResolvePackage'),
     },
   );
   late final ours = _RustSource(

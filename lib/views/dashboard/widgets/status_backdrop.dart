@@ -84,11 +84,13 @@ class GlowBackdrop extends StatefulWidget {
   const GlowBackdrop({
     super.key,
     required this.running,
+    required this.suspended,
     required this.centerFromEnd,
     required this.buttonSize,
   });
 
   final bool running;
+  final bool suspended;
   final double buttonSize;
 
   /// How far the button's center stands from the card's end edge.
@@ -134,7 +136,7 @@ class _GlowBackdropState extends State<GlowBackdrop>
       child: CustomPaint(
         painter: _GlowPainter(
           time: _controller,
-          color: colorScheme.primary,
+          color: widget.suspended ? colorScheme.onSurface : colorScheme.primary,
           strength: colorScheme.brightness == Brightness.dark ? 1.4 : 1,
           centerFromEnd: widget.centerFromEnd,
           rest:

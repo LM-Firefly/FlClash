@@ -1,79 +1,11 @@
 import 'dart:io';
 
-import 'models.dart';
+import 'package:fl_clash/common/release_version.dart';
 
-final _tagPattern = RegExp(r'^v(\d+)\.(\d+)\.(\d+)(?:-pre\.(\d+))?$');
+import 'models.dart';
 
 const _fieldSeparator = '\u001f';
 const _recordSeparator = '\u001e';
-
-/// A release tag that matches the `vMAJOR.MINOR.PATCH[-pre.N]` contract.
-///
-/// Every other tag in the repository is ignored on purpose: `backup-pre-squash-*`
-/// and similar bookkeeping tags would otherwise show up in the generated
-/// changelog as fake version sections.
-class VersionTag implements Comparable<VersionTag> {
-  const VersionTag({
-    required this.name,
-    required this.major,
-    required this.minor,
-    required this.patch,
-    this.pre,
-  });
-
-  final String name;
-  final int major;
-  final int minor;
-  final int patch;
-  final int? pre;
-
-  bool get isPrerelease => pre != null;
-
-  String get version => '$major.$minor.$patch';
-
-  static VersionTag? tryParse(String name) {
-    final match = _tagPattern.firstMatch(name.trim());
-    if (match == null) {
-      return null;
-    }
-    return VersionTag(
-      name: name.trim(),
-      major: int.parse(match.group(1)!),
-      minor: int.parse(match.group(2)!),
-      patch: int.parse(match.group(3)!),
-      pre: match.group(4) == null ? null : int.parse(match.group(4)!),
-    );
-  }
-
-  @override
-  int compareTo(VersionTag other) {
-    final byMajor = major.compareTo(other.major);
-    if (byMajor != 0) {
-      return byMajor;
-    }
-    final byMinor = minor.compareTo(other.minor);
-    if (byMinor != 0) {
-      return byMinor;
-    }
-    final byPatch = patch.compareTo(other.patch);
-    if (byPatch != 0) {
-      return byPatch;
-    }
-    if (pre == null && other.pre == null) {
-      return 0;
-    }
-    if (pre == null) {
-      return 1;
-    }
-    if (other.pre == null) {
-      return -1;
-    }
-    return pre!.compareTo(other.pre!);
-  }
-
-  @override
-  String toString() => name;
-}
 
 class GitException implements Exception {
   GitException(this.message);
@@ -89,29 +21,21 @@ class Git {
 
   final String? workingDirectory;
 
-  List<VersionTag> versionTags({String revision = 'HEAD'}) {
-    final output = _run(['tag', '--merged', revision]);
-    final tags = output
-        .split('\n')
-        .map(VersionTag.tryParse)
-        .whereType<VersionTag>()
-        .toList();
-    tags.sort((a, b) => b.compareTo(a));
-    return tags;
-  }
-
-  List<VersionTag> stableTags({String revision = 'HEAD'}) => versionTags(
-    revision: revision,
-  ).where((tag) => !tag.isPrerelease).toList();
+  /// The `vX.Y.Z` tags, newest first; `backup-pre-squash-*` and other
+  /// bookkeeping tags are no versions.
+  List<ReleaseVersion> stableTags({String revision = 'HEAD'}) => [
+    for (final tag in _run(['tag', '--merged', revision]).split('\n'))
+      if (tag.startsWith('v'))
+        if (ReleaseVersion.tryParse(tag) case final version?
+            when version.isPublished && !version.isPrerelease)
+          version,
+  ]..sort((a, b) => b.compareTo(a));
 
   bool tagExists(String name) =>
       _run(['tag', '--list', name]).trim().isNotEmpty;
 
-  /// Whether [name] is one of the tags [versionTags] would return.
-  ///
-  /// [tagExists] answers a different question — a tag on another branch exists
-  /// but is not derivable here — so callers comparing against a built changelog
-  /// want this one.
+  /// Whether this branch holds [name]; [tagExists] is also true of a tag on
+  /// another one, from which no version is derived here.
   bool tagIsReachable(String name, {String revision = 'HEAD'}) =>
       _run(['tag', '--merged', revision, '--list', name]).trim().isNotEmpty;
 

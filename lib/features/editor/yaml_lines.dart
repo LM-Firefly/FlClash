@@ -1,3 +1,5 @@
+import 'package:fl_clash/common/yaml.dart';
+
 final _linePattern = RegExp(r'^( *)(-(?: +|$))?(.*)$');
 final _keyPattern = RegExp(
   r'''^('[^']*'|"[^"]*"|[^\s#'"{\[\-][^#]*?|-[^\s#][^#]*?):(?:\s+(.*))?$''',
@@ -53,28 +55,16 @@ class YamlLine {
   }
 }
 
-String unquoteYaml(String text) {
-  var value = text.trim();
-  final comment = value.startsWith('#') ? 0 : value.indexOf(' #');
-  if (comment >= 0) {
-    value = value.substring(0, comment).trimRight();
-  }
-  if (value.length >= 2 &&
-      (value.startsWith("'") && value.endsWith("'") ||
-          value.startsWith('"') && value.endsWith('"'))) {
-    return value.substring(1, value.length - 1);
-  }
-  return value;
-}
-
 sealed class YamlStep {
   const YamlStep();
 }
 
 class YamlKeyStep extends YamlStep {
   final String key;
+  final int line;
+  final int column;
 
-  const YamlKeyStep(this.key);
+  const YamlKeyStep(this.key, this.line, this.column);
 }
 
 class YamlItemStep extends YamlStep {
@@ -147,7 +137,7 @@ class YamlDocumentLines {
       if (key == null || (current.value?.isNotEmpty ?? false)) {
         return null;
       }
-      path.add(YamlKeyStep(key));
+      path.add(YamlKeyStep(key, index + 1, current.contentColumn));
       collecting = false;
       if (current.isItem) {
         path.add(const YamlItemStep());
@@ -161,6 +151,28 @@ class YamlDocumentLines {
       }
     }
     return YamlMappingScope(path.reversed.toList(), siblings);
+  }
+
+  /// The keys of the mapping that holds [step], its own among them.
+  Map<String, String> siblingsOf(YamlKeyStep step) {
+    final siblings = <String, String>{};
+    _collectFollowingSiblings(step.line, step.column, siblings);
+    for (var index = step.line; index >= 0; index--) {
+      final current = _lineWithin(index, step.column);
+      if (current == null || current.contentColumn > step.column) {
+        continue;
+      }
+      if (current.contentColumn < step.column) {
+        break;
+      }
+      if (current.key case final key?) {
+        siblings.putIfAbsent(key, () => current.value ?? '');
+      }
+      if (current.isItem) {
+        break;
+      }
+    }
+    return siblings;
   }
 
   (int, int)? _listOwner(int from, int dashColumn, List<YamlStep> path) {
@@ -181,7 +193,7 @@ class YamlDocumentLines {
       if (key == null || (current.value?.isNotEmpty ?? false)) {
         return null;
       }
-      path.add(YamlKeyStep(key));
+      path.add(YamlKeyStep(key, index + 1, current.contentColumn));
       if (current.isItem) {
         path.add(const YamlItemStep());
         return _listOwner(index, current.indent, path);

@@ -67,12 +67,18 @@ docs/
 /libclash/
 /android/app/src/main/jniLibs/
 /services/helper/target
+/services/cli/target
+/services/door/target
+/services/host/target
+/services/mcp/target
+/services/query/target
+/services/tunnel/target
 /android/core/jni/target
 /macos/**/Package.resolved
 /macos/build/
 /env.json
 /core_sha256.json
-/plugins/native/.claude/
+/plugins/bridge/.claude/
 /issue-triage/
 devtools_options.yaml
 

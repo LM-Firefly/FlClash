@@ -1,21 +1,8 @@
 part of 'dto.dart';
 
-enum MeshState {
-  starting,
-  needsLogin,
-  needsApproval,
-  running,
-  stopped,
-  failed;
-
-  static MeshState parse(Object? name) =>
-      _enum(values, name, MeshState.starting);
-}
-
 enum MeshPath {
   direct,
-  relay,
-  peer;
+  relay;
 
   static MeshPath parse(Object? name) => _enum(values, name, MeshPath.relay);
 }
@@ -126,7 +113,7 @@ class MeshStatus {
   });
 
   factory MeshStatus.fromJson(JsonMap json) => MeshStatus(
-    state: MeshState.parse(json['state']),
+    state: _enum(MeshState.values, json['state'], MeshState.starting),
     login: MeshLogin.fromJson(_map(json['login'])),
     error: json['error'] as String? ?? '',
     name: json['name'] as String,

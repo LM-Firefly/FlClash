@@ -1,0 +1,15 @@
+.hvigor/
+.cxx/
+.idea/
+build/
+node_modules/
+oh_modules/
+local.properties
+signing.local.json
+oh-package-lock.json5
+package.json
+package-lock.json
+BuildProfile.ets
+GeneratedPluginRegistrant.ets
+entry/libs/
+entry/src/main/resources/rawfile/flutter_assets/

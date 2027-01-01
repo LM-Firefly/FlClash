@@ -12,7 +12,7 @@ import 'util.dart';
 
 final _log = Logger('dist');
 
-/// The deployment target of macos/Runner.xcodeproj, for everything the Core loads.
+/// The deployment target of macos/Runner.xcodeproj.
 const macosDeploymentTarget = '12.0';
 
 class Dist {
@@ -46,7 +46,7 @@ Future<Dist> runDist({
       out: out,
       infoPlist: macos ? writeInfoPlist(rootDir, config.coreBundleId) : null,
     ),
-    workingDirectory: p.join(rootDir, config.concordDir),
+    workingDirectory: p.join(rootDir, concordDir),
     environment: distEnvironment(
       config,
       sdkRoot: macos ? macosSdkRoot() : null,

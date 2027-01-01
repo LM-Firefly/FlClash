@@ -1,32 +1,16 @@
-#[cfg(not(any(
-    all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
-)))]
-use crate::service::hub::run_service;
-#[cfg(not(any(
-    all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
-)))]
-use tokio::runtime::Runtime;
+#![cfg_attr(
+    not(any(
+        all(feature = "windows-service", target_os = "windows"),
+        target_os = "linux"
+    )),
+    allow(dead_code)
+)]
 
 mod service;
 
 #[cfg(all(feature = "windows-service", target_os = "windows"))]
-pub fn main() -> std::process::ExitCode {
-    match service::windows::main() {
-        Ok(()) => std::process::ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("Error: {error:?}");
-            if error
-                .downcast_ref::<service::windows::InsecureInstallDirError>()
-                .is_some()
-            {
-                std::process::ExitCode::from(service::windows::EXIT_CODE_INSECURE_INSTALL_DIR)
-            } else {
-                std::process::ExitCode::FAILURE
-            }
-        }
-    }
+pub fn main() -> anyhow::Result<()> {
+    service::windows::main()
 }
 
 #[cfg(target_os = "linux")]
@@ -38,10 +22,6 @@ pub fn main() -> anyhow::Result<()> {
     all(feature = "windows-service", target_os = "windows"),
     target_os = "linux"
 )))]
-fn main() {
-    if let Ok(rt) = Runtime::new() {
-        rt.block_on(async {
-            let _ = run_service().await;
-        });
-    }
+fn main() -> anyhow::Result<()> {
+    anyhow::bail!("this build has no service to run")
 }

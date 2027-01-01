@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart' hide FileInfo;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -30,7 +31,7 @@ class ProxyPemFieldRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = proxy.valueOf(field)?.toString().trim() ?? '';
-    return ProxyPickerFieldRow(
+    return PickerFormRow(
       title: title,
       value: text.isEmpty ? hintText : context.appLocalizations.valueSet,
       leading: leading,
@@ -105,11 +106,12 @@ class _ProxyPemViewState extends ConsumerState<ProxyPemView> {
     return Scaffold(
       title: widget.title,
       iconActions: [
-        IconButtonData(
-          glyph: AppGlyphs.paste,
-          tooltip: appLocalizations.paste,
-          onPressed: _handlePaste,
-        ),
+        if (PasteScope.canPasteOf(context))
+          IconButtonData(
+            glyph: AppGlyphs.paste,
+            tooltip: appLocalizations.paste,
+            onPressed: _handlePaste,
+          ),
         IconButtonData(
           glyph: AppGlyphs.clearAll,
           tooltip: appLocalizations.clearText,

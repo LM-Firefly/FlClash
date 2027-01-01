@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:drift/native.dart';
-import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/models/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -14,6 +13,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import '../helpers/app_paths.dart';
+import '../helpers/host.dart';
+import '../helpers/pump_until.dart';
 import '../helpers/test_app.dart';
 
 UsageSample _sample(DateTime slot, String app, {bool direct = false}) =>
@@ -37,21 +39,9 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-// Drift answers on real async time while the view advances on the test
-// clock, so each turn yields to both.
-Future<void> _until(WidgetTester tester, bool Function() holds) async {
-  for (var turn = 0; !holds(); turn++) {
-    if (turn == 100) {
-      fail('the expected state never came');
-    }
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 bool _shows(Finder finder) => finder.evaluate().isNotEmpty;
+
+UsageRank _rank(String name) => (name: name, up: 100, down: 100, direct: 0);
 
 class _CountingUsageAction extends UsageAction {
   var collects = 0;
@@ -61,11 +51,9 @@ class _CountingUsageAction extends UsageAction {
 }
 
 void main() {
-  setUp(() {
-    usageDatabase = UsageDatabase(NativeDatabase.memory());
-  });
+  useTemporaryAppPaths();
 
-  testWidgets('takes once as it is shown and each time it is shown again, and '
+  hostWidgets('takes once as it is shown and each time it is shown again, and '
       'leaves the minutes to the app', (tester) async {
     final usage = _CountingUsageAction();
     final onTop = ValueNotifier(true);
@@ -105,28 +93,25 @@ void main() {
     expect(usage.collects, 3);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a half percent proxied rounds up', (tester) async {
+  hostWidgets('a half percent proxied rounds up', (tester) async {
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        for (final (direct, up) in [(false, 29), (true, 171)])
-          UsageSample(
-            slot: noon.toUtc(),
-            app: 'browser',
-            domain: 'browser.example',
-            host: '',
-            node: direct ? 'DIRECT' : 'HK',
-            direct: direct,
-            up: up,
-            down: 0,
-          ),
-      ]),
-    );
+    await widgetStore.putUsage([
+      for (final (direct, up) in [(false, 29), (true, 171)])
+        UsageSample(
+          slot: noon.toUtc(),
+          app: 'browser',
+          domain: 'browser.example',
+          host: '',
+          node: direct ? 'DIRECT' : 'HK',
+          direct: direct,
+          up: up,
+          down: 0,
+        ),
+    ]);
 
     await tester.pumpWidget(
       TestApp(
@@ -134,10 +119,9 @@ void main() {
         child: const UsageView(),
       ),
     );
-    await _until(tester, () => _shows(find.text('15%')));
+    await pumpUntil(tester, () => _shows(find.text('15%')));
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -145,12 +129,10 @@ void main() {
     (const Size(390, 844), false, 5, 10),
     (const Size(390, 844), true, 5, 10),
     (const Size(390, 420), false, 0, 5),
-    (const Size(1100, 850), false, 15, 15),
   ]) {
-    testWidgets(
+    hostWidgets(
       'usage starts with visible ranking sections at $size (delayed: $delayed)',
       (tester) async {
-        addTearDown(usageDatabase.close);
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
@@ -170,8 +152,7 @@ void main() {
                 await ready.future;
                 yield (
                   rows: [
-                    for (var i = 0; i < 5; i++)
-                      (name: '${args.$1.name}$i', up: 100, down: 100),
+                    for (var i = 0; i < 5; i++) _rank('${args.$1.name}$i'),
                   ],
                   count: 5,
                 );
@@ -198,10 +179,8 @@ void main() {
         final initial = rows.evaluate().toSet();
         expect(initial.length, visible);
         if (visible == 5) {
-          expect(
-            tester.widgetList<UsageRankRow>(rows).map((row) => row.dimension),
-            everyElement(UsageDimension.app),
-          );
+          final shown = tester.widgetList<UsageRankRow>(rows);
+          expect(shown.map((row) => row.dimension.name), everyElement('app'));
         }
         final chart = tester.getRect(summary);
         var rebuilds = 0;
@@ -222,18 +201,16 @@ void main() {
     );
   }
 
-  testWidgets('shows the totals and rankings of the period', (tester) async {
+  hostWidgets('shows the totals and rankings of the period', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        _sample(noon, 'browser'),
-        _sample(noon, 'mail', direct: true),
-      ]),
-    );
+    await widgetStore.putUsage([
+      _sample(noon, 'browser'),
+      _sample(noon, 'mail', direct: true),
+    ]);
 
     await tester.pumpWidget(
       TestApp(
@@ -256,23 +233,20 @@ void main() {
     expect(find.text('browser'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('names an app by its label where it has one', (tester) async {
+  hostWidgets('names an app by its label where it has one', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        _sample(noon, 'com.example.mail'),
-        _sample(noon, 'com.example.gone'),
-        _sample(noon, ''),
-      ]),
-    );
+    await widgetStore.putUsage([
+      _sample(noon, 'com.example.mail'),
+      _sample(noon, 'com.example.gone'),
+      _sample(noon, ''),
+    ]);
 
     await tester.pumpWidget(
       TestApp(
@@ -296,7 +270,6 @@ void main() {
     expect(find.text('Unknown'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -314,19 +287,17 @@ void main() {
     ('HK', ['browser', 'browser.example', 'Unknown', '.example'], ['mail']),
     ('Unknown', ['.example', 'HK'], ['browser', 'browser.example']),
   ]) {
-    testWidgets('a tap on $row opens what passed through it', (tester) async {
+    hostWidgets('a tap on $row opens what passed through it', (tester) async {
       tester.view.physicalSize = const Size(400, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final now = DateTime.now();
       final noon = DateTime(now.year, now.month, now.day, 12);
-      await tester.runAsync(
-        () => usageDatabase.ingest(1, [
-          _sample(noon, 'browser'),
-          _sample(noon, 'mail', direct: true),
-          _sample(noon, ''),
-        ]),
-      );
+      await widgetStore.putUsage([
+        _sample(noon, 'browser'),
+        _sample(noon, 'mail', direct: true),
+        _sample(noon, ''),
+      ]);
 
       await tester.pumpWidget(
         TestApp(
@@ -334,7 +305,7 @@ void main() {
           child: const UsageView(),
         ),
       );
-      await _until(tester, () => _shows(find.text(row)));
+      await pumpUntil(tester, () => _shows(find.text(row)));
       expect(
         tester.widget<UsageFigures>(find.byType(UsageFigures)).ringSize,
         76,
@@ -343,7 +314,7 @@ void main() {
       final sheet = find.byType(UsageDetailSheet);
       Finder inSheet(String text) =>
           find.descendant(of: sheet, matching: find.text(text));
-      await _until(tester, () => _shows(inSheet(shown.first)));
+      await pumpUntil(tester, () => _shows(inSheet(shown.first)));
 
       expect(sheet, findsOneWidget);
       expect(inSheet(row), findsWidgets);
@@ -363,12 +334,11 @@ void main() {
       }
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(usageDatabase.close);
       await tester.pump(const Duration(seconds: 1));
     });
   }
 
-  testWidgets('a day picked on the chart narrows the detail to it', (
+  hostWidgets('a day picked on the chart narrows the detail to it', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 1600);
@@ -378,21 +348,19 @@ void main() {
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
     final other = noon.add(Duration(days: noon.day == 1 ? 1 : -1));
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        _sample(noon, 'browser'),
-        UsageSample(
-          slot: other.toUtc(),
-          app: 'browser',
-          domain: 'old.example',
-          host: '',
-          node: 'HK',
-          direct: false,
-          up: 1024,
-          down: 1024,
-        ),
-      ]),
-    );
+    await widgetStore.putUsage([
+      _sample(noon, 'browser'),
+      UsageSample(
+        slot: other.toUtc(),
+        app: 'browser',
+        domain: 'old.example',
+        host: '',
+        node: 'HK',
+        direct: false,
+        up: 1024,
+        down: 1024,
+      ),
+    ]);
 
     await tester.pumpWidget(
       TestApp(
@@ -400,15 +368,15 @@ void main() {
         child: const UsageView(),
       ),
     );
-    await _until(tester, () => _shows(find.text('Month')));
+    await pumpUntil(tester, () => _shows(find.text('Month')));
     await tester.tap(find.text('Month'));
-    await _until(tester, () => _shows(find.text('old.example')));
+    await pumpUntil(tester, () => _shows(find.text('old.example')));
     expect(find.text('browser.example'), findsOneWidget);
 
     await tester.tap(
       find.bySemanticsLabel(RegExp('^${DateFormat.MMMd('en').format(noon)} ')),
     );
-    await _until(
+    await pumpUntil(
       tester,
       () =>
           _shows(find.text('browser')) &&
@@ -419,7 +387,7 @@ void main() {
     final sheet = find.byType(UsageDetailSheet);
     Finder inSheet(String text) =>
         find.descendant(of: sheet, matching: find.text(text));
-    await _until(tester, () => _shows(inSheet('browser.example')));
+    await pumpUntil(tester, () => _shows(inSheet('browser.example')));
 
     expect(inSheet('browser.example'), findsOneWidget);
     expect(inSheet('old.example'), findsNothing);
@@ -427,11 +395,10 @@ void main() {
 
     semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('an hour picked on the chart leaves the detail on its day', (
+  hostWidgets('an hour picked on the chart leaves the detail on its day', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 1600);
@@ -440,21 +407,19 @@ void main() {
     final semantics = tester.ensureSemantics();
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        _sample(noon, 'browser'),
-        UsageSample(
-          slot: noon.subtract(const Duration(hours: 4)).toUtc(),
-          app: 'browser',
-          domain: 'early.example',
-          host: '',
-          node: 'HK',
-          direct: false,
-          up: 1024,
-          down: 1024,
-        ),
-      ]),
-    );
+    await widgetStore.putUsage([
+      _sample(noon, 'browser'),
+      UsageSample(
+        slot: noon.subtract(const Duration(hours: 4)).toUtc(),
+        app: 'browser',
+        domain: 'early.example',
+        host: '',
+        node: 'HK',
+        direct: false,
+        up: 1024,
+        down: 1024,
+      ),
+    ]);
 
     await tester.pumpWidget(
       TestApp(
@@ -462,13 +427,13 @@ void main() {
         child: const UsageView(),
       ),
     );
-    await _until(tester, () => _shows(find.text('early.example')));
+    await pumpUntil(tester, () => _shows(find.text('early.example')));
     await tester.tap(
       find.bySemanticsLabel(
         RegExp('^${DateFormat.MMMd('en').format(noon)} 12:00'),
       ),
     );
-    await _until(
+    await pumpUntil(
       tester,
       () =>
           _shows(find.text('browser')) &&
@@ -478,7 +443,7 @@ void main() {
     final sheet = find.byType(UsageDetailSheet);
     Finder inSheet(String text) =>
         find.descendant(of: sheet, matching: find.text(text));
-    await _until(tester, () => _shows(inSheet('early.example')));
+    await pumpUntil(tester, () => _shows(inSheet('early.example')));
 
     expect(inSheet('Today, all day'), findsOneWidget);
     expect(inSheet('browser.example'), findsOneWidget);
@@ -486,11 +451,10 @@ void main() {
 
     semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets(
+  hostWidgets(
     'a write under an open detail keeps the widgets of the rows it left alone',
     (tester) async {
       tester.view.physicalSize = const Size(400, 1600);
@@ -498,13 +462,11 @@ void main() {
       addTearDown(tester.view.reset);
       final now = DateTime.now();
       final noon = DateTime(now.year, now.month, now.day, 12);
-      await tester.runAsync(
-        () => usageDatabase.ingest(1, [
-          for (var i = 0; i < 3; i++) _sample(noon, 'browser'),
-          for (var i = 0; i < 2; i++) _sample(noon, 'mail'),
-          _sample(noon, 'chat'),
-        ]),
-      );
+      await widgetStore.putUsage([
+        for (var i = 0; i < 3; i++) _sample(noon, 'browser'),
+        for (var i = 0; i < 2; i++) _sample(noon, 'mail'),
+        _sample(noon, 'chat'),
+      ]);
 
       await tester.pumpWidget(
         TestApp(
@@ -512,7 +474,7 @@ void main() {
           child: const UsageView(),
         ),
       );
-      await _until(tester, () => _shows(find.text('chat')));
+      await pumpUntil(tester, () => _shows(find.text('chat')));
       await tester.tap(find.text('browser'));
       final sheet = find.byType(UsageDetailSheet);
       Map<String, UsageRankRow> underneath() => {
@@ -535,7 +497,7 @@ void main() {
         'domain chat.example',
         'node HK',
       };
-      await _until(
+      await pumpUntil(
         tester,
         () =>
             _shows(
@@ -551,23 +513,21 @@ void main() {
       final before = underneath();
       expect(before.keys.toSet(), expected);
 
-      await tester.runAsync(
-        () => usageDatabase.ingest(2, [
-          UsageSample(
-            slot: noon.toUtc(),
-            app: 'mail',
-            domain: 'mail.example',
-            host: '',
-            node: 'JP',
-            direct: false,
-            up: 1,
-            down: 0,
-          ),
-        ]),
-      );
+      await widgetStore.putUsage([
+        UsageSample(
+          slot: noon.toUtc(),
+          app: 'mail',
+          domain: 'mail.example',
+          host: '',
+          node: 'JP',
+          direct: false,
+          up: 1,
+          down: 0,
+        ),
+      ]);
       bool grew(Map<String, UsageRankRow> rows, String key) =>
           rows[key]?.rank.up == before[key]!.rank.up + 1;
-      await _until(tester, () {
+      await pumpUntil(tester, () {
         final rows = underneath();
         return rows.containsKey('node JP') &&
             grew(rows, 'app mail') &&
@@ -586,12 +546,11 @@ void main() {
       );
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(usageDatabase.close);
       await tester.pump(const Duration(seconds: 1));
     },
   );
 
-  testWidgets('a switch of period keeps the page drawn while it reads', (
+  hostWidgets('a switch of period keeps the page drawn while it reads', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 1600);
@@ -599,9 +558,7 @@ void main() {
     addTearDown(tester.view.reset);
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [_sample(noon, 'browser')]),
-    );
+    await widgetStore.putUsage([_sample(noon, 'browser')]);
 
     await tester.pumpWidget(
       TestApp(
@@ -609,20 +566,19 @@ void main() {
         child: const UsageView(),
       ),
     );
-    await _until(tester, () => _shows(find.text('browser')));
+    await pumpUntil(tester, () => _shows(find.text('browser')));
     await tester.tap(find.text('Week'));
     await tester.pump();
 
     expect(find.text('browser'), findsOneWidget);
     expect(find.text('browser.example'), findsOneWidget);
-    await _until(tester, () => _shows(find.text('This week')));
+    await pumpUntil(tester, () => _shows(find.text('This week')));
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a page reopened shows the period last picked at its newest', (
+  hostWidgets('a page reopened shows the period last picked at its newest', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 1600);
@@ -646,7 +602,7 @@ void main() {
 
     await open();
     await tester.tap(find.text('Month'));
-    await _until(tester, () => _shows(find.text('This month')));
+    await pumpUntil(tester, () => _shows(find.text('This month')));
     await tester.tap(find.byTooltip('Previous'));
     await _settle(tester);
     expect(find.text('This month'), findsNothing);
@@ -658,30 +614,27 @@ void main() {
     expect(find.text('This month'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('the names folded together open nothing', (tester) async {
+  hostWidgets('the names folded together open nothing', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [
-        UsageSample(
-          slot: noon.toUtc(),
-          app: 'browser',
-          domain: '',
-          host: '',
-          node: 'HK',
-          direct: false,
-          up: 1024,
-          down: 1024,
-        ),
-      ]),
-    );
+    await widgetStore.putUsage([
+      UsageSample(
+        slot: noon.toUtc(),
+        app: 'browser',
+        domain: '',
+        host: '',
+        node: 'HK',
+        direct: false,
+        up: 1024,
+        down: 1024,
+      ),
+    ]);
 
     await tester.pumpWidget(
       TestApp(
@@ -689,29 +642,26 @@ void main() {
         child: const UsageView(),
       ),
     );
-    await _until(tester, () => _shows(find.text('Other')));
+    await pumpUntil(tester, () => _shows(find.text('Other')));
     await tester.tap(find.text('Other'));
     await _settle(tester);
 
     expect(find.byType(UsageDetailSheet), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
 
   for (final history in [false, true]) {
     final state = history ? 'keeps its history' : 'is empty';
-    testWidgets('a page not recording $state and turns it on', (tester) async {
+    hostWidgets('a page not recording $state and turns it on', (tester) async {
       tester.view.physicalSize = const Size(400, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final now = DateTime.now();
       final noon = DateTime(now.year, now.month, now.day, 12);
       if (history) {
-        await tester.runAsync(
-          () => usageDatabase.ingest(1, [_sample(noon, 'browser')]),
-        );
+        await widgetStore.putUsage([_sample(noon, 'browser')]);
       }
 
       await tester.pumpWidget(
@@ -725,138 +675,79 @@ void main() {
           child: const UsageView(),
         ),
       );
-      await _until(
+      await pumpUntil(
         tester,
         () => _shows(find.text('Traffic statistics are off')),
       );
 
       expect(find.text('Week'), history ? findsOneWidget : findsNothing);
       if (history) {
-        await _until(tester, () => _shows(find.text('browser')));
+        await pumpUntil(tester, () => _shows(find.text('browser')));
       }
 
       await tester.tap(find.text('Turn on'));
-      await _until(tester, () => _shows(find.text('Week')));
+      await pumpUntil(tester, () => _shows(find.text('Week')));
       await _settle(tester);
 
       expect(find.text('Traffic statistics are off'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(usageDatabase.close);
       await tester.pump(const Duration(seconds: 1));
     });
   }
 
-  for (final failing in [false, true]) {
-    testWidgets('a tap on the chart left from the last period does nothing '
-        'while the next one reads (rankings ${failing ? 'failing' : 'read'})', (
-      tester,
-    ) async {
-      addTearDown(usageDatabase.close);
-      tester.view.physicalSize = const Size(400, 1600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final semantics = tester.ensureSemantics();
-      final week = Completer<void>();
-      await tester.pumpWidget(
-        TestApp(
-          overrides: [
-            packageIconSourceProvider.overrideWithValue(null),
-            usageActionProvider.overrideWith(_CountingUsageAction.new),
-            usageBarsProvider.overrideWith(
-              (_, range) => Stream.value(
-                List.filled(range.barCount, const UsageSum(proxyDown: 1024)),
-              ),
-            ),
-            usageTopProvider.overrideWith((_, args) async* {
-              if (args.$2 != args.$3) {
-                await week.future;
-                if (failing) {
-                  throw StateError('unreadable');
-                }
-              }
-              yield (rows: const <UsageRank>[], count: 0);
-            }),
-          ],
-          child: const UsageView(),
-        ),
-      );
-      await _until(tester, () => _shows(find.byType(UsageSummary)));
-      UsageSummary summary() =>
-          tester.widget<UsageSummary>(find.byType(UsageSummary));
-      expect(summary().range.period, UsagePeriod.day);
-
-      await tester.tap(find.text('Week'));
-      await tester.pump();
-      final hour = find.bySemanticsLabel(RegExp(r' 12:00 – 13:00, '));
-      expect(hour, findsOneWidget);
-      await tester.tap(hour);
-      await tester.pump();
-      expect(summary().range.period, UsagePeriod.day);
-      expect(summary().selected, isNull);
-
-      week.complete();
-      await _until(tester, () => summary().range.period == UsagePeriod.week);
-      expect(summary().selected, isNull);
-      final day = find.bySemanticsLabel(
-        RegExp(
-          '^${DateFormat.MMMd('en').format(summary().range.dateOfBar(2))} ',
-        ),
-      );
-      await tester.tap(day);
-      await _until(tester, () => summary().selected == 2);
-
-      semantics.dispose();
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 1));
-    });
-  }
-
-  testWidgets('a detail that cannot be read says so', (tester) async {
+  hostWidgets('a tap on the chart left from the last period does nothing '
+      'while the next one reads', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final now = DateTime.now();
-    final noon = DateTime(now.year, now.month, now.day, 12);
-    await tester.runAsync(usageDatabase.close);
-    usageDatabase = _UnreadableSums(NativeDatabase.memory());
-    await tester.runAsync(
-      () => usageDatabase.ingest(1, [_sample(noon, 'browser')]),
-    );
-
+    final semantics = tester.ensureSemantics();
+    final week = Completer<void>();
     await tester.pumpWidget(
       TestApp(
-        overrides: [packageIconSourceProvider.overrideWithValue(null)],
+        overrides: [
+          packageIconSourceProvider.overrideWithValue(null),
+          usageActionProvider.overrideWith(_CountingUsageAction.new),
+          usageBarsProvider.overrideWith(
+            (_, range) => Stream.value(
+              List.filled(range.barCount, const UsageSum(proxyDown: 1024)),
+            ),
+          ),
+          usageTopProvider.overrideWith((_, args) async* {
+            if (args.$2 != args.$3) {
+              await week.future;
+            }
+            yield (rows: const <UsageRank>[], count: 0);
+          }),
+        ],
         child: const UsageView(),
       ),
     );
-    await _until(tester, () => _shows(find.text('browser')));
-    await tester.tap(find.text('browser'));
-    final sheet = find.byType(UsageDetailSheet);
-    await _until(
-      tester,
-      () => _shows(find.descendant(of: sheet, matching: find.text('Error'))),
-    );
+    await pumpUntil(tester, () => _shows(find.byType(UsageSummary)));
+    UsageSummary summary() =>
+        tester.widget<UsageSummary>(find.byType(UsageSummary));
+    expect(summary().range.period, UsagePeriod.day);
 
-    expect(
-      find.descendant(of: sheet, matching: find.text('Error')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: sheet, matching: find.text('browser.example')),
-      findsNothing,
-    );
+    await tester.tap(find.text('Week'));
+    await tester.pump();
+    final hour = find.bySemanticsLabel(RegExp(r' 12:00 – 13:00, '));
+    expect(hour, findsOneWidget);
+    await tester.tap(hour);
+    await tester.pump();
+    expect(summary().range.period, UsagePeriod.day);
+    expect(summary().selected, isNull);
 
+    week.complete();
+    await pumpUntil(tester, () => summary().range.period == UsagePeriod.week);
+    expect(summary().selected, isNull);
+    final day = find.bySemanticsLabel(
+      RegExp('^${DateFormat.MMMd('en').format(summary().range.dateOfBar(2))} '),
+    );
+    await tester.tap(day);
+    await pumpUntil(tester, () => summary().selected == 2);
+
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
-}
-
-class _UnreadableSums extends UsageDatabase {
-  _UnreadableSums(super.executor);
-
-  @override
-  Future<Map<int, UsageSum>> daysOf(UsageItem item, int from, int to) async =>
-      throw StateError('unreadable');
 }

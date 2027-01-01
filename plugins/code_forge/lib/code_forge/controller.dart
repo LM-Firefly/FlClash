@@ -5,9 +5,9 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
+import 'package:bridge/editor.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:native/editor.dart';
 
 import '../code_forge.dart';
 import 'clipboard.dart';
@@ -234,28 +234,17 @@ class CodeForgeController implements DeltaTextInputClient {
   /// When true, the user cannot modify the text content.
   bool readOnly = false;
 
-  /// Use space instead of the `\t` character for tab key press.
-  bool useSpaceAsTab = false;
+  /// The columns of one indent, and of a tab character already in the text.
+  static const tabSize = 2;
 
-  /// Custom tabSize for the editor.
-  int tabSize = 1;
-
-  /// The tabspace inserted on tab key press.
-  String get tabSpace {
-    if (useSpaceAsTab) {
-      return ' ' * tabSize;
-    }
-    return '\t' * tabSize;
-  }
+  /// What the Tab key inserts.
+  final String tabSpace = ' ' * tabSize;
 
   CodeForgeChange takeChange() {
     final change = _change;
     _change = CodeForgeChange._();
     return change;
   }
-
-  ({int line, int removed, int inserted})? get pendingLineEdit =>
-      _change._lines;
 
   /// Sets the undo controller for this editor.
   ///
@@ -772,11 +761,6 @@ class CodeForgeController implements DeltaTextInputClient {
   int? get bufferLineIndex => _bufferLineIndex;
   String? get bufferLineText => _bufferLineText;
   int get contentVersion => _currentVersion;
-
-  int get bufferCursorColumn {
-    if (!isBufferActive) return 0;
-    return _selection.extentOffset - _bufferLineRopeStart;
-  }
 
   /// The active IME composition overlay, or null when no composition is in
   /// progress. Read by the renderer to paint the composing string.

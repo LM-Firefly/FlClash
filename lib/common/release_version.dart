@@ -91,13 +91,3 @@ int _compareIdentifier(String a, String b) {
     _ => a.compareTo(b),
   };
 }
-
-List<String> releaseTagsNewestFirst(Iterable<String> tags) {
-  final versions = [
-    for (final tag in tags)
-      if (ReleaseVersion.tryParse(tag) case final version?
-          when version.isPublished)
-        (tag: tag, version: version),
-  ]..sort((a, b) => b.version.compareTo(a.version));
-  return [for (final entry in versions) entry.tag];
-}

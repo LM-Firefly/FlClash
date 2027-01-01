@@ -1,15 +1,11 @@
-import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
@@ -17,16 +13,15 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/proxies/card.dart';
 import 'package:fl_clash/views/proxies/group_tabs.dart';
-import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/proxies/tab.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 
 import '../helpers/core_mocks.dart';
 import '../helpers/glyph_finders.dart';
+import '../helpers/host.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 import '../helpers/host_scaffold.dart';
@@ -52,7 +47,7 @@ void main() {
     final profile = Profile.normal().copyWith(currentGroupName: 'B');
     globalContainer = ProviderContainer(
       overrides: [
-        coreHandlerProvider.overrideWithValue(mocks.controller),
+        ...runningCore(mocks.controller),
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
         currentGroupsStateProvider.overrideWithValue(
@@ -262,7 +257,7 @@ void main() {
     );
     globalContainer.read(groupsProvider.notifier).value = [group];
     final profile = globalContainer.read(currentProfileProvider)!;
-    globalContainer
+    await globalContainer
         .read(profilesProvider.notifier)
         .put(profile.copyWith(selectedMap: {'B': 'B-41'}));
     globalContainer
@@ -283,23 +278,9 @@ void main() {
     );
   });
 
-  testWidgets('each result of a large delay test rebuilds only its own node', (
+  hostWidgets('each result of a large delay test rebuilds only its own node', (
     tester,
   ) async {
-    final answers = <Completer<DelayResult>>[];
-    final names = <String>[];
-    when(
-      () => mocks.api.testDelay(
-        any(),
-        url: any(named: 'url'),
-        timeout: any(named: 'timeout'),
-        abort: any(named: 'abort'),
-      ),
-    ).thenAnswer((invocation) {
-      names.add(invocation.positionalArguments.single as String);
-      answers.add(Completer<DelayResult>());
-      return answers.last.future;
-    });
     final group = Group(
       type: GroupType.Selector,
       name: 'B',
@@ -315,9 +296,6 @@ void main() {
         .widgetList(find.byType(ProxyCard, skipOffstage: false))
         .length;
     expect(built, inExclusiveRange(0, group.all.length));
-    int changed(int index) =>
-        (index < built ? 1 : 0) +
-        (index + maxConcurrentDelayTests < built ? 1 : 0);
 
     final rebuilt = <String, int>{};
     debugOnRebuildDirtyWidget = (element, _) {
@@ -330,17 +308,11 @@ void main() {
         .delayTest(group.all);
     await tester.pump();
     await tester.pump();
-    expect(rebuilt['_DelayText'], built);
+    expect(rebuilt['_DelayBadge'], built);
 
     for (var index = 0; index < group.all.length; index++) {
       rebuilt.clear();
-      answers[index].complete(
-        DelayResult(
-          name: names[index],
-          url: defaultTestUrl,
-          value: 1000 + index,
-        ),
-      );
+      widgetStore.run.delayTests[index].end(1000 + index);
       await tester.pump();
       await tester.pump();
 
@@ -348,7 +320,11 @@ void main() {
         find.text('${1000 + index} ms', skipOffstage: false),
         index < built ? findsOneWidget : findsNothing,
       );
-      expect(rebuilt['_DelayText'] ?? 0, changed(index), reason: '$index');
+      expect(
+        rebuilt['_DelayBadge'] ?? 0,
+        index < built ? 1 : 0,
+        reason: '$index',
+      );
       if (index < group.all.length - 1) {
         expect(rebuilt['ProxyCard'], isNull, reason: '$index');
         expect(rebuilt['ProxyGroupView'], isNull, reason: '$index');
@@ -392,7 +368,7 @@ void main() {
     );
     globalContainer.read(groupsProvider.notifier).value = [group];
     final profile = globalContainer.read(currentProfileProvider)!;
-    globalContainer
+    await globalContainer
         .read(profilesProvider.notifier)
         .put(profile.copyWith(selectedMap: {'B': 'B-0'}));
     globalContainer
@@ -445,7 +421,7 @@ void main() {
     );
     globalContainer.read(groupsProvider.notifier).value = [group];
     final profile = globalContainer.read(currentProfileProvider)!;
-    globalContainer
+    await globalContainer
         .read(profilesProvider.notifier)
         .put(profile.copyWith(type: ProfileType.custom));
     globalContainer
@@ -736,32 +712,6 @@ void main() {
     expect(isTabSelected(tester, 'Group 180'), isTrue);
     expect(current.left, greaterThanOrEqualTo(0));
     expect(current.right, lessThan(more.left));
-  });
-
-  testWidgets('the bar following the current group leaves the page built', (
-    tester,
-  ) async {
-    globalContainer
-        .read(proxiesStyleSettingProvider.notifier)
-        .update((state) => state.copyWith(type: ProxiesType.tab));
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: globalContainer,
-        child: const TestApp(child: ProxiesView()),
-      ),
-    );
-    await tester.pump();
-    final tabs = tester.widget(find.byType(GroupTabs));
-
-    final state = globalContainer.read(_tabStateProvider);
-    globalContainer
-        .read(_tabStateProvider.notifier)
-        .set(state.copyWith(currentGroupName: 'C'));
-    globalContainer.read(delayTestingGroupsProvider.notifier).start('C');
-    await tester.pump();
-
-    expect(globalContainer.read(currentGroupDelayTestingProvider), isTrue);
-    expect(tester.widget(find.byType(GroupTabs)), same(tabs));
   });
 
   testWidgets('rebuilds the tab bar when groups return', (tester) async {

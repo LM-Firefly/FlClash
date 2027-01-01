@@ -1,3 +1,4 @@
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 
 abstract final class TextInputLimits {
@@ -13,7 +14,6 @@ abstract final class TextInputLimits {
   static const password = 512;
   static const pem = 65536;
   static const userAgent = 512;
-  static const fileName = 255;
   static const port = 5;
   static const portRange = 11;
   static const number = 10;
@@ -50,4 +50,20 @@ abstract final class TextInputLimits {
       LengthLimitingTextInputFormatter(maxLength),
     ];
   }
+}
+
+String? numberError(
+  AppLocalizations l,
+  String? text, {
+  required String label,
+  required int min,
+  required int max,
+}) {
+  final number = int.tryParse(text?.trim() ?? '');
+  if (number == null) {
+    return l.numberTip(label);
+  }
+  return number < min || number > max
+      ? l.numberRangeTip(label, '$min', '$max')
+      : null;
 }

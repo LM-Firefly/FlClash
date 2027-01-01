@@ -86,37 +86,33 @@ Finder _inGroup(String tooltip) => find.ancestor(
 );
 
 void main() {
-  testWidgets(
-    'keywords stand under the bar with their caption until none are left',
-    (tester) async {
-      final keywords = ValueNotifier([
-        ScaffoldKeyword(key: 'a', label: 'alpha', onDeleted: () {}),
-        ScaffoldKeyword(key: 'b', label: 'beta', onDeleted: () {}),
-      ]);
-      addTearDown(keywords.dispose);
-      await tester.pumpWidget(
-        TestApp(
-          wrapInProviderScope: true,
-          child: Scaffold(
-            title: 'Page',
-            keywords: keywords,
-            keywordsCaption: const Text('Two selected'),
-            body: const SizedBox.expand(),
-          ),
+  testWidgets('keywords stand under the bar until none are left', (
+    tester,
+  ) async {
+    final keywords = ValueNotifier([
+      ScaffoldKeyword(key: 'a', label: 'alpha', onDeleted: () {}),
+      ScaffoldKeyword(key: 'b', label: 'beta', onDeleted: () {}),
+    ]);
+    addTearDown(keywords.dispose);
+    await tester.pumpWidget(
+      TestApp(
+        wrapInProviderScope: true,
+        child: Scaffold(
+          title: 'Page',
+          keywords: keywords,
+          body: const SizedBox.expand(),
         ),
-      );
+      ),
+    );
 
-      expect(find.text('alpha'), findsOneWidget);
-      expect(find.text('beta'), findsOneWidget);
-      expect(find.text('Two selected'), findsOneWidget);
+    expect(find.text('alpha'), findsOneWidget);
+    expect(find.text('beta'), findsOneWidget);
 
-      keywords.value = const [];
-      await tester.pump();
+    keywords.value = const [];
+    await tester.pump();
 
-      expect(find.text('alpha'), findsNothing);
-      expect(find.text('Two selected'), findsNothing);
-    },
-  );
+    expect(find.text('alpha'), findsNothing);
+  });
 
   testWidgets('a bar with three buttons groups two beside the third', (
     tester,

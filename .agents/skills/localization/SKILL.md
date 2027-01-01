@@ -41,7 +41,7 @@ Do not use this for README translation sync or manual edits to generated localiz
    A message with more than one placeholder also needs `"@key": {"placeholders": {...}}` in `arb/intl_en.arb`, naming
    them in the order the text first uses them; without it `gen-l10n` orders the parameters alphabetically.
 
-6. Run `flutter analyze --no-fatal-infos` and `flutter test test/l10n test/lint/dynamic_message_key_test.dart`. The
+6. Run `flutter analyze` and `flutter test test/l10n test/lint/dynamic_message_key_test.dart`. The
    lint test checks that every locale carries the same keys, that every message with several placeholders declares
    their order, and that no `Intl.message` builds a key at runtime; labels for enum values go through the switches in
    `lib/common/l10n_labels.dart`, as the Generated Code section of `.agents/rules.md` explains.

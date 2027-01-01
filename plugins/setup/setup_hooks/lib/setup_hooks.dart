@@ -1,5 +1,10 @@
+export 'src/android.dart' show androidBindgenEnvironment;
 export 'src/build.dart' show BuildReport, BuildRequest;
 export 'src/core_builder.dart' show CoreBuilder;
+export 'src/dist.dart' show macosDeploymentTarget;
 export 'src/error.dart';
+export 'src/ios_core.dart' show iosDeploymentTarget;
+export 'src/ohos.dart' show buildOhosLibrary, ohosSdk;
 export 'src/path_remap.dart' show trimmedPathEnvironment;
+export 'src/skip.dart' show skipBridgeVariable, skipCoreVariable, skipsBuild;
 export 'src/target.dart' show Target, rustTargetTriple;

@@ -137,7 +137,7 @@ Color marks the one item that differs, never the structure around it.
   `onSurfaceVariant`. An app's own icon and the status card's exit flag are drawn bare, with no well or outline, the
   flag over a soft shadow (`DashboardShadows.mark`); an exit without a flag shows a globe on a well. An app without an
   icon gets a letter on a filled tile as large as the platform's icons look (`appIconBodies` in
-  `lib/plugins/app_icon.dart`).
+  `lib/common/app_icon.dart`).
   With "filled prefix icons" on, a plain leading glyph gets one `GlyphBadge`. A service badge or an inset well
   already has its own backing and stays as drawn.
 - **Filled prefix icons** identify functions. Each glyph has one group across the app, assigned statically in
@@ -186,6 +186,14 @@ same fill, so the warning and error tints on a label still stand out, where a fi
 them. Laid out as a table, where a row is one line read across many columns, they drop the run and give every other
 row the raised fill, inset and rounded like the column header, so the eye keeps its row; the dashboard's table does
 the same.
+
+The theme's list style (`ThemeProps.listStyle`) may instead stand those rows apart, as Material 3 Expressive's segmented
+lists do (`plugins/prism_ui/lib/list_segments.dart`): no hairline, a 2 dp gap, and each row a fill of its own. Row
+heights, insets and fills are those of the divided style, and the ends of a run keep `AppCorner.listGroup`; the corners
+between rows are a quarter of it, as Material's 4 is of its 16. A hovered row rounds all four to three quarters, a held,
+focused or dragged row to the whole, and a selected row keeps its shape under its check. Hover and focus lay Material's
+state layers, 8% and 10% of `onSurface`, and a dragged row 16%. `DecorationListItem` does all of this from
+`ItemPosition`, so a list of fixed extent adds `listSegmentGapOf` to its rows and a page draws no group of its own.
 
 A detail page copies on a tap only the values one pastes elsewhere: a host, address, port, process path, domain or
 answer. Times, durations, traffic, sizes, types and states are not copyable. `DetailRow.text` is not copyable unless it

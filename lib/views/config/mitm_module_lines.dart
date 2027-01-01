@@ -12,15 +12,12 @@ import 'package:path/path.dart' as p;
 
 import 'mitm_module_actions.dart';
 
-typedef MitmShownLine = ({String text, String? issue, MitmLineView? view});
-
-String mitmCountLabel(
-  AppLocalizations appLocalizations,
-  int invalid,
-  int count,
-) => invalid == 0
-    ? appLocalizations.itemsCount(count)
-    : appLocalizations.invalidOfCount(invalid, count);
+typedef MitmShownLine = ({
+  String text,
+  String? issue,
+  MitmLineView? view,
+  Rule? rule,
+});
 
 class MitmModuleHostsView extends StatelessWidget {
   const MitmModuleHostsView({
@@ -51,8 +48,12 @@ class MitmModuleHostsView extends StatelessWidget {
   }
 }
 
-MitmShownLine mitmRuleLine(MitmModuleRule rule, String? refused) =>
-    (text: _ruleText(rule), issue: refused, view: null);
+MitmShownLine mitmRuleLine(MitmModuleRule rule, String? refused) => (
+  text: _ruleText(rule),
+  issue: refused,
+  view: null,
+  rule: _moduleRule(rule),
+);
 
 String _ruleText(MitmModuleRule rule) => [
   rule.rule,
@@ -67,19 +68,26 @@ final _requestRulePattern = RegExp(r'(^|\()\s*(URL-REGEX|USER-AGENT),');
 bool isMitmRequestRule(MitmModuleRule rule) =>
     _requestRulePattern.hasMatch(rule.rule);
 
-/// A routing rule as the module's reader wrote it, or null for a line whose
-/// type, payload or target [Rule.parse] would have to guess.
-Rule? _moduleRule(String line) {
-  final type = line.split(',').first.trim().toUpperCase();
-  if (!RuleAction.values.any((action) => action.value == type)) {
+/// The Core took the quotes off, so the text no longer says where its content ends.
+Rule? _moduleRule(MitmModuleRule rule) {
+  final action = RuleAction.of(rule.rule);
+  final comma = rule.rule.indexOf(',');
+  final content = comma < 0 ? '' : rule.rule.substring(comma + 1);
+  if (action == null ||
+      rule.requiresResolve ||
+      rule.policy.name.isEmpty ||
+      action != RuleAction.MATCH && content.isEmpty) {
     return null;
   }
-  final rule = Rule.parse(line, id: 0);
-  if (rule.realTarget == null ||
-      rule.ruleAction != RuleAction.MATCH && rule.realContent == null) {
-    return null;
-  }
-  return rule;
+  final isRuleSet = action == RuleAction.RULE_SET;
+  return Rule(
+    id: 0,
+    ruleAction: action,
+    content: isRuleSet ? null : content,
+    ruleProvider: isRuleSet ? content : null,
+    ruleTarget: rule.policy.name,
+    noResolve: rule.noResolve,
+  );
 }
 
 class MitmModuleLinesView extends StatelessWidget {
@@ -123,17 +131,18 @@ class MitmModuleLinesView extends StatelessWidget {
     return source == null ? rule : rule.copyWith(ruleProvider: source);
   }
 
-  Widget _ruleRow(BuildContext context, String line, String? issue) {
-    if (_moduleRule(line) case final rule?) {
+  Widget _ruleRow(BuildContext context, MitmShownLine shown) {
+    final line = shown.text;
+    final issue = shown.issue;
+    if (shown.rule case final rule?) {
       return RuleItem(
         rule: _shownRule(rule),
         invalidMessageOf: (_) => issue,
-        meshOutbounds: const [],
         onEdit: (_) => _showLine(context, line, issue),
       );
     }
     return DecorationListItem(
-      minVerticalPadding: 0,
+      minVerticalPadding: ruleRowVerticalPadding,
       invalid: issue != null,
       title: Text(
         line,
@@ -255,17 +264,12 @@ class MitmModuleLinesView extends StatelessWidget {
           bottom: 16 + context.bottomInset,
         ),
         itemCount: lines.length,
-        itemExtent: rules ? ruleItemHeight : null,
+        prototypeItem: rules ? ruleRowPrototype : null,
         itemBuilder: (context, index) {
           final line = lines[index];
           return ItemPositionProvider(
             position: ItemPosition.get(index, lines.length),
-            child: rules
-                ? ContextMenuRegion(
-                    menuItems: menuItemsOf?.call(line),
-                    child: _ruleRow(context, line.text, line.issue),
-                  )
-                : _lineRow(context, line),
+            child: rules ? _ruleRow(context, line) : _lineRow(context, line),
           );
         },
       ),

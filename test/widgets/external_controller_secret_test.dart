@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import '../helpers/host.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -53,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('opening the controller shows the secret it was given', (
+  hostWidgets('opening the controller shows the secret it was given', (
     tester,
   ) async {
     await pumpGeneralView(tester);
@@ -68,7 +69,7 @@ void main() {
     expect(find.text(config.secret), findsOneWidget);
   });
 
-  testWidgets('a secret typed into the row replaces the generated one', (
+  hostWidgets('a secret typed into the row replaces the generated one', (
     tester,
   ) async {
     await pumpGeneralView(tester);
@@ -84,7 +85,7 @@ void main() {
     expect(container.read(patchClashConfigProvider).secret, 'my-own-secret');
   });
 
-  testWidgets('the row refuses an empty secret', (tester) async {
+  hostWidgets('the row refuses an empty secret', (tester) async {
     await pumpGeneralView(tester);
     await tapControllerSwitch(tester);
     final generated = container.read(patchClashConfigProvider).secret;
@@ -99,7 +100,7 @@ void main() {
     expect(container.read(patchClashConfigProvider).secret, generated);
   });
 
-  testWidgets('closing the controller drops the secret and its row', (
+  hostWidgets('closing the controller drops the secret and its row', (
     tester,
   ) async {
     await pumpGeneralView(tester);

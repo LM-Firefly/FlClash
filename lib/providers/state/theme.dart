@@ -93,6 +93,14 @@ ColorScheme _cachedColorScheme(
   return colorScheme;
 }
 
+@riverpod
+({int light, int dark}) pageColors(Ref ref) {
+  int of(Brightness brightness) => SurfaceLevel.page
+      .colorOf(ref.watch(genColorSchemeProvider(brightness)))
+      .toARGB32();
+  return (light: of(Brightness.light), dark: of(Brightness.dark));
+}
+
 typedef WindowBlurRequest = ({bool enabled, Brightness brightness, Color tint});
 
 @riverpod

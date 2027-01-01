@@ -1,0 +1,36 @@
+{
+ "calls": [
+  {
+   "method": "scripts.update",
+   "params": {
+    "id": 7,
+    "expect": {
+     "url": "https://scripts.example/a.js"
+    },
+    "set": {
+     "label": "Renamed",
+     "url": "https://scripts.example/b.js",
+     "last_update_time": 0
+    }
+   }
+  }
+ ],
+ "after": {
+  "scripts": [
+   {
+    "id": 7,
+    "label": "Renamed",
+    "last_update_time": 0,
+    "url": "https://scripts.example/b.js",
+    "order": null
+   },
+   {
+    "id": 8,
+    "label": "Local",
+    "last_update_time": 1750000000,
+    "url": null,
+    "order": null
+   }
+  ]
+ }
+}

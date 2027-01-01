@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'system.dart';
 
-/// Mirrors `PRIMARY_MODIFIERS` in `plugins/native/rust/src/hotkey/keys.rs`:
+/// Mirrors `PRIMARY_MODIFIERS` in `services/host/src/desktop/hotkey/keys.rs`:
 /// a global hotkey carrying none of these is refused by the OS layer.
 const primaryHotKeyModifiers = {
   KeyboardModifier.control,
@@ -77,6 +77,10 @@ final class ShortcutLabels {
     PhysicalKeyboardKey.arrowDown: '↓',
     PhysicalKeyboardKey.arrowLeft: '←',
     PhysicalKeyboardKey.arrowRight: '→',
+    PhysicalKeyboardKey.intlBackslash: 'Intl Backslash',
+    PhysicalKeyboardKey.numpadComma: 'Numpad Comma',
+    PhysicalKeyboardKey.intlRo: 'Intl Ro',
+    PhysicalKeyboardKey.intlYen: 'Intl Yen',
     PhysicalKeyboardKey.minus: '-',
     PhysicalKeyboardKey.equal: '=',
     PhysicalKeyboardKey.bracketLeft: '[',

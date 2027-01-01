@@ -11,13 +11,7 @@ const _barrel = 'lib/common/common.dart';
 
 /// Imports that still point up. An entry leaves this list with its import;
 /// nothing joins it.
-const _remaining = {
-  'lib/common/app_update.dart -> lib/plugins/app.dart',
-  'lib/common/launch.dart -> lib/plugins/app.dart',
-  'lib/common/mitm_trust.dart -> lib/plugins/app.dart',
-  'lib/common/request.dart -> lib/plugins/app.dart',
-  'lib/common/tray.dart -> lib/providers/providers.dart',
-};
+const _remaining = <String>{};
 
 final _directive = RegExp(
   r'^\s*(?:import|export|part(?!\s+of\b))\s[^;]*;',
@@ -131,7 +125,7 @@ void main() {
         expect(
           _upwardImports(
             sourcesOf('''
-import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/host/service.dart';
 import '../state.dart';
 import 'print.dart' if (dart.library.io) '../core/core.dart';
 export '../views/views.dart';
@@ -140,7 +134,7 @@ part of '../providers/state.dart';
 '''),
           ),
           {
-            'lib/common/request.dart -> lib/plugins/app.dart',
+            'lib/common/request.dart -> lib/host/service.dart',
             'lib/common/request.dart -> lib/state.dart',
             'lib/common/request.dart -> lib/core/core.dart',
             'lib/common/request.dart -> lib/views/views.dart',

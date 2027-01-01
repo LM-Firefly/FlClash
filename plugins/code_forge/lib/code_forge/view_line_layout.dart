@@ -23,8 +23,6 @@ class ViewLineLayout {
 
   int get lineCount => _lineCount;
 
-  double get estimatedRows => _estimatedRows;
-
   bool get hasHiddenLines => _hiddenCount > 0;
   int _hiddenCount = 0;
 
@@ -74,18 +72,6 @@ class ViewLineLayout {
     _rows[line] = rows.toDouble();
     if (_flags[line] & _hidden == 0) _add(line, delta);
     return true;
-  }
-
-  void invalidate(int line) {
-    if (_uniform || line < 0 || line >= _lineCount) return;
-    if (_flags[line] & _measured != 0) {
-      _flags[line] &= ~_measured;
-      _measuredCount--;
-    }
-    final delta = _estimatedRows - _rows[line];
-    if (delta == 0) return;
-    _rows[line] = _estimatedRows;
-    if (_flags[line] & _hidden == 0) _add(line, delta);
   }
 
   void invalidateAll() {

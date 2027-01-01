@@ -10,32 +10,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'member_host.dart';
 
-Map<String, String> _providerTypes(
-  WidgetRef ref,
-  AppLocalizations appLocalizations,
-) {
-  final profiles = ref.watch(profilesProvider);
-  return {
-    for (final profile in profiles)
-      if (profile.type != ProfileType.custom)
-        profile.realLabel: profile.type == ProfileType.url
-            ? appLocalizations.url
-            : appLocalizations.file,
-  };
-}
-
 typedef _Entry = ({
   MemberKind kind,
   String name,
   String title,
   String? subtitle,
+  bool invalid,
 });
 
-_Entry _named(MemberKind kind, String name, String? subtitle) =>
-    (kind: kind, name: name, title: name, subtitle: subtitle);
+extension on _Entry {
+  Member get member => (kind: kind, name: name);
+}
 
-_Entry _every(MemberKind kind, String title) =>
-    (kind: kind, name: everyMemberName, title: title, subtitle: null);
+_Entry _named(
+  MemberKind kind,
+  String name,
+  String? subtitle, {
+  bool invalid = false,
+}) =>
+    (kind: kind, name: name, title: name, subtitle: subtitle, invalid: invalid);
+
+_Entry _every(MemberKind kind, String title) => (
+  kind: kind,
+  name: everyMemberName,
+  title: title,
+  subtitle: null,
+  invalid: false,
+);
 
 class _Category {
   final String label;
@@ -62,6 +63,7 @@ class _MemberPickerState<M> extends ConsumerState<MemberPicker<M>> {
   late final _origin = ref.read(_host.state);
   var _selected = <Member>[];
   var _query = SearchQuery('');
+  final _openCategories = CollapsibleGroupsMemory();
 
   void _handleSearch(String query) {
     setState(() {
@@ -107,6 +109,7 @@ class _MemberPickerState<M> extends ConsumerState<MemberPicker<M>> {
               name: filter.regex,
               title: filter.label,
               subtitle: filter.regex,
+              invalid: false,
             ),
       ];
     }
@@ -115,7 +118,7 @@ class _MemberPickerState<M> extends ConsumerState<MemberPicker<M>> {
       if (kinds.contains(MemberKind.proxy))
         ..._proxyCategories(appLocalizations),
       if (kinds.contains(MemberKind.provider))
-        _providerCategory(appLocalizations),
+        ..._providerCategories(appLocalizations),
       if (kinds.contains(MemberKind.filter))
         _Category(
           label: appLocalizations.filters,
@@ -141,14 +144,24 @@ class _MemberPickerState<M> extends ConsumerState<MemberPicker<M>> {
       ),
     );
     final nodes = memberNodeTypes(ref);
-    final hasProviders = ref
-        .watch(appProviderNamesProvider(ProviderKind.proxy))
-        .isNotEmpty;
+    final hasProviders = ref.watch(
+      customProfileDataProvider(
+        profileId,
+      ).select((state) => state?.addedProxyProviders.isNotEmpty ?? false),
+    );
+    final offered = ref.watch(
+      offeredMeshOutboundsProvider(
+        picked: _selected.contains((
+          kind: MemberKind.proxy,
+          name: tailscaleOutbound,
+        )),
+      ),
+    );
     return [
       _Category(
         label: appLocalizations.basicStrategy,
         entries: [
-          for (final target in ref.watch(ruleBaseTargetsProvider))
+          for (final target in [...RuleTarget.baseTargetNames, ...offered])
             if (!proxies.contains(target))
               _named(MemberKind.proxy, target, null),
         ],
@@ -157,14 +170,11 @@ class _MemberPickerState<M> extends ConsumerState<MemberPicker<M>> {
         label: appLocalizations.autoInclude,
         entries: [
           if (nodes.isNotEmpty && !_takesInEvery(MemberKind.allProxies))
-            _every(
-              MemberKind.allProxies,
-              appLocalizations.allReferencedProxies,
-            ),
+            _every(MemberKind.allProxies, appLocalizations.allProfileProxies),
           if (hasProviders && !_takesInEvery(MemberKind.allProviders))
             _every(
               MemberKind.allProviders,
-              appLocalizations.allReferencedProxyProviders,
+              appLocalizations.allAddedProxyProviders,
             ),
         ],
       ),
@@ -187,20 +197,41 @@ class _MemberPickerState<M> extends ConsumerState<MemberPicker<M>> {
     ];
   }
 
-  _Category _providerCategory(AppLocalizations appLocalizations) {
+  List<_Category> _providerCategories(AppLocalizations appLocalizations) {
+    final profileId = ProfileIdProvider.of(context)!.profileId;
     final use = _host.takenIn(_origin, MemberKind.provider);
-    final providerNames = ref.watch(
-      appProviderNamesProvider(ProviderKind.proxy),
-    );
-    final providers = _providerTypes(ref, appLocalizations);
-    return _Category(
-      label: appLocalizations.proxyProviders,
-      entries: [
-        for (final name in providerNames)
-          if (!use.contains(name))
-            _named(MemberKind.provider, name, providers[name]),
-      ],
-    );
+    final added = ref.watch(customProxyProvidersProvider(profileId));
+    final profiles = ref.watch(profileProvidersProvider);
+    final addedNames = {for (final provider in added) provider.name};
+    return [
+      _Category(
+        label: appLocalizations.proxyProviders,
+        entries: [
+          for (final (:name, :source, used: _) in added)
+            if (!use.contains(name))
+              _named(
+                MemberKind.provider,
+                name,
+                source == name ? null : source,
+                invalid: !profiles.containsKey(source),
+              ),
+        ],
+      ),
+      _Category(
+        label: appLocalizations.unaddedProfiles,
+        entries: [
+          for (final MapEntry(key: name, value: profile) in profiles.entries)
+            if (!use.contains(name) && !addedNames.contains(name))
+              _named(
+                MemberKind.provider,
+                name,
+                profile.type == ProfileType.url
+                    ? appLocalizations.url
+                    : appLocalizations.file,
+              ),
+        ],
+      ),
+    ];
   }
 
   @override
@@ -234,27 +265,20 @@ class _MemberPickerState<M> extends ConsumerState<MemberPicker<M>> {
           ),
           child: CustomScrollView(
             slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  context.contentTopPadding,
-                  16,
-                  16 + context.bottomInset,
-                ),
-                sliver: SliverMainAxisGroup(
-                  slivers: [
+              SliverSections(
+                banner: const SizedBox.shrink(),
+                bottom: 16,
+                slivers: [
+                  if (_query.isEmpty)
+                    _buildCategories(categories)
+                  else
                     for (final category in categories)
-                      SliverCollapsibleSection(
-                        key: ValueKey(category.label),
-                        label: category.label,
-                        collapsible: _query.isEmpty,
-                        initiallyExpanded: false,
-                        itemCount: category.entries.length,
-                        itemBuilder: (_, index) =>
-                            _buildEntry(category.entries[index]),
+                      generateSliverSection(
+                        title: category.label,
+                        items: category.entries,
+                        itemBuilder: _buildEntry,
                       ),
-                  ],
-                ),
+                ],
               ),
             ],
           ),
@@ -263,14 +287,41 @@ class _MemberPickerState<M> extends ConsumerState<MemberPicker<M>> {
     );
   }
 
-  Widget _buildEntry(_Entry entry) {
+  Widget _buildCategories(List<_Category> categories) {
+    final selected = _selected.toSet();
+    return SliverCollapsibleGroups(
+      memory: _openCategories,
+      groups: [
+        for (final _Category(:label, :entries) in categories)
+          CollapsibleGroup(
+            key: label,
+            label: label,
+            value: switch (entries
+                .where((entry) => selected.contains(entry.member))
+                .length) {
+              0 => '${entries.length}',
+              final picked => context.appLocalizations.selectedCount(picked),
+            },
+            itemCount: entries.length,
+          ),
+      ],
+      itemBuilder: (_, category, index) =>
+          _buildEntry(categories[category].entries[index], indented: true),
+    );
+  }
+
+  Widget _buildEntry(_Entry entry, {bool indented = false}) {
     final kind = entry.kind;
-    final member = (kind: kind, name: entry.name);
+    final member = entry.member;
     final isSelected = _selected.contains(member);
     final subtitle = entry.subtitle;
     return MemoBuilder(
-      inputs: [entry, isSelected],
-      builder: (_) => DecorationListItem(
+      inputs: [entry, isSelected, indented],
+      builder: (context) => DecorationListItem(
+        contentPadding: indented
+            ? collapsibleEntryPaddingOf(context, hasTrailing: isSelected)
+            : null,
+        invalid: entry.invalid,
         isSelected: isSelected,
         onPressed: () => _handleToggle(member),
         title: TooltipText(

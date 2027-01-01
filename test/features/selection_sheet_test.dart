@@ -94,14 +94,115 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump(arrivalHoldLimit);
     await tester.pump(const Duration(milliseconds: 50));
     loading.value = false;
-    await tester.pump();
-    await tester.pump(minimumLoadingDuration);
     await tester.pumpAndSettle();
 
     expect(find.text(items.last), findsOneWidget);
     expect(find.text(items.first), findsNothing);
+  });
+
+  testWidgets('a folded list opens with the selected item in view, wherever it '
+      'stands', (tester) async {
+    const view = Size(400, 900);
+    tester.view.physicalSize = view;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final items = [for (var i = 0; i < 60; i++) 'Item $i'];
+    var selected = items.first;
+    await tester.pumpWidget(
+      TestApp(
+        overrides: [viewSizeProvider.overrideWithBuild((_, _) => view)],
+        child: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showSheet<void>(
+              context: context,
+              builder: (_) => SelectionSheet<String>(
+                title: 'Target',
+                foldsSections: true,
+                sections: [
+                  const SelectionSection(items: ['DIRECT']),
+                  const SelectionSection(label: 'Groups', items: ['Auto']),
+                  SelectionSection(label: 'Proxies', items: items),
+                ],
+                labelBuilder: (item) => item,
+                selectedOf: (_) => selected,
+                onSelected: (_) {},
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+
+    final hidden = <String>[];
+    for (selected in items) {
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final row = tester.getRect(
+        find.ancestor(
+          of: find.byType(SelectionCheck, skipOffstage: false),
+          matching: find.byType(DecorationListItem, skipOffstage: false),
+        ),
+      );
+      final header = tester.getRect(
+        find.widgetWithText(DecorationListItem, 'Proxies'),
+      );
+      final field = tester.getRect(find.byType(SearchField));
+      if (row.top < header.bottom - 0.5 || row.bottom > field.top + 0.5) {
+        hidden.add('$selected: $row under $header, over $field');
+      }
+      globalState.navigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+    }
+    expect(hidden, isEmpty);
+  });
+
+  testWidgets('clearing a search brings back the sections as they were left', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      TestApp(
+        wrapInProviderScope: true,
+        overrides: [
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(1200, 800)),
+        ],
+        child: SheetProvider(
+          type: SheetType.bottomSheet,
+          child: SelectionSheet<String>(
+            title: 'Target',
+            foldsSections: true,
+            sections: [
+              const SelectionSection(label: 'Basic', items: ['DIRECT']),
+              const SelectionSection(label: 'Groups', items: ['Auto']),
+              SelectionSection(
+                label: 'Proxies',
+                items: _proxyTypes.keys.toList(),
+              ),
+            ],
+            labelBuilder: (item) => item,
+            selectedOf: (_) => 'DIRECT',
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Basic'));
+    await tester.tap(find.text('Groups'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(EditableText), 'Node 3');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(DecorationListItem, 'Node 3'), findsWidgets);
+
+    await tester.tap(find.byTooltip(currentAppLocalizations.clearSearch));
+    await tester.pumpAndSettle();
+    expect(find.text('DIRECT'), findsOneWidget);
+    expect(find.text('Auto'), findsOneWidget);
+    expect(find.text('Node 3'), findsNothing);
   });
 
   testWidgets('a short list has no search field', (tester) async {

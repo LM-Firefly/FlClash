@@ -1,33 +1,34 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/dav_client.dart';
-import 'package:fl_clash/database/backup.dart';
-import 'package:fl_clash/database/database.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/state_queries.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/mitm.dart';
-import 'package:fl_clash/providers/state.dart' show mitmModuleSourcesOf;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
 import 'package:riverpod/riverpod.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../helpers/app_paths.dart';
+import '../helpers/backup_archive.dart';
 import '../helpers/core_mocks.dart';
+import '../helpers/host.dart';
 import '../helpers/module_reads.dart';
-import '../helpers/preferences.dart';
-
-enum _Source { local, webDAV }
+import '../helpers/on_demand.dart';
+import '../helpers/settings.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory home;
   late File archive;
-  late File target;
+  late TestState store;
   late ProviderContainer container;
 
   const bodyU = '#!name=U\n[MITM]\nskip-server-cert-verify = true';
@@ -42,13 +43,14 @@ void main() {
         meta: {'name': text == bodyU ? 'U' : 'V'},
       );
     });
-    return ProviderContainer(
+    final container = ProviderContainer(
       overrides: [coreHandlerProvider.overrideWithValue(mocks.controller)],
-    )..listen(configProvider, (_, _) {});
+    );
+    keepSettings(container);
+    return container;
   }
 
-  setUpAll(() async {
-    await mockPreferences({'version': 1});
+  setUpAll(() {
     loadAppLocalizations(const Locale('en'));
   });
 
@@ -57,96 +59,80 @@ void main() {
     addTearDown(() => home.delete(recursive: true));
     await useAppPaths(home);
     archive = File(join(home.path, 'source.zip'));
-    target = File(join(home.path, 'target.sqlite'));
-    final previous = database;
-    database = Database.onFile(target);
-    addTearDown(() async {
-      await database.close();
-      database = previous;
-    });
+    store = await useBackupHost();
     container = moduleContainer();
     addTearDown(container.dispose);
   });
 
-  Future<void> reopen() async {
-    await database.close();
-    database = Database.onFile(target);
-  }
+  Future<void> restore(RestoreOption option) => container
+      .read(backupActionProvider.notifier)
+      .restore(option, file: archive.path);
 
-  Future<bool> restore(
-    _Source source,
-    RestoreOption option,
-    RestoreStrategy strategy,
-  ) async {
-    container
-        .read(appSettingProvider.notifier)
-        .update((state) => state.copyWith(restoreStrategy: strategy));
-    final action = container.read(backupActionProvider.notifier);
-    if (source == _Source.local) {
-      return action.restore(option, (_) async => archive.path);
-    }
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final client = DAVClient(
-      DAVProps(uri: 'http://127.0.0.1:${server.port}', user: ''),
-    );
-    server.listen((request) async {
-      expect(request.method, 'GET');
-      expect(request.uri.path, client.backupFile);
-      await archive.openRead().pipe(request.response);
-    });
-    final overrides = HttpOverrides.current;
-    HttpOverrides.global = null;
-    try {
-      return await action.restore(option, (downloadPath) async {
-        await client.download(downloadPath);
-        return downloadPath;
-      });
-    } finally {
-      HttpOverrides.global = overrides;
-      await server.close(force: true);
-    }
-  }
-
-  for (final source in _Source.values) {
-    for (final option in RestoreOption.values) {
-      test(
-        'negative version with empty database via ${source.name} ${option.name}',
-        () async {
-          final empty = join(home.path, 'empty.sqlite');
-          await database.customStatement('VACUUM INTO ?', [empty]);
-          await writeBackupArchive(
-            archivePath: archive.path,
-            configMap: const {
-              'version': -1,
-              'excludeSSIDs': ['incoming'],
-            },
-            databaseSnapshotPath: empty,
-            homeDirPath: home.path,
-            entries: const [],
-          );
-          const profile = Profile(
-            id: 9,
-            label: 'Target',
-            autoUpdateDuration: Duration.zero,
-          );
-          await database.profilesDao.putAll([profile.toCompanion()]);
-          final file = File(await appPath.getProfilePath('9'));
-          await file.safeWriteAsString('kept');
-          container.read(excludeSSIDsProvider.notifier).value = ['target'];
-          MessageException? failure;
-          try {
-            await restore(source, option, RestoreStrategy.override);
-          } on MessageException catch (error) {
-            failure = error;
-          }
-          await reopen();
-          expect(await database.profilesDao.query().get(), [profile]);
-          expect(container.read(excludeSSIDsProvider), ['target']);
-          expect(await file.readAsString(), 'kept');
-          expect(failure?.message, currentAppLocalizations.invalidBackupFile);
+  for (final option in RestoreOption.values) {
+    test('negative version with empty database via ${option.name}', () async {
+      final empty = join(home.path, 'empty.sqlite');
+      store.sql('VACUUM INTO ?', [empty]);
+      await writeBackupOf(
+        archive.path,
+        config: const {
+          'version': -1,
+          'excludeSSIDs': ['incoming'],
         },
+        database: empty,
       );
-    }
+      const profile = Profile(
+        id: 9,
+        label: 'Target',
+        autoUpdateDuration: Duration.zero,
+      );
+      await store.putProfiles([profile]);
+      final file = File(await appPath.getProfilePath('9'));
+      await file.safeWriteAsString('kept');
+      pauseIn(container, ['target']);
+      CoreMethodException? failure;
+      try {
+        await restore(option);
+      } on CoreMethodException catch (error) {
+        failure = error;
+      }
+      await store.reopen();
+      expect(store.profiles, [profile]);
+      expect(container.read(onDemandSettingProvider), pausedIn(['target']));
+      expect(await file.readAsString(), 'kept');
+      expect(
+        userFacingErrorMessage(failure!, currentAppLocalizations),
+        currentAppLocalizations.invalidBackupFile,
+      );
+    });
+  }
+
+  for (final (version, message) in [
+    (0, () => currentAppLocalizations.invalidBackupFile),
+    (31, () => currentAppLocalizations.backupFromNewerVersion),
+  ]) {
+    test('a database of version $version is refused by name', () async {
+      final copy = join(home.path, 'copy.sqlite');
+      store.sql('VACUUM INTO ?', [copy]);
+      sqlite3.open(copy)
+        ..execute('PRAGMA user_version = $version')
+        ..close();
+      await writeBackupOf(
+        archive.path,
+        config: const {'version': 1},
+        database: copy,
+      );
+
+      await expectLater(
+        restore(RestoreOption.all),
+        throwsA(
+          isA<CoreMethodException>().having(
+            (error) => userFacingErrorMessage(error, currentAppLocalizations),
+            'message',
+            message(),
+          ),
+        ),
+      );
+    });
   }
 
   final trusted = MitmModule(
@@ -171,23 +157,23 @@ void main() {
     final module = incoming ?? trusted;
     final body = File(join(await appPath.mitmModulesDirPath, trusted.fileName));
     if (module.isRemote) await body.safeWriteAsString(bodyU);
-    await database.mitmModulesDao.putAll([module.toCompanion()]);
+    await store.putModules([module]);
     await container.read(backupActionProvider.notifier).backup((source) async {
       await File(source).copy(archive.path);
       return true;
     });
     if (installed == null) {
-      await database.delete(database.mitmModules).go();
+      await host.client.tell('modules.delete', {'id': module.id});
     } else {
-      await database.mitmModulesDao.putAll([installed.toCompanion()]);
+      await store.putModules([installed]);
     }
     await body.safeWriteAsString(installed?.url == trusted.url ? bodyU : bodyV);
     return body;
   }
 
   Future<void> checkModule(File body, MitmModule expected, String? text) async {
-    final installed = await database.mitmModulesDao.query().get();
-    expect(installed.single, expected);
+    final installed = await host.client.mitmModules();
+    expect(installed.single.copyWith(icon: null), expected);
     final reader = moduleContainer();
     try {
       reader
@@ -201,10 +187,9 @@ void main() {
       final enabled = await reader
           .listen(enabledMitmModulesProvider.future, (_, _) {})
           .read();
-      final source = mitmModuleSourcesOf(installed, enabled).single;
-      expect(source.text != null, text == bodyU);
+      expect(enabled.isNotEmpty, text == bodyU);
       expect(await body.exists() ? await body.readAsString() : null, text);
-      if (source.text != null) {
+      if (enabled.isNotEmpty) {
         expect(enabled.single.details.read.meta.name, 'U');
       }
     } finally {
@@ -212,61 +197,47 @@ void main() {
     }
   }
 
-  for (final source in _Source.values) {
-    for (final option in RestoreOption.values) {
-      for (final strategy in RestoreStrategy.values) {
-        final mode = '${source.name} ${option.name} ${strategy.name}';
-        test(
-          'different remote source cannot inherit consent via $mode',
-          () async {
-            final body = await backUpThenReplace(untrusted);
-            await checkModule(body, untrusted, bodyV);
-            await restore(source, option, strategy);
-            await checkModule(body, trusted, null);
-            await reopen();
-            await checkModule(body, trusted, null);
-          },
-        );
-      }
-    }
-  }
-
-  for (final strategy in RestoreStrategy.values) {
-    test('same remote source keeps its body with ${strategy.name}', () async {
-      final body = await backUpThenReplace(
-        trusted.copyWith(enabled: false, accepted: false),
-      );
-      await restore(_Source.local, RestoreOption.all, strategy);
-      await checkModule(body, trusted, bodyU);
-      await reopen();
-      await checkModule(body, trusted, bodyU);
+  for (final option in RestoreOption.values) {
+    test('different remote source cannot inherit consent via '
+        '${option.name}', () async {
+      final body = await backUpThenReplace(untrusted);
+      await checkModule(body, untrusted, bodyV);
+      await restore(option);
+      await checkModule(body, trusted, null);
+      await store.reopen();
+      await checkModule(body, trusted, null);
     });
-
-    test(
-      'module rollback restores the prior body with ${strategy.name}',
-      () async {
-        final body = await backUpThenReplace(untrusted);
-        await database.customStatement(
-          "CREATE TRIGGER abort_restore BEFORE INSERT ON mitm_modules BEGIN SELECT RAISE(ABORT, 'stop restore'); END",
-        );
-        await expectLater(
-          restore(_Source.webDAV, RestoreOption.onlyProfiles, strategy),
-          throwsA(
-            predicate((error) => error.toString().contains('stop restore')),
-          ),
-        );
-        await checkModule(body, untrusted, bodyV);
-        await reopen();
-        await checkModule(body, untrusted, bodyV);
-      },
-    );
   }
+
+  test('same remote source keeps its body', () async {
+    final body = await backUpThenReplace(
+      trusted.copyWith(enabled: false, accepted: false),
+    );
+    await restore(RestoreOption.all);
+    await checkModule(body, trusted, bodyU);
+    await store.reopen();
+    await checkModule(body, trusted, bodyU);
+  });
+
+  test('module rollback restores the prior body', () async {
+    final body = await backUpThenReplace(untrusted);
+    store.sql(
+      "CREATE TRIGGER abort_restore BEFORE INSERT ON mitm_modules BEGIN SELECT RAISE(ABORT, 'stop restore'); END",
+    );
+    await expectLater(
+      restore(RestoreOption.onlyProfiles),
+      throwsA(predicate((error) => error.toString().contains('stop restore'))),
+    );
+    await checkModule(body, untrusted, bodyV);
+    await store.reopen();
+    await checkModule(body, untrusted, bodyV);
+  });
 
   test('a missing local module cannot adopt a remote body', () async {
     final local = trusted.copyWith(url: null);
     final body = await backUpThenReplace(untrusted, incoming: local);
-    await restore(_Source.local, RestoreOption.all, RestoreStrategy.override);
-    await reopen();
+    await restore(RestoreOption.all);
+    await store.reopen();
     await checkModule(body, local, null);
   });
 
@@ -275,12 +246,8 @@ void main() {
       'remote restore rejects a ${installed == null ? 'stray' : 'local'} body',
       () async {
         final body = await backUpThenReplace(installed);
-        await restore(
-          _Source.local,
-          RestoreOption.onlyProfiles,
-          RestoreStrategy.compatible,
-        );
-        await reopen();
+        await restore(RestoreOption.onlyProfiles);
+        await store.reopen();
         await checkModule(body, trusted, null);
       },
     );

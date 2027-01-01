@@ -1,16 +1,81 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
-import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/views/profiles/custom/members.dart';
+import 'package:fl_clash/views/profiles/custom/provider_form.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// For a name given by the app: it also keeps off the entries nothing lists, all
+/// but [claimed].
+Set<String> _takenNames(WidgetRef ref, int profileId, {String? claimed}) => {
+  'default',
+  for (final name
+      in ref.read(profileProvider(profileId))?.overrides.proxyProviders.keys ??
+          const <String>[])
+    if (name != claimed) name,
+  for (final provider in ref.read(customProxyProvidersProvider(profileId)))
+    provider.name,
+  for (final group
+      in ref.read(proxyGroupsProvider(profileId)).value ?? const <ProxyGroup>[])
+    group.name,
+};
+
+ProxyProviderOptions _optionsOf(WidgetRef ref, int profileId, String name) =>
+    ref.read(profileProvider(profileId))?.overrides.proxyProviders[name] ??
+    const ProxyProviderOptions();
+
+void _handleAdd(
+  BuildContext context,
+  WidgetRef ref,
+  int profileId,
+  String source,
+) {
+  // An entry nothing lists is what an earlier version kept for this name.
+  final isListed = ref
+      .read(customProxyProvidersProvider(profileId))
+      .any((provider) => provider.name == source);
+  final options = isListed
+      ? const ProxyProviderOptions()
+      : _optionsOf(ref, profileId, source);
+  showProxyProviderForm(
+    context,
+    profileId: profileId,
+    name: uniqueLabelFor(
+      source,
+      fallback: context.appLocalizations.proxyProviders,
+      taken: _takenNames(ref, profileId, claimed: source).contains,
+    ),
+    options: options.copyWith(source: source),
+  );
+}
+
+List<PopupMenuItem> _addItems(
+  BuildContext context,
+  WidgetRef ref,
+  int profileId,
+  Iterable<String> sources,
+) => [
+  for (final (index, source) in sources.indexed)
+    PopupMenuItem(
+      label: source,
+      section: index == 0
+          ? PopupMenuSection(title: context.appLocalizations.selectProfile)
+          : null,
+      onPressed: () => _handleAdd(context, ref, profileId, source),
+    ),
+];
+
+void _showNoProfile(BuildContext context) {
+  dialogs.showAlert(
+    message: TextSpan(text: context.appLocalizations.noProfileToAddTip),
+  );
+}
 
 class CustomProvidersView extends ConsumerWidget {
   final int profileId;
@@ -24,22 +89,37 @@ class CustomProvidersView extends ConsumerWidget {
       customReferencedProvidersProvider(profileId),
     );
     final data = ref.watch(customProfileDataProvider(profileId));
-    final profiles = {
-      for (final profile in ref.watch(profilesProvider))
-        if (profile.type != ProfileType.custom) profile.realLabel: profile,
-    };
+    final profiles = ref.watch(profileProvidersProvider);
     final ruleProviders = {
       for (final provider
           in ref.watch(clashProvidersProvider).value ?? const <ClashProvider>[])
         provider.label: provider,
     };
+    final noProfile = profiles.isEmpty ? () => _showNoProfile(context) : null;
+    List<PopupMenuItem> addItems() =>
+        _addItems(context, ref, profileId, profiles.keys);
     return Scaffold(
       title: appLocalizations.providers,
+      primaryAction: IconButtonData(
+        glyph: AppGlyphs.addCircle,
+        tooltip: appLocalizations.add,
+        onPressed: noProfile,
+        menuItems: noProfile == null ? addItems : null,
+      ),
       body: NullStatusSwitcher(
         isEmpty: proxy.isEmpty && rule.isEmpty,
         nullStatus: NullStatus(
           label: appLocalizations.nullTip(appLocalizations.providers),
           illustration: NullStatusIllustration.proxies,
+          action: PopupAnchor(
+            targetBuilder: (open) => TonalButton(
+              size: TonalButtonSize.bar,
+              glyph: AppGlyphs.addCircle,
+              label: appLocalizations.add,
+              onPressed: noProfile ?? open,
+            ),
+            popupBuilder: (_) => PopupMenu(items: addItems()),
+          ),
         ),
         child: CustomScrollView(
           slivers: [
@@ -50,12 +130,10 @@ class CustomProvidersView extends ConsumerWidget {
                   generateSliverSection(
                     title: appLocalizations.proxies,
                     items: proxy,
-                    itemBuilder: (name) => _ProxyProviderItem(
+                    itemBuilder: (provider) => _ProxyProviderItem(
                       profileId: profileId,
-                      name: name,
-                      profile: profiles[name],
-                      invalid:
-                          data != null && !data.proxyProviders.contains(name),
+                      provider: provider,
+                      profile: profiles[provider.source],
                     ),
                   ),
                 generateSliverSection(
@@ -76,86 +154,106 @@ class CustomProvidersView extends ConsumerWidget {
   }
 }
 
+EdgeInsetsGeometry _rowPadding(BuildContext context, bool invalid) =>
+    EdgeInsetsDirectional.only(
+      start: context.listInsets.leading,
+      end: invalid
+          ? context.listInsets.trailing -
+                MinIconButtonTheme.edgeInsetOf(context)
+          : context.listInsets.leading,
+    );
+
+Widget _updateTime(BuildContext context, DateTime lastUpdateDate) =>
+    LastUpdateTimeText(
+      lastUpdateDate: lastUpdateDate,
+      compact: true,
+      style: context.listCaptionStyle,
+    );
+
 class _ProxyProviderItem extends ConsumerWidget {
   final int profileId;
-  final String name;
+  final ListedProxyProvider provider;
+
+  /// The one it takes its nodes from, null once that is gone.
   final Profile? profile;
-  final bool invalid;
 
   const _ProxyProviderItem({
     required this.profileId,
-    required this.name,
+    required this.provider,
     required this.profile,
-    required this.invalid,
   });
 
   void _handleEdit(BuildContext context, WidgetRef ref) {
-    final options =
-        ref.read(profileProvider(profileId))?.overrides.proxyProviders[name] ??
-        const ProxyProviderOptions();
-    showNestedFormSheet<ProxyProviderOptions>(
-      context: context,
+    final (:name, :source, used: _) = provider;
+    showProxyProviderForm(
+      context,
       profileId: profileId,
-      overrides: [
-        proxyProviderOptionsProvider.overrideWithBuild((_, _) => options),
-      ],
-      currentOf: (ref) => ref.read(proxyProviderOptionsProvider),
-      formBuilder: (_) =>
-          _ProxyProviderOptionsView(name: name, onSave: _handleSave),
+      from: name,
+      name: name,
+      options: _optionsOf(ref, profileId, name).copyWith(source: source),
     );
   }
 
-  bool _handleSave(WidgetRef ref) {
-    final options = ref.read(proxyProviderOptionsProvider);
-    ref
-        .read(profilesProvider.notifier)
-        .updateProfile(
-          profileId,
-          (profile) => profile.copyWith.overrides(
-            proxyProviders: {
-              for (final MapEntry(:key, :value)
-                  in profile.overrides.proxyProviders.entries)
-                if (key != name) key: value,
-              if (options != const ProxyProviderOptions()) name: options,
-            },
-          ),
-        );
-    return true;
+  Future<void> _handleDuplicate(WidgetRef ref) async {
+    final (:name, :source, used: _) = provider;
+    final actions = ref.read(profilesActionProvider.notifier);
+    await globalState.safeRun(
+      () => actions.saveProxyProvider(
+        profileId,
+        name: uniqueLabelFor(
+          name,
+          fallback: name,
+          taken: _takenNames(ref, profileId).contains,
+        ),
+        source: source,
+        options: _optionsOf(ref, profileId, name),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
+    final (:name, :source, :used) = provider;
+    final invalid = profile == null;
     final lastUpdateDate = profile?.lastUpdateDate;
-    return DecorationListItem(
-      invalid: invalid,
-      contentPadding: EdgeInsetsDirectional.only(
-        start: context.listInsets.leading,
-        end: invalid
-            ? context.listInsets.trailing -
-                  MinIconButtonTheme.edgeInsetOf(context)
-            : context.listInsets.trailing,
+    return ContextMenuRegion(
+      menuItems: [
+        PopupMenuItem(
+          glyph: AppGlyphs.copy,
+          label: appLocalizations.copy,
+          onPressed: () => _handleDuplicate(ref),
+        ),
+        PopupMenuItem(
+          glyph: AppGlyphs.delete,
+          label: appLocalizations.delete,
+          danger: true,
+          onPressed: () =>
+              askToDeleteProxyProvider(context, ref, profileId, name),
+        ),
+      ],
+      child: DecorationListItem(
+        invalid: invalid,
+        contentPadding: _rowPadding(context, invalid),
+        onPressed: () => _handleEdit(context, ref),
+        title: HoverTooltip(
+          message: name,
+          child: ChipTitle(
+            title: name,
+            chip: used ? null : appLocalizations.unused,
+          ),
+        ),
+        subtitle: source == name
+            ? null
+            : Text(source, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: invalid
+            ? InfoMessageButton(
+                message: appLocalizations.invalidProxyProvider(name),
+              )
+            : lastUpdateDate == null
+            ? null
+            : _updateTime(context, lastUpdateDate),
       ),
-      onPressed: invalid ? null : () => _handleEdit(context, ref),
-      title: TooltipText(
-        text: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
-      subtitle: lastUpdateDate == null || invalid
-          ? null
-          : LastUpdateTimeText(lastUpdateDate: lastUpdateDate),
-      trailing: invalid
-          ? InfoMessageButton(
-              message: context.appLocalizations.invalidProxyProvider(name),
-            )
-          : TonalButtonTheme(
-              size: TonalButtonSize.compact,
-              child: ElasticPress(
-                child: IconButton(
-                  tooltip: context.appLocalizations.edit,
-                  onPressed: () => _handleEdit(context, ref),
-                  icon: const GlyphIcon(AppGlyphs.edit),
-                ),
-              ),
-            ),
     );
   }
 }
@@ -213,13 +311,7 @@ class _RuleProviderItemState extends State<_RuleProviderItem>
         final lastModified = snapshot.data;
         return DecorationListItem(
           invalid: widget.invalid,
-          contentPadding: EdgeInsetsDirectional.only(
-            start: context.listInsets.leading,
-            end: widget.invalid
-                ? context.listInsets.trailing -
-                      MinIconButtonTheme.edgeInsetOf(context)
-                : context.listInsets.leading,
-          ),
+          contentPadding: _rowPadding(context, widget.invalid),
           title: TooltipText(
             text: Text(
               widget.name,
@@ -227,413 +319,15 @@ class _RuleProviderItemState extends State<_RuleProviderItem>
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          subtitle: lastModified == null
-              ? null
-              : LastUpdateTimeText(lastUpdateDate: lastModified),
           trailing: widget.invalid
               ? InfoMessageButton(
                   message: context.appLocalizations.invalidRuleSet(widget.name),
                 )
-              : null,
+              : lastModified == null
+              ? null
+              : _updateTime(context, lastModified),
         );
       },
-    );
-  }
-}
-
-/// What a provider leaves to the core until it is added, starting from the
-/// core's own default; an override starts from the value it is added to set.
-enum _ProviderOption {
-  url,
-  interval,
-  timeout,
-  lazy,
-  expectedStatus,
-  additionalPrefix,
-  additionalSuffix,
-  udp,
-  skipCertVerify,
-  ipVersion;
-
-  String label(AppLocalizations l) => switch (this) {
-    url => l.testUrl,
-    interval => l.testInterval,
-    timeout => l.timeout,
-    lazy => l.testWhenUsed,
-    expectedStatus => l.expectedStatus,
-    additionalPrefix => l.additionalPrefix,
-    additionalSuffix => l.additionalSuffix,
-    udp => 'UDP',
-    skipCertVerify => l.skipCertVerify,
-    ipVersion => l.ipVersion,
-  };
-
-  String section(AppLocalizations l) => switch (this) {
-    url || interval || timeout || lazy || expectedStatus => l.healthCheck,
-    additionalPrefix || additionalSuffix => l.name,
-    udp || skipCertVerify || ipVersion => l.connection,
-  };
-
-  bool isSetIn(ProxyProviderOptions options) => switch (this) {
-    url => options.healthCheck.url != null,
-    interval => options.healthCheck.interval != null,
-    timeout => options.healthCheck.timeout != null,
-    lazy => options.healthCheck.lazy != null,
-    expectedStatus => options.healthCheck.expectedStatus != null,
-    additionalPrefix => options.proxyOverride.additionalPrefix != null,
-    additionalSuffix => options.proxyOverride.additionalSuffix != null,
-    udp => options.proxyOverride.udp != null,
-    skipCertVerify => options.proxyOverride.skipCertVerify != null,
-    ipVersion => options.proxyOverride.ipVersion != null,
-  };
-
-  ProxyProviderOptions reset(ProxyProviderOptions options) => switch (this) {
-    url => options.copyWith.healthCheck(url: defaultTestUrl),
-    interval => options.copyWith.healthCheck(interval: 300),
-    timeout => options.copyWith.healthCheck(timeout: 5000),
-    lazy => options.copyWith.healthCheck(lazy: true),
-    udp => options.copyWith.proxyOverride(udp: true),
-    skipCertVerify => options.copyWith.proxyOverride(skipCertVerify: true),
-    ipVersion => options.copyWith.proxyOverride(ipVersion: IpVersion.dual),
-    expectedStatus => options.copyWith.healthCheck(expectedStatus: ''),
-    additionalPrefix => options.copyWith.proxyOverride(additionalPrefix: ''),
-    additionalSuffix => options.copyWith.proxyOverride(additionalSuffix: ''),
-  };
-
-  ProxyProviderOptions clear(ProxyProviderOptions options) => switch (this) {
-    url => options.copyWith.healthCheck(url: null),
-    interval => options.copyWith.healthCheck(interval: null),
-    timeout => options.copyWith.healthCheck(timeout: null),
-    lazy => options.copyWith.healthCheck(lazy: null),
-    expectedStatus => options.copyWith.healthCheck(expectedStatus: null),
-    additionalPrefix => options.copyWith.proxyOverride(additionalPrefix: null),
-    additionalSuffix => options.copyWith.proxyOverride(additionalSuffix: null),
-    udp => options.copyWith.proxyOverride(udp: null),
-    skipCertVerify => options.copyWith.proxyOverride(skipCertVerify: null),
-    ipVersion => options.copyWith.proxyOverride(ipVersion: null),
-  };
-}
-
-class _ProxyProviderOptionsView extends ConsumerStatefulWidget {
-  final String name;
-  final bool Function(WidgetRef ref) onSave;
-
-  const _ProxyProviderOptionsView({required this.name, required this.onSave});
-
-  @override
-  ConsumerState<_ProxyProviderOptionsView> createState() =>
-      _ProxyProviderOptionsViewState();
-}
-
-class _ProxyProviderOptionsViewState
-    extends ConsumerState<_ProxyProviderOptionsView> {
-  late Set<_ProviderOption> _shown;
-
-  @override
-  void initState() {
-    super.initState();
-    final options = ref.read(proxyProviderOptionsProvider);
-    _shown = {
-      for (final option in _ProviderOption.values)
-        if (option.isSetIn(options)) option,
-    };
-    NestedFormSheet.bindSave(context, _handleSave);
-  }
-
-  void _handleSave() {
-    if (widget.onSave(ref)) {
-      context.safeNestedPop();
-    }
-  }
-
-  void _update(
-    ProxyProviderOptions Function(ProxyProviderOptions options) update,
-  ) {
-    ref.read(proxyProviderOptionsProvider.notifier).update(update);
-  }
-
-  void _handleAddOption(List<_ProviderOption> options) {
-    final appLocalizations = context.appLocalizations;
-    final sections = <String, List<_ProviderOption>>{};
-    for (final option in options) {
-      sections
-          .putIfAbsent(option.section(appLocalizations), () => [])
-          .add(option);
-    }
-    Navigator.of(context).push(
-      PagedSheetRoute(
-        builder: (_) => SelectionSheet<_ProviderOption>(
-          title: appLocalizations.addSettingEntry,
-          sections: [
-            for (final MapEntry(:key, :value) in sections.entries)
-              SelectionSection(label: key, items: value),
-          ],
-          labelBuilder: (option) => option.label(appLocalizations),
-          selectedOf: (_) => null,
-          removeOnSelect: true,
-          onSelected: _handleAddedOption,
-        ),
-      ),
-    );
-  }
-
-  void _handleAddedOption(_ProviderOption option) {
-    if (!mounted) {
-      return;
-    }
-    _update(option.reset);
-    setState(() {
-      _shown = {..._shown, option};
-    });
-  }
-
-  void _handleRemoveOption(_ProviderOption option) {
-    _update(option.clear);
-    setState(() {
-      _shown = {..._shown}..remove(option);
-    });
-  }
-
-  Widget _buildTextItem({
-    required _ProviderOption option,
-    required Widget leading,
-    required String? value,
-    required int maxLength,
-    required ValueChanged<String?> onChanged,
-  }) {
-    final partOfName =
-        option == _ProviderOption.additionalPrefix ||
-        option == _ProviderOption.additionalSuffix;
-    return FormRow(
-      title: option.label(context.appLocalizations),
-      leading: leading,
-      trailing: FormRowTextField(
-        initialValue: value,
-        autocorrect: partOfName,
-        enableIMEPersonalizedLearning: partOfName,
-        inputFormatters: TextInputLimits.limit(maxLength),
-        onChanged: (value) => onChanged(value.isEmpty ? null : value),
-        hintText: context.appLocalizations.optional,
-      ),
-    );
-  }
-
-  Widget _buildNumberItem({
-    required _ProviderOption option,
-    required Widget leading,
-    required int? value,
-    required String suffix,
-    required ValueChanged<int?> onChanged,
-  }) {
-    return FormRow(
-      title: option.label(context.appLocalizations),
-      leading: leading,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          Flexible(
-            child: FormRowTextField(
-              keyboardType: TextInputType.number,
-              inputFormatters: TextInputLimits.digitsOnly(
-                TextInputLimits.number,
-              ),
-              initialValue: value?.toString(),
-              onChanged: (value) => onChanged(int.tryParse(value)),
-              hintText: context.appLocalizations.optional,
-            ),
-          ),
-          Text(suffix, style: AppTextStyle.subheadline.of(context)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSwitchItem({
-    required _ProviderOption option,
-    required Widget leading,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return FormRow(
-      title: option.label(context.appLocalizations),
-      leading: leading,
-      onPressed: () => onChanged(!value),
-      trailing: Switch(value: value, onChanged: onChanged),
-    );
-  }
-
-  Future<void> _showIpVersionOptions() async {
-    final value = await Navigator.of(context).push(
-      PagedSheetRoute(
-        builder: (context) => SelectionSheet<IpVersion>(
-          title: context.appLocalizations.ipVersion,
-          sections: const [SelectionSection(items: IpVersion.values)],
-          labelBuilder: (item) => item.value,
-          selectedOf: (ref) => ref.watch(
-            proxyProviderOptionsProvider.select(
-              (options) => options.proxyOverride.ipVersion ?? IpVersion.dual,
-            ),
-          ),
-          onSelected: (item) => Navigator.of(context).pop(item),
-        ),
-      ),
-    );
-    if (value == null) {
-      return;
-    }
-    _update((options) => options.copyWith.proxyOverride(ipVersion: value));
-  }
-
-  Widget _buildOption(_ProviderOption option, ProxyProviderOptions options) {
-    final leading = EntryButton.remove(
-      onPressed: () => _handleRemoveOption(option),
-    );
-    final healthCheck = options.healthCheck;
-    final proxyOverride = options.proxyOverride;
-    return switch (option) {
-      _ProviderOption.url => _buildTextItem(
-        option: option,
-        leading: leading,
-        value: healthCheck.url,
-        maxLength: TextInputLimits.url,
-        onChanged: (value) =>
-            _update((options) => options.copyWith.healthCheck(url: value)),
-      ),
-      _ProviderOption.interval => _buildNumberItem(
-        option: option,
-        leading: leading,
-        value: healthCheck.interval,
-        suffix: 's',
-        onChanged: (value) =>
-            _update((options) => options.copyWith.healthCheck(interval: value)),
-      ),
-      _ProviderOption.timeout => _buildNumberItem(
-        option: option,
-        leading: leading,
-        value: healthCheck.timeout,
-        suffix: 'ms',
-        onChanged: (value) =>
-            _update((options) => options.copyWith.healthCheck(timeout: value)),
-      ),
-      _ProviderOption.lazy => _buildSwitchItem(
-        option: option,
-        leading: leading,
-        value: healthCheck.lazy ?? true,
-        onChanged: (value) =>
-            _update((options) => options.copyWith.healthCheck(lazy: value)),
-      ),
-      _ProviderOption.expectedStatus => _buildTextItem(
-        option: option,
-        leading: leading,
-        value: healthCheck.expectedStatus,
-        maxLength: TextInputLimits.status,
-        onChanged: (value) => _update(
-          (options) => options.copyWith.healthCheck(expectedStatus: value),
-        ),
-      ),
-      _ProviderOption.additionalPrefix => _buildTextItem(
-        option: option,
-        leading: leading,
-        value: proxyOverride.additionalPrefix,
-        maxLength: TextInputLimits.proxyName,
-        onChanged: (value) => _update(
-          (options) => options.copyWith.proxyOverride(additionalPrefix: value),
-        ),
-      ),
-      _ProviderOption.additionalSuffix => _buildTextItem(
-        option: option,
-        leading: leading,
-        value: proxyOverride.additionalSuffix,
-        maxLength: TextInputLimits.proxyName,
-        onChanged: (value) => _update(
-          (options) => options.copyWith.proxyOverride(additionalSuffix: value),
-        ),
-      ),
-      _ProviderOption.udp => _buildSwitchItem(
-        option: option,
-        leading: leading,
-        value: proxyOverride.udp ?? true,
-        onChanged: (value) =>
-            _update((options) => options.copyWith.proxyOverride(udp: value)),
-      ),
-      _ProviderOption.skipCertVerify => _buildSwitchItem(
-        option: option,
-        leading: leading,
-        value: proxyOverride.skipCertVerify ?? true,
-        onChanged: (value) => _update(
-          (options) => options.copyWith.proxyOverride(skipCertVerify: value),
-        ),
-      ),
-      _ProviderOption.ipVersion => FormRow(
-        title: option.label(context.appLocalizations),
-        leading: leading,
-        onPressed: _showIpVersionOptions,
-        trailing: Row(
-          spacing: 2,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                (proxyOverride.ipVersion ?? IpVersion.dual).value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const GlyphIcon(AppGlyphs.chevronForward),
-          ],
-        ),
-      ),
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    final options = ref.watch(proxyProviderOptionsProvider);
-    final remaining = [
-      for (final option in _ProviderOption.values)
-        if (!_shown.contains(option)) option,
-    ];
-    void handleAdd() => _handleAddOption(remaining);
-    return Scaffold(
-      title: widget.name,
-      confirmationAction: customSaveAction(context, onPressed: _handleSave),
-      body: CustomScrollView(
-        slivers: [
-          const SliverSections(slivers: [ProxyProviderFiltersSliver()]),
-          SliverPadding(
-            padding: context.listInsets.page().copyWith(
-              bottom: 20 + context.bottomInset,
-            ),
-            sliver: SliverList.list(
-              children: [
-                generateAnimatedSection(
-                  title: appLocalizations.options,
-                  items: [
-                    for (final option in _ProviderOption.values)
-                      if (_shown.contains(option))
-                        KeyedSubtree(
-                          key: ValueKey(option),
-                          child: _buildOption(option, options),
-                        ),
-                    if (remaining.isNotEmpty)
-                      FormRow(
-                        key: const ValueKey(#add),
-                        leading: EntryButton.add(onPressed: handleAdd),
-                        title: appLocalizations.addSettingEntry,
-                        titleStyle: TextStyle(
-                          color: context.colorScheme.primary,
-                        ),
-                        onPressed: handleAdd,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

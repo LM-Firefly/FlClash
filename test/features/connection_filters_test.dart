@@ -14,9 +14,8 @@ TrackerInfo _connection(int id, {bool open = true}) => TrackerInfo(
 );
 
 void main() {
-  test('offering connections counts their statuses, tells only of a count '
-      'that moved, and builds no facet options a condition page never '
-      'reads', () {
+  test('offering connections counts their statuses and tells only of a count '
+      'that moved', () {
     final controller = connectionFilters();
     addTearDown(controller.dispose);
     var told = 0;
@@ -26,7 +25,6 @@ void main() {
     expect(controller.countOf(ConnectionStatus.all), 2);
     expect(controller.countOf(ConnectionStatus.active), 1);
     expect(told, 1);
-    expect(controller.options.value, isEmpty);
 
     controller.offer([_connection(1), _connection(3, open: false)]);
     expect(told, 1);
@@ -96,8 +94,9 @@ void main() {
     controller.only(RecordFacetKind.proxy, 'Other');
 
     expect(controller.conditions, [excluded, host]);
-    expect(controller.selectedOf(RecordFacetKind.proxy), ['Other']);
-    expect(controller.selectedOf(RecordFacetKind.app), isEmpty);
+    expect(controller.filters, [
+      const RecordFilter(RecordFacetKind.proxy, 'Other'),
+    ]);
   });
 
   test('letting one condition alone through its field keeps exclusions', () {
@@ -168,5 +167,30 @@ void main() {
 
     controller.status = ConnectionStatus.active;
     expect(controller.shownOrder, ConnectionOrder.speed);
+  });
+
+  test('each change of the conditions notifies once', () {
+    final controller = connectionFilters();
+    addTearDown(controller.dispose);
+    final curl = RecordCondition(ConnectionField.app, 'curl');
+    final host = RecordCondition(ConnectionField.host, 'example.com');
+    controller
+      ..only(RecordFacetKind.app, 'wget')
+      ..addCondition(host);
+    var notified = 0;
+    controller.addListener(() => notified++);
+
+    controller.replace(const RecordFilter(RecordFacetKind.app, 'wget'), curl);
+    expect(notified, 1);
+    expect(controller.filters, isEmpty);
+    expect(controller.conditions, [host, curl]);
+
+    controller.only(RecordFacetKind.app, 'git');
+    expect(notified, 2);
+
+    controller.clearConditions();
+    expect(notified, 3);
+    expect(controller.filters, isEmpty);
+    expect(controller.conditions, isEmpty);
   });
 }

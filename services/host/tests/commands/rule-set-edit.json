@@ -1,0 +1,37 @@
+{
+ "calls": [
+  {
+   "method": "rule_sets.update",
+   "params": {
+    "id": 61,
+    "set": {
+     "url": "https://rules.example/ads.txt",
+     "behavior": "ipcidr",
+     "format": "text"
+    }
+   }
+  }
+ ],
+ "after": {
+  "clash_providers": [
+   {
+    "id": 61,
+    "kind": "rule",
+    "label": "ads",
+    "url": "https://rules.example/ads.txt",
+    "behavior": "ipcidr",
+    "format": "text",
+    "order": 0
+   },
+   {
+    "id": 62,
+    "kind": "rule",
+    "label": "lan",
+    "url": "",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": null
+   }
+  ]
+ }
+}

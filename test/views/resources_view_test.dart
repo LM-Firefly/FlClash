@@ -174,7 +174,6 @@ void main() {
         findsNothing,
       );
     }
-    expect(find.byType(FutureBuilder<FileInfo?>), findsNWidgets(3));
     for (final url in defaultGeoXUrl.values) {
       expect(find.text(url), findsNothing);
     }
@@ -307,7 +306,7 @@ void main() {
 
     final updatingKeys = container.read(updatingKeysProvider.notifier);
     final key = GeoResource.MMDB.updatingKey;
-    final operation = updatingKeys.start(key, scope: UpdatingScope.core);
+    final operation = updatingKeys.start(key);
     await settle(tester);
     await tester.pump(const Duration(seconds: 1));
     final geoItem = find.ancestor(
@@ -322,7 +321,7 @@ void main() {
 
     file.writeAsBytesSync(List.filled(2048, 0));
     await settle(tester, rounds: 5);
-    expect(find.text(l10n.daysAgo(3)), findsOneWidget);
+    expect(find.text(l10n.mitmModuleUpdating), findsOneWidget);
 
     updatingKeys.stop(key, operation);
     await pumpUntilFound(tester, find.text(2048.traffic.show));
@@ -510,10 +509,7 @@ void main() {
       findsOneWidget,
     );
     expect(iconCount, findsNothing);
-    expect(
-      find.descendant(of: iconSetItem, matching: find.text(l10n.justNow)),
-      findsOneWidget,
-    );
+    expect(find.text(l10n.mitmModuleUpdating), findsOneWidget);
     expect(find.byGlyph(AppGlyphs.sync), findsNothing);
     expect(tester.takeException(), null);
 
@@ -561,14 +557,14 @@ void main() {
     final l10n = currentAppLocalizations;
     await pumpUntilFound(tester, find.text(GeoResource.MMDB.name));
     expect(find.text('Remote script'), findsOneWidget);
-    expect(find.text(l10n.unknown), findsNWidgets(GeoResource.values.length));
+    expect(find.text(l10n.geoFileMissing), findsNWidgets(2));
     await tester.pumpAndSettle();
     expect(tester.takeException(), null);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('syncing a subscribed module asks for consent when required', (
+  hostWidgets('syncing a subscribed module asks for consent when required', (
     tester,
   ) async {
     const size = Size(1000, 1400);

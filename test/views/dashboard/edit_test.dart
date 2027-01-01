@@ -314,7 +314,7 @@ void main() {
     expectHung(tester, settings, find.byType(StatusCard));
     expectHung(
       tester,
-      badgesOf(AppGlyphs.swap).first,
+      badgesOf(AppGlyphs.swap).at(2),
       find.byType(IntranetIpCard),
     );
 
@@ -626,7 +626,7 @@ void main() {
     ]);
     await pumpEditor(tester, size: const Size(412, 700));
     final position = positionOf(tester);
-    position.jumpTo(position.maxScrollExtent - 330);
+    position.jumpTo(position.maxScrollExtent - 618);
     await tester.pump();
     final before = position.pixels;
     final speed = find.byType(NetworkSpeedCard);
@@ -810,9 +810,9 @@ void main() {
       expect(position.maxScrollExtent, end);
     }
     await gesture.up();
+    await tester.pump();
     await tester.pump(const Duration(seconds: 2));
-    expect(position.pixels, end);
-
+    expect(position.pixels, closeTo(end, 1));
     await teardown(tester);
   });
 

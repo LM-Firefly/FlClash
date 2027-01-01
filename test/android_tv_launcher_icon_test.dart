@@ -126,12 +126,12 @@ void main() {
   test('launcher shortcuts sit on the default primary color', () {
     final color = RegExp(
       r'<color name="shortcut_background">#([0-9A-F]{6})</color>',
-    ).firstMatch(_resource('values/colors'))![1]!;
+    ).firstMatch(_shortcutResource('values/colors'))![1]!;
     expect(int.parse('FF$color', radix: 16), defaultPrimaryColor);
     for (final action in ['start', 'stop', 'toggle']) {
       final circle = RegExp(
         r'<path\b[^>]*>',
-      ).firstMatch(_resource('drawable/ic_shortcut_$action'))![0]!;
+      ).firstMatch(_shortcutResource('drawable/ic_shortcut_$action'))![0]!;
       expect(
         _androidAttribute(circle, 'path', 'fillColor'),
         '@color/shortcut_background',
@@ -144,6 +144,9 @@ void main() {
 const _res = 'android/app/src/main/res';
 
 String _resource(String name) => File('$_res/$name.xml').readAsStringSync();
+
+String _shortcutResource(String name) =>
+    File('plugins/system/android/src/main/res/$name.xml').readAsStringSync();
 
 ({String drawable, double fraction}) _inset(String drawable) {
   final source = _resource('drawable/$drawable');

@@ -5,10 +5,8 @@ import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/dns.dart';
@@ -18,11 +16,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/selection_sheet.dart';
 import '../helpers/test_app.dart';
-import '../helpers/test_profiles.dart';
-import 'package:prism_ui/prism_ui.dart';
-
-const _profileId = 1;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +26,6 @@ void main() {
 
   Future<void> pumpView(
     WidgetTester tester, {
-    bool profile = false,
     Future<MitmTakeover> Function()? takeover,
   }) async {
     tester.view.physicalSize = const Size(1200, 1000);
@@ -43,15 +37,7 @@ void main() {
       overrides: [
         if (takeover != null)
           mitmTakeoverProvider.overrideWith((_) => takeover()),
-        profilesProvider.overrideWith(
-          () => TestProfiles([
-            const Profile(
-              id: _profileId,
-              type: ProfileType.custom,
-              autoUpdateDuration: Duration.zero,
-            ),
-          ]),
-        ),
+        noProfiles,
       ],
     );
     addTearDown(container.dispose);
@@ -63,9 +49,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: TestApp(
-          child: profile ? DnsView.profile(_profileId) : const DnsView(),
-        ),
+        child: const TestApp(child: DnsView()),
       ),
     );
     await tester.pump();
@@ -73,22 +57,10 @@ void main() {
 
   PatchClashConfig config() => container.read(patchClashConfigProvider);
 
-  ProfileOverrides overrides() =>
-      container.read(profilesProvider).getProfile(_profileId)!.overrides;
-
   void setKeys(Set<DnsOverrideKey> keys) {
     container
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(dnsOverrideKeys: keys));
-  }
-
-  void setProfileKeys(Set<DnsOverrideKey> keys) {
-    container
-        .read(profilesProvider.notifier)
-        .updateProfile(
-          _profileId,
-          (profile) => profile.copyWith.overrides(dnsOverrideKeys: keys),
-        );
   }
 
   String emptyLabel() =>
@@ -99,11 +71,9 @@ void main() {
     matching: find.text(title),
   );
 
-  Future<void> openAddSheet(WidgetTester tester, {bool profile = false}) async {
+  Future<void> openAddSheet(WidgetTester tester) async {
     final l = currentAppLocalizations;
-    await tester.tap(
-      find.text(profile ? l.addSettingEntry : l.addOverrideEntry),
-    );
+    await tester.tap(find.text(l.addOverrideEntry));
     await tester.pumpAndSettle();
   }
 
@@ -279,6 +249,47 @@ void main() {
     expect(find.text('redir-host'), findsOneWidget);
   });
 
+  testWidgets('a server list is added empty', (tester) async {
+    await pumpView(tester);
+    Finder inList(Finder matching) => find.descendant(
+      of: find.byType(SelectionSheet<DnsOverrideKey>),
+      matching: matching,
+    );
+    await openAddSheet(tester);
+    for (final name in ['Nameserver', 'Default Nameserver']) {
+      final row = inList(find.text(name)).last;
+      await tester.scrollUntilVisible(
+        row,
+        200,
+        scrollable: inList(find.byType(Scrollable)).first,
+      );
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+    expect(config().dnsOverrideKeys, {
+      DnsOverrideKey.nameserver,
+      DnsOverrideKey.defaultNameserver,
+    });
+    expect(config().dns.nameserver, isEmpty);
+    expect(config().dns.defaultNameserver, isEmpty);
+  });
+
+  testWidgets('a server list says that it overrides nothing while empty', (
+    tester,
+  ) async {
+    await pumpView(tester);
+    setKeys({DnsOverrideKey.nameserver});
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nameserver').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(currentAppLocalizations.dnsNoServersKept),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a toggle entry writes its value and can be removed', (
     tester,
   ) async {
@@ -325,7 +336,7 @@ void main() {
     setKeys({
       DnsOverrideKey.listen,
       DnsOverrideKey.nameserver,
-      DnsOverrideKey.defaultNameserver,
+      DnsOverrideKey.fallback,
     });
     container
         .read(patchClashConfigProvider.notifier)
@@ -333,7 +344,7 @@ void main() {
           (state) => state.copyWith.dns(
             listen: ':1053',
             nameserver: ['1.1.1.1'],
-            defaultNameserver: ['223.5.5.5'],
+            fallback: ['223.5.5.5'],
           ),
         );
     await tester.pump();
@@ -343,20 +354,20 @@ void main() {
     await tester.enterText(find.byType(TextField), '');
     await tester.tap(find.text(currentAppLocalizations.submit));
     await tester.pumpAndSettle();
-    final defaultNameserver = find.ancestor(
-      of: find.text('Default Nameserver'),
+    final fallback = find.ancestor(
+      of: find.text('Fallback'),
       matching: find.byType(ConfigListEditItem),
     );
     tester
-        .widget<ConfigListEditItem>(defaultNameserver)
-        .onChanged(tester.element(defaultNameserver) as WidgetRef, const []);
+        .widget<ConfigListEditItem>(fallback)
+        .onChanged(tester.element(fallback) as WidgetRef, const []);
     await tester.pumpAndSettle();
 
     expect(config().dnsOverrideKeys, hasLength(3));
     expect(config().dns.overrideJson(config().dnsOverrideKeys), {
       'listen': '',
-      'default-nameserver': <String>[],
       'nameserver': ['1.1.1.1'],
+      'fallback': <String>[],
     });
   });
 
@@ -387,221 +398,106 @@ void main() {
     expect(add.onPressed, isNull);
   });
 
-  Future<EditorPage> openQuickEdit(WidgetTester tester) async {
-    final ready = editorNativeReady;
-    editorNativeReady = () => false;
-    addTearDown(() => editorNativeReady = ready);
-    await tester.tap(find.byTooltip(currentAppLocalizations.quickEdit));
-    await tester.pumpAndSettle();
-    return tester.widget<EditorPage>(find.byType(EditorPage));
-  }
-
-  group('a custom profile', () {
-    testWidgets('keeps its keys apart from the app-wide ones', (tester) async {
-      await pumpView(tester, profile: true);
-
-      await openAddSheet(tester, profile: true);
-      await tester.tap(find.text(currentAppLocalizations.respectRules));
+  group('a server list for every subscription', () {
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
       await tester.pumpAndSettle();
+    }
 
-      expect(overrides().dnsOverrideKeys, {DnsOverrideKey.respectRules});
-      expect(overrides().dns.respectRules, defaultDns.respectRules);
-      expect(config().dnsOverrideKeys, isEmpty);
+    Future<void> openList(
+      WidgetTester tester,
+      DnsOverrideKey key,
+      String title, {
+      bool? respectRules,
+    }) async {
+      await pumpView(tester);
+      setKeys({key, if (respectRules != null) DnsOverrideKey.respectRules});
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith.dns(
+              respectRules: respectRules ?? false,
+              nameserver: ['tls://1.1.1.1#Gone', '8.8.8.8'],
+              defaultNameserver: ['8.8.8.8'],
+            ),
+          );
+      await tester.pump();
+      await tap(tester, find.text(title).last);
+    }
+
+    Finder saveButton() =>
+        find.widgetWithText(TextButton, currentAppLocalizations.save).last;
+
+    Future<void> add(WidgetTester tester, String server) async {
+      final l = currentAppLocalizations;
+      await tap(tester, find.byTooltip(l.add));
+      await tap(tester, find.text(l.add).last);
+      await tester.enterText(find.byType(EditableText).first, server);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('takes one from the form, and none twice', (tester) async {
+      final l = currentAppLocalizations;
+      await openList(tester, DnsOverrideKey.nameserver, 'Nameserver');
+      await add(tester, '8.8.8.8');
+      await tap(tester, saveButton());
+      expect(find.text(l.existsTip(l.dnsServer)), findsOneWidget);
+
+      await tester.enterText(find.byType(EditableText).first, '9.9.9.9');
+      await tester.pumpAndSettle();
+      expect(find.text(l.notSpecified), findsOneWidget);
+      await tap(tester, find.text(l.outboundExit));
+      expect(inSelectionSheet(l.proxyGroup), findsNothing);
+      await tap(tester, inSelectionSheet(l.direct));
+      await tap(tester, saveButton());
+      expect(find.text('9.9.9.9#DIRECT'), findsOneWidget);
+      expect(find.text('tls://1.1.1.1#Gone'), findsOneWidget);
+
+      await tap(tester, find.byTooltip(l.save));
+      expect(config().dns.nameserver, [
+        'tls://1.1.1.1#Gone',
+        '8.8.8.8',
+        '9.9.9.9#DIRECT',
+      ]);
     });
 
-    testWidgets('describes its own settings rather than overrides', (
+    testWidgets('says why one that cannot be split is not taken again', (
       tester,
     ) async {
       final l = currentAppLocalizations;
-      await pumpView(tester, profile: true);
-
-      expect(find.text(l.nullTip(l.settingEntries)), findsOneWidget);
-      expect(find.text(l.profileSettingsDesc), findsOneWidget);
-      expect(find.text(l.dnsOverrideDesc), findsNothing);
-
-      await openAddSheet(tester, profile: true);
-      expect(inSheet(l.addSettingEntry), findsOneWidget);
-    });
-
-    testWidgets('groups entries by what they configure', (tester) async {
-      await pumpView(tester, profile: true);
-      setProfileKeys({
-        DnsOverrideKey.fallbackFilterDomain,
-        DnsOverrideKey.nameserver,
-        DnsOverrideKey.fakeIpTtl,
-        DnsOverrideKey.enable,
-      });
-      await tester.pump();
-
-      final l = currentAppLocalizations;
-      double header(String title) =>
-          tester.getTopLeft(find.widgetWithText(ListHeader, title)).dy;
-      final headers = [
-        l.options,
-        'Fake-IP',
-        'Nameserver',
-        l.fallbackFilter,
-      ].map(header).toList();
-      for (var i = 1; i < headers.length; i++) {
-        expect(headers[i - 1], lessThan(headers[i]));
+      await openList(tester, DnsOverrideKey.nameserver, 'Nameserver');
+      for (var count = 0; count < 2; count++) {
+        await add(tester, '9.9.9.9#A&B');
+        await tap(tester, saveButton());
       }
-      final ttl = tester.getTopLeft(find.text(l.fakeipTtl)).dy;
-      expect(ttl, inExclusiveRange(headers[1], headers[2]));
-      expect(
-        tester.getTopLeft(find.text(l.domain)).dy,
-        greaterThan(headers[3]),
-      );
+      expect(find.text(l.existsTip(l.dnsServer)), findsOneWidget);
     });
 
-    testWidgets('a list entry closed unchanged stays and one emptied keeps '
-        'its key', (tester) async {
-      await pumpView(tester, profile: true);
-      setProfileKeys({DnsOverrideKey.nameserver, DnsOverrideKey.fallback});
-      container
-          .read(profilesProvider.notifier)
-          .updateProfile(
-            _profileId,
-            (profile) => profile.copyWith.overrides.dns(
-              nameserver: ['1.1.1.1'],
-              fallback: [],
-            ),
-          );
-      await tester.pump();
-
-      await tester.tap(find.text('Fallback'));
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(overrides().dnsOverrideKeys, contains(DnsOverrideKey.fallback));
-
-      final nameserver = find.ancestor(
-        of: find.text('Nameserver'),
-        matching: find.byType(ConfigListEditItem),
-      );
-      tester
-          .widget<ConfigListEditItem>(nameserver)
-          .onChanged(tester.element(nameserver) as WidgetRef, const []);
-      await tester.pumpAndSettle();
-      expect(overrides().dnsOverrideKeys, {
+    testWidgets('says where they go once that is known', (tester) async {
+      final l = currentAppLocalizations;
+      await openList(
+        tester,
         DnsOverrideKey.nameserver,
-        DnsOverrideKey.fallback,
-      });
-      expect(overrides().dns.nameserver, isEmpty);
+        'Nameserver',
+        respectRules: true,
+      );
+      await tap(tester, find.text('8.8.8.8'));
+      expect(find.text(l.dnsFollowRules), findsOneWidget);
     });
 
-    testWidgets('a policy entry summarises its rules', (tester) async {
-      await pumpView(tester, profile: true);
-      setProfileKeys({
-        DnsOverrideKey.nameserverPolicy,
-        DnsOverrideKey.proxyServerNameserverPolicy,
-      });
-      container
-          .read(profilesProvider.notifier)
-          .updateProfile(
-            _profileId,
-            (profile) => profile.copyWith.overrides.dns(
-              nameserverPolicy: {'+.example.com': '1.1.1.1'},
-            ),
-          );
-      await tester.pump();
-
-      expect(find.text(currentAppLocalizations.itemsCount(1)), findsOneWidget);
-      expect(find.text(currentAppLocalizations.none), findsOneWidget);
-    });
-
-    testWidgets('a number entry writes the integer it is given', (
+    testWidgets('takes only addresses to find the servers with', (
       tester,
     ) async {
-      await pumpView(tester, profile: true);
-      setProfileKeys({DnsOverrideKey.ipv6Timeout});
-      await tester.pump();
-
-      await tester.tap(find.text(currentAppLocalizations.ipv6Timeout));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '300');
-      await tester.tap(find.text(currentAppLocalizations.submit));
-      await tester.pumpAndSettle();
-
-      expect(overrides().dns.ipv6Timeout, 300);
-      expect(find.text('300'), findsOneWidget);
-    });
-
-    testWidgets('quick edit opens its section and applies it on exit', (
-      tester,
-    ) async {
-      await pumpView(tester, profile: true);
-      setProfileKeys({DnsOverrideKey.ipv6});
-      await tester.pump();
-
-      final editor = await openQuickEdit(tester);
-      expect(editor.content, contains('ipv6: false'));
-      expect(editor.readOnly, isFalse);
-      expect(editor.onSave, isNull);
-
-      final context = tester.element(find.byType(EditorPage));
-      final popped = await editor.onPop!(
-        context,
-        'DNS',
-        const EditorContent.text('listen: :53'),
+      final l = currentAppLocalizations;
+      await openList(
+        tester,
+        DnsOverrideKey.defaultNameserver,
+        'Default Nameserver',
       );
-      expect(popped, isTrue);
-      expect(overrides().dnsOverrideKeys, {DnsOverrideKey.listen});
-      expect(overrides().dns.listen, ':53');
-    });
-
-    testWidgets('a quick edit naming an unknown key is refused', (
-      tester,
-    ) async {
-      await pumpView(tester, profile: true);
-      final editor = await openQuickEdit(tester);
-      final context = tester.element(find.byType(EditorPage));
-
-      final popped = editor.onPop!(
-        context,
-        'DNS',
-        const EditorContent.text('bogus: 1'),
-      );
-      await tester.pump();
-      await tester.pump();
-      expect(
-        find.textContaining(currentAppLocalizations.discardChanges),
-        findsOneWidget,
-      );
-      await tester.tap(find.text(currentAppLocalizations.cancel));
-      await tester.pump();
-      expect(await popped, isFalse);
-      expect(overrides().dnsOverrideKeys, isEmpty);
-    });
-
-    testWidgets('a policy picked from the sheet starts empty', (tester) async {
-      await pumpView(tester, profile: true);
-
-      await openAddSheet(tester, profile: true);
-      await tester.drag(
-        inSheet(currentAppLocalizations.addSettingEntry),
-        const Offset(0, -400),
-      );
-      await tester.pumpAndSettle();
-      await tester.dragUntilVisible(
-        find.text('Nameserver Policy'),
-        find.byType(SelectionSheet<DnsOverrideKey>),
-        const Offset(0, -200),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Nameserver Policy'));
-      await tester.pumpAndSettle();
-
-      expect(overrides().dnsOverrideKeys, {DnsOverrideKey.nameserverPolicy});
-      expect(overrides().dns.nameserverPolicy, isEmpty);
-
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(SelectionSheet<DnsOverrideKey>), findsNothing);
-      await tester.tap(find.text('Nameserver Policy'));
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(overrides().dnsOverrideKeys, {DnsOverrideKey.nameserverPolicy});
+      await add(tester, 'https://dns.google/dns-query');
+      expect(find.text(l.outboundExit), findsNothing);
+      await tap(tester, saveButton());
+      expect(find.text(l.dnsServerIpOnly), findsOneWidget);
     });
   });
 }

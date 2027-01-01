@@ -3,90 +3,6 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/widgets.dart';
 
-const _expireGap = 12.0;
-
-class SubscriptionInfoView extends StatelessWidget {
-  final SubscriptionInfo? subscriptionInfo;
-
-  const SubscriptionInfoView({super.key, this.subscriptionInfo});
-
-  double _textWidth(BuildContext context, String text, TextStyle? style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final info = subscriptionInfo;
-    if (info == null || info.total == 0) {
-      return const SizedBox.shrink();
-    }
-    final use = info.upload + info.download;
-    final total = info.total;
-    final progress = (use / total).clamp(0.0, 1.0).toDouble();
-
-    final useShow = use.traffic.show;
-    final totalShow = total.traffic.show;
-    final expireShow = info.expire != 0
-        ? DateTime.fromMillisecondsSinceEpoch(info.expire * 1000).show
-        : context.appLocalizations.infiniteTime;
-    final valueStyle = AppTextStyle.subheadline
-        .of(context, emphasized: true)
-        .copyWith(color: context.colorScheme.onSurfaceVariant);
-    final metaStyle = AppTextStyle.footnote.of(context).toLight;
-    final trafficLabel = '$useShow / $totalShow';
-    final trafficText = Text(
-      trafficLabel,
-      style: valueStyle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
-    final expireText = Text(
-      expireShow,
-      style: metaStyle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final showExpire =
-                _textWidth(context, trafficLabel, valueStyle) +
-                    _expireGap +
-                    _textWidth(context, expireShow, metaStyle) <=
-                constraints.maxWidth;
-            return Row(
-              children: [
-                Expanded(child: trafficText),
-                if (showExpire) ...[
-                  const SizedBox(width: _expireGap),
-                  expireText,
-                ],
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 4),
-        LinearProgressIndicator(
-          minHeight: 4,
-          value: progress,
-          backgroundColor: context.colorScheme.primary.opacity15,
-        ),
-      ],
-    );
-  }
-}
-
 class SubscriptionInfoDetailView extends StatelessWidget {
   final SubscriptionInfo subscriptionInfo;
 
@@ -102,12 +18,6 @@ class SubscriptionInfoDetailView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    final used = subscriptionInfo.upload + subscriptionInfo.download;
-    final expire = subscriptionInfo.expire != 0
-        ? DateTime.fromMillisecondsSinceEpoch(
-            subscriptionInfo.expire * 1000,
-          ).show
-        : appLocalizations.infiniteTime;
     return SelectionArea(
       child: SectionColumn(
         children: [
@@ -116,7 +26,7 @@ class SubscriptionInfoDetailView extends StatelessWidget {
             items: [
               _buildItem(
                 label: appLocalizations.usedTraffic,
-                value: used.traffic.show,
+                value: subscriptionInfo.used.traffic.show,
               ),
               _buildItem(
                 label: appLocalizations.totalTraffic,
@@ -126,7 +36,13 @@ class SubscriptionInfoDetailView extends StatelessWidget {
           ),
           generateSection(
             title: appLocalizations.expireTime,
-            items: [_buildItem(value: expire)],
+            items: [
+              _buildItem(
+                value:
+                    subscriptionInfo.expireDate?.show ??
+                    appLocalizations.infiniteTime,
+              ),
+            ],
           ),
         ],
       ),

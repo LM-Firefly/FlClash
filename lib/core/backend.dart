@@ -1,31 +1,46 @@
-import 'dart:async';
+import 'package:fl_clash/host/service.dart';
 
 import 'api/core_api.dart';
-import 'desktop/model.dart';
+import 'tunnel/host.dart';
 
-abstract class CoreBackend {
+/// Where the Core runs, which also decides who owns its run and its usage
+/// records.
+sealed class CoreHosting {
+  const CoreHosting();
+
+  bool get separateProcess;
+}
+
+final class ChildProcessHosting extends CoreHosting {
+  const ChildProcessHosting();
+
+  @override
+  bool get separateProcess => true;
+}
+
+final class AndroidServiceHosting extends CoreHosting {
+  final Service service;
+
+  const AndroidServiceHosting(this.service);
+
+  @override
+  bool get separateProcess => false;
+}
+
+/// The system can run the extension without the app.
+final class TunnelHosting extends CoreHosting {
+  final TunnelHost host;
+
+  const TunnelHosting(this.host);
+
+  @override
+  bool get separateProcess => true;
+}
+
+abstract interface class CoreBackend {
   CoreApi get api;
 
-  Stream<String> get crashes => const Stream.empty();
+  CoreHosting get hosting;
 
-  /// The newest lifecycle revision issued so far.
-  int get lifecycleRevision;
-
-  /// The desktop session the Core runs in, null on Android or while none runs.
-  DesktopCoreSession? get session => null;
-
-  /// Whether config writes are bound to [session]: with none, there is no
-  /// Core to write to.
-  bool get bindsSessions => false;
-
-  /// Asked at each desktop launch: what, if anything, it needs the Helper for.
-  Object? Function() helperDemand = _none;
-
-  static Object? _none() => null;
-
-  Future<CoreLifecycleResult> start();
-
-  Future<CoreLifecycleResult> restart();
-
-  Future<CoreLifecycleResult> close();
+  Future<void> close();
 }

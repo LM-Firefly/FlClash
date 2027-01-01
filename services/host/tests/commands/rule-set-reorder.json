@@ -1,0 +1,35 @@
+{
+ "calls": [
+  {
+   "method": "rule_sets.reorder",
+   "params": {
+    "ids": [
+     62,
+     61
+    ]
+   }
+  }
+ ],
+ "after": {
+  "clash_providers": [
+   {
+    "id": 61,
+    "kind": "rule",
+    "label": "ads",
+    "url": "https://rules.example/ads.mrs",
+    "behavior": "domain",
+    "format": "mrs",
+    "order": 1
+   },
+   {
+    "id": 62,
+    "kind": "rule",
+    "label": "lan",
+    "url": "",
+    "behavior": "classical",
+    "format": "yaml",
+    "order": 0
+   }
+  ]
+ }
+}

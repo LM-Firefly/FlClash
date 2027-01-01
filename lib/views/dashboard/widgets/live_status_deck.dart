@@ -10,15 +10,10 @@ import 'package:prism_ui/prism_ui.dart';
 
 import 'live_status.dart';
 import 'live_status_card.dart';
+import 'live_status_flight.dart';
 import 'live_status_focus.dart';
+import 'live_status_route.dart';
 
-const _cardSize = Size(320, liveStatusCardHeight);
-const _growMargin = 24.0;
-const _anchorGap = 8.0;
-const _windowEdge = 16.0;
-// Room above the front card for the cards behind it to show.
-const _stackRise = 48.0;
-const _rightGutter = 24.0;
 const _dragExtent = 220.0;
 const _flipDistance = 60.0;
 const _flipVelocity = 700.0;
@@ -104,106 +99,7 @@ Matrix4 _transformOf(_Pose pose) => _isFlat(pose)
         ..rotateX(pose.tilt * math.pi / 180)
         ..rotateY(pose.turn * math.pi / 180));
 
-/// Where the front card rests and how far an opened list may grow it: about
-/// its center where a phone's alert sits, down from under the bar on a
-/// desktop.
-typedef DeckPlacement = ({Rect front, bool growDown, double maxHeight});
-
-DeckPlacement _placementOf(
-  BuildContext context,
-  Size size, {
-  required Rect anchor,
-}) {
-  final padding = MediaQuery.paddingOf(context);
-  final width = _cardSize.width;
-  final height = _cardSize.height;
-  if (ViewScope.isMobileOf(context)) {
-    final safe = padding.deflateRect(Offset.zero & size);
-    final left = math.min(
-      safe.center.dx - width / 2,
-      safe.right - width - _rightGutter,
-    );
-    return (
-      front: Rect.fromLTWH(
-        math.max(0, left),
-        safe.center.dy - height / 2,
-        width,
-        height,
-      ),
-      growDown: false,
-      maxHeight: (safe.height - _growMargin * 2).clamp(
-        height,
-        liveStatusMaxCardHeight,
-      ),
-    );
-  }
-  final bottom = size.height - padding.bottom - _windowEdge;
-  final top = math.min(
-    anchor.bottom + _anchorGap + _stackRise,
-    bottom - height,
-  );
-  return (
-    front: Rect.fromLTWH(
-      math.max(0, size.width - _windowEdge - _rightGutter - width),
-      math.max(0, top),
-      width,
-      height,
-    ),
-    growDown: true,
-    maxHeight: (bottom - math.max(0, top)).clamp(
-      height,
-      liveStatusMaxCardHeight,
-    ),
-  );
-}
-
-/// Opens the deck with an alert's scrim and motion, grown from its front card.
-class LiveStatusRoute extends PopupRoute<void>
-    with AlertMotionRouteMixin<void> {
-  LiveStatusRoute({
-    required this.anchor,
-    required this.watch,
-    required this.barrierColor,
-    required this.barrierLabel,
-  });
-
-  /// The bar button, in the navigator's coordinates.
-  final Rect anchor;
-
-  final WatchStatuses watch;
-
-  @override
-  final Color barrierColor;
-
-  @override
-  final String barrierLabel;
-
-  @override
-  bool get barrierDismissible => true;
-
-  @override
-  AlertScaleOrigin get scaleOrigin => (context, size) {
-    final center = _placementOf(context, size, anchor: anchor).front.center;
-    return Alignment(
-      center.dx / size.width * 2 - 1,
-      center.dy / size.height * 2 - 1,
-    );
-  };
-
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) {
-    return LayoutBuilder(
-      builder: (context, constraints) => LiveStatusDeck(
-        watch: watch,
-        placement: _placementOf(context, constraints.biggest, anchor: anchor),
-      ),
-    );
-  }
-}
+const _depth = 3;
 
 typedef _Placed = ({LiveStatus status, _Slot slot, bool leaving});
 
@@ -213,11 +109,11 @@ typedef _Placed = ({LiveStatus status, _Slot slot, bool leaving});
 class LiveStatusDeck extends ConsumerStatefulWidget {
   const LiveStatusDeck({
     super.key,
-    required this.watch,
+    required this.route,
     required this.placement,
   });
 
-  final WatchStatuses watch;
+  final LiveStatusRoute route;
 
   final DeckPlacement placement;
 
@@ -255,6 +151,10 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
     curve: _settleCurve,
   );
   late final ScrollController _listScroll;
+
+  /// How many cards stand in the stack. The ones behind come in a frame each,
+  /// so that no frame of an opening deck lays out more than one.
+  late final _built = ValueNotifier(widget.route.run.fades ? _depth : 1);
   final FocusNode _focus = FocusNode(skipTraversal: true);
   List<LiveStatus> _statuses = const [];
   int _count = 0;
@@ -265,11 +165,13 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
   double _dragOrigin = 0;
   double _dragDistance = 0;
   bool _dragging = false;
-  bool _closing = false;
+  bool _leaves = false;
   Duration? _lastWheel;
 
   Map<Object, _Slot>? _reflowFrom;
   List<({LiveStatus status, _Slot from})> _leaving = const [];
+
+  Animation<double> get _route => widget.route.animation!;
 
   bool get _cycles => _statuses.length > 1;
 
@@ -281,11 +183,21 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
   void initState() {
     super.initState();
     _listScroll = sheetScrollController(context);
+    _route.addStatusListener(_onRouteStatus);
+    WidgetsBinding.instance.addPostFrameCallback(_buildNext);
+  }
+
+  void _buildNext(Duration _) {
+    if (!mounted || _built.value == _depth) return;
+    _built.value++;
+    WidgetsBinding.instance.addPostFrameCallback(_buildNext);
   }
 
   @override
   void dispose() {
+    _route.removeStatusListener(_onRouteStatus);
     _focus.dispose();
+    _built.dispose();
     _position.dispose();
     _reflow.dispose();
     _asking.dispose();
@@ -301,11 +213,12 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
         !context.disableAnimations) {
       _startReflow(statuses);
     }
-    _statuses = statuses;
     if (statuses.isEmpty) {
-      _close();
+      _leave();
       return;
     }
+    _leaves = false;
+    _statuses = statuses;
     if (_askKey != null &&
         !statuses.any((it) => it.key == _askKey && it.confirms)) {
       _askKey = null;
@@ -379,19 +292,26 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
     ];
   }
 
-  void _close() {
-    if (_closing) return;
-    _closing = true;
+  // The cards stay as they last were while the deck goes.
+  void _leave() {
+    if (_leaves) return;
+    _leaves = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final route = ModalRoute.of(context);
-      if (route == null || !route.isActive) return;
-      if (route.isCurrent) {
-        Navigator.of(context).pop();
-      } else {
-        Navigator.of(context).removeRoute(route);
-      }
+      if (mounted) widget.route.close(leave: true);
     });
+  }
+
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.reverse) {
+      if (!_dragging) return;
+      _dragging = false;
+      _settle(_position.value.round());
+    } else if (status == AnimationStatus.forward) {
+      // A closing route has given up focus, and takes it again a frame later.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
   }
 
   void _onAskingStatus(AnimationStatus status) {
@@ -493,6 +413,7 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
+    if (!_dragging) return;
     _dragDistance += details.delta.dy;
     _position.value = _resist(_dragOrigin + _dragDistance / _dragExtent);
   }
@@ -541,6 +462,11 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
+    }
+    // The app's own Escape pops the root navigator, not the page's.
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (event is KeyDownEvent) unawaited(Navigator.of(context).maybePop());
+      return KeyEventResult.handled;
     }
     final direction = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowDown => TraversalDirection.down,
@@ -591,11 +517,14 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
 
   @override
   Widget build(BuildContext context) {
-    final statuses = widget.watch(ref);
-    _follow(statuses);
+    _follow(widget.route.watch(ref));
+    final statuses = _statuses;
     final colorScheme = context.colorScheme;
     final appLocalizations = context.appLocalizations;
     final fill = SurfaceLevel.floatingOf(colorScheme).colorOf(colorScheme);
+    final neutral = SurfaceLevel.floatingOf(
+      colorScheme,
+    ).next.colorOf(colorScheme);
     final held = _held;
     final asking = _asking.status.isForwardOrCompleted;
     final listOpen = _opening.status.isForwardOrCompleted;
@@ -660,7 +589,13 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
                 ? null
                 : () => _onDragEnd(DragEndDetails()),
             child: AnimatedBuilder(
-              animation: Listenable.merge([_position, _reflow, _opening]),
+              animation: Listenable.merge([
+                _position,
+                _reflow,
+                _opening,
+                _route,
+                _built,
+              ]),
               builder: (context, _) {
                 final placed = _layout()
                   ..sort((a, b) => b.slot.depth.compareTo(a.slot.depth));
@@ -669,10 +604,12 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
                   clipBehavior: Clip.none,
                   children: [
                     for (final (:status, :slot, :leaving) in placed)
-                      if (slot.depth > -1 && slot.depth < 3)
+                      if (slot.depth > -1 && slot.depth < _built.value)
                         _placeCard(
                           card: cards[status.key]!,
                           status: status,
+                          neutral: neutral,
+                          depth: slot.depth,
                           pose: away == 0 || status.key == _openKey
                               ? slot.pose
                               : _lerpPose(
@@ -696,71 +633,129 @@ class _LiveStatusDeckState extends ConsumerState<LiveStatusDeck>
     );
   }
 
+  LiveStatusFlight? _flightOf(LiveStatus status, double depth, Color neutral) {
+    final route = widget.route;
+    final run = route.run;
+    final look = route.look;
+    if (look == null || run.fades || !run.flies || depth >= 0.5) return null;
+    final landing = status.landingOf(context, neutral);
+    return (
+      rise: run.rise,
+      button: route.button.shift(-widget.placement.front.topLeft),
+      centered: !widget.placement.growDown,
+      look: look,
+      landing: landing,
+      bottomHeight: LiveStatusDeckCard.bottomOf(
+        context,
+        tall: landing.tall,
+        expansion: status.key == _openKey ? _expansion.value : 0,
+      ),
+      behind: (depth * 2).clamp(0, 1),
+      joins: status.key != _openKey && landing.joins(look, status.key),
+    );
+  }
+
+  /// A card behind the front one stays under it on the way, and comes out of
+  /// it once it is lifted.
+  (_Pose, Matrix4) _entryOf(_Pose pose, double depth) {
+    final run = widget.route.run;
+    if (run.fades) {
+      final arrives =
+          widget.route.source == null && _route.status.isForwardOrCompleted;
+      final scale = arrives ? 1.2 - 0.2 * run.rise : 1.0;
+      return (
+        _lerpPose(_faded(pose), pose, run.rise.clamp(0, 1)),
+        Matrix4.diagonal3Values(scale, scale, 1),
+      );
+    }
+    final gone = run.gone;
+    if (gone > 0) {
+      pose = depth < 0.5
+          ? _lerpPose(pose, _poses.first, gone)
+          : _lerpPose(pose, _faded(pose), gone.clamp(0, 1));
+    }
+    if (depth <= 0) return (pose, Matrix4.identity());
+    final behind = depth.clamp(0.0, 1.0);
+    final lift = run.liftAt(depth);
+    final lifted = _lerpPose(_poses[1], pose, 1 - behind * (1 - lift));
+    final shown = 1 - behind * (1 - math.min(lift * 4, run.uncovered));
+    pose = _lerpPose(_faded(lifted), lifted, shown);
+    if (!run.flies || depth < 0.5) return (pose, Matrix4.identity());
+    final front = widget.placement.front;
+    final way = widget.route.button.center - front.center;
+    final width = widget.route.button.width;
+    final scale = (width + (front.width - width) * run.rise) / front.width;
+    final left = way * (1 - run.rise);
+    return (
+      pose,
+      Matrix4.translationValues(left.dx, left.dy, 0)
+        ..multiply(Matrix4.diagonal3Values(scale, scale, 1)),
+    );
+  }
+
   Widget _placeCard({
     required Widget card,
     required LiveStatus status,
     required _Pose pose,
+    required double depth,
     required bool front,
     required Color fill,
+    required Color neutral,
     required List<BoxShadow> shadows,
   }) {
-    final placed = IgnorePointer(
-      ignoring: !front,
-      child: Opacity(
-        opacity: pose.opacity.clamp(0, 1),
-        child: Transform(
-          alignment: Alignment.center,
-          transform: _transformOf(pose),
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
+    final (entered, way) = _entryOf(pose, depth);
+    final flight = _flightOf(status, depth, neutral);
+    final moves =
+        widget.route.run.moves ||
+        _dragging ||
+        _position.isAnimating ||
+        _reflow.isAnimating ||
+        _opening.isAnimating;
+    final placed = LiveStatusLeaningRaster(
+      leaning: moves && depth >= 0.5,
+      content: (status, fill),
+      opacity: entered.opacity.clamp(0, 1),
+      child: ClipPath(
+        clipper: LiveStatusCardShape(flight),
+        clipBehavior: Clip.none,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.all(liveStatusShadowRoom),
+            child: LiveStatusFlightBox(
+              flight: flight,
               color: fill,
-              shape: AppShape.all(AppCorner.alert),
               shadows: shadows,
-            ),
-            child: LiveStatusLeaningRaster(
-              leaning: !_isFlat(pose),
-              content: status,
-              child: card,
+              child: Opacity(
+                opacity: flight?.shown ?? 1,
+                child: LiveStatusArrival(
+                  awaited: flight?.joins ?? false,
+                  // A question or a list takes touches as soon as it opens.
+                  leaning:
+                      (!_isFlat(entered) || widget.route.run.flies) &&
+                      !(front && _held && _route.status.isForwardOrCompleted),
+                  child: card,
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
-    return Positioned.fill(
+    return IgnorePointer(
       key: card.key,
-      child: CustomSingleChildLayout(
-        delegate: _CardSlot(widget.placement),
-        child: CardPlace(front: front, child: placed),
+      ignoring: !front || flight?.shown == 0,
+      child: Flow.unwrapped(
+        clipBehavior: Clip.none,
+        delegate: LiveStatusCardFlow(
+          widget.placement,
+          way..multiply(_transformOf(entered)),
+          flight,
+        ),
+        children: [CardPlace(front: front, child: placed)],
       ),
     );
   }
-}
-
-/// Lays a card out at its resting place; an opened one grows as tall as the
-/// placement allows, about its center or down from its top.
-class _CardSlot extends SingleChildLayoutDelegate {
-  const _CardSlot(this.placement);
-
-  final DeckPlacement placement;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.tightFor(
-        width: placement.front.width,
-      ).copyWith(maxHeight: placement.maxHeight);
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final front = placement.front;
-    return Offset(
-      front.left,
-      placement.growDown ? front.top : front.center.dy - childSize.height / 2,
-    );
-  }
-
-  @override
-  bool shouldRelayout(_CardSlot oldDelegate) =>
-      oldDelegate.placement != placement;
 }
 
 List<BoxShadow> _frontShadows(ColorScheme colorScheme) => [

@@ -55,18 +55,4 @@ void main() {
       expect(result.unit, 'B');
     });
   });
-
-  group('num.shortTraffic', () {
-    test('no decimal places', () {
-      final result = 1536.shortTraffic;
-      expect(result.value, '2');
-      expect(result.unit, ' KB');
-    });
-
-    test('bytes', () {
-      final result = 500.shortTraffic;
-      expect(result.value, '500');
-      expect(result.unit, ' B');
-    });
-  });
 }

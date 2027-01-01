@@ -68,6 +68,7 @@ class TrackerRailRow extends StatelessWidget {
         },
         above: !first,
         below: !last,
+        gapBelow: last ? 0 : listSegmentGapOf(context),
         textDirection: Directionality.of(context),
       ),
       child: DecorationListItem(
@@ -124,6 +125,7 @@ class _RailPainter extends CustomPainter {
   final Color? fill;
   final bool above;
   final bool below;
+  final double gapBelow;
   final TextDirection textDirection;
 
   const _RailPainter({
@@ -134,13 +136,14 @@ class _RailPainter extends CustomPainter {
     required this.fill,
     required this.above,
     required this.below,
+    required this.gapBelow,
     required this.textDirection,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final dx = textDirection == TextDirection.rtl ? size.width - x : x;
-    final dy = (size.height - subtitleLine) / 2;
+    final dy = (size.height - gapBelow - subtitleLine) / 2;
     final center = Offset(dx, dy);
     final fill = this.fill;
     if (fill != null) {
@@ -184,6 +187,7 @@ class _RailPainter extends CustomPainter {
       fill != oldDelegate.fill ||
       above != oldDelegate.above ||
       below != oldDelegate.below ||
+      gapBelow != oldDelegate.gapBelow ||
       textDirection != oldDelegate.textDirection;
 }
 

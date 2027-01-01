@@ -1,31 +1,18 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/app.dart';
-import 'package:fl_clash/plugins/service.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
-import 'package:native/native.dart' as native;
 import 'package:path/path.dart';
+import 'package:system/system.dart' show device;
 
-/// The lifecycle of the Core and its [api], with the few operations that
+/// The [api] of the Core, with the few operations that
 /// compose several calls or turn app models into API arguments.
-extension type CoreController._(CoreBackend _backend) implements CoreBackend {
-  static CoreController? _instance;
-
-  factory CoreController() {
-    return _instance ??= CoreController._(
-      system.isAndroid ? coreLib! : coreService!,
-    );
-  }
-
-  @visibleForTesting
-  CoreController.scoped(this._backend);
+extension type CoreController(CoreBackend _backend) implements CoreBackend {
+  /// Whether what only reads files and answers does so while nothing runs.
+  bool get toolsNeedNoRun => hosting is TunnelHosting;
 
   static Future<void> ensureHomeDir() async {
     final homePath = await appPath.homeDirPath;
@@ -50,8 +37,8 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
         final asset = 'assets/data/$geoFileName';
         // rootBundle inflates the asset on the platform thread, which Android
         // shares with the UI: the files stall frames for over 100 ms.
-        if (app case final app?) {
-          await app.extractAsset(asset, geoFile.path);
+        if (device case final device?) {
+          await device.extractAsset(asset, geoFile.path);
           continue;
         }
         final data = await rootBundle.load(asset);
@@ -67,69 +54,10 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
     }
   }
 
-  Service? get androidService => switch (_backend) {
-    final CoreLib lib => lib.androidService,
-    _ => null,
-  };
-
-  Future<void> init(int version) async {
+  /// What the Core expects to find when it is set up.
+  static Future<void> prepareHome() async {
     await ensureHomeDir();
     await initGeo();
-    await api.init(home: await appPath.homeDirPath, sdkInt: version);
-  }
-
-  /// An age-encrypted config is rewritten in place into its plaintext, and a
-  /// share-link list into a config of its proxies.
-  Future<String?> validateProfile(
-    String path, [
-    String ageSecretKey = '',
-    Future<String> Function(String path, String key)? decrypt,
-    Future<List<JsonMap>> Function(String path)? decodeSubscription,
-  ]) async {
-    final file = File(path);
-    if (await file.isAgeEncrypted) {
-      if (ageSecretKey.isEmpty) {
-        throw const AgeSecretKeyRequiredException();
-      }
-      final plain = await (decrypt ?? _decryptProfileFile)(path, ageSecretKey);
-      await file.safeWriteAsString(plain);
-    }
-    final issue = await validateConfig(path);
-    if (issue == null) {
-      return null;
-    }
-    final List<JsonMap> proxies;
-    try {
-      proxies = await (decodeSubscription ?? _decodeSubscriptionFile)(path);
-    } on Exception {
-      return issue;
-    }
-    if (proxies.isEmpty) {
-      return issue;
-    }
-    await file.safeWriteAsString(await encodeYamlTask({'proxies': proxies}));
-    return validateConfig(path);
-  }
-
-  /// Only whether the Core reads it as a config: scripts and overrides run on
-  /// a saved profile before it applies, so whether it applies is the apply's.
-  Future<String?> validateConfig(String path) async {
-    try {
-      final issues = await api.validateConfig(path);
-      if (issues.isEmpty) {
-        return null;
-      }
-      return [
-        for (final issue in issues)
-          if (issue.line == null)
-            issue.message
-          else
-            'line ${issue.line}: ${issue.message}',
-      ].join('\n');
-    } on CoreMethodException catch (error) {
-      if (error.kind != 'rejected') rethrow;
-      return error.message;
-    }
   }
 
   Future<Map<int, String>> validateProxies(List<Map<String, dynamic>> proxies) {
@@ -161,83 +89,4 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
     }
     return api.decodeLinks(lines);
   }
-
-  Future<String?> validateConfigWithData(List<int> data) async {
-    final path = await appPath.coreTempFilePath;
-    final file = File(path);
-    try {
-      await file.safeWriteAsBytes(data);
-      return await validateConfig(path);
-    } finally {
-      await file.safeDelete();
-    }
-  }
-
-  Future<List<ConfigWarning>> getConfigWarnings() async {
-    final warnings = await api.lastWarnings();
-    return warnings.map(warningOf).toList();
-  }
-
-  /// Throws what the apply threw. A preload that failed beside an apply that
-  /// took is returned with its result, so the caller settles the apply first.
-  Future<({ConfigApplyResult result, (Object, StackTrace)? preloadFailure})>
-  setupConfig({
-    required ApplyProfile profile,
-    required Map<String, String> selection,
-    required CoreOptions options,
-    required HostSettings host,
-    required TailscaleInbound tailscaleInbound,
-    Future<void> Function()? preloadInvoke,
-    int? generation,
-  }) async {
-    final apply = api.applyConfig(
-      profile: profile,
-      selection: selection,
-      options: coreOptionsArgOf(options),
-      host: host,
-      tailscaleInbound: tailscaleInbound.toJson(),
-      generation: generation,
-    );
-    try {
-      final (result, _) = await (
-        apply,
-        preloadInvoke?.call() ?? Future<void>.value(),
-      ).wait;
-      return (result: result, preloadFailure: null);
-    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (error) {
-      final (applyError, preloadError) = error.errors;
-      if (applyError == null) {
-        final (result, _) = error.values as (ConfigApplyResult?, void);
-        return (
-          result: result!,
-          preloadFailure: (preloadError!.error, preloadError.stackTrace),
-        );
-      }
-      if (preloadError != null) {
-        commonPrint.log(
-          'preload failed alongside config apply: ${compactError(preloadError.error)}',
-          logLevel: coreFailureLogLevel(preloadError.error),
-        );
-      }
-      Error.throwWithStackTrace(applyError.error, applyError.stackTrace);
-    }
-  }
-
-  Future<int> updateConfig(ConfigPatch patch, {int? generation}) =>
-      api.patchConfig(patch, generation: generation);
-
-  /// The host composes the profile itself; see [CoreApi.composeProfile].
-  Future<ComposedProfile> composeProfile(Recipe recipe) =>
-      api.composeProfile(recipe);
-}
-
-final coreController = CoreController();
-
-Future<String> _decryptProfileFile(String path, String key) =>
-    native.decryptProfile(path: path, secretKey: key);
-
-Future<List<JsonMap>> _decodeSubscriptionFile(String path) async {
-  final proxies =
-      jsonDecode(await native.decodeSubscription(path: path)) as List;
-  return [for (final proxy in proxies) proxy as JsonMap];
 }

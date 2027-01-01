@@ -1,0 +1,57 @@
+[
+ {
+  "name": "only what the type reads is taken",
+  "row": {"name": "Pick", "type": "select", "proxies": ["DIRECT", "REJECT"], "use": [], "definition": {
+   "url": "https://a.test", "interval": 300, "timeout": 5000, "max-failed-times": 3, "lazy": false, "disable-udp": true,
+   "expected-status": "204", "hidden": false, "icon": "", "tolerance": 50, "strategy": "round-robin", "hash-key": "k",
+   "default-selected": "REJECT", "policy-priority": "a:1", "include-all-proxies": false
+  }},
+  "made": {
+   "name": "Pick", "type": "select", "proxies": ["DIRECT", "REJECT"], "url": "https://a.test", "interval": 300,
+   "timeout": 5000, "max-failed-times": 3, "lazy": false, "disable-udp": true, "expected-status": "204", "hidden": false,
+   "default-selected": "REJECT"
+  }
+ },
+ {
+  "name": "filters and every member",
+  "row": {"name": "Fast", "type": "url-test", "proxies": null, "use": null, "definition": {
+   "filter": "HK", "exclude-filter": "", "exclude-type": "direct", "empty-fallback": "REJECT", "tolerance": 50,
+   "include-all-proxies": true, "include-all-providers": true, "icon": "https://a.test/i.png"
+  }},
+  "made": {
+   "name": "Fast", "type": "url-test", "filter": "HK", "exclude-type": "direct", "empty-fallback": "REJECT",
+   "tolerance": 50, "include-all-proxies": true, "include-all-providers": true, "icon": "https://a.test/i.png"
+  }
+ },
+ {
+  "name": "a smart group keeps its priorities",
+  "row": {"name": "Smart", "type": "smart", "proxies": ["DIRECT"], "use": null, "definition": {
+   "policy-priority": "a:1", "tolerance": 20, "default-selected": "DIRECT"
+  }},
+  "made": {"name": "Smart", "type": "smart", "proxies": ["DIRECT"], "policy-priority": "a:1", "tolerance": 20}
+ },
+ {
+  "name": "a hash key goes with hashing",
+  "row": {"name": "Hash", "type": "load-balance", "proxies": ["DIRECT"], "use": null, "definition": {
+   "strategy": "consistent-hashing", "hash-key": "k", "tolerance": 20
+  }},
+  "made": {"name": "Hash", "type": "load-balance", "proxies": ["DIRECT"], "strategy": "consistent-hashing", "hash-key": "k"}
+ },
+ {
+  "name": "but not with round robin",
+  "row": {"name": "Turns", "type": "load-balance", "proxies": ["DIRECT"], "use": null, "definition": {
+   "strategy": "round-robin", "hash-key": "k"
+  }},
+  "made": {"name": "Turns", "type": "load-balance", "proxies": ["DIRECT"], "strategy": "round-robin"}
+ },
+ {
+  "name": "a provider keeps a place among the members only",
+  "row": {"name": "Order", "type": "fallback", "proxies": ["DIRECT", "REJECT"], "use": ["one", "two", "three"], "definition": {
+   "use-position": {"one": -1, "two": 1, "three": 2, "gone": 0}
+  }},
+  "made": {
+   "name": "Order", "type": "fallback", "proxies": ["DIRECT", "REJECT"], "use": ["one", "two", "three"],
+   "use-position": {"one": 0, "two": 1}
+  }
+ }
+]

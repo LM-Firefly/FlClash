@@ -2,22 +2,33 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:bridge/window.dart';
+import 'package:collection/collection.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:native/window.dart';
 
 import 'app_ports.dart';
 import 'constant.dart';
 import 'print.dart';
-import 'protocol.dart';
 import 'system.dart';
+
+const _minimumSize = Size(380, 400);
+
+/// Windows counts the resize border to a window, past every edge one sees but
+/// the top, so one that fills the work area measures that much more.
+const _unseenEdge = 8.0;
 
 class Window implements WindowPort {
   static const _tintOpacity = 0.5;
   static Window? _instance;
   bool _supportsPosition = false;
+
+  Size? _cutSize;
+
+  /// Until the window shows: on Windows it cannot be maximized without that.
+  bool _opensMaximized = false;
   WindowEffect? _blurEffect;
   late final WindowVisibilityController _visibility =
       WindowVisibilityController(
@@ -31,6 +42,7 @@ class Window implements WindowPort {
       );
 
   final _shown = ValueNotifier(false);
+  _EarlyWindowListener? _early;
 
   Window._internal();
 
@@ -40,82 +52,85 @@ class Window implements WindowPort {
   }
 
   Future<void> init(int version, WindowProps props) async {
-    if (!developerBuild) {
-      if (system.isWindows) {
-        unawaited(protocol.registerWindows(protocolSchemes));
-      }
-      if (system.isLinux) {
-        unawaited(protocol.registerLinux(protocolSchemes));
-      }
-    }
     await desktopWindow.ensureInitialized();
-    _supportsPosition = !system.isMacOS;
-    if (system.isLinux) {
-      _supportsPosition = await desktopWindow.isPositionSupported();
-    }
+    final isPlaced = _early == null && isBlank;
+    _endEarly();
+    _supportsPosition = await desktopWindow.isPositionSupported();
     if (!system.isMacOS || version > 10) {
       await desktopWindow.setTitleBarStyle(TitleBarStyle.hidden);
     }
-    await desktopWindow.setSize(props.savedSize ?? await _defaultSize());
-    await desktopWindow.setMinimumSize(const Size(380, 400));
-    await _windowPosition(props);
-    await desktopWindow.setPreventClose(true);
+    _opensMaximized = props.maximized;
+    await _place(props, isOpen: isPlaced);
+    await desktopWindow.setMinimumSize(_minimumSize);
   }
 
-  Future<Size> _defaultSize() async {
-    try {
-      final display = await desktopWindow.getPrimaryDisplay();
-      return display == null
-          ? defaultWindowSize
-          : fittedWindowSize(display.workArea.size);
-    } catch (_) {
-      return defaultWindowSize;
-    }
-  }
-
-  Future<void> _windowPosition(WindowProps props) async {
-    if (!_supportsPosition) {
+  /// One already open by the same [props] moves only if it cannot stay so.
+  Future<void> _place(WindowProps props, {bool isOpen = false}) async {
+    final landed = landedWindow(
+      props,
+      displays: await desktopWindow.getDisplays(),
+      cursor: _supportsPosition
+          ? await desktopWindow.getCursorPosition()
+          : null,
+      currentScale: system.isWindows ? _windowScale : null,
+    );
+    _cutSize = landed.isCut ? landed.size : null;
+    if (isOpen && !landed.isCut && !landed.isLost) {
       return;
     }
-    final position = props.left == null || props.top == null
-        ? null
-        : restoredWindowPosition(
-            props,
-            displays: await desktopWindow.getDisplays(),
-            currentScale: system.isWindows ? _windowScale : null,
-          );
-    if (position == null) {
-      await _center();
-    } else {
-      await desktopWindow.setPosition(position);
+    if (isOpen && await desktopWindow.isMaximized()) {
+      await desktopWindow.unmaximize();
     }
-  }
-
-  Future<void> _center() async {
-    final size = (await desktopWindow.getBounds()).size;
-    await desktopWindow.setPosition(
-      await calcWindowPosition(
-        size,
-        Alignment.center,
-        currentScale: system.isWindows ? _windowScale : null,
-      ),
+    await desktopWindow.setBounds(
+      position: _supportsPosition ? landed.position : null,
+      size: landed.size,
     );
   }
+
+  @override
+  Future<void> yieldForeground() => desktopWindow.yieldForeground();
 
   double get _windowScale =>
       PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1;
 
   @override
   Future<WindowProps?> captureNormalGeometry(WindowProps current) async {
-    final states = await Future.wait<bool>([
+    final [
+      isVisible,
+      isMaximized,
+      isFullScreen,
+      isMinimized,
+    ] = await Future.wait<bool>([
+      desktopWindow.isVisible(),
       desktopWindow.isMaximized(),
       desktopWindow.isFullScreen(),
       desktopWindow.isMinimized(),
     ]);
-    if (states.any((state) => state)) {
+    // Linux may not tell of a hidden window that it is maximized.
+    if (!isVisible || isFullScreen || isMinimized) {
       return null;
     }
 
+    if (isMaximized) {
+      return current.copyWith(maximized: true);
+    }
+
+    final measured = await _measure(current);
+    if (measured == null) {
+      return null;
+    }
+    final isCut = _isCut(measured.size);
+    if (!isCut) {
+      _cutSize = null;
+    }
+    return measured.copyWith(
+      width: isCut ? current.width : measured.width,
+      height: isCut ? current.height : measured.height,
+      maximized: false,
+    );
+  }
+
+  Future<WindowProps?> _measure(WindowProps current) async {
     final bounds = await desktopWindow.getBounds();
     if (!bounds.width.isFinite ||
         !bounds.height.isFinite ||
@@ -135,6 +150,14 @@ class Window implements WindowPort {
           : current.scale,
     );
   }
+
+  /// Within the pixel that rounding between two scales may take.
+  bool _isCut(Size size) => switch (_cutSize) {
+    final cut? =>
+      (size.width - cut.width).abs() <= 1 &&
+          (size.height - cut.height).abs() <= 1,
+    null => false,
+  };
 
   /// A probe that finds no effect is not cached, so a failure at startup
   /// does not pin the toggle to off for the rest of the session.
@@ -178,10 +201,17 @@ class Window implements WindowPort {
     return effect == WindowEffect.none ? null : _tintOpacity;
   }
 
-  /// Every desktop runner leaves the window hidden until [init] reveals it, so
-  /// a failure before that point would leave the error screen with no window.
-  Future<void> showInitFailure({required AsyncCallback onExit}) async {
-    desktopWindow.addListener(_InitFailureWindowListener(onExit));
+  void _endEarly() {
+    if (_early case final early?) {
+      desktopWindow.removeListener(early);
+      _early = null;
+    }
+  }
+
+  /// Nothing of the app shows until [show], except by this.
+  Future<void> showBeforeInit({required AsyncCallback onExit}) async {
+    _endEarly();
+    desktopWindow.addListener(_early = _EarlyWindowListener(onExit));
     try {
       await desktopWindow.ensureInitialized();
       await desktopWindow.setPreventClose(true);
@@ -189,19 +219,28 @@ class Window implements WindowPort {
       if (await desktopWindow.isVisible()) {
         return;
       }
-      await desktopWindow.setSize(const Size(680, 580));
-      await _center();
+      if (isBlank) {
+        _supportsPosition = await desktopWindow.isPositionSupported();
+        final placed = await _measure(const WindowProps());
+        if (placed != null && !await desktopWindow.isMaximized()) {
+          await _place(placed, isOpen: true);
+        }
+      } else {
+        await _place(const WindowProps(width: 680, height: 580));
+      }
       await desktopWindow.show();
       await desktopWindow.focus();
     } catch (e) {
       commonPrint.log(
-        'show init failure window failed ${e.toString()}',
+        'Failed to show the window early: $e',
         logLevel: LogLevel.warning,
       );
     }
   }
 
-  /// Whether [show] or [hide] ran last; the window starts hidden.
+  bool get isBlank => desktopWindow.isBlank;
+
+  /// Whether [show] or [hide] ran last. A blank window does not count.
   ValueListenable<bool> get shown => _shown;
 
   @override
@@ -214,6 +253,10 @@ class Window implements WindowPort {
   Future<void> toggle() => _visibility.toggle();
 
   Future<void> _showWindow() async {
+    if (_opensMaximized) {
+      _opensMaximized = false;
+      await desktopWindow.maximize();
+    }
     await _turn(true, desktopWindow.show);
     await desktopWindow.focus();
   }
@@ -248,35 +291,80 @@ class Window implements WindowPort {
   }
 }
 
+/// The position is in the units of [displays], the size in logical pixels. No
+/// [cursor] means the compositor picks the display, so the largest one counts.
 @visibleForTesting
-Future<Offset> calcWindowPosition(
-  Size windowSize,
-  Alignment alignment, {
+({Offset position, Size size, bool isCut, bool isLost}) landedWindow(
+  WindowProps props, {
+  required List<DesktopDisplay> displays,
+  required Offset? cursor,
   double? currentScale,
-}) async {
-  final displays = await desktopWindow.getDisplays();
-  final cursor = await desktopWindow.getCursorPosition();
-  final currentDisplay =
+}) {
+  final kept = cursor == null
+      ? null
+      : restoredWindowPosition(
+          props,
+          displays: displays,
+          currentScale: currentScale,
+        );
+  final isLost =
+      cursor != null && kept == null && props.left != null && props.top != null;
+  double areaOf(DesktopDisplay display) =>
+      display.workArea.width * display.workArea.height;
+  final display = switch (cursor) {
+    null => displays.sortedBy<num>(areaOf).lastOrNull,
+    _ when kept != null =>
       displays
-          .where((display) => display.bounds.contains(cursor))
-          .firstOrNull ??
-      await desktopWindow.getPrimaryDisplay();
-  if (currentDisplay == null) {
-    return Offset.zero;
+          .sortedBy<num>(
+            (display) => _seenWidth(_titleBar(props, currentScale), display),
+          )
+          .last,
+    final cursor =>
+      displays.firstWhereOrNull((display) => display.bounds.contains(cursor)) ??
+          displays.firstWhereOrNull((display) => display.isPrimary) ??
+          displays.firstOrNull,
+  };
+  if (display == null) {
+    return (
+      position: Offset.zero,
+      size: props.size,
+      isCut: false,
+      isLost: isLost,
+    );
   }
 
-  final landedSize = currentScale == null
-      ? windowSize
-      : windowSize * (currentDisplay.scaleFactor / currentScale);
-  final visibleSize = currentDisplay.workArea.size;
-  final visibleStart = currentDisplay.workArea.topLeft;
-  final slack = Offset(
-    visibleSize.width - landedSize.width,
-    visibleSize.height - landedSize.height,
+  final area = display.workArea;
+  final by = currentScale == null ? 1.0 : display.scaleFactor / currentScale;
+  final edge = currentScale == null ? 0.0 : _unseenEdge * by;
+  final room = Rect.fromLTRB(
+    area.left - edge,
+    area.top,
+    area.right + edge,
+    area.bottom + edge,
   );
-  return Offset(
-    visibleStart.dx + slack.dx / 2 + alignment.x * slack.dx / 2,
-    visibleStart.dy + slack.dy / 2 + alignment.y * slack.dy / 2,
+  final saved = props.savedSize;
+  final size = saved == null
+      ? fittedWindowSize(area.size / by)
+      : Size(
+          math.min(saved.width, math.max(room.width / by, _minimumSize.width)),
+          math.min(
+            saved.height,
+            math.max(room.height / by, _minimumSize.height),
+          ),
+        );
+  final isNarrower = saved != null && size.width < saved.width;
+  final isShorter = saved != null && size.height < saved.height;
+  final middle = area.center - (size * by).center(Offset.zero);
+  return (
+    position: Offset(
+      kept == null ? middle.dx : (isNarrower ? room.left : kept.dx),
+      kept == null
+          ? math.max(area.top, middle.dy)
+          : (isShorter ? area.top : kept.dy),
+    ),
+    size: size,
+    isCut: isNarrower || isShorter,
+    isLost: isLost,
   );
 }
 
@@ -287,36 +375,43 @@ Size fittedWindowSize(Size visible) => Size(
   math.min(defaultWindowSize.height, visible.height * 0.9),
 );
 
+Rect _titleBar(WindowProps props, double? currentScale) {
+  final scale = currentScale == null
+      ? 1.0
+      : (props.scale ?? currentScale) / currentScale;
+  return Offset(props.left!, props.top!) * scale &
+      Size(props.size.width, kHeaderHeight) * scale;
+}
+
+double _seenWidth(Rect titleBar, DesktopDisplay display) {
+  final area = display.workArea;
+  return titleBar.top < area.top || titleBar.bottom > area.bottom
+      ? 0
+      : math.max(
+          0,
+          math.min(titleBar.right, area.right) -
+              math.max(titleBar.left, area.left),
+        );
+}
+
 @visibleForTesting
 Offset? restoredWindowPosition(
   WindowProps props, {
   required List<DesktopDisplay> displays,
   double? currentScale,
 }) {
-  final scale = currentScale == null
-      ? 1.0
-      : (props.scale ?? currentScale) / currentScale;
-  final topLeft = Offset(props.left!, props.top!) * scale;
-  final size = props.size * scale;
-  final titleBar = topLeft & Size(size.width, kHeaderHeight * scale);
-  var visibleWidth = 0.0;
-  for (final display in displays) {
-    final area = display.workArea;
-    if (titleBar.top < area.top || titleBar.bottom > area.bottom) {
-      continue;
-    }
-    visibleWidth += math.max(
-      0,
-      math.min(titleBar.right, area.right) - math.max(titleBar.left, area.left),
-    );
+  if (props.left == null || props.top == null) {
+    return null;
   }
-  return visibleWidth >= titleBar.width / 2 ? topLeft : null;
+  final titleBar = _titleBar(props, currentScale);
+  final seen = displays.map((display) => _seenWidth(titleBar, display)).sum;
+  return seen >= titleBar.width / 2 ? titleBar.topLeft : null;
 }
 
-class _InitFailureWindowListener with WindowListener {
+class _EarlyWindowListener with WindowListener {
   final AsyncCallback onExit;
 
-  _InitFailureWindowListener(this.onExit);
+  _EarlyWindowListener(this.onExit);
 
   @override
   void onWindowClose() => unawaited(onExit());

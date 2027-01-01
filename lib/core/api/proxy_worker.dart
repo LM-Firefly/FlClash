@@ -4,10 +4,11 @@ import 'dart:isolate';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:freezed_annotation/freezed_annotation.dart'
+    show EqualUnmodifiableListView;
 
 import 'core_api.dart';
 import 'dto.dart';
-import 'mapping.dart';
 import 'proxy_book.dart';
 
 /// Persistent worker isolate that owns [ProxyBook] and builds sorted display
@@ -203,13 +204,7 @@ class ProxyWorker {
       if (updatedByName[name] case final updated?) {
         group = updated;
       } else if (metaByName[name] case final patch?) {
-        group = _published[name]!.copyWith(
-          type: patch.type,
-          now: patch.now,
-          hidden: patch.hidden,
-          testUrl: patch.testUrl,
-          icon: patch.icon,
-        );
+        group = _withMeta(_published[name]!, patch);
       } else {
         group = _published[name]!;
       }
@@ -231,20 +226,13 @@ typedef _BuildRequest = ({
   String defaultTestUrl,
 });
 
-typedef _GroupMetaPatch = ({
-  String name,
-  GroupType type,
-  String? now,
-  bool? hidden,
-  String? testUrl,
-  String icon,
-});
-
 typedef _BuildResponse = ({
   int id,
   List<String>? order,
   List<Group> updated,
-  List<_GroupMetaPatch> metaPatches,
+
+  /// Groups without their members, which stayed as they were.
+  List<Group> metaPatches,
 });
 
 typedef _BuildError = ({int id, Object error, StackTrace stackTrace});
@@ -379,7 +367,7 @@ final class _ProxyWorkerState {
         id: request.id,
         order: null,
         updated: const <Group>[],
-        metaPatches: const <_GroupMetaPatch>[],
+        metaPatches: const <Group>[],
       );
     }
 
@@ -396,7 +384,7 @@ final class _ProxyWorkerState {
 
     final sortedByName = _sortGroups(request, orderedNames, rebuiltMembers);
     final updated = <Group>[];
-    final metaPatches = <_GroupMetaPatch>[];
+    final metaPatches = <Group>[];
     final nextSent = <String, Group>{};
 
     for (final name in orderedNames) {
@@ -414,7 +402,7 @@ final class _ProxyWorkerState {
         if (rebuiltMeta.contains(name)) {
           final metaSource = candidate ?? unsorted;
           nextSent[name] = _withMeta(sent, metaSource);
-          metaPatches.add(_metaPatchOf(metaSource));
+          metaPatches.add(metaSource.copyWith(all: const []));
         } else {
           nextSent[name] = sent;
         }
@@ -455,6 +443,8 @@ final class _ProxyWorkerState {
           name: node.name,
           type: node.type,
           providerName: node.provider,
+          dialerProxy: node.dialerProxy,
+          unavailable: node.unavailable,
         );
       }
       return switch (_book.groupOf(name)) {
@@ -475,7 +465,13 @@ final class _ProxyWorkerState {
         continue;
       }
       if (!_unsorted.containsKey(name) || _dirtyMembers.contains(name)) {
-        final built = groupOf(info, memberOf);
+        final built = groupOf(
+          info,
+          EqualUnmodifiableListView([
+            for (final member in info.all ?? const <String>[])
+              ?memberOf(member),
+          ]),
+        );
         if (built == null) {
           _dropUnsorted(name);
           continue;
@@ -487,20 +483,12 @@ final class _ProxyWorkerState {
         continue;
       }
       if (_dirtyMeta.contains(name)) {
-        final GroupType type;
-        try {
-          type = GroupType.parse(info.type);
-        } on UnimplementedError {
+        final meta = groupOf(info, _unsorted[name]!.all);
+        if (meta == null) {
           _dropUnsorted(name);
           continue;
         }
-        _unsorted[name] = _unsorted[name]!.copyWith(
-          type: type,
-          now: info.now,
-          hidden: info.hidden,
-          testUrl: info.testUrl.isEmpty ? null : info.testUrl,
-          icon: info.icon,
-        );
+        _unsorted[name] = meta;
         _builtInfos[name] = info;
         rebuiltMeta.add(name);
       }
@@ -578,15 +566,6 @@ Group _withMeta(Group base, Group source) => base.copyWith(
   hidden: source.hidden,
   testUrl: source.testUrl,
   icon: source.icon,
-);
-
-_GroupMetaPatch _metaPatchOf(Group group) => (
-  name: group.name,
-  type: group.type,
-  now: group.now,
-  hidden: group.hidden,
-  testUrl: group.testUrl,
-  icon: group.icon,
 );
 
 bool _sameNames(List<String>? a, List<String>? b) {

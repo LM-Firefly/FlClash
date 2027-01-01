@@ -1,10 +1,30 @@
 import Cocoa
 import FlutterMacOS
+import ServiceManagement
 
 @main
 class AppDelegate: FlutterAppDelegate {
     private var pendingLinks: [String] = []
     private var linksTaken = false
+    @objc private(set) var startedAtLogin = false
+
+    static func main() {
+        let arguments = CommandLine.arguments
+        if let asked = arguments.firstIndex(of: "--login-item") {
+            exit(answerLoginItem(arguments.dropFirst(asked + 1).first))
+        }
+        _ = NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv)
+    }
+
+    override func applicationDidFinishLaunching(_ notification: Notification) {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let isLoginItem = event?.eventID == AEEventID(kAEOpenApplication)
+            && event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
+                == OSType(keyAELaunchedAsLogInItem)
+        startedAtLogin = isLoginItem || CommandLine.arguments.contains("--login")
+        (mainFlutterWindow as? MainFlutterWindow)?.open(atLogin: startedAtLogin)
+        super.applicationDidFinishLaunching(notification)
+    }
 
     override func applicationWillFinishLaunching(_ notification: Notification) {
         NSAppleEventManager.shared().setEventHandler(
@@ -55,7 +75,26 @@ class AppDelegate: FlutterAppDelegate {
     }
 }
 
-// `native`'s window module observes these; the names are fixed there.
+private func answerLoginItem(_ wish: String?) -> Int32 {
+    guard #available(macOS 13.0, *) else {
+        return 1
+    }
+    let item = SMAppService.mainApp
+    if wish == "on", item.status != .enabled {
+        try? item.register()
+    } else if wish == "off", item.status != .notRegistered {
+        try? item.unregister()
+    }
+    switch item.status {
+    case .enabled: print("enabled")
+    case .requiresApproval: print("requiresApproval")
+    case .notFound: print("notFound")
+    default: print("notRegistered")
+    }
+    return 0
+}
+
+// `bridge`'s window module observes these; the names are fixed there.
 extension Notification.Name {
     static let flClashApplicationShouldTerminate = Notification.Name("FlClashApplicationShouldTerminate")
     static let flClashApplicationReopen = Notification.Name("FlClashApplicationReopen")

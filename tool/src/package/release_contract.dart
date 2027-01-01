@@ -1,4 +1,3 @@
-import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:fl_clash/common/release_asset.dart';
@@ -72,18 +71,26 @@ List<String> homebrewAssetNames(String cask, String version) {
 }
 
 List<String> updaterAssetNames(String version) {
-  final assets = {
-    for (final abi in Abi.values) ?selfUpdateAssetFor(abi, replaceable: true),
-  };
+  String name(
+    ReleaseOs os,
+    ReleaseArch arch,
+    String extension, [
+    ReleaseForm? form,
+  ]) => releaseAssetName(
+    version: version,
+    os: os,
+    arch: arch,
+    form: form,
+    extension: extension,
+  );
+  const desktops = [ReleaseArch.arm64, ReleaseArch.amd64];
   return [
-    for (final asset in assets)
-      releaseAssetName(
-        version: version,
-        os: asset.os,
-        arch: asset.arch,
-        form: asset.form,
-        extension: asset.extension,
-      ),
+    for (final arch in const [ReleaseArch.armv7, ...desktops])
+      name(ReleaseOs.android, arch, 'apk'),
+    for (final arch in desktops) ...[
+      name(ReleaseOs.windows, arch, 'exe', ReleaseForm.setup),
+      name(ReleaseOs.macos, arch, 'dmg'),
+    ],
   ];
 }
 

@@ -253,6 +253,8 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
   void _settle(DashboardWidget card) => _outsideBuild(() {
     _entering.remove(card);
     if (mounted && _leaving.remove(card)) {
+      _orderBefore = [..._orderBefore]..remove(card);
+      _aimed = _aimed?.where((aimed) => aimed != card).toList();
       _reorder(() => _cards = [..._cards]..remove(card));
     }
   });
@@ -476,13 +478,14 @@ class _DashboardFlowState extends ConsumerState<DashboardFlow>
           padding: DashboardEditBadge.room,
           child: Listener(
             onPointerDown: (event) => _press(card, event),
-            child: AbsorbPointer(
+            child: DashboardEditHold(
+              editing: true,
               child: widget.cardBuilder(card, editing: true),
             ),
           ),
         ),
         if (card == DashboardWidget.memoryInfo &&
-            widget.platform != SupportPlatform.Android)
+            desktopPlatforms.contains(widget.platform))
           const PositionedDirectional(
             top: 0,
             end: DashboardEditBadge.size,

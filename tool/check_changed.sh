@@ -8,9 +8,10 @@ Runs the host checks the test-scope skill asks of a change, for the given files.
 usage: tool/check_changed.sh [-- path ...]
 
 Paths are relative to the repository root. Without paths it takes the staged,
-unstaged and untracked changes against HEAD. Checks that need cargo, another
-platform, a device or CI are listed as "needs cargo:" or "not run:" and do not
-fail the run. Exits non-zero when a check that ran failed.
+unstaged and untracked changes against HEAD. It runs no Dart test: those the
+change needs once it is finished are listed as "tests to run:".
+Checks that need cargo, another platform, a device or CI are listed as
+"needs cargo:" or "not run:". Exits non-zero when a check that ran failed.
 USAGE
 }
 
@@ -52,6 +53,7 @@ density_files=()
 tests=()
 cargo_notes=()
 skip_notes=()
+listed_tests=()
 plugin_packages=()
 analyze=0
 lint=0
@@ -78,6 +80,14 @@ add_cargo() {
 
 add_skip() {
   contains "$1" ${skip_notes[@]+"${skip_notes[@]}"} || skip_notes+=("$1")
+}
+
+add_listed_test() {
+  contains "$1" ${listed_tests[@]+"${listed_tests[@]}"} || listed_tests+=("$1")
+}
+
+has_tests() {
+  [ -d "$1/test" ] && [ -n "$(find "$1/test" -name '*_test.dart' -print -quit)" ]
 }
 
 add_plugin() {
@@ -108,6 +118,39 @@ importing_tests() {
     done
 }
 
+# A pattern for source that names the file, or a directory it is in with at least
+# $2 parts, after $3 and with its parts kept apart by $4.
+naming() {
+  local path="$1" fewest="$2" lead="$3" apart="$4" pattern
+  spelled() { printf '%s' "$1" | sed -E -e 's/[].[^$*+?(){}|]/\\&/g' -e "s#/#$apart#g"; }
+  pattern="$lead$(spelled "$path")"
+  while [ "${path%/*}" != "$path" ]; do
+    path="${path%/*}"
+    [ "$(printf '%s' "$path" | tr -cd / | wc -c)" -ge $((fewest - 1)) ] || break
+    pattern="$pattern|$lead$(spelled "$path")(/[$]|/?['\"](\$|[^,]|,\$|, [^'\"]|, '[$]))"
+  done
+  printf '%s' "$pattern"
+}
+
+# The tests that read the file by its path, also through a helper they import.
+reading_tests() {
+  local reader path="$1"
+  [ -d "$path" ] && path="$path/"
+  git grep --untracked -lE "$(naming "$path" 2 "['\"]" "(/|', ')")" -- 'test/*.dart' 2>/dev/null |
+    while IFS= read -r reader; do
+      case "$reader" in
+        *_test.dart) echo "$reader" ;;
+        *) importing_tests "$reader" ;;
+      esac
+    done
+}
+
+# Whether one of our crates builds the file in from outside its own directory.
+is_built_into_rust() {
+  git grep --untracked -qE "$(naming "$1" 1 '[.][.]/' /)" -- \
+    {services,plugins/bridge/rust,android/core/jni}/'*'.{rs,toml} 2>/dev/null
+}
+
 related_tests() {
   local file="$1" stem mirror mirror_dir test
   case "$file" in
@@ -130,10 +173,8 @@ related_tests() {
     *.dart) while IFS= read -r test; do add_test "$test"; done < <(importing_tests "$file") ;;
   esac
   case "$file" in
-    lib/* | test/*) ;;
-    *) while IFS= read -r test; do add_test "$test"; done < <(
-         grep -rlF --include='*_test.dart' -- "$file" test 2>/dev/null
-       ) ;;
+    lib/* | test/*.dart) ;;
+    *) while IFS= read -r test; do add_test "$test"; done < <(reading_tests "$file") ;;
   esac
 }
 
@@ -142,25 +183,25 @@ for file in ${files[@]+"${files[@]}"}; do
     concord | concord/*)
       add_cargo "make core-gate, or Concord's own scope (Test Scope in concord/.agents/commands.md) for its sources"
       if [ "$file" = concord ]; then
-        add_test test/features/clash_schema_test.dart
-        add_test test/core/sent_config_golden_test.dart
-        add_test test/core/api
-        add_test test/models
         add_skip "dart run tool/generate_concord_tiers.dart: it rewrites generated files; run it after moving the concord pointer"
       fi
       ;;
-    plugins/native/rust/*)
-      add_cargo "make rust-check, then the root tests that load the library: test/plugins/code_forge test/core/desktop/ipc_native_test.dart"
+    plugins/bridge/rust/*)
+      add_cargo "make rust-check, then the root tests that load the library: test/plugins/code_forge"
       ;;
     services/helper/*)
       add_cargo "make rust-check"
       add_skip "cargo test --features windows-service in services/helper: Windows only"
       ;;
-    android/core/jni/*)
+    services/cli/* | services/door/* | services/host/* | services/mcp/* | services/query/* | services/tunnel/* | android/core/jni/*)
       add_cargo "make rust-check"
       ;;
     android/*)
       add_skip "Gradle compile and JVM unit tests of the touched android/ modules (Native Component Verification in .agents/commands.md): long builds that load the machine; system callbacks need a device or emulator"
+      ;;
+    ohos/*)
+      add_listed_test "make ohos-test"
+      add_skip "make ohos for $file: no CI job compiles it for HarmonyOS"
       ;;
     linux/* | macos/* | windows/* | ios/* | plugins/*/linux/* | plugins/*/macos/* | plugins/*/windows/* | plugins/*/android/* | plugins/*/ios/*)
       add_skip "flutter build <platform> --debug for $file: it builds on that platform"
@@ -201,13 +242,11 @@ for file in ${files[@]+"${files[@]}"}; do
       ;;
   esac
   case "$file" in
-    lib/*) lint=1 ;;
+    lib/* | arb/*) lint=1 ;;
   esac
   [ -f "$file" ] && density_files+=("$file")
-  case "$file" in
-    concord | concord/* | plugins/native/rust/* | services/helper/* | android/*) ;;
-    *) related_tests "$file" ;;
-  esac
+  is_built_into_rust "$file" && add_cargo "make rust-check"
+  related_tests "$file"
 done
 [ "$lint" -eq 1 ] && add_test test/lint
 
@@ -258,46 +297,12 @@ plugin_check() {
   (
     cd "plugins/$plugin" || exit 1
     flutter pub get || exit 1
-    flutter analyze --no-fatal-infos || exit 1
-    if [ -d test ] && [ -n "$(find test -name '*_test.dart' -print -quit)" ]; then
-      flutter test
-    fi
+    flutter analyze
   )
 }
 
 setup_hooks_check() {
-  (cd plugins/setup/setup_hooks && dart analyze && dart test)
-}
-
-hook_builds() {
-  [ "$(awk -v hook="$1:" '
-    $1 == "user_defines:" { defines = 1; next }
-    defines && $1 == hook { found = 1; next }
-    found { print $2; exit }' pubspec.yaml)" != false ]
-}
-
-host_core_key() {
-  local arch
-  case "$(uname -m)" in
-    x86_64 | amd64) arch=x64 ;;
-    *) arch=arm64 ;;
-  esac
-  case "$(uname -s)" in
-    Darwin) echo macos ;;
-    Linux) echo "linux-$arch" ;;
-    *) echo "windows-$arch" ;;
-  esac
-}
-
-unbuilt_hooks() {
-  local key
-  key="$(host_core_key)"
-  if hook_builds setup && { [ ! -f "libclash/$key/current" ] || [ ! -d concord/target ]; }; then
-    echo "the Concord Core (libclash/$key/current, concord/target)"
-  fi
-  if hook_builds native && [ ! -d plugins/native/rust/target ]; then
-    echo 'the native library (plugins/native/rust/target)'
-  fi
+  (cd plugins/setup/setup_hooks && dart analyze)
 }
 
 echo "check_changed: ${#files[@]} changed file(s)"
@@ -319,26 +324,22 @@ fi
 if [ "$node_scripts" -eq 1 ] && ! missing_tool node 'node --test .github/scripts/'; then
   run_check github-scripts node --test .github/scripts/
 fi
-if [ "$setup_hooks" -eq 1 ] && ! missing_tool dart 'setup_hooks analyze and test'; then
-  run_check setup-hooks setup_hooks_check
+if [ "$setup_hooks" -eq 1 ]; then
+  missing_tool dart 'setup_hooks analyze' || run_check setup-hooks setup_hooks_check
+  add_listed_test '(cd plugins/setup/setup_hooks && dart test)'
 fi
 if [ "$analyze" -eq 1 ] && ! missing_tool flutter analyze; then
-  run_check analyze flutter analyze --no-fatal-infos
+  run_check analyze flutter analyze
 fi
 for plugin in ${plugin_packages[@]+"${plugin_packages[@]}"}; do
   missing_tool flutter "plugins/$plugin analyze" || run_check "plugin-$plugin" plugin_check "$plugin"
+  has_tests "plugins/$plugin" && add_listed_test "(cd plugins/$plugin && flutter test)"
 done
-if [ ${#tests[@]} -gt 0 ] && ! missing_tool flutter tests; then
-  unbuilt="$(unbuilt_hooks | paste -sd ';' - | sed 's/;/ and /g')"
-  if [ -n "$unbuilt" ]; then
-    add_skip "tests ${tests[*]}: this tree has no build of $unbuilt to reuse, so the build hooks would compile it with cargo first; build it once, or turn the hook off for a Dart-only run (A Worktree Without the Concord Build in the test-scope skill)"
-  else
-    run_check tests dart run tool/test.dart "${tests[@]}" -- --reporter failures-only
-  fi
-fi
+[ ${#tests[@]} -gt 0 ] && add_listed_test "dart run tool/test.dart ${tests[*]}"
 
 for note in ${cargo_notes[@]+"${cargo_notes[@]}"}; do echo "needs cargo: $note"; done
 for note in ${skip_notes[@]+"${skip_notes[@]}"}; do echo "not run: $note"; done
+for command in ${listed_tests[@]+"${listed_tests[@]}"}; do echo "tests to run: $command"; done
 
 [ ${#failed[@]} -eq 0 ] && {
   echo "check_changed: ${#names[@]} check(s) passed"

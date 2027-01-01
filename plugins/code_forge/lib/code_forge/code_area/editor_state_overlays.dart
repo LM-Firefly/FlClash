@@ -1,18 +1,6 @@
 part of '../code_area.dart';
 
 extension _EditorStateOverlays on _CodeForgeState {
-  void _updateScrollbarLineNumberIndicator() {
-    final renderer = _renderer;
-    if (renderer == null) return;
-
-    final lineNumber = renderer.getScrollbarLineNumberAtScrollOffset(
-      _vscrollController.hasClients ? _vscrollController.offset : 0.0,
-    );
-    if (_scrollbarLineNumberIndicator.value != lineNumber) {
-      _scrollbarLineNumberIndicator.value = lineNumber;
-    }
-  }
-
   void _handleContextMenuRequest(Offset offset) {
     final stack = _editorStackKey.currentContext?.findRenderObject();
     if (stack is! RenderBox || !stack.attached) return;
@@ -20,14 +8,7 @@ extension _EditorStateOverlays on _CodeForgeState {
       context,
       CodeForgeContextMenuRequest(
         globalPosition: stack.localToGlobal(offset),
-        selection: () => _controller.selection,
-        length: () => _controller.length,
         selectionRect: () => _renderer?.getVisibleSelectionRect(),
-        readOnly: _readOnly,
-        copy: _controller.copy,
-        cut: _controller.cut,
-        paste: () => _controller.paste(),
-        selectAll: _controller.selectAll,
       ),
     );
   }
@@ -37,7 +18,7 @@ extension _EditorStateOverlays on _CodeForgeState {
       context,
       CodeForgeScrollbarDetails(
         controller: _vscrollController,
-        firstVisibleLine: _scrollbarLineNumberIndicator,
+        firstVisibleLine: _firstVisibleLine,
       ),
       child,
     );

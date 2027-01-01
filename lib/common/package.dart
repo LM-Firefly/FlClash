@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'constant.dart' as constant;
+import 'release_changelog.dart';
 
 extension PackageInfoExtension on PackageInfo {
   String get ua => [
@@ -11,9 +12,6 @@ extension PackageInfoExtension on PackageInfo {
     'Platform/${Platform.operatingSystem}',
   ].join(' ');
 }
-
-const releaseNotesBeginMarker = '<!-- flclash:changelog:begin -->';
-const releaseNotesEndMarker = '<!-- flclash:changelog:end -->';
 
 List<String> parseReleaseBody(String? body) {
   if (body == null) return [];
@@ -26,9 +24,9 @@ List<String> parseReleaseBody(String? body) {
 }
 
 String scopeReleaseNotes(String body) {
-  final begin = body.indexOf(releaseNotesBeginMarker);
+  final begin = body.indexOf(releaseBeginMarker);
   if (begin < 0) return body;
-  final start = begin + releaseNotesBeginMarker.length;
-  final end = body.indexOf(releaseNotesEndMarker, start);
+  final start = begin + releaseBeginMarker.length;
+  final end = body.indexOf(releaseEndMarker, start);
   return end < 0 ? body.substring(start) : body.substring(start, end);
 }

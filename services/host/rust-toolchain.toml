@@ -1,0 +1,3 @@
+[toolchain]
+# What the crates it takes from concord/ need, as concord/rust-toolchain.toml says.
+channel = "1.100.0"

@@ -1,0 +1,42 @@
+[package]
+name = "tunnel"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100"
+
+[lib]
+doctest = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[features]
+default = ["run"]
+# What a VPN extension runs. Without it there are only the on-demand rules.
+run = ["dep:concord-proto", "dep:libc", "dep:mcp", "dep:query", "dep:serde_json", "dep:tokio"]
+# For the types `host` writes the Dart interface from.
+schema = ["dep:schemars"]
+
+[dependencies]
+schemars = { version = "1", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"], optional = true }
+tokio = { version = "1", default-features = false, features = ["macros", "rt", "sync", "time"], optional = true }
+
+[target.'cfg(any(target_env = "ohos", target_os = "ios"))'.dependencies]
+concord-proto = { path = "../../concord/crates/proto", optional = true }
+libc = { version = "0.2", optional = true }
+mcp = { path = "../mcp", features = ["errand"], optional = true }
+query = { path = "../query", optional = true }
+tokio = { version = "1", default-features = false, features = ["net"], optional = true }
+
+[dev-dependencies]
+concord-proto = { path = "../../concord/crates/proto" }
+mcp = { path = "../mcp", features = ["errand"] }
+query = { path = "../query" }
+tempfile = "3"
+tokio = { version = "1", features = ["io-util", "test-util"] }

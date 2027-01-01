@@ -1,0 +1,365 @@
+{
+ "profile": 2,
+ "developerBuild": false,
+ "tunAllowed": true,
+ "userAgent": "FlClash/v0.0.0 clash-verge",
+ "hostname": "this-device",
+ "language": "zh-Hans-CN",
+ "settings": {
+  "networkProps": {
+   "systemProxy": true,
+   "bypassDomain": [
+    "*zhihu.com",
+    "*zhimg.com",
+    "*jd.com",
+    "100ime-iat-api.xfyun.cn",
+    "*360buyimg.com",
+    "localhost",
+    "*.local",
+    "127.*",
+    "10.*",
+    "172.16.*",
+    "172.17.*",
+    "172.18.*",
+    "172.19.*",
+    "172.20.*",
+    "172.21.*",
+    "172.22.*",
+    "172.23.*",
+    "172.24.*",
+    "172.25.*",
+    "172.26.*",
+    "172.27.*",
+    "172.28.*",
+    "172.29.*",
+    "172.30.*",
+    "172.31.*",
+    "192.168.*"
+   ],
+   "pacMode": false,
+   "pacScript": "function FindProxyForURL(url, host) {\n  if (isPlainHostName(host)) {\n    return \"DIRECT\";\n  }\n  return \"PROXY 127.0.0.1:%mixed-port%; SOCKS5 127.0.0.1:%mixed-port%; DIRECT\";\n}\n",
+   "bypassPrivateRoute": false,
+   "appendSystemDns": true,
+   "authentication": {
+    "enable": false,
+    "username": "",
+    "password": ""
+   }
+  },
+  "patchClashConfig": {
+   "mixed-port": 7890,
+   "socks-port": 0,
+   "port": 0,
+   "redir-port": 0,
+   "tproxy-port": 0,
+   "mode": "rule",
+   "allow-lan": false,
+   "log-level": "error",
+   "ipv6": false,
+   "find-process-mode": "strict",
+   "interface-name-mode": "clear",
+   "interface-name": "",
+   "keep-alive-interval": 30,
+   "keep-alive-idle": 15,
+   "disable-keep-alive": false,
+   "routing-mark": 0,
+   "unified-delay": true,
+   "tcp-concurrent": true,
+   "tun": {
+    "enable": true,
+    "device": "FlClash",
+    "route-address": [],
+    "mtu": 9000,
+    "congestion-controller": "cubic",
+    "route-exclude-address": []
+   },
+   "dns": {
+    "enable": false,
+    "listen": "",
+    "listen-routing-mark": 0,
+    "prefer-h3": false,
+    "use-hosts": true,
+    "use-system-hosts": true,
+    "respect-rules": false,
+    "ipv6": false,
+    "ipv6-timeout": 100,
+    "cache-algorithm": "lru",
+    "cache-max-size": 4096,
+    "default-nameserver": [
+     "114.114.114.114",
+     "223.5.5.5",
+     "8.8.8.8",
+     "1.0.0.1"
+    ],
+    "enhanced-mode": "redir-host",
+    "fake-ip-range": "198.18.0.1/16",
+    "fake-ip-range6": "",
+    "fake-ip-filter": [
+     "dns.msftncsi.com",
+     "www.msftncsi.com",
+     "www.msftconnecttest.com"
+    ],
+    "fake-ip-filter-mode": "blacklist",
+    "fake-ip-ttl": 1,
+    "nameserver-policy": {},
+    "nameserver": [
+     "https://doh.pub/dns-query",
+     "tls://223.5.5.5:853"
+    ],
+    "fallback": [],
+    "fallback-lazy-query": false,
+    "proxy-server-nameserver": [],
+    "proxy-server-nameserver-policy": {},
+    "direct-nameserver": [],
+    "direct-nameserver-follow-policy": false,
+    "fallback-filter": {
+     "geoip": false,
+     "geoip-code": "",
+     "geosite": [],
+     "ipcidr": [],
+     "domain": []
+    }
+   },
+   "dns-override-keys": [],
+   "tun-override": {
+    "mtu": 9000,
+    "congestion-controller": "cubic",
+    "strict-route": false,
+    "route-address": [],
+    "route-exclude-address": [],
+    "dns-hijack": [
+     "any:53"
+    ],
+    "udp-timeout": 300,
+    "disable-icmp-forwarding": false,
+    "include-interface": [],
+    "exclude-interface": [],
+    "include-uid": [],
+    "exclude-uid": [],
+    "exclude-src-port": [],
+    "exclude-dst-port": []
+   },
+   "tun-override-keys": [],
+   "geox-url": {
+    "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb",
+    "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+    "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+   },
+   "global-ua": null,
+   "external-controller": "",
+   "secret": "",
+   "external-controller-cors": true,
+   "hosts": {},
+   "geo-auto-update": true,
+   "geo-update-interval": 24,
+   "test-url": "https://www.gstatic.com/generate_204",
+   "general-override-keys": [],
+   "mitm": {
+    "enable": true,
+    "hostname": [],
+    "skip-server-cert-verify": false,
+    "auto-quic-block": true,
+    "h2": false,
+    "decrypt-untrusted": false,
+    "trusted-fingerprint": "AB:CD",
+    "capture": false,
+    "capture-entries": null
+   }
+  },
+  "tailscale": {
+   "enable": false,
+   "hostname": "",
+   "authKey": "",
+   "controlUrl": "",
+   "ephemeral": false,
+   "acceptRoutes": false,
+   "exitNode": "",
+   "inbound": {
+    "tcp": [],
+    "udp": []
+   }
+  },
+  "appSettingProps": {
+   "trafficStatistics": true
+  }
+ },
+ "rows": {
+  "mitm_modules": [
+   {
+    "id": 1,
+    "name": "One",
+    "description": "",
+    "enabled": 1,
+    "arguments": {},
+    "resources": {},
+    "scripts": 0,
+    "asks_consent": 0,
+    "last_update_time": 1750000000,
+    "accepted": 1
+   }
+  ],
+  "profiles": [
+   {
+    "id": 2,
+    "type": "custom",
+    "label": "Mine",
+    "url": "",
+    "extend_type": "standard",
+    "exit_targets": {
+     "AI": "Media"
+    },
+    "auto_update_duration_millis": 0,
+    "auto_update": 1,
+    "trust_inbounds": 0,
+    "selected_map": {},
+    "unfold_set": [],
+    "overrides": {
+     "dns": {
+      "enable": true,
+      "listen": "",
+      "listen-routing-mark": 0,
+      "prefer-h3": false,
+      "use-hosts": true,
+      "use-system-hosts": true,
+      "respect-rules": false,
+      "ipv6": true,
+      "ipv6-timeout": 100,
+      "cache-algorithm": "lru",
+      "cache-max-size": 4096,
+      "default-nameserver": [
+       "114.114.114.114",
+       "223.5.5.5",
+       "8.8.8.8",
+       "1.0.0.1"
+      ],
+      "enhanced-mode": "redir-host",
+      "fake-ip-range": "198.18.0.1/16",
+      "fake-ip-range6": "",
+      "fake-ip-filter": [
+       "dns.msftncsi.com",
+       "www.msftncsi.com",
+       "www.msftconnecttest.com"
+      ],
+      "fake-ip-filter-mode": "blacklist",
+      "fake-ip-ttl": 1,
+      "nameserver-policy": {},
+      "nameserver": [],
+      "fallback": [],
+      "fallback-lazy-query": false,
+      "proxy-server-nameserver": [],
+      "proxy-server-nameserver-policy": {},
+      "direct-nameserver": [],
+      "direct-nameserver-follow-policy": false,
+      "fallback-filter": {
+       "geoip": false,
+       "geoip-code": "",
+       "geosite": [],
+       "ipcidr": [],
+       "domain": []
+      }
+     },
+     "dns-override-keys": [
+      "enable",
+      "listen",
+      "ipv6",
+      "nameserver",
+      "fallback",
+      "fallback-filter.domain"
+     ],
+     "ntp": {
+      "enable": false,
+      "server": "time.cloudflare.com",
+      "port": 123,
+      "interval": 60,
+      "dialer-proxy": "",
+      "write-to-system": false
+     },
+     "ntp-override-keys": [
+      "server",
+      "interval"
+     ],
+     "sniffer": {
+      "enable": true,
+      "override-destination": true,
+      "force-dns-mapping": true,
+      "parse-pure-ip": true,
+      "force-domain": [
+       "+.example.com"
+      ],
+      "skip-domain": [],
+      "skip-src-address": [],
+      "skip-dst-address": [],
+      "sniff": {
+       "TLS": {
+        "ports": [
+         "443",
+         "8443"
+        ]
+       }
+      }
+     },
+     "sniffer-override-keys": [
+      "enable",
+      "force-domain",
+      "sniff.TLS"
+     ],
+     "tun": {
+      "mtu": 9000,
+      "congestion-controller": "cubic",
+      "strict-route": false,
+      "route-address": [],
+      "route-exclude-address": [
+       "100.64.0.0/10"
+      ],
+      "dns-hijack": [
+       "any:53"
+      ],
+      "udp-timeout": 300,
+      "disable-icmp-forwarding": false,
+      "include-interface": [],
+      "exclude-interface": [],
+      "include-uid": [],
+      "exclude-uid": [],
+      "exclude-src-port": [],
+      "exclude-dst-port": []
+     },
+     "tun-override-keys": [
+      "route-exclude-address"
+     ],
+     "proxy-providers": {}
+    }
+   }
+  ],
+  "proxy_groups": [
+   {
+    "id": 1,
+    "profile_id": 2,
+    "name": "Media",
+    "type": "select",
+    "proxies": [
+     "DIRECT"
+    ],
+    "definition": {}
+   },
+   {
+    "id": 2,
+    "profile_id": 2,
+    "name": "Select",
+    "type": "select",
+    "proxies": [
+     "DIRECT"
+    ],
+    "definition": {}
+   }
+  ]
+ },
+ "files": {
+  "mitm/modules/1.txt": "[General]\ntun-included-routes = 172.16.0.0/12\ntun-excluded-routes = %APPEND% 10.0.0.0/8\n[Rule]\nDOMAIN,1.example,Media\nDOMAIN,2.example,PROXY\nDOMAIN,3.example,AI\n"
+ },
+ "made": {
+  "macos": {
+   "recipe": "{\"source\":{\"path\":\"{home}/profiles/sources/2.yaml\"},\"patch\":[{\"op\":\"replace\",\"path\":\"/interface-name\",\"value\":\"\"},{\"op\":\"replace\",\"path\":\"/log-level\",\"value\":\"error\"},{\"op\":\"replace\",\"path\":\"/keep-alive-interval\",\"value\":30},{\"op\":\"replace\",\"path\":\"/keep-alive-idle\",\"value\":15},{\"op\":\"replace\",\"path\":\"/disable-keep-alive\",\"value\":false},{\"op\":\"replace\",\"path\":\"/routing-mark\",\"value\":0},{\"op\":\"replace\",\"path\":\"/mixed-port\",\"value\":7890},{\"op\":\"replace\",\"path\":\"/port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/socks-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/redir-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/tproxy-port\",\"value\":0},{\"op\":\"replace\",\"path\":\"/allow-lan\",\"value\":false},{\"op\":\"replace\",\"path\":\"/authentication\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/skip-auth-prefixes\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/find-process-mode\",\"value\":\"always\"},{\"op\":\"replace\",\"path\":\"/mode\",\"value\":\"rule\"},{\"op\":\"replace\",\"path\":\"/geo-auto-update\",\"value\":true},{\"op\":\"replace\",\"path\":\"/geo-update-interval\",\"value\":24},{\"op\":\"replace\",\"path\":\"/tun/dns-hijack\",\"value\":[\"any:53\"]},{\"op\":\"replace\",\"path\":\"/tun/route-exclude-address\",\"value\":[\"100.64.0.0/10\"]},{\"op\":\"replace\",\"path\":\"/tun/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/device\",\"value\":\"FlClash\"},{\"op\":\"replace\",\"path\":\"/tun/auto-route\",\"value\":true},{\"op\":\"replace\",\"path\":\"/tun/auto-detect-interface\",\"value\":true},{\"op\":\"replace\",\"path\":\"/sniffer/enable\",\"value\":true},{\"op\":\"replace\",\"path\":\"/sniffer/force-domain\",\"value\":[\"+.example.com\"]},{\"op\":\"replace\",\"path\":\"/sniffer/sniff/TLS\",\"value\":{\"ports\":[\"443\",\"8443\"]}},{\"op\":\"replace\",\"path\":\"/mitm\",\"value\":{\"enable\":true,\"skip-server-cert-verify\":false,\"auto-quic-block\":true,\"h2\":false,\"hostname\":[],\"url-rewrite\":[],\"header-rewrite\":[],\"body-rewrite\":[],\"map-local\":[],\"request-body-mock\":[],\"client-source-address\":[],\"skip-server-cert-verify-hostname\":[],\"script\":[],\"decrypt-tls\":true,\"ca-fingerprint\":\"AB:CD\",\"modules\":[{\"name\":\"1\",\"text\":\"[General]\\ntun-included-routes = 172.16.0.0/12\\ntun-excluded-routes = %APPEND% 10.0.0.0/8\\n[Rule]\\nDOMAIN,1.example,Media\\nDOMAIN,2.example,PROXY\\nDOMAIN,3.example,AI\\n\"}],\"module-language\":\"zh-Hans-CN\",\"module-system-version\":\"\",\"module-policy\":{\"Media\":{\"outbound\":[\"Media\"],\"otherwise\":\"match\"},\"PROXY\":{\"outbound\":[\"PROXY\"],\"otherwise\":\"match\"},\"AI\":\"Media\"}}},{\"op\":\"delete\",\"path\":\"/tun/route-address\",\"if\":{\"path\":\"/tun/route-address\",\"is\":[]}},{\"op\":\"append\",\"path\":\"/tun/route-address\",\"value\":[\"172.16.0.0/12\"],\"if\":{\"path\":\"/tun/route-address\",\"is-not\":null}},{\"op\":\"append\",\"path\":\"/tun/route-exclude-address\",\"value\":[\"10.0.0.0/8\"]},{\"op\":\"replace\",\"path\":\"/profile/store-selected\",\"value\":false},{\"op\":\"replace\",\"path\":\"/geox-url\",\"value\":{\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\",\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geosite\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\"}},{\"op\":\"replace\",\"path\":\"/global-ua\",\"value\":\"FlClash/v0.0.0 clash-verge\"},{\"op\":\"replace\",\"path\":\"/dns/enable\",\"value\":true},{\"op\":\"fill\",\"path\":\"/dns/nameserver\",\"if\":{\"path\":\"/dns/enable\",\"is\":true}},{\"op\":\"append\",\"path\":\"/dns/nameserver\",\"value\":[\"system://\"],\"if\":{\"path\":\"/dns/enable\",\"is\":true}},{\"op\":\"replace\",\"path\":\"/dns\",\"value\":{\"enable\":true,\"enhanced-mode\":\"fake-ip\",\"fake-ip-range\":\"28.0.0.0/8\",\"fake-ip-filter\":[\"+.stun.*.*\",\"+.stun.*.*.*\",\"+.stun.*.*.*.*\",\"+.stun.*.*.*.*.*\",\"lens.l.google.com\",\"*.n.n.srv.nintendo.net\",\"+.stun.playstation.net\",\"xbox.*.*.microsoft.com\",\"*.*.xboxlive.com\",\"*.msftncsi.com\",\"*.msftconnecttest.com\",\"*.mcdn.bilivideo.cn\",\"WORKGROUP\"],\"nameserver\":[\"223.5.5.5\",\"119.29.29.29\",\"8.8.4.4\",\"1.0.0.1\",\"system://\"]},\"if\":{\"path\":\"/dns/enable\",\"is-not\":true}},{\"op\":\"replace\",\"path\":\"/dns/listen\",\"value\":\"\"},{\"op\":\"replace\",\"path\":\"/dns/ipv6\",\"value\":true},{\"op\":\"replace\",\"path\":\"/dns/fallback\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/dns/fallback-filter/domain\",\"value\":[]},{\"op\":\"replace\",\"path\":\"/ntp/server\",\"value\":\"time.cloudflare.com\"},{\"op\":\"replace\",\"path\":\"/ntp/interval\",\"value\":60},{\"op\":\"delete\",\"path\":\"/mesh\"}]}",
+   "source": "proxies: []\nproxy-groups:\n  - name: \"Media\"\n    type: \"select\"\n    proxies:\n      - \"DIRECT\"\n  - name: \"Select\"\n    type: \"select\"\n    proxies:\n      - \"DIRECT\"\nrules: []\n"
+  }
+ }
+}

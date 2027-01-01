@@ -4,4 +4,15 @@
     <exclude domain="file" path="usage.sqlite-wal" />
     <exclude domain="file" path="usage.sqlite-shm" />
     <exclude domain="file" path="usage.sqlite-journal" />
+    <exclude domain="file" path="mitm/ca.key" />
+    <exclude domain="file" path="mitm/ca.crt" />
+    <exclude domain="file" path="tailscale" />
+    <exclude domain="file" path="smart.cache" />
+    <exclude domain="file" path="GEOIP.metadb" />
+    <exclude domain="file" path="GEOSITE.dat" />
+    <exclude domain="file" path="ASN.mmdb" />
+    <exclude domain="file" path="GEOIP.dat" />
+    <exclude domain="file" path="geoip.metadb" />
+    <exclude domain="file" path="GeoIP.dat" />
+    <exclude domain="file" path="GeoSite.dat" />
 </full-backup-content>

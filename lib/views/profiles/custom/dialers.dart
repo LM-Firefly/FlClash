@@ -29,14 +29,14 @@ class CustomProxyDialersView extends ConsumerWidget {
             groups,
             proxy: proxy.name,
             dialers: profileData?.dialers ?? const {},
+            named: named,
           );
           bool loops(String target) => loopOf(target).isNotEmpty;
           final nodeTypes = {
             for (final item
-                in ref.watch(customProxiesProvider).value ??
+                in ref.watch(customNamedProxiesProvider(profileId)) ??
                     const <CustomProxy>[])
-              if (named.contains(item.name) && !loops(item.name))
-                item.name: item.type,
+              if (!loops(item.name)) item.name: item.type,
           };
           final groupTypes = {
             for (final group in groups)
@@ -44,6 +44,7 @@ class CustomProxyDialersView extends ConsumerWidget {
           };
           return SelectionSheet<String>(
             title: appLocalizations.dialerProxy,
+            foldsSections: true,
             sections: [
               const SelectionSection(items: ['']),
               SelectionSection(
@@ -79,18 +80,7 @@ class CustomProxyDialersView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
-    final all = ref.watch(customProxiesProvider).value;
-    final named = ref.watch(
-      customProfileDataProvider(profileId).select(
-        (state) => state == null ? null : SelectValue(state.namedProxies),
-      ),
-    );
-    final proxies = all == null || named == null
-        ? null
-        : [
-            for (final proxy in all)
-              if (named.value.contains(proxy.name)) proxy,
-          ];
+    final proxies = ref.watch(customNamedProxiesProvider(profileId));
     return Scaffold(
       title: appLocalizations.dialerProxy,
       body: NullStatusSwitcher(

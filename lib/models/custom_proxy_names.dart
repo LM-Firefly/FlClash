@@ -1,21 +1,19 @@
 import 'dart:collection';
 
+import 'package:collection/collection.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 
 /// Names the core registers before any proxy is parsed, so neither a proxy nor
 /// a group can take one.
-const reservedProxyNames = {
-  'DIRECT',
-  'REJECT',
-  'REJECT-DROP',
-  'COMPATIBLE',
-  'PASS',
-  'PASS-RULE',
+final reservedProxyNames = {
+  ...RuleTarget.baseTargets,
+  ...RuleTarget.rejectReplies,
 };
 
 /// A group may take GLOBAL to stand in for the core's own selector, while a
 /// proxy of that name is shadowed by the selector.
-const reservedCustomProxyNames = {...reservedProxyNames, 'GLOBAL'};
+final reservedCustomProxyNames = {...reservedProxyNames, 'GLOBAL'};
 
 /// [groupNames] are every custom profile's: a proxy and a group of one name
 /// would stand for each other in the profiles naming the proxy.
@@ -59,8 +57,7 @@ List<CustomProxy> importedCustomProxies(
 
 typedef ShareLinkLine = ({int line, String link, CustomProxy? kept});
 
-/// [next], read from an edited link, plus what [previous] holds that its own
-/// link, read back as [linked], cannot carry, which the user could not remove.
+/// [previous] with what [next] changed of its own link, read back as [linked].
 Map<String, dynamic> withUnlinkedFields(
   Map<String, dynamic> next, {
   required Map<String, dynamic> previous,
@@ -72,27 +69,31 @@ Map<String, dynamic> withUnlinkedFields(
   return _withUnlinked(next, previous, linked);
 }
 
+const _sameField = DeepCollectionEquality();
+
 Map<String, dynamic> _withUnlinked(
-  Map<String, dynamic> next,
+  Map<dynamic, dynamic> next,
   Map<dynamic, dynamic> previous,
   Map<dynamic, dynamic> linked,
 ) {
-  final result = {...next};
-  for (final MapEntry(:key, :value) in previous.entries) {
-    final carried = linked[key];
-    final edited = result[key];
-    if (!linked.containsKey(key)) {
-      result.putIfAbsent(key.toString(), () => value);
-    } else if (value is Map && carried is Map && edited is Map) {
-      result[key.toString()] = _withUnlinked(
-        Map<String, dynamic>.from(edited),
-        value,
-        carried,
-      );
+  final result = Map<String, dynamic>.from(next);
+  for (final key in {...previous.keys, ...linked.keys}) {
+    final (own, carried, edited) = (previous[key], linked[key], next[key]);
+    if (!_sameField.equals(carried, edited)) {
+      if (own is Map && carried is Map && edited is Map) {
+        result['$key'] = _withUnlinked(edited, own, carried);
+      }
+    } else if (previous.containsKey(key)) {
+      result['$key'] = own;
+    } else {
+      result.remove(key);
     }
   }
   return result;
 }
+
+bool _differOnlyInName(Map<String, dynamic> one, Map<String, dynamic> other) =>
+    _sameField.equals({...one, 'name': null}, {...other, 'name': null});
 
 /// A line that repeats a proxy's own link keeps that proxy as it is, since a
 /// link carries fewer fields than the mapping.
@@ -147,7 +148,8 @@ class ShareLinkEdit {
 
   /// A proxy named after one the edit dropped takes over its id, so each
   /// profile's dialer for it stays, and the options it listed without a
-  /// value, which no link carries.
+  /// value, which no link carries. What a link cannot carry comes from the
+  /// proxy whose link differs only in name first, as two may trade theirs.
   List<CustomProxy> apply(
     Map<int, List<Map<String, dynamic>>> decoded, {
     required Set<String> groupNames,
@@ -159,6 +161,20 @@ class ShareLinkEdit {
         if (links[index].isNotEmpty && !keptIds.contains(proxy.id))
           proxy.name: proxy,
     };
+    final unclaimed = [...dropped.values];
+    final renamed = Map<Map<String, dynamic>, CustomProxy>.identity();
+    for (final line in pending) {
+      for (final definition in decoded[line.line] ?? const []) {
+        final origin = unclaimed.firstWhereOrNull((proxy) {
+          final own = linked[proxy.id];
+          return own != null && _differOnlyInName(own, definition);
+        });
+        if (origin != null) {
+          unclaimed.remove(origin);
+          renamed[definition] = origin;
+        }
+      }
+    }
     final taken = {
       ...reservedCustomProxyNames,
       ...groupNames,
@@ -178,23 +194,26 @@ class ShareLinkEdit {
         final replaced = taken.contains(base) ? null : dropped.remove(base);
         final name = freeProxyName(base, taken);
         final named = <String, dynamic>{...definition, 'name': name};
+        final origin =
+            renamed[definition] ??
+            (unclaimed.remove(replaced) ? replaced : null);
         final proxy = CustomProxy.fromDefinition(
-          replaced == null
+          origin == null
               ? named
               : withUnlinkedFields(
                   named,
-                  previous: replaced.definition,
-                  linked: linked[replaced.id],
+                  previous: origin.definition,
+                  linked: linked[origin.id],
                 ),
           id: replaced?.id,
         );
         edited.add(
-          replaced == null
+          origin == null
               ? proxy
               : proxy.copyWith(
                   emptyOptions: {
-                    for (final field in replaced.emptyOptions)
-                      if (replaced.valueOf(field) == null) field,
+                    for (final field in origin.emptyOptions)
+                      if (origin.valueOf(field) == null) field,
                   },
                 ),
         );

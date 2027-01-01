@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/common/common.dart' show TailnetPhaseL10n;
-import 'package:fl_clash/enum/enum.dart' show CoreStatus, TailnetPhase;
+import 'package:fl_clash/enum/enum.dart' show TailnetPhase;
 import 'package:fl_clash/models/models.dart' show Tailscale;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/tailscale.dart';
-import 'package:fl_clash/views/dashboard/widgets/tailnet_hero.dart';
+import 'package:fl_clash/views/config/tailnet_hero.dart';
 import 'package:fl_clash/views/dashboard/widgets/tailnet_status.dart';
 import 'package:fl_clash/widgets/widgets.dart'
     show Card, FigureCard, pushNestedPage;
@@ -62,7 +62,7 @@ void main() {
         coreHandlerProvider.overrideWithValue(core.controller),
         tailnetDefaultHostnameProvider.overrideWith((_) async => 'desk'),
         isStartProvider.overrideWithValue(true),
-        servicePausedProvider.overrideWithValue(paused),
+        suspendProvider.overrideWithValue(paused),
         coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
         tailscaleSettingProvider.overrideWithBuild(
           (_, _) => const Tailscale(enable: true),
@@ -141,10 +141,10 @@ void main() {
         MeshStatus(state: state),
         paused: true,
       );
-      expect(find.text('Suspended…'), findsOneWidget);
+      expect(find.text('Paused'), findsOneWidget);
       expect(
         find.text(
-          'Tailscale will connect automatically when FlClash is no longer suspended.',
+          'It connects automatically when FlClash is no longer paused.',
         ),
         findsOneWidget,
       );
@@ -153,7 +153,7 @@ void main() {
       snapshots.add(_connected);
       await tester.pumpAndSettle();
       expect(find.text('Connected'), findsOneWidget);
-      expect(find.text('Suspended…'), findsNothing);
+      expect(find.text('Paused'), findsNothing);
     });
   }
 
@@ -165,9 +165,9 @@ void main() {
       const Size(390, 844),
       const MeshStatus(state: MeshState.starting),
       paused: true,
-      view: const TailscaleView(isAndroid: true),
+      view: const TailscaleView(isMobile: true),
     );
-    expect(find.text('Suspended…'), findsOneWidget);
+    expect(find.text('Paused'), findsOneWidget);
     expect(find.text('Connecting…'), findsNothing);
   });
 
@@ -226,7 +226,7 @@ void main() {
       tester,
       const Size(390, 844),
       _connected,
-      view: const TailscaleView(isAndroid: true),
+      view: const TailscaleView(isMobile: true),
     );
     ItemPosition toggle() => tester
         .widget<ItemPositionProvider>(
@@ -292,6 +292,31 @@ void main() {
     clearInteractions(core.api);
     await tester.pump(const Duration(seconds: 4));
     verifyNever(() => core.api.tailnetStatus());
+  });
+
+  testWidgets('without an exit node the note says how to use TAILSCALE', (
+    tester,
+  ) async {
+    const none =
+        'Rules and proxy groups can only pick TAILSCALE once an exit node is '
+        'selected.';
+    const used =
+        'The exit node only carries traffic that rules or proxy groups send to '
+        'TAILSCALE.';
+    await pump(
+      tester,
+      const Size(390, 2000),
+      const MeshStatus(state: MeshState.running, name: 'example.net'),
+    );
+    expect(find.text('No available devices'), findsOneWidget);
+    expect(find.text(none), findsOneWidget);
+    expect(find.text(used), findsNothing);
+
+    globalState.container.read(tailscaleSettingProvider.notifier).value =
+        const Tailscale(enable: true, exitNode: '100.64.0.2');
+    await tester.pumpAndSettle();
+    expect(find.text(none), findsNothing);
+    expect(find.text(used), findsOneWidget);
   });
 
   testWidgets('a failed first sample on resume cannot retain the old figures', (

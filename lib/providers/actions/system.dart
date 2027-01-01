@@ -4,13 +4,16 @@ part of '../action.dart';
 class SystemAction extends _$SystemAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
-  SystemExitCoordinator? _exitCoordinator;
+  Future<void>? _exiting;
 
   @override
   void build() {}
 
   Future<List<Package>> getPackages() async {
-    final packages = await app?.getPackages() ?? [];
+    final packages = switch (installedApps) {
+      final apps? => await readInstalledApps(apps),
+      null => const <Package>[],
+    };
     if (!listEquals(packages, ref.read(packagesProvider))) {
       ref.read(packagesProvider.notifier).value = packages;
     }
@@ -18,80 +21,140 @@ class SystemAction extends _$SystemAction {
   }
 
   Future<List<String>> getChinaPackageNames() async {
-    return await app?.getChinaPackageNames() ?? [];
+    return switch (installedApps) {
+      final apps? => await readChineseApps(apps),
+      null => const [],
+    };
   }
 
   Future<bool> isInstalledAppsPermissionGranted() async {
-    return await app?.isInstalledAppsPermissionGranted() ?? true;
+    return await systemPermissions?.mayListApps() ?? true;
   }
 
   Future<bool> requestInstalledAppsPermission() async {
-    return await app?.requestInstalledAppsPermission() ?? false;
+    return await systemPermissions?.requestListApps() ?? false;
   }
 
   Future<bool> requestLocalNetworkPermission() async {
-    return await app?.requestLocalNetworkPermission() ?? true;
+    return await systemPermissions?.requestLocalNetwork() ?? true;
   }
 
-  Future<bool?> openAppSettings() async {
-    return app?.openAppSettings();
+  /// Asks only when one of [links] the user just gave is on the local network.
+  Future<bool> allowsLocalNetwork(Iterable<String> links) async =>
+      !links.any((link) => link.isLocalNetworkUrl) ||
+      await ensureLocalNetworkPermission();
+
+  /// Tells the user that it was refused, by [refusal] where the usual does not
+  /// fit.
+  Future<bool> ensureLocalNetworkPermission({String? refusal}) async {
+    final granted = await requestLocalNetworkPermission();
+    if (!granted) {
+      unawaited(
+        _showPermissionDenied(
+          refusal ?? currentAppLocalizations.localImportPermissionDenied,
+        ),
+      );
+    }
+    return granted;
   }
 
-  Future<bool?> openCertificateSettings({bool userCredentials = false}) async {
-    return app?.openCertificateSettings(userCredentials: userCredentials);
+  Future<void> _showPermissionDenied(String refusal) async {
+    final res = await dialogs.showMessage(
+      message: TextSpan(text: refusal),
+      confirmText: currentAppLocalizations.settings,
+    );
+    if (res == true) {
+      await openAppSettings();
+    }
   }
+
+  Future<void> openAppSettings() async {
+    await systemPermissions?.openAppSettings();
+  }
+
+  Future<void> openCertificateSettings({bool userCredentials = false}) async {
+    await androidCertificates?.openSettings(userCredentials);
+  }
+
+  /// By the measure the Core on the same system gives of its own process.
+  Future<int> readAppMemory() async =>
+      await iosProcess?.footprint() ?? ProcessInfo.currentRss;
 
   Future<void> handleExit([bool needSave = true]) {
-    ref.read(runClockProvider.notifier).endFeedForExit();
-    final coordinator = _exitCoordinator ??= SystemExitCoordinator(
-      watchdogDuration: exitWatchdogDuration,
-      // sing-box's FatalStopTimeout, which bounds its whole close, the system
-      // proxy reset included.
-      restoreDeadline: const Duration(seconds: 10),
-      restoreSystemProxy: restoreSystemProxy,
-      closeWindow: closeWindow,
-      closeCore: closeCore,
-      exitApplication: exitApplication,
-    );
-    return coordinator.exit(cleanup: () => cleanupExitResources(needSave));
+    return _exiting ??= _exit(needSave);
+  }
+
+  Future<void> _exit(bool needSave) async {
+    (Object, StackTrace)? failed;
+    Future<void> run(Future<void> Function() step) async {
+      try {
+        await step();
+      } catch (error, stackTrace) {
+        failed ??= (error, stackTrace);
+      }
+    }
+
+    Future<void> release() async {
+      await run(() => cleanupExitResources(needSave));
+      await run(closeWindow);
+      await run(closeCore);
+    }
+
+    final mayEnd = beginExit();
+    final released = release();
+    await run(() => mayEnd);
+    await run(exitApplication);
+    await released;
+    if (failed case (final error, final stackTrace)?) {
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 
   @protected
-  Duration get exitWatchdogDuration => const Duration(seconds: 3);
+  Future<void> beginExit() => exitHost();
 
   @protected
   Future<void> cleanupExitResources(bool needSave) async {
-    final saveOperation = needSave ? _savePreferencesSafely() : null;
-    final tray = trayPort;
-    if (tray != null) {
-      await tray.shutdown().onError<Object>((error, stackTrace) {
-        commonPrint.log(
-          'Tray shutdown failed: ${compactError(error)}',
-          logLevel: LogLevel.error,
-        );
-      });
-    }
+    final saveOperation = needSave ? _saveOrTell() : null;
     await Future.wait([?saveOperation, bootGuard.markClosed()]);
   }
 
-  @protected
-  Future<void> restoreSystemProxy() async {
-    await systemProxyQueue?.close();
+  /// Within what the host leaves an exit, as nothing waits for an answer.
+  Future<void> _saveOrTell() async {
+    if (await saveSettings()) {
+      return;
+    }
+    await dialogs
+        .showAlert(
+          message: TextSpan(text: currentAppLocalizations.settingsNotSaved),
+        )
+        .timeout(unsavedNoticeDuration, onTimeout: () {});
   }
 
-  Future<void> _savePreferencesSafely() async {
+  @protected
+  Duration get unsavedNoticeDuration => const Duration(seconds: 2);
+
+  Future<bool> saveSettings() async {
     try {
       await savePreferences();
+      return true;
     } catch (error) {
       commonPrint.log(
         'Preferences save failed: ${compactError(error)}',
         logLevel: LogLevel.error,
       );
+      return false;
     }
   }
 
   @protected
   Future<void> savePreferences() async {
+    await _captureWindow();
+    await host.flushSettings();
+  }
+
+  /// Before the window hides, as it tells nothing of itself after.
+  Future<void> _captureWindow() async {
     final port = windowPort;
     if (port != null) {
       try {
@@ -107,7 +170,6 @@ class SystemAction extends _$SystemAction {
         );
       }
     }
-    await preferences.saveConfig(ref.read(configProvider));
   }
 
   @protected
@@ -117,8 +179,11 @@ class SystemAction extends _$SystemAction {
 
   @protected
   Future<void> closeCore() async {
-    await ref.read(usageActionProvider.notifier).collectLast();
-    await _core.close();
+    try {
+      await ref.read(usageActionProvider.notifier).storeLast();
+    } finally {
+      await _core.close();
+    }
     commonPrint.log('exit');
   }
 
@@ -129,11 +194,17 @@ class SystemAction extends _$SystemAction {
   }
 
   Future<void> handleClose([bool exit = true]) async {
+    // The tray that would show the window again went with the host.
+    if (isHostLost) {
+      return handleExit(false);
+    }
     if (ref.read(appSettingProvider).minimizeOnExit || !exit) {
-      if (system.isDesktop) {
-        await _savePreferencesSafely();
+      // An exit saves before it closes the window, which comes here again.
+      if (system.isDesktop && _exiting == null) {
+        await saveSettings();
       }
-      await app?.moveTaskToBack();
+      await device?.moveToBack();
+      await ohosDevice?.moveToBack();
       await windowPort?.hide();
     } else {
       await handleExit();
@@ -141,59 +212,23 @@ class SystemAction extends _$SystemAction {
   }
 
   Future<void> updateVisible() async {
+    await _captureWindow();
     await windowPort?.toggle();
   }
 
-  void updateTun() {
-    ref
-        .read(setupActionProvider.notifier)
-        .setTun(!ref.read(patchClashConfigProvider).tun.enable);
-  }
+  void setTun(bool enable) => ref
+      .read(patchClashConfigProvider.notifier)
+      .update((state) => state.copyWith.tun(enable: enable));
 
-  void updateSystemProxy() {
-    ref
-        .read(networkSettingProvider.notifier)
-        .update((state) => state.copyWith(systemProxy: !state.systemProxy));
-  }
-
-  Future<void> copyProxyEnv() async {
-    final port = ref.read(
-      patchClashConfigProvider.select((state) => state.mixedPort),
-    );
-    await Clipboard.setData(
-      ClipboardData(text: proxyEnvCommand(port, isWindows: system.isWindows)),
-    );
-  }
-
-  void updateAutoLaunch() {
-    ref
-        .read(appSettingProvider.notifier)
-        .update((state) => state.copyWith(autoLaunch: !state.autoLaunch));
-  }
-
-  /// Logs a tray the platform refuses rather than throwing, as the first
-  /// show at startup has no caller to report to.
-  Future<void> updateTray() async {
-    try {
-      await trayPort?.update(
-        trayState: ref.read(trayStateProvider),
-        traffic: ref.read(
-          trafficsProvider.select(
-            (state) => state.list.safeLast(const Traffic()),
-          ),
-        ),
-        read: globalState.container.read,
-      );
-    } catch (error) {
-      commonPrint.log(
-        'Tray operation failed: ${compactError(error)}',
-        logLevel: LogLevel.error,
-      );
-    }
-  }
-
+  /// For a network just joined, whose address may take a moment to be there.
   Future<void> updateLocalIp() async {
     await Future.delayed(commonDuration);
-    ref.read(localIpProvider.notifier).value = await getLocalIpAddress();
+    await readLocalIp();
+  }
+
+  Future<void> readLocalIp() async {
+    ref.read(localIpProvider.notifier).value = await getLocalIpAddress(
+      tun: ref.read(patchClashConfigProvider).tun.device,
+    );
   }
 }

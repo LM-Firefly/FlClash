@@ -1,3 +1,4 @@
+#include "bridge.h"
 #include "my_application.h"
 
 #ifdef GDK_WINDOWING_X11
@@ -11,6 +12,12 @@ int main(int argc, char** argv) {
   // that did would abort the process on an older release.
   XInitThreads();
 #endif
+  if (!g_strv_contains(argv, "--login")) {
+    // An app about to end does so first, and is not handed this launch.
+    if (auto* make_way = bridge_function<void()>("flclash_make_way")) {
+      make_way();
+    }
+  }
   g_autoptr(MyApplication) app = my_application_new();
   return g_application_run(G_APPLICATION(app), argc, argv);
 }

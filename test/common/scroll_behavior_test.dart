@@ -202,8 +202,9 @@ void main() {
       expect(adjust(oldPixels: 100, newMax: 40), 40);
     });
 
-    test('counts a position past its end as at the end', () {
-      expect(adjust(oldPixels: double.maxFinite), 160);
+    test('keeps how far past its end a following position is', () {
+      expect(adjust(oldPixels: 130), 190);
+      expect(adjust(oldPixels: 130, newMax: 40), 70);
     });
 
     test('leaves a position off its end where it is', () {

@@ -27,8 +27,7 @@ Motion, Bottom Sheet Motion), `.agents/liquid-glass.md` and `.agents/surfaces.md
 - Deliberate deviations: a `hasFields` alert shows no character counter, since a 0/32 counter looked bad; a title
   centered beside a trailing widget uses `_CenteredTitle` rather than an invisible twin button, because
   `find.byTooltip` would find two.
-- Remaining differences (not changed): iOS's dark default button is brighter (about 1BACFF) where FlClash uses primary;
-  `EntryDialog` with a key (two inputs) still uses outlined floating labels.
+- Remaining differences (not changed): iOS's dark default button is brighter (about 1BACFF) where FlClash uses primary.
 
 ## Alert and menu material and edge
 
@@ -87,6 +86,16 @@ tuning.
   inside the last part of the absorb, or the handoff jumps. Retaking a bar glass screenshot on every frame while search
   collapses is an existing cost; the bar must not get a hold.
 - Unexplained: recordings of the content look blurrier than the layer values and only clear at about 270 ms.
+- Buttons sharing a base (iOS 27.0, iPhone 17 Pro simulator, from a recording): whichever button opens the menu, the
+  whole group turns into it and comes back as one, base and glyphs. With the group at 285.3-386 x 62-106 the menu of
+  either button stands at 138-388 x 62-166, on the group's outer edge as a single button's is on its own, and right to
+  left on the mirrored side. The platter grows from about the pressed button's center and returns to the group's center.
+- The glyphs of a group keep their size, blur, and are cut off by the glass. Opening, they stay in place while it closes
+  in on the pressed one, and the far one is gone about 50 ms after the shape starts to move. Returning, they stand from
+  the glass's left edge, right to left too: none shows for the first 45 ms, then the left one does, the edge uncovers
+  the rest from 100-150 ms, and the group is whole at about 230 ms.
+- Deliberate deviation: iOS swells the group for about 100 ms before it moves; FlClash starts at once, as it does for a
+  single button. Returning, FlClash shows the glyphs sharp.
 
 ## Menu state display (UIMenu)
 
@@ -180,6 +189,11 @@ Touch, measured on a 362 × 32 control whose resting selection is 116 × 28:
   not the formula.
 - Release chooses the segment the finger is over, with no regard to speed: a 1500 pt/s flick released short of the
   boundary stays, a slow drag released past it moves on, and a release below the track uses the finger's x.
+- In a page that scrolls (Health's Steps), a drag from the chosen segment 15, 25 or 35 degrees off the horizontal moves
+  the lens and one of 45 or 55 scrolls the page, at 400 pt/s, up and down alike. FlClash, on the touch slop of the view,
+  moves the thumb at 45 too and scrolls at 55; the slop stays, as Flutter's 18 would scroll from about 29.
+- A tap on another segment that slips 8 pt still chooses it. Slipping 12 across chooses it on iOS and not in FlClash,
+  whose taps end at the touch slop; slipping 12 down chooses it in neither.
 - A press on another segment does not lift the lens. That label fades to 0.2 (critically damped, ω about 13 s⁻¹, about
   0.45 s), and nothing moves until the finger lifts: then the choice changes (the weight at once), and the lens lifts,
   slides there stretching (Day to Month peaks at 162 wide), runs 8 past it and settles in about 1.2 s. Its leading
@@ -514,6 +528,17 @@ SwiftUI's `DisclosureGroup` and `Section(isExpanded:)` (`.sidebar`) were measure
   animating them; while the group moves, the card behind the rows reaches up behind the header's rounded corners, so
   no gap shows.
 
+## Scroll view drag (iOS 27.0 24A5380i, UITableView, 402 pt iPhone viewport)
+
+- A press scrolls once the finger is past 10 pt, whatever its speed, and only those 10 pt are lost. The same holds for a
+  press that catches the list while it decelerates, and with a paging scroll view around the list.
+- A drag that turns back without a lift, or rests 0.1 s first, moves the list with the next event and loses nothing. Nor
+  does it hold back a 2 pt slip of the finger as it lifts.
+- A finger that slides 8 pt still taps the row; at 11 pt it scrolls. On a horizontal pager a swipe 40 degrees off the
+  horizontal turns the page and one 50 degrees off scrolls the list.
+- FlClash loses about 5 px more per press at 300 px/s: Flutter drops the whole event that passes the slop, not only the
+  part under it.
+
 ## Navigation push/pop and zoom transitions
 
 Read from the UIKit settings objects `_UIFluidNavigationTransitionsDomain` and `UIKit._UIZoomTransitionSettingsDomain`,
@@ -528,6 +553,16 @@ CAAnimation; it is a spring inside the UIKit process, with initial velocity = re
   overscroll rubber band is rb(d) = (1 - 1/(0.55d/D + 1)) x D with D = 0.5W; the release decision is T/W + 0.35 x v >=
   0.4665 (v is the last-sample velocity in W/s; at rest about 47% is needed to go back); toward the end at > 1.5 W/s the
   velocity is multiplied by 4.25 and only used for the release spring; the release spring is 0.85/0.30.
+- Who gets a slanted swipe is settled apart from when the page moves. Over the list on Settings' Accessibility page, at
+  400 pt/s and 60 Hz, a swipe 15, 20 or 25 degrees off the horizontal, up or down, goes back; one of 30 does not. Other
+  speeds and pages were not measured.
+- FlClash claims the drag once it is twice the list's touch slop across and more than twice as far across as along, and
+  moves the page from 30. On the simulator 10 to 25 degrees go back and 30 to 40 scroll at 400 pt/s, up and down alike; a
+  level swipe starts the page in the event that passes 30, and one let go at 24 or 28 moves nothing. At 900 pt/s 15 and
+  25 degrees go back. At 1500 pt/s 15 goes back but 25 scrolls: a horizontal control must have had an event past its
+  slop first, and there the first event already takes the list past its own.
+- On Android and HarmonyOS the claim also waits for 18 across, the slop Flutter's text selection keeps whatever the view
+  says, so the limit is about 23 degrees with a slop of 8. That is worked out; a widget test holds 20 and 35.
 - Zoom interactive dismiss: starts after 10 pt, only toward the end or downward with an off-axis angle of at most about
   22 degrees (anything with an upward component never starts); the drag uses L = 0.6 x the axis length, scale = 1 - 0.4
   x prog around the start point and follows the finger, with 1.0/0.2 on the first update and 0.85/0.08 afterward; the

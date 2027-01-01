@@ -8,21 +8,26 @@ import 'package:path/path.dart' as p;
 import 'build.dart';
 import 'error.dart';
 import 'logging.dart';
+import 'ohos.dart';
 import 'options.dart' as options;
+import 'path_remap.dart';
+import 'skip.dart';
 import 'target.dart';
+import 'util.dart';
 
 typedef CoreBuildFunction = Future<BuildReport> Function(BuildRequest request);
 
 final _log = Logger('setup_hooks');
 
-/// CI sets `build_assets: false` for `flutter test`; no test loads the Core.
-bool buildsAssets(BuildInput input) =>
-    input.userDefines['build_assets'] != false;
-
 final class CoreBuilder implements Builder {
-  const CoreBuilder({CoreBuildFunction build = buildPlatform}) : _build = build;
+  const CoreBuilder({
+    CoreBuildFunction build = buildPlatform,
+    StreamedCommand command = runCommandStream,
+  }) : _build = build,
+       _command = command;
 
   final CoreBuildFunction _build;
+  final StreamedCommand _command;
 
   @override
   Future<void> run({
@@ -43,12 +48,23 @@ final class CoreBuilder implements Builder {
   }) async {
     final BuildReport report;
     try {
-      if (!buildsAssets(input)) {
+      if (skipsBuild(
+        input: input,
+        output: output,
+        variable: skipCoreVariable,
+      )) {
         initLogging(logFile: hookLogPath(repositoryRoot(input)));
         _log.info(
           '=== ${DateTime.now().toIso8601String()} skipped: '
-          'user-define build_assets=false pid $pid',
+          '$skipCoreVariable=1 pid $pid',
         );
+        return;
+      }
+      final sdk = input.config.buildCodeAssets
+          ? ohosSdk(input.config.code)
+          : null;
+      if (sdk != null) {
+        await _buildOhos(input: input, output: output, sdk: sdk);
         return;
       }
       final request = requestFor(input);
@@ -91,6 +107,58 @@ final class CoreBuilder implements Builder {
     ]);
   }
 
+  Future<void> _buildOhos({
+    required BuildInput input,
+    required BuildOutputBuilder output,
+    required String sdk,
+  }) async {
+    final rootDir = repositoryRoot(input);
+    initLogging(logFile: hookLogPath(rootDir));
+    _log.info('=== ${DateTime.now().toIso8601String()} $ohosTriple pid $pid');
+    final config = options.BuildConfig.load(rootDir: rootDir);
+    final workspace = p.join(rootDir, options.concordDir);
+    await buildOhosLibrary(
+      input: input,
+      output: output,
+      sdk: sdk,
+      workspace: workspace,
+      library: 'libconcord_ohos.so',
+      name: 'libconcord.so',
+      fileName: 'libconcord.so',
+      cargoArguments: const ['-p', 'concord-ohos'],
+      environment: {
+        'CONCORD_PRODUCT_NAME': config.productName,
+        ...trimmedPathEnvironment(
+          checkoutDir: rootDir,
+          toolchainDir: workspace,
+          targetTriple: ohosTriple,
+        ),
+      },
+      run: _command,
+    );
+    final tunnel = p.join(rootDir, 'services', 'tunnel');
+    await buildOhosLibrary(
+      input: input,
+      output: output,
+      sdk: sdk,
+      workspace: tunnel,
+      library: 'libtunnel.so',
+      name: 'libtunnel.so',
+      fileName: 'libtunnel.so',
+      // Only here, or `host` would link a library of it too.
+      cargoCommand: 'rustc',
+      cargoArguments: const ['--lib', '--crate-type', 'cdylib'],
+      environment: trimmedPathEnvironment(
+        checkoutDir: rootDir,
+        toolchainDir: tunnel,
+        targetTriple: ohosTriple,
+      ),
+      run: _command,
+    );
+    final settings = File(p.join(rootDir, 'build_config.yaml'));
+    if (settings.existsSync()) output.dependencies.add(settings.uri);
+  }
+
   BuildRequest? requestFor(BuildInput input) {
     if (!input.config.buildCodeAssets) return null;
     final code = input.config.code;
@@ -103,10 +171,10 @@ final class CoreBuilder implements Builder {
     target.triple;
 
     final rootDir = repositoryRoot(input);
-    final concordDir = options.BuildConfig.load(rootDir: rootDir).concordDir;
-    if (!Directory(p.join(rootDir, concordDir)).existsSync()) {
+    if (!Directory(p.join(rootDir, options.concordDir)).existsSync()) {
       throw InfraError(
-        message: 'The Concord workspace $concordDir is missing from $rootDir',
+        message:
+            'The Concord workspace ${options.concordDir} is missing from $rootDir',
       );
     }
     return BuildRequest(

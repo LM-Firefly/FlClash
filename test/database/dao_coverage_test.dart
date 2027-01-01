@@ -1,9 +1,10 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/ip_quality.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../drift/database.dart';
 
 void main() {
   late Database database;
@@ -341,7 +342,6 @@ void main() {
         includeAllProviders: true,
         hidden: false,
         icon: 'https://icon.example',
-        order: 'a',
       );
       const second = ProxyGroup(
         id: 21,
@@ -350,11 +350,10 @@ void main() {
         proxies: ['Primary'],
         defaultSelected: 'Primary',
         emptyFallback: 'Primary',
-        order: 'b',
       );
       await database.profiles.put(profile.toCompanion());
-      await database.proxyGroups.put(first.toCompanion(profile.id));
-      await database.proxyGroups.put(second.toCompanion(profile.id));
+      await database.proxyGroups.put(first.toCompanion(profile.id, 'a'));
+      await database.proxyGroups.put(second.toCompanion(profile.id, 'b'));
 
       final groups = await database.proxyGroupsDao.query(profile.id).get();
       expect(groups.first, first.copyWith(profileId: profile.id));
@@ -413,7 +412,6 @@ void main() {
         ruleAction: RuleAction.DOMAIN,
         content: 'global.example',
         ruleTarget: 'DIRECT',
-        order: 'b',
       );
       const added = Rule(
         id: 31,
@@ -422,19 +420,21 @@ void main() {
         ruleTarget: 'Proxy',
         noResolve: true,
         src: true,
-        order: 'a',
       );
       const ruleSet = Rule(
         id: 32,
         ruleAction: RuleAction.RULE_SET,
         ruleProvider: 'provider',
         ruleTarget: 'OldGroup',
-        order: 'c',
       );
       await database.profiles.put(profile.toCompanion());
-      await database.rulesDao.putRule(global);
-      await database.rulesDao.putRule(added, profileId: profile.id);
-      await database.rulesDao.putRule(ruleSet, profileId: profile.id);
+      await database.rulesDao.putRule(global, order: 'b');
+      await database.rulesDao.putRule(added, profileId: profile.id, order: 'a');
+      await database.rulesDao.putRule(
+        ruleSet,
+        profileId: profile.id,
+        order: 'c',
+      );
 
       expect(await database.rulesDao.queryGlobalRules().get(), [global]);
       expect(await database.rulesDao.queryProfileRules(profile.id).get(), [
@@ -515,9 +515,9 @@ void main() {
     };
     expect(rows, {global.id: null, kept.id: other.id, fresh.id: profile.id});
     expect(
-      (await database.rulesDao.queryProfileRules(profile.id).get())
-          .single
-          .order,
+      (await (database.select(
+        database.rules,
+      )..where((t) => t.id.equals(fresh.id))).getSingle()).order,
       isNot(equals(null)),
     );
   });
@@ -597,10 +597,7 @@ void main() {
 
     await database.customProxiesDao.order(proxy: proxy, order: 'a0');
 
-    expect(
-      await database.customProxiesDao.query().getSingle(),
-      proxy.copyWith(order: 'a0'),
-    );
+    expect(await database.customProxiesDao.query().getSingle(), proxy);
   });
 
   test(
@@ -609,14 +606,12 @@ void main() {
       const home = CustomProxy(id: 30, definition: {'name': 'Home'});
       const work = CustomProxy(id: 31, definition: {'name': 'Work'});
       const dialers = [
-        ProxyDialer(profileId: 1, proxyId: 30, target: 'Relay'),
-        ProxyDialer(profileId: 1, proxyId: 31, target: 'Relay'),
-        ProxyDialer(profileId: 2, proxyId: 30, target: 'Other'),
+        RawProxyDialer(profileId: 1, proxyId: 30, target: 'Relay'),
+        RawProxyDialer(profileId: 1, proxyId: 31, target: 'Relay'),
+        RawProxyDialer(profileId: 2, proxyId: 30, target: 'Other'),
       ];
-      Future<List<ProxyDialer>> all() => database
-          .select(database.proxyDialers)
-          .map((row) => row.toProxyDialer())
-          .get();
+      Future<List<RawProxyDialer>> all() =>
+          database.select(database.proxyDialers).get();
 
       for (final isOverride in [false, true]) {
         await database.restore(
@@ -629,7 +624,7 @@ void main() {
             customProxies: [home, work],
             proxyDialers: [
               ...dialers,
-              ProxyDialer(profileId: 99, proxyId: 30, target: 'Orphan'),
+              RawProxyDialer(profileId: 99, proxyId: 30, target: 'Orphan'),
             ],
           ),
           isOverride: isOverride,
@@ -651,7 +646,7 @@ void main() {
       await database.deleteProfile(2);
 
       expect(await all(), const [
-        ProxyDialer(profileId: 1, proxyId: 30, target: 'Front'),
+        RawProxyDialer(profileId: 1, proxyId: 30, target: 'Front'),
       ]);
 
       await database.proxyDialersDao.set(1, home.id, null);
@@ -813,8 +808,8 @@ void main() {
           profiles: [profile],
           rules: [rule, orphan],
           disabledRules: [
-            DisabledRule(profileId: 1, ruleId: 404),
-            DisabledRule(profileId: 99, ruleId: 10),
+            RawDisabledRule(profileId: 1, ruleId: 404),
+            RawDisabledRule(profileId: 99, ruleId: 10),
           ],
           proxyGroups: [
             ProxyGroup(
@@ -999,7 +994,7 @@ void main() {
       ...[rules, earlier, local].map((item) => item.toCompanion()),
       ClashProvidersCompanion.insert(
         id: const Value(50),
-        kind: ProviderKind.proxy,
+        kind: .proxy,
         label: 'Proxies',
         url: 'https://proxies.example',
       ),
@@ -1054,7 +1049,7 @@ void main() {
         profiles: [profile],
         scripts: [script],
         rules: [global, rule],
-        disabledRules: const [DisabledRule(profileId: 1, ruleId: 45)],
+        disabledRules: const [RawDisabledRule(profileId: 1, ruleId: 45)],
         proxyGroups: [group],
       ),
       isOverride: true,
@@ -1067,7 +1062,6 @@ void main() {
         .queryProfileRules(profile.id)
         .get();
     expect(restoredRules.single.id, rule.id);
-    expect(restoredRules.single.order, isNot(equals(null)));
     expect(await database.rulesDao.queryDisabledRuleIds(profile.id).get(), [
       global.id,
     ]);
@@ -1076,7 +1070,6 @@ void main() {
         .get();
     expect(restoredGroups.single.id, group.id);
     expect(restoredGroups.single.profileId, profile.id);
-    expect(restoredGroups.single.order, isNot(equals(null)));
   });
 
   test('icon records evict down to their capacity', () async {
@@ -1142,11 +1135,7 @@ void main() {
 
   test('ip qualities DAO keeps fresh records and drops expired ones', () async {
     const maxAge = Duration(days: 3);
-    const stale = IpQuality(
-      ip: '203.0.113.1',
-      type: IpType.hosting,
-      reports: [],
-    );
+    const old = IpQuality(ip: '203.0.113.1', type: IpType.hosting, reports: []);
     const current = IpQuality(
       ip: '203.0.113.2',
       type: IpType.residential,
@@ -1157,13 +1146,13 @@ void main() {
     final now = DateTime.now();
     await database.ipQualities.put(
       IpQualitiesCompanion.insert(
-        ip: stale.ip,
-        quality: stale,
+        ip: old.ip,
+        quality: old,
         checkedAt: now.subtract(const Duration(days: 4)),
       ),
     );
 
-    expect(await database.ipQualitiesDao.fresh(stale.ip, maxAge), equals(null));
+    expect(await database.ipQualitiesDao.fresh(old.ip, maxAge), equals(null));
 
     await database.ipQualitiesDao.put(current, now, maxAge);
 

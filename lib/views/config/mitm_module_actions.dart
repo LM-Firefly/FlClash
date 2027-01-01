@@ -2,19 +2,24 @@ import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/state_queries.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/foundation.dart' show AsyncCallback;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'mitm_module_url_form.dart';
 
 Future<void> setMitmModuleEnabled(
   WidgetRef ref,
@@ -25,6 +30,41 @@ Future<void> setMitmModuleEnabled(
     await answerMitmModule(ref, module);
   } else {
     await ref.read(mitmModulesActionProvider.notifier).turnOff(module);
+  }
+}
+
+/// Puts each module it stores in [added], also when another one fails.
+Future<void> addMitmModules(
+  WidgetRef ref,
+  Iterable<String> urls, {
+  String userAgent = '',
+  required List<MitmModule> added,
+}) async {
+  final appLocalizations = currentAppLocalizations;
+  final action = ref.read(mitmModulesActionProvider.notifier);
+  final systemAction = ref.read(systemActionProvider.notifier);
+  final known = {
+    for (final module in [...await host.client.mitmModules(), ...added])
+      module.url,
+  };
+  final missing = urls.toSet().difference(known);
+  if (missing.isEmpty && added.isEmpty) {
+    throw MessageException(
+      appLocalizations.existsTip(appLocalizations.mitmModule),
+    );
+  }
+  final localAllowed = await systemAction.allowsLocalNetwork(missing);
+  (Object, StackTrace)? failure;
+  for (final url in missing) {
+    if (!localAllowed && url.isLocalNetworkUrl) continue;
+    try {
+      added.add(await action.addFromUrl(url, userAgent));
+    } catch (error, stack) {
+      failure ??= (error, stack);
+    }
+  }
+  if (failure != null) {
+    Error.throwWithStackTrace(failure.$1, failure.$2);
   }
 }
 
@@ -72,7 +112,7 @@ Future<void> _runScript(WidgetRef ref, String name) async {
   final updatingKeys = ref.read(updatingKeysProvider.notifier);
   final core = ref.read(coreHandlerProvider);
   final key = _runKey(name);
-  final operation = updatingKeys.start(key, scope: UpdatingScope.core);
+  final operation = updatingKeys.start(key);
   final MitmScriptOutput? output;
   try {
     output = await globalState.safeRun(
@@ -141,24 +181,102 @@ Future<void> updateMitmModule(WidgetRef ref, MitmModule module) async {
 Future<void> editMitmModuleUrl(WidgetRef ref, MitmModule module) async {
   final appLocalizations = currentAppLocalizations;
   final action = ref.read(mitmModulesActionProvider.notifier);
-  final url = await dialogs.showUrlInput(
+  final systemAction = ref.read(systemActionProvider.notifier);
+  MitmModule? updated;
+  await showMitmModuleUrlForm(
+    ref.context,
     title: appLocalizations.url,
-    value: module.url ?? '',
-  );
-  if (url == null || url == module.url || !ref.context.mounted) {
-    return;
-  }
-  final modules = ref.read(mitmModulesProvider).value ?? const [];
-  if (modules.any((other) => other.id != module.id && other.url == url)) {
-    dialogs.showBanner(appLocalizations.existsTip(appLocalizations.mitmModule));
-    return;
-  }
-  final updated = await globalState.safeRun(
-    () => action.changeUrl(module, url),
-    title: module.name,
-    silence: false,
+    url: module.url ?? '',
+    userAgent: module.userAgent,
+    accepts: (url) => url.isUrl,
+    save: (url, userAgent) async {
+      if (url == module.url && userAgent == (module.userAgent ?? '')) {
+        return;
+      }
+      final modules = ref.read(mitmModulesProvider).value ?? const [];
+      if (modules.any((other) => other.id != module.id && other.url == url)) {
+        throw MessageException(
+          appLocalizations.existsTip(appLocalizations.mitmModule),
+        );
+      }
+      if (!await systemAction.allowsLocalNetwork([url])) return;
+      updated = await action.changeUrl(module, url, userAgent);
+    },
   );
   if (ref.context.mounted) {
     await offerMitmModule(ref, updated);
   }
+}
+
+String? mitmUnreadReason(WidgetRef ref, MitmModule module) {
+  final appLocalizations = currentAppLocalizations;
+  return switch (ref.watch(mitmModuleContentProvider(module.id))) {
+    AsyncValue(:final error?) => appLocalizations.mitmModuleReadFailed(
+      userFacingErrorMessage(error, appLocalizations),
+    ),
+    AsyncData(value: null) => appLocalizations.mitmModuleFileMissing,
+    _ => null,
+  };
+}
+
+List<PopupMenuItem> mitmModuleMenuItems(
+  BuildContext context,
+  WidgetRef ref,
+  MitmModule module, {
+  bool isUpdating = false,
+  AsyncCallback? leave,
+}) {
+  final appLocalizations = context.appLocalizations;
+  bool updates() => ref.read(updatingKeysProvider).contains(module.updatingKey);
+  // An open menu keeps the items it opened with, also once an update starts.
+  VoidCallback? idle(VoidCallback action) =>
+      isUpdating ? null : () => updates() ? null : action();
+  return [
+    if (module.isRemote) ...[
+      PopupMenuItem(
+        glyph: AppGlyphs.eye,
+        label: appLocalizations.preview,
+        onPressed: () => openMitmModulePreview(context, module),
+      ),
+      PopupMenuItem(
+        glyph: AppGlyphs.sync,
+        label: appLocalizations.update,
+        onPressed: idle(() => updateMitmModule(ref, module)),
+      ),
+      PopupMenuItem(
+        glyph: AppGlyphs.edit,
+        label: appLocalizations.mitmEditModuleUrl,
+        onPressed: idle(() => editMitmModuleUrl(ref, module)),
+      ),
+    ] else
+      PopupMenuItem(
+        glyph: AppGlyphs.edit,
+        label: appLocalizations.edit,
+        onPressed: () => openMitmModuleEditor(context, ref, module: module),
+      ),
+    PopupMenuItem(
+      danger: true,
+      glyph: AppGlyphs.delete,
+      label: appLocalizations.delete,
+      section: const PopupMenuSection(),
+      onPressed: idle(() => _deleteMitmModule(ref, module, leave)),
+    ),
+  ];
+}
+
+Future<void> _deleteMitmModule(
+  WidgetRef ref,
+  MitmModule module,
+  AsyncCallback? leave,
+) async {
+  final appLocalizations = currentAppLocalizations;
+  final action = ref.read(mitmModulesActionProvider.notifier);
+  final confirmed = await dialogs.confirmDelete(
+    appLocalizations.deleteTip(appLocalizations.mitmModule),
+  );
+  if (!confirmed) {
+    return;
+  }
+  await leave?.call();
+  await globalState.safeRun(() => action.deleteModule(module));
 }

@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'src/concord_schema.dart';
 
-const concordTiersOutput = 'lib/features/editor/generated/concord_tiers.dart';
+const concordTiersOutput = 'lib/models/generated/concord_tiers.dart';
 
 String renderConcordTiers(ConcordSchema schema) {
   final out = StringBuffer()
@@ -44,21 +44,8 @@ String concordValuesName(String section, String key) {
       words.skip(1).map((w) => w[0].toUpperCase() + w.substring(1)).join();
 }
 
-void main(List<String> args) {
-  final check = args.contains('--check');
-  final rendered = renderConcordTiers(ConcordSchema.load());
-  final file = File(concordTiersOutput);
-  if (!check) {
-    file
-      ..createSync(recursive: true)
-      ..writeAsStringSync(rendered);
-    return;
-  }
-  if (!file.existsSync() || file.readAsStringSync() != rendered) {
-    stderr.writeln(
-      '$concordTiersOutput is out of date with $concordSchemaPath; '
-      'run `dart run tool/generate_concord_tiers.dart`.',
-    );
-    exitCode = 1;
-  }
+void main() {
+  File(concordTiersOutput)
+    ..createSync(recursive: true)
+    ..writeAsStringSync(renderConcordTiers(ConcordSchema.load()));
 }

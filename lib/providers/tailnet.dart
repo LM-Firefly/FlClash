@@ -3,26 +3,26 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/tailnet.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/app.dart';
-import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/banner.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import 'action.dart';
 import 'app.dart';
 import 'config.dart';
 import 'core.dart';
+import 'run.dart';
 import 'state.dart';
 
 part 'generated/tailnet.g.dart';
 
 @riverpod
 bool tailnetEnabled(Ref ref) {
-  return ref.watch(tailscaleSettingProvider.select((state) => state.enable));
+  return ref.watch(hostFeaturesProvider).contains(HostFeature.tailscale) &&
+      ref.watch(tailscaleSettingProvider.select((state) => state.enable));
 }
 
 /// The outbounds the Core adds for the joined networks.
@@ -31,15 +31,26 @@ List<String> meshOutbounds(Ref ref) {
   return meshOutboundsOf(ref.watch(tailnetEnabledProvider));
 }
 
+/// What a list offers of [meshOutbounds]. Without an exit node they refuse
+/// public traffic, so only one already [picked] stays.
+@riverpod
+List<String> offeredMeshOutbounds(Ref ref, {bool picked = false}) {
+  final offered =
+      picked ||
+      ref.watch(
+        tailscaleSettingProvider.select((state) => state.exitNode.isNotEmpty),
+      );
+  return offered ? ref.watch(meshOutboundsProvider) : const [];
+}
+
 @riverpod
 List<String> ruleBaseTargets(Ref ref) {
   return [...RuleTarget.baseTargetNames, ...ref.watch(meshOutboundsProvider)];
 }
 
 @Riverpod(keepAlive: true)
-Future<String> tailnetDefaultHostname(Ref ref) async {
-  return defaultTailscaleHostname(await readDeviceNames());
-}
+Future<String> tailnetDefaultHostname(Ref ref) =>
+    host.client.send(HostApi.tailnetDefaultHostname());
 
 extension TailnetSnapshot on AsyncValue<MeshStatus?> {
   MeshStatus? get current => isLoading || hasError ? null : value;
@@ -51,22 +62,13 @@ extension TailnetNode on MeshStatus {
 
 extension TailnetConfig on Tailscale {
   (String, String, bool) get registration => (controlUrl, authKey, ephemeral);
-  Tailscale get withoutInbound => copyWith(inbound: const TailscaleInbound());
-  Tailscale get nodeSettings => withoutInbound.copyWith(exitNode: '');
+  Tailscale get nodeSettings =>
+      copyWith(inbound: const TailscaleInbound(), exitNode: '');
 }
-
-Tailscale? get appliedTailnet => switch (globalState.appliedConfig) {
-  AppliedRunning(:final built) => built.inputs.$2.tailscale,
-  _ => null,
-};
 
 @riverpod
-bool tailnetApplied(Ref ref) {
-  final wanted = ref.watch(
-    tailscaleSettingProvider.select((s) => s.nodeSettings),
-  );
-  return wanted.enable && appliedTailnet?.nodeSettings == wanted;
-}
+bool tailnetApplied(Ref ref) =>
+    ref.watch(runStateProvider.select((run) => run.tailnetApplied));
 
 @riverpod
 Stream<MeshStatus?> tailnetStatus(Ref ref) {
@@ -86,16 +88,17 @@ const _linkTimeout = Duration(seconds: 30);
 
 @Riverpod(keepAlive: true)
 class TailnetSignIn extends _$TailnetSignIn {
+  /// What the login under way signs in with.
   @override
-  bool build() => false;
+  MeshLoginBy? build() => null;
 
-  Future<void> signIn() async {
-    if (state ||
+  Future<void> signIn([MeshLoginBy by = MeshLoginBy.link]) async {
+    if (state != null ||
         ref.read(tailnetStatusProvider).current?.state !=
             MeshState.needsLogin) {
       return;
     }
-    state = true;
+    state = by;
     final ready = Completer<String?>();
     late final ProviderSubscription<AsyncValue<MeshStatus?>> watch;
     late final Timer timeout;
@@ -104,13 +107,16 @@ class TailnetSignIn extends _$TailnetSignIn {
       if (watch.closed) return;
       watch.close();
       if (!ready.isCompleted) ready.complete(null);
-      if (ref.mounted) state = false;
+      if (ref.mounted) state = null;
     }
 
     watch = ref.listen(tailnetStatusProvider, (previous, next) {
       final status = next.current;
       if (status == null || status.state != MeshState.needsLogin) {
         stop();
+      } else if (by == MeshLoginBy.authKey) {
+        final error = status.loginError;
+        if (error.isNotEmpty && previous?.current?.loginError != error) stop();
       } else if (!ready.isCompleted &&
           status.login is MeshLoginReady &&
           previous?.current?.loginUrl != status.loginUrl) {
@@ -123,7 +129,7 @@ class TailnetSignIn extends _$TailnetSignIn {
       if (!ready.isCompleted) ready.complete(null);
     });
     try {
-      await ref.read(coreHandlerProvider).api.loginTailnet();
+      await host.client.send(HostApi.tailnetLogin(by: by));
       final url = await ready.future;
       timeout.cancel();
       if (watch.closed ||
@@ -146,7 +152,7 @@ class TailnetSignIn extends _$TailnetSignIn {
           return;
         }
       }
-      await launchUrl(Uri.parse(url));
+      await openWebPage(Uri.parse(url));
     } catch (error) {
       if (ref.mounted && !watch.closed) {
         dialogs.showBanner(
@@ -166,23 +172,22 @@ class TailnetExit extends _$TailnetExit {
   @override
   String? build() => null;
 
-  Future<void> select(MeshPeer? peer) async {
+  /// [seen] and [status] are what the user chose by, which the host judges.
+  Future<void> select(Tailscale seen, MeshStatus status, MeshPeer? peer) async {
     if (state != null) return;
-    state = peer == null
-        ? ''
-        : ref.read(tailnetStatusProvider).current?.nameOf(peer) ?? peer.name;
+    state = peer == null ? '' : status.nameOf(peer);
     try {
-      final applied = await ref
-          .read(setupActionProvider.notifier)
-          .selectTailnetExit(peer);
-      if (!applied) {
+      if (!await host.client.setTailnetExit(seen, status, peer)) {
         dialogs.showBanner(
           currentAppLocalizations.tailnetCheckExit,
           level: BannerLevel.warning,
         );
       }
     } catch (error) {
-      dialogs.showBanner(compactError(error), level: BannerLevel.error);
+      dialogs.showBanner(
+        userFacingErrorMessage(error, currentAppLocalizations),
+        level: BannerLevel.error,
+      );
     } finally {
       if (ref.mounted) state = null;
     }
@@ -201,7 +206,7 @@ TailnetPhase tailnetPhase(Ref ref) {
   if (status.hasError) return TailnetPhase.failed;
   return switch (status.current?.state) {
     null || MeshState.starting || MeshState.stopped =>
-      ref.watch(servicePausedProvider)
+      ref.watch(suspendProvider)
           ? TailnetPhase.suspended
           : TailnetPhase.connecting,
     MeshState.needsLogin => TailnetPhase.needsLogin,

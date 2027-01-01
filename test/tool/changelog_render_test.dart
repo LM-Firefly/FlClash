@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/release_changelog.dart';
 import 'package:test/test.dart';
 
 import '../../tool/src/changelog/builder.dart';

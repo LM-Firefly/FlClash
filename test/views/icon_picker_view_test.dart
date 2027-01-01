@@ -1,4 +1,7 @@
-import 'package:fl_clash/database/database.dart' hide IconSets;
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/app_host.dart';
+import 'package:fl_clash/host/state_queries.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -8,11 +11,13 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import '../helpers/database.dart';
-import '../helpers/glyph_finders.dart';
-import '../helpers/test_app.dart';
 import 'package:prism_ui/prism_ui.dart';
+
+import '../helpers/glyph_finders.dart';
+import '../helpers/host.dart';
+import '../helpers/remote_icons.dart';
+import '../helpers/local_network.dart';
+import '../helpers/test_app.dart';
 
 class _TestIconSets extends IconSets {
   _TestIconSets(this.initial);
@@ -42,6 +47,15 @@ const _netflix = IconSetIcon(
 const _regions = IconSet(id: 1, name: 'Regions', icons: [_hongKong, _japan]);
 const _services = IconSet(id: 2, name: 'Services', icons: [_youTube, _netflix]);
 
+Future<void> _useIcon(String url) async {
+  await widgetStore.putProfiles([
+    const Profile(id: 1, autoUpdateDuration: Duration.zero),
+  ]);
+  await widgetStore.putGroups(1, [
+    ProxyGroup(id: 1, name: 'Used', type: GroupType.Selector, icon: url),
+  ]);
+}
+
 class _PopResult {
   String? value;
   bool popped = false;
@@ -52,6 +66,7 @@ Future<_PopResult> _pumpPicker(
   List<IconSet> iconSets = const [],
   String? value,
   String groupName = '',
+  List<String>? asked,
 }) async {
   const size = Size(1400, 1000);
   tester.view.physicalSize = size;
@@ -60,7 +75,13 @@ Future<_PopResult> _pumpPicker(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   final container = ProviderContainer(
-    overrides: [iconSetsProvider.overrideWith(() => _TestIconSets(iconSets))],
+    overrides: [
+      iconSetsProvider.overrideWith(() => _TestIconSets(iconSets)),
+      if (asked != null)
+        systemActionProvider.overrideWith(
+          () => LocalNetworkSystemAction(asked, granted: false),
+        ),
+    ],
   );
   addTearDown(container.dispose);
   globalState.container = container;
@@ -95,13 +116,9 @@ Future<_PopResult> _pumpPicker(
 }
 
 void main() {
-  late Database testDatabase;
+  withoutRemoteIcons();
 
-  setUp(() {
-    testDatabase = useTestDatabase();
-  });
-
-  testWidgets('without icon sets or records it says where to add them', (
+  hostWidgets('without icon sets or records it says where to add them', (
     tester,
   ) async {
     await _pumpPicker(tester);
@@ -116,7 +133,7 @@ void main() {
     expect(tester.takeException(), null);
   });
 
-  testWidgets('suggests icons for the group name and returns the one tapped', (
+  hostWidgets('suggests icons for the group name and returns the one tapped', (
     tester,
   ) async {
     final result = await _pumpPicker(
@@ -135,7 +152,7 @@ void main() {
     expect(result.value, _youTube.url);
   });
 
-  testWidgets('switching the source shows the icons of that set', (
+  hostWidgets('switching the source shows the icons of that set', (
     tester,
   ) async {
     await _pumpPicker(tester, iconSets: [_regions, _services]);
@@ -150,7 +167,7 @@ void main() {
     expect(find.text('Netflix'), findsOne);
   });
 
-  testWidgets('opens on the set holding the current icon, which can be '
+  hostWidgets('opens on the set holding the current icon, which can be '
       'removed', (tester) async {
     final result = await _pumpPicker(
       tester,
@@ -168,7 +185,7 @@ void main() {
     expect(result.value, '');
   });
 
-  testWidgets('every icon sits on the same plate, only the chosen one carries '
+  hostWidgets('every icon sits on the same plate, only the chosen one carries '
       'the check badge, and names stay unframed below', (tester) async {
     await _pumpPicker(tester, iconSets: [_regions], value: _japan.url);
 
@@ -197,7 +214,7 @@ void main() {
     );
   });
 
-  testWidgets('leaving without a choice keeps the icon', (tester) async {
+  hostWidgets('leaving without a choice keeps the icon', (tester) async {
     final result = await _pumpPicker(
       tester,
       iconSets: [_regions],
@@ -211,7 +228,7 @@ void main() {
     expect(result.value, isNull);
   });
 
-  testWidgets('a search looks through every set by icon name', (tester) async {
+  hostWidgets('a search looks through every set by icon name', (tester) async {
     await _pumpPicker(tester, iconSets: [_regions, _services]);
 
     await tester.tap(find.byGlyph(AppGlyphs.search));
@@ -230,7 +247,7 @@ void main() {
     expect(find.byType(NullStatus), findsOne);
   });
 
-  testWidgets('a search shows an icon once, under the first source with it', (
+  hostWidgets('a search shows an icon once, under the first source with it', (
     tester,
   ) async {
     await _pumpPicker(
@@ -249,10 +266,10 @@ void main() {
     expect(find.text('Services'), findsNothing);
   });
 
-  testWidgets('suggested leads with the matches and then the recent icons', (
+  hostWidgets('suggested leads with the matches and then the recent icons', (
     tester,
   ) async {
-    await testDatabase.iconRecordsDao.put('https://example.com/Proxy.png');
+    await _useIcon('https://example.com/Proxy.png');
     await _pumpPicker(
       tester,
       iconSets: [_regions, _services],
@@ -273,7 +290,7 @@ void main() {
     expect(find.text('Confirm'), findsNothing);
   });
 
-  testWidgets('a large set is matched off the UI isolate without an empty '
+  hostWidgets('a large set is matched off the UI isolate without an empty '
       'state first', (tester) async {
     final many = IconSet(
       id: 3,
@@ -307,10 +324,10 @@ void main() {
     expect(find.text('Icon 0'), findsNothing);
   });
 
-  testWidgets('a recent icon can be forgotten with a long press', (
+  hostWidgets('a recent icon can be forgotten with a long press', (
     tester,
   ) async {
-    await testDatabase.iconRecordsDao.put('https://example.com/Proxy.png');
+    await _useIcon('https://example.com/Proxy.png');
     await _pumpPicker(tester);
 
     expect(find.text('Suggested'), findsOne);
@@ -321,10 +338,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Proxy'), findsNothing);
-    expect(await testDatabase.iconRecordsDao.query(''), isEmpty);
+    expect(await host.client.usedIcons(''), isEmpty);
   });
 
-  testWidgets('a link is accepted only once it is a url', (tester) async {
+  hostWidgets('a link is accepted only once it is a url', (tester) async {
     final result = await _pumpPicker(tester, iconSets: [_regions]);
 
     await tester.tap(find.byTooltip('Icon URL'));
@@ -348,7 +365,7 @@ void main() {
     expect(result.value, 'https://example.com/custom.png');
   });
 
-  testWidgets('the grid builds the rows past the viewport only once the page '
+  hostWidgets('the grid builds the rows past the viewport only once the page '
       'has arrived', (tester) async {
     tester.view.physicalSize = const Size(400, 600);
     tester.view.devicePixelRatio = 1;
@@ -389,5 +406,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(lastBuilt, greaterThan(7));
+  });
+
+  hostWidgets('a local icon link is not taken without the permission', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    final result = await _pumpPicker(tester, asked: asked);
+
+    await tester.tap(find.byTooltip('Icon URL'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'http://nas.local/a.png');
+    await tester.tap(find.text(currentAppLocalizations.submit));
+    await tester.pumpAndSettle();
+
+    expect(asked, ['ask']);
+    expect(result.popped, isFalse);
   });
 }

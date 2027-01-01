@@ -19,7 +19,7 @@ enum AppExitReason {
   packageStateChange,
   packageUpdated;
 
-  static AppExitReason fromCode(Object? code) => switch (code) {
+  static AppExitReason fromCode(int code) => switch (code) {
     1 => exitSelf,
     2 => signaled,
     3 => lowMemory,
@@ -70,22 +70,6 @@ class AppExitInfo {
     required this.timestamp,
     this.description,
   });
-
-  static AppExitInfo? fromJson(Object? json) {
-    if (json is! Map) {
-      return null;
-    }
-    final timestamp = json['timestamp'];
-    if (timestamp is! int) {
-      return null;
-    }
-    final description = json['description'];
-    return AppExitInfo(
-      reason: AppExitReason.fromCode(json['reason']),
-      timestamp: timestamp,
-      description: description is String ? description : null,
-    );
-  }
 
   @override
   String toString() =>

@@ -112,13 +112,20 @@ expect_under 'go pointer dereferences are not comments' "$repo/deref.go" \
     for i in $(seq 1 30); do echo '	*p = 1'; done
     echo '}'
   )"
+expect_under 'swift testing macros are not comments' "$repo/tests.swift" \
+  "$(
+    echo '@Test func adds() throws {'
+    for i in $(seq 1 12); do echo "  #expect(sum == $i)"; done
+    for i in $(seq 1 12); do echo "  let v$i = try #require(value)"; done
+    echo '  #require(value != nil)'
+    echo '}'
+  )"
 expect_under 'a generated file is skipped' "$repo/model.g.dart" "$(dense 20 4)"
 expect_under 'generated plugin bindings are skipped' \
-  "$repo/plugins/native/lib/src/rust/frb_generated.io.dart" "$(dense 20 4)"
+  "$repo/plugins/bridge/lib/src/rust/frb_generated.io.dart" "$(dense 20 4)"
 expect_under 'generated api bindings are skipped' \
-  "$repo/plugins/native/lib/src/rust/api/proxy.dart" "$(dense 20 4)"
+  "$repo/plugins/bridge/lib/src/rust/api/proxy.dart" "$(dense 20 4)"
 expect_under 'the generated localizations are skipped' "$repo/lib/l10n/l10n_en.dart" "$(dense 20 4)"
-expect_under 'a vendored upstream file is skipped' "$repo/Clash.Meta/hub.go" "$(dense 20 4)"
 expect_under 'a markdown file is skipped' "$repo/notes.md" "$(dense 20 4)"
 
 expect_over 'a dense change to a tracked file' "$repo/tracked.dart" "$(dense 8 24)"

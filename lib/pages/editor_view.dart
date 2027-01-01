@@ -1,11 +1,11 @@
-import 'dart:async';
-
 import 'package:code_forge/code_forge.dart'
     show
         CodeForge,
         CodeForgeCompletionSource,
         CodeForgeContextMenuRequest,
         CodeForgeController,
+        CodeForgeControllerEditing,
+        CodeForgeControllerNavigation,
         CodeForgeDocument,
         CodeSelectionStyle,
         FindController,
@@ -28,7 +28,7 @@ import 'package:re_highlight/languages/xml.dart';
 import 'package:re_highlight/languages/yaml.dart';
 import 'package:re_highlight/styles/atom-one-dark.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
-import 'package:native/native.dart' show isRustLibInitialized;
+import 'package:bridge/bridge.dart' show isRustLibInitialized;
 
 import 'editor_find_panel.dart';
 
@@ -343,38 +343,39 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
 
   List<PopupMenuItem> _buildContextMenuItems(
     AppLocalizations appLocalizations,
-    CodeForgeContextMenuRequest request, {
+    CodeForgeController controller, {
     required VoidCallback onClose,
     required VoidCallback onSelectAll,
   }) => [
-    if (request.hasSelection && !request.readOnly)
+    if (!controller.selection.isCollapsed && !controller.readOnly)
       PopupMenuItem(
         glyph: AppGlyphs.cut,
         label: appLocalizations.cut,
         onPressed: () {
-          request.cut();
+          controller.cut();
           onClose();
         },
       ),
-    if (request.hasSelection)
+    if (!controller.selection.isCollapsed)
       PopupMenuItem(
         glyph: AppGlyphs.copy,
         label: appLocalizations.copy,
         onPressed: () {
-          request.copy();
+          controller.copy();
           onClose();
         },
       ),
-    if (!request.readOnly)
+    if (!controller.readOnly && PasteScope.canPasteOf(context))
       PopupMenuItem(
         glyph: AppGlyphs.paste,
         label: appLocalizations.paste,
         onPressed: () {
-          request.paste();
+          controller.paste();
           onClose();
         },
       ),
-    if (!request.isAllSelected)
+    if (controller.selection.start != 0 ||
+        controller.selection.end != controller.length)
       PopupMenuItem(
         glyph: AppGlyphs.selectAll,
         label: appLocalizations.selectAll,
@@ -414,14 +415,14 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
 
     final menuItems = _buildContextMenuItems(
       appLocalizations,
-      request,
+      controller,
       onClose: close,
       onSelectAll: () {
         // A desktop menu has closed itself by now. The edit menu leaves too,
         // and another follows it, as on iOS.
         final replaced = route.isCurrent;
         close();
-        request.selectAll();
+        controller.selectAll();
         if (!replaced) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
@@ -433,22 +434,13 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
     if (menuItems.isEmpty) {
       return;
     }
-    final items = ValueNotifier(menuItems);
-    final anchor = ValueNotifier(anchorRect());
-    route = isDesktopPlatform
-        ? AnchoredPopupRoute<void>(
-            barrierLabel: UiLocalizations.of(context).close,
-            placement: PopupPlacement.belowPoint,
-            modal: false,
-            anchorOf: () => point & Size.zero,
-            builder: (_) => PopupMenu(items: items.value),
-          )
-        : EditMenuRoute(
-            barrierLabel: UiLocalizations.of(context).close,
-            items: items,
-            selection: anchor,
-            follows: follows,
-          );
+    route = selectionMenuRoute(
+      context,
+      items: ValueNotifier(menuItems),
+      selection: ValueNotifier(anchorRect()),
+      pointOf: () => point,
+      follows: follows,
+    );
     final version = controller.contentVersion;
     final composition = controller.imeComposition;
     final focusNode = controller.focusNode;
@@ -469,12 +461,6 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
       controller.removeListener(closeOnceOutdated);
       focusNode?.removeListener(closeOnceOutdated);
     });
-    unawaited(
-      route.completed.whenComplete(() {
-        items.dispose();
-        anchor.dispose();
-      }),
-    );
   }
 
   @override
@@ -506,8 +492,6 @@ class _CodeEditorState extends ConsumerState<_CodeEditor> {
         Language.text => langPlaintext,
       },
       editorTheme: _editorTheme,
-      tabSize: 2,
-      useSpaceAsTab: true,
       selectionStyle: _selectionStyle,
       suggestionPopupBuilder: (_, details) => CustomSingleChildLayout(
         delegate: CaretPopupLayout(

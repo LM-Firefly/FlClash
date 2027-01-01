@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:fl_clash/enum/enum.dart';
@@ -155,13 +154,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: hotKeys
-            ? HotKeyManager(
-                registerHotKeys: ({required specs}) => const [],
-                hotKeyEventSource: () => const Stream.empty(),
-                child: app,
-              )
-            : app,
+        child: hotKeys ? HotKeyManager(child: app) : app,
       ),
     );
     await tester.pump();

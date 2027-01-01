@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/ui/list_item.dart';
@@ -31,43 +29,17 @@ String? validateIpMatcher(String? value, AppLocalizations appLocalizations) {
 
 final _portRange = RegExp(r'^([0-9]{1,5})(?:-([0-9]{1,5}))?$');
 
-final _domainLabel = RegExp(
-  r'^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$',
-);
-
-final _port = RegExp(r'^[0-9]{1,5}$');
-
-bool _isIpv6(String value) =>
-    InternetAddress.tryParse(value)?.type == InternetAddressType.IPv6;
-
-bool _isHost(String value) => value.contains(':')
-    ? _isIpv6(value)
-    : value.length <= 253 && value.split('.').every(_domainLabel.hasMatch);
-
 String? validateHost(String? value, AppLocalizations appLocalizations) {
-  return _isHost(value ?? '') ? null : appLocalizations.invalidHostContent;
+  return isHost(value ?? '') ? null : appLocalizations.invalidHostContent;
 }
 
-/// mihomo starts no DNS server, and only logs why, for an address this refuses.
 String? validateListenAddress(
   String? value,
   AppLocalizations appLocalizations,
 ) {
-  final text = value ?? '';
-  final colon = text.lastIndexOf(':');
-  final host = colon < 0 ? null : text.substring(0, colon);
-  final port = colon < 0 ? '' : text.substring(colon + 1);
-  final validHost = switch (host) {
-    null => false,
-    '' => true,
-    final host when host.startsWith('[') && host.endsWith(']') => _isIpv6(
-      host.substring(1, host.length - 1),
-    ),
-    final host => !host.contains(':') && _isHost(host),
-  };
-  final validPort =
-      _port.hasMatch(port) && int.parse(port) > 0 && int.parse(port) <= 65535;
-  return validHost && validPort ? null : appLocalizations.invalidListenContent;
+  return isListenAddress(value ?? '')
+      ? null
+      : appLocalizations.invalidListenContent;
 }
 
 String? validatePortRange(String? value, AppLocalizations appLocalizations) {
@@ -85,17 +57,15 @@ abstract class _ConfigItem<T> extends ConsumerWidget {
     required this.selector,
     required this.title,
     required this.onChanged,
-    this.subtitle,
     this.leading,
-    this.minHeight,
+    this.minVerticalPadding,
   });
 
   final ProviderListenable<T> selector;
   final ConfigLabel title;
-  final ConfigLabel? subtitle;
   final ConfigWriter<T> onChanged;
   final Widget? leading;
-  final double? minHeight;
+  final double? minVerticalPadding;
 
   Widget buildItem(
     BuildContext context,
@@ -109,11 +79,6 @@ abstract class _ConfigItem<T> extends ConsumerWidget {
     final appLocalizations = context.appLocalizations;
     return buildItem(context, ref, appLocalizations, ref.watch(selector));
   }
-
-  Widget? buildSubtitle(AppLocalizations appLocalizations) {
-    final subtitle = this.subtitle;
-    return subtitle == null ? null : Text(subtitle(appLocalizations));
-  }
 }
 
 class ConfigToggleItem extends _ConfigItem<bool> {
@@ -123,7 +88,7 @@ class ConfigToggleItem extends _ConfigItem<bool> {
     required super.title,
     required super.onChanged,
     super.leading,
-    super.minHeight,
+    super.minVerticalPadding,
     this.enabled = true,
   });
 
@@ -138,7 +103,7 @@ class ConfigToggleItem extends _ConfigItem<bool> {
   ) {
     return ListItem.toggle(
       leading: leading,
-      minTileHeight: minHeight,
+      minVerticalPadding: minVerticalPadding,
       title: Text(title(appLocalizations)),
       value: value,
       onChanged: enabled ? (value) => onChanged(ref, value) : null,
@@ -155,9 +120,8 @@ class ConfigOptionsItem<T> extends _ConfigItem<T> {
     required this.options,
     required this.textBuilder,
     this.available,
-    super.subtitle,
     super.leading,
-    super.minHeight,
+    super.minVerticalPadding,
   });
 
   final List<T> options;
@@ -177,9 +141,8 @@ class ConfigOptionsItem<T> extends _ConfigItem<T> {
     final isAvailable = available == null ? null : ref.watch(available);
     return ListItem<T>.options(
       leading: leading,
-      minTileHeight: minHeight,
+      minVerticalPadding: minVerticalPadding,
       title: Text(title(appLocalizations)),
-      subtitle: buildSubtitle(appLocalizations),
       options: isAvailable == null
           ? options
           : [
@@ -204,7 +167,6 @@ class ConfigTextItem extends _ConfigItem<String> {
     this.validator,
     this.normalize,
     this.allowEmpty = false,
-    this.emptyText,
     super.leading,
   });
 
@@ -213,7 +175,6 @@ class ConfigTextItem extends _ConfigItem<String> {
   final ConfigValidator? validator;
   final String Function(String value)? normalize;
   final bool allowEmpty;
-  final String? emptyText;
 
   String? _normalize(String? value) {
     if (value == null) {
@@ -231,14 +192,12 @@ class ConfigTextItem extends _ConfigItem<String> {
   ) {
     final label = title(appLocalizations);
     final validator = this.validator;
-    final shown = value.isEmpty ? emptyText : value;
     return ListItem.input(
       leading: leading,
       title: Text(label),
-      subtitle: shown == null ? null : Text(shown),
+      subtitle: value.isEmpty ? null : Text(value),
       dialogTitle: label,
       value: value,
-      hintText: emptyText,
       maxLength: maxLength,
       keyboardType: keyboardType,
       validator: (text) {

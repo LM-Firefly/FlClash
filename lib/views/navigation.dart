@@ -7,8 +7,6 @@ import 'package:fl_clash/views/views.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 
 class Navigation implements NavigationPort {
-  static Navigation? _instance;
-
   @override
   List<NavigationItem> getItems({
     bool openLogs = false,
@@ -46,6 +44,12 @@ class Navigation implements NavigationPort {
       ),
       if (!capturing) requests,
       NavigationItem(
+        glyph: AppGlyphs.lookup,
+        label: PageLabel.lookup,
+        builder: (_) => const LookupView(),
+        modes: [NavigationItemMode.moreFull],
+      ),
+      NavigationItem(
         glyph: AppGlyphs.resources,
         label: PageLabel.resources,
         builder: (_) => const ResourcesView(),
@@ -79,13 +83,6 @@ class Navigation implements NavigationPort {
   @override
   Future<void> editProfile(BuildContext context, Profile profile) =>
       showEditProfile(context, profile);
-
-  Navigation._internal();
-
-  factory Navigation() {
-    _instance ??= Navigation._internal();
-    return _instance!;
-  }
 }
 
 final navigation = Navigation();

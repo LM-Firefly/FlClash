@@ -1,0 +1,76 @@
+{
+ "calls": [
+  {
+   "method": "modules.update",
+   "params": {
+    "id": 71,
+    "set": {
+     "enabled": true,
+     "accepted": true
+    }
+   }
+  },
+  {
+   "method": "modules.update",
+   "params": {
+    "id": 71,
+    "expect": {
+     "url": "https://modules.example/a.module"
+    },
+    "set": {
+     "url": "http://modules.example/b.module",
+     "name": "Moved",
+     "description": "Elsewhere",
+     "last_update_time": 0
+    },
+    "read": {
+     "scripts": 2,
+     "asks_consent": false
+    }
+   }
+  }
+ ],
+ "after": {
+  "mitm_modules": [
+   {
+    "id": 71,
+    "name": "Moved",
+    "description": "Elsewhere",
+    "url": "http://modules.example/b.module",
+    "enabled": 0,
+    "order": 0,
+    "arguments": {
+     "key": "value"
+    },
+    "resources": {},
+    "system": null,
+    "scripts": 2,
+    "asks_consent": 0,
+    "accepted": null,
+    "last_update_time": 0,
+    "user_agent": null,
+    "icon": null
+   },
+   {
+    "id": 72,
+    "name": "Local",
+    "description": "",
+    "url": null,
+    "enabled": 1,
+    "order": null,
+    "arguments": {},
+    "resources": {
+     "a/b.bin": "given.bin",
+     "https://modules.example/b.js": "fetched.js"
+    },
+    "system": null,
+    "scripts": 0,
+    "asks_consent": 0,
+    "accepted": null,
+    "last_update_time": 1750000000,
+    "user_agent": null,
+    "icon": null
+   }
+  ]
+ }
+}

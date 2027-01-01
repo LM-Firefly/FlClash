@@ -6,7 +6,7 @@ const _cutLength = 10000;
 
 extension _RendererLayout on _CodeFieldRenderer {
   ViewLineLayout get _lines {
-    _ensureFoldedLineCacheValid();
+    if (_foldedLineCacheDirty) _rebuildFoldedLineCache();
     return _layout;
   }
 
@@ -29,7 +29,6 @@ extension _RendererLayout on _CodeFieldRenderer {
     if (lineWrap) {
       final rows = max(1, (para.height / _lineHeight).round());
       if (!_lines.setRows(line, rows)) return;
-      _caretInfoCache.clear();
     } else {
       final width = para.maxIntrinsicWidth + _cutMarkerWidth(line);
       if (width <= _longLineWidth) return;
@@ -65,25 +64,12 @@ extension _RendererLayout on _CodeFieldRenderer {
     lines.setEstimate(rows / sampled);
   }
 
-  // Widget listeners on the controller run before the renderer's and can
-  // read the layout while an edit is still pending, so either side may apply
-  // it; the line count shows whether it already has.
-  bool _spliceLayout(({int line, int removed, int inserted}) edit) {
-    if (_layout.lineCount - edit.removed + edit.inserted !=
-        controller.lineCount) {
-      return false;
-    }
-    _layout.splice(edit.line, edit.removed + 1, edit.inserted + 1);
-    return true;
-  }
-
   void _resetLineLayout() {
     _layout
       ..rowHeight = _lineHeight
       ..setEstimate(1)
       ..invalidateAll();
     _wrappedRowEstimateStale = true;
-    _caretInfoCache.clear();
   }
 
   // A paragraph is checked against its text before reuse, so it can follow
@@ -104,11 +90,9 @@ extension _RendererLayout on _CodeFieldRenderer {
     bool stale(int key, Object? _) => key >= line;
     _lineTextCache.removeWhere(stale);
     _lineWidthCache.removeWhere(stale);
-    _indentGuideCache.removeWhere(stale);
     _viewportGuidesCache = null;
-    _lineIndentCache.removeWhere(stale);
     _bracketCache.clear();
-    _invalidateCaret();
+    _caret = null;
   }
 
   /// [layout] also drops the measured wrapped rows and the widest line.
@@ -119,19 +103,12 @@ extension _RendererLayout on _CodeFieldRenderer {
     _cutMarker = _foldMarker = null;
     _lineTextCache.clear();
     _lineWidthCache.clear();
-    _indentGuideCache.clear();
-    _lineIndentCache.clear();
     _viewportGuidesCache = null;
     _bracketCache.clear();
-    _invalidateCaret();
+    _caret = null;
     if (!layout) return;
     _resetLineLayout();
     _longLineWidth = 0.0;
-  }
-
-  void _invalidateCaret() {
-    _caretInfoCache.clear();
-    _cachedCaretOffset = -1;
   }
 
   void _rebuildHighlighter({bool layout = false}) {
@@ -149,7 +126,6 @@ extension _RendererLayout on _CodeFieldRenderer {
   void _applyTextStyle() {
     final fontSize = _textStyle?.fontSize ?? 14.0;
     final lineHeightMultiplier = _textStyle?.height ?? 1.2;
-    _lineHeight = fontSize * lineHeightMultiplier;
     _gutterPadding = fontSize;
     _indentWidthCache.clear();
     _lineNumberCache.clear();
@@ -159,28 +135,25 @@ extension _RendererLayout on _CodeFieldRenderer {
       fontSize,
       lineHeightMultiplier,
     );
+    final row = (ui.ParagraphBuilder(_paragraphStyle)..addText(' ')).build()
+      ..layout(const ui.ParagraphConstraints(width: double.infinity));
+    _lineHeight = row.height;
+    row.dispose();
     _applyColors();
   }
 
   void _applyColors() {
     _lineNumberCache.clear();
     _activeLineNumberCache.clear();
-    final color =
+    _caretPainter.color =
+        _selectionStyle.cursorColor ??
         _textStyle?.color ??
         _editorTheme['root']?.color ??
         const Color(0xFF000000);
-    _uiTextStyle = ui.TextStyle(
-      color: color,
-      fontSize: _textStyle?.fontSize ?? 14.0,
-      fontFamily: _textStyle?.fontFamily,
-      fontFamilyFallback: _textStyle?.fontFamilyFallback,
-    );
-    _caretPainter.color = _selectionStyle.cursorColor ?? color;
   }
 
-  // Forcing the strut keeps every row exactly _lineHeight tall, even where a
-  // fallback font would grow it, so a line's height is its row count times
-  // _lineHeight.
+  // Forcing the strut keeps every row equally tall, even where a fallback font
+  // would grow it. The engine rounds that height, so _lineHeight is measured.
   ui.ParagraphStyle _buildParagraphStyle(
     String? fontFamily,
     double fontSize,
@@ -199,15 +172,6 @@ extension _RendererLayout on _CodeFieldRenderer {
         forceStrutHeight: true,
       ),
     );
-  }
-
-  ui.Paragraph _buildParagraph(String text, {double? width}) {
-    final builder = ui.ParagraphBuilder(_paragraphStyle)
-      ..pushStyle(_uiTextStyle)
-      ..addText(text.isEmpty ? ' ' : text);
-    final p = builder.build();
-    p.layout(ui.ParagraphConstraints(width: width ?? double.infinity));
-    return p;
   }
 
   String _lineText(int line) {
@@ -290,10 +254,10 @@ extension _RendererLayout on _CodeFieldRenderer {
         _cutLength;
   }
 
-  ui.Paragraph get _cutMarkerParagraph => _cutMarker ??= _buildParagraph(' …');
+  ui.Paragraph get _cutMarkerParagraph => _cutMarker ??= _plainParagraph(' …');
 
   ui.Paragraph get _foldMarkerParagraph =>
-      _foldMarker ??= _buildParagraph(' ...');
+      _foldMarker ??= _plainParagraph(' ...');
 
   double _cutMarkerWidth(int line) =>
       _isCut(line) ? _cutMarkerParagraph.maxIntrinsicWidth : 0;
@@ -348,8 +312,6 @@ extension _RendererLayout on _CodeFieldRenderer {
     final paragraph = _syntaxHighlighter.buildHighlightedParagraph(
       text,
       _paragraphStyle,
-      textStyle?.fontSize ?? 14.0,
-      textStyle?.fontFamily,
       width: lineWrap ? _wrapWidth : null,
       allowSynchronousHighlight: synchronous,
     );
@@ -364,65 +326,26 @@ extension _RendererLayout on _CodeFieldRenderer {
     return paragraph;
   }
 
-  ({int lineIndex, int columnIndex, Offset offset, double height})
-  _getCaretInfo() {
-    final cursorOffset = controller.selection.extentOffset;
-
-    final lineCount = controller.lineCount;
-    if (lineCount == 0) {
-      final result = (
-        lineIndex: 0,
-        columnIndex: 0,
-        offset: Offset.zero,
-        height: _lineHeight,
-      );
-      _caretInfoCache[cursorOffset] = result;
-      return result;
-    }
-
-    if (_caretInfoCache.containsKey(cursorOffset)) {
-      return _caretInfoCache[cursorOffset]!;
-    }
-
-    int lineIndex;
-    int lineStartOffset;
-    if (cursorOffset == _cachedCaretOffset) {
-      lineIndex = _cachedCaretLine;
-      lineStartOffset = _cachedCaretLineStart;
+  // Measuring or folding the lines above moves only the caret's top.
+  Offset getCaretOffset() {
+    final at = controller.selection.extentOffset;
+    final caret = _caret;
+    final int line;
+    final double x, rowTop;
+    if (caret != null && caret.at == at) {
+      line = caret.line;
+      rowTop = caret.rowTop;
+      if (_lineTop(line) + rowTop == caret.offset.dy) return caret.offset;
+      x = caret.offset.dx;
     } else {
-      lineIndex = controller.getLineAtOffset(cursorOffset);
-      lineStartOffset = controller.getLineStartOffset(lineIndex);
-      _cachedCaretOffset = cursorOffset;
-      _cachedCaretLine = lineIndex;
-      _cachedCaretLineStart = lineStartOffset;
+      line = controller.getLineAtOffset(at);
+      final box = _boxAt(line, at - controller.getLineStartOffset(line));
+      rowTop = _rowTopForBox(box);
+      x = box?.right ?? 0;
     }
-
-    final columnIndex = cursorOffset - lineStartOffset;
-    final lineY = _lineTop(lineIndex);
-    final lineText = _lineText(lineIndex);
-
-    final utf16Col = lineText.toUtf16Offset(columnIndex);
-    final clampedCol = utf16Col.clamp(0, lineText.length);
-    double caretX = 0.0, caretYInLine = 0.0;
-
-    if (lineText.isNotEmpty && clampedCol > 0) {
-      final box =
-          _boxBefore(lineIndex, lineText, clampedCol) ??
-          _boxBefore(lineIndex, lineText, 1);
-      if (box != null) {
-        caretX = box.right;
-        caretYInLine = _rowTopForBox(box);
-      }
-    }
-
-    final result = (
-      lineIndex: lineIndex,
-      columnIndex: columnIndex,
-      offset: Offset(caretX, lineY + caretYInLine),
-      height: _lineHeight,
-    );
-    _caretInfoCache[cursorOffset] = result;
-    return result;
+    final offset = Offset(x, _lineTop(line) + rowTop);
+    _caret = (at: at, line: line, rowTop: rowTop, offset: offset);
+    return offset;
   }
 
   int _getTextOffsetFromPosition(Offset position) {
@@ -526,15 +449,10 @@ extension _RendererLayout on _CodeFieldRenderer {
         : TextSelection(baseOffset: anchor.start, extentOffset: range.end);
   }
 
-  Offset getCaretOffset() => _getCaretInfo().offset;
-
-  int getScrollbarLineNumberAtScrollOffset(double scrollOffset) {
-    if (!vscrollController.hasClients || controller.lineCount == 0) {
-      return 1;
-    }
-
-    final lineIndex = _lineAtY(scrollOffset).clamp(0, controller.lineCount - 1);
-    return lineIndex + 1;
+  void _publishFirstVisibleLine() {
+    firstVisibleLine.value = vscrollController.hasClients
+        ? _lineAtY(vscrollController.offset) + 1
+        : 1;
   }
 
   double _getLineWidth(int lineIndex, {bool recordExtent = true}) {
@@ -753,8 +671,6 @@ extension _RendererLayout on _CodeFieldRenderer {
       _syntaxHighlighter.buildPlainParagraph(
         text,
         _paragraphStyle,
-        textStyle?.fontSize ?? 14.0,
-        textStyle?.fontFamily,
         width: width,
       );
 
@@ -814,43 +730,30 @@ extension _RendererLayout on _CodeFieldRenderer {
     }
   }
 
+  // The character before a caret at [column], null at the start of the line.
+  ui.TextBox? _boxAt(int line, int column) {
+    final text = _lineText(line);
+    return _boxBefore(line, text, text.toUtf16Offset(column));
+  }
+
   // The engine walks every run of a paragraph for any range, so a megabyte
   // plain line is asked only about the character before [column], and its
   // slice answers when it holds that character.
-  ui.TextBox? _boxBefore(
-    int line,
-    String text,
-    int column, {
-    ui.BoxHeightStyle boxHeightStyle = ui.BoxHeightStyle.tight,
-  }) {
+  ui.TextBox? _boxBefore(int line, String text, int column) {
     if (column <= 0) return null;
     final paragraph = _paragraphFor(line);
     if (SyntaxHighlighter.isPlain(text)) {
       final from = text.isLowSurrogateAt(column - 1) ? column - 2 : column - 1;
       final boxes =
-          _sliceBoxes(line, text, from, column, boxHeightStyle) ??
-          paragraph.getBoxesForRange(
-            from,
-            column,
-            boxHeightStyle: boxHeightStyle,
-          );
+          _sliceBoxes(line, text, from, column) ??
+          paragraph.getBoxesForRange(from, column);
       if (boxes.isNotEmpty) return boxes.last;
     }
-    final boxes = paragraph.getBoxesForRange(
-      0,
-      column,
-      boxHeightStyle: boxHeightStyle,
-    );
+    final boxes = paragraph.getBoxesForRange(0, column);
     return boxes.isEmpty ? null : boxes.last;
   }
 
-  List<ui.TextBox>? _sliceBoxes(
-    int line,
-    String text,
-    int from,
-    int to, [
-    ui.BoxHeightStyle boxHeightStyle = ui.BoxHeightStyle.tight,
-  ]) {
+  List<ui.TextBox>? _sliceBoxes(int line, String text, int from, int to) {
     final slice = _lineSlices[line];
     if (slice == null ||
         slice.text != text ||
@@ -862,7 +765,6 @@ extension _RendererLayout on _CodeFieldRenderer {
       for (final box in slice.paragraph.getBoxesForRange(
         from - slice.start,
         to - slice.start,
-        boxHeightStyle: boxHeightStyle,
       ))
         ui.TextBox.fromLTRBD(
           box.left + slice.origin.dx,
@@ -874,7 +776,8 @@ extension _RendererLayout on _CodeFieldRenderer {
     ];
   }
 
-  double _rowTopForBox(ui.TextBox box) {
+  double _rowTopForBox(ui.TextBox? box) {
+    if (box == null) return 0;
     final center = (box.top + box.bottom) / 2.0;
     final rowIndex = (center / _lineHeight).floor();
     return (rowIndex < 0 ? 0 : rowIndex) * _lineHeight;
@@ -923,15 +826,6 @@ extension _RendererLayout on _CodeFieldRenderer {
     pruneIntKeyed(_lineTextCache);
     pruneIntKeyed(_lineWidthCache);
     pruneIntKeyed(_paragraphCache);
-    pruneIntKeyed(_lineIndentCache);
-    for (final offsetKeyed in [_bracketCache, _caretInfoCache]) {
-      if (shouldPrune(offsetKeyed)) offsetKeyed.clear();
-    }
-
-    if (_indentGuideCache.length > maxLineBoundedCacheEntries) {
-      _indentGuideCache.removeWhere(
-        (line, _) => line < minKeep || line > maxKeep,
-      );
-    }
+    if (shouldPrune(_bracketCache)) _bracketCache.clear();
   }
 }
